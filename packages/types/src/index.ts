@@ -1,0 +1,353 @@
+// ─── API Response Types ───────────────────────────────────────
+export interface ApiResponse<T> {
+  success: boolean;
+  message?: string;
+  data: T;
+  meta?: PaginationMeta;
+}
+
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+// ─── Common ───────────────────────────────────────────────────
+export type ID = string;
+
+export type PublishStatus = "published" | "draft";
+
+// ─── Course ───────────────────────────────────────────────────
+export interface ICourse {
+  _id: ID;
+  name: string;
+  slug: string;
+  level: number; // 1–9
+  titleZh: string;
+  titleEn: string;
+  titlePinyin: string;
+  description: string;
+  isPublished: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ICreateCourse = Omit<ICourse, "_id" | "createdAt" | "updatedAt">;
+export type IUpdateCourse = Partial<ICreateCourse>;
+
+// ─── Lesson ───────────────────────────────────────────────────
+export type LessonType = "standard" | "workbook";
+
+export interface ILesson {
+  _id: ID;
+  course: ID | ICourse;
+  slug: string;
+  type: LessonType;
+  titleZh: string;
+  titleEn: string;
+  titlePinyin: string;
+  order: number;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ICreateLesson = Omit<ILesson, "_id" | "createdAt" | "updatedAt">;
+export type IUpdateLesson = Partial<ICreateLesson>;
+
+// ─── Vocabulary ───────────────────────────────────────────────
+export interface IVocabulary {
+  _id: ID;
+  course: ID;
+  lesson: ID;
+  reading?: ID;
+  titleZh: string;
+  pinyin: string;
+  titleEn: string;
+  partsOfSpeech: string;
+  audioUrl?: string;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ICreateVocabulary = Omit<
+  IVocabulary,
+  "_id" | "createdAt" | "updatedAt"
+>;
+export type IUpdateVocabulary = Partial<ICreateVocabulary>;
+
+// ─── Content Block (embedded in Reading) ─────────────────────
+export interface IContentBlock {
+  _id?: ID;
+  narrator?: string;
+  textZh: string;
+  textEn: string;
+  textPinyin: string;
+  textAudio?: string;
+  order: number;
+}
+
+// ─── Reading ──────────────────────────────────────────────────
+export interface IReading {
+  _id: ID;
+  course: ID;
+  lesson: ID;
+  titleZh: string;
+  titleEn: string;
+  titlePinyin: string;
+  listeningUrl?: string;
+  order: number;
+  content: IContentBlock[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ICreateReading = Omit<IReading, "_id" | "createdAt" | "updatedAt">;
+export type IUpdateReading = Partial<ICreateReading>;
+
+// ─── Grammar ──────────────────────────────────────────────────
+export interface IGrammarExample {
+  textZh: string;
+  textEn: string;
+  textPinyin: string;
+  textAudio?: string;
+  order: number;
+}
+
+export interface IGrammar {
+  _id: ID;
+  course: ID;
+  lesson: ID;
+  reading?: ID;
+  title: string;
+  order: number;
+  explanation: string;
+  structure: string;
+  examples: IGrammarExample[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ICreateGrammar = Omit<IGrammar, "_id" | "createdAt" | "updatedAt">;
+export type IUpdateGrammar = Partial<ICreateGrammar>;
+
+// ─── Exercises ────────────────────────────────────────────────
+export const EXERCISE_TYPES = [
+  "listen-choose-picture",
+  "listen-decide-true-false-picture",
+  "listen-decide-true-false-sentence",
+  "listen-choose-options",
+  "read-choose-picture",
+  "read-decide-true-false-sentence",
+  "read-choose-options",
+  "fill-the-blanks",
+  "match-sentences",
+  "rearrange-words",
+  "choose-right-answers",
+] as const;
+
+export type ExerciseType = (typeof EXERCISE_TYPES)[number];
+
+export interface ExerciseOption {
+  id: string;
+  text?: string;
+  imageUrl?: string;
+}
+
+export interface ExerciseCanonicalOption {
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: string;
+}
+
+export interface ExerciseCanonicalQuestionBase {
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+}
+
+export interface ExerciseCanonicalWord {
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+}
+
+export type ExerciseExample =
+  | (ExerciseCanonicalQuestionBase & {
+      answer: string | boolean;
+      picture?: string;
+      options?: ExerciseCanonicalOption[];
+      passageZh?: string;
+      passageEn?: string;
+      passagePinyin?: string;
+      questionPinyin?: string;
+    })
+  | {
+      order: number;
+      words: ExerciseCanonicalWord[];
+    };
+
+export interface ExerciseBase {
+  _id: ID;
+  course: ID;
+  lesson: ID;
+  type: ExerciseType;
+  section: string;
+  title: { zh: string; en: string };
+  order: number;
+  example?: ExerciseExample;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** listen-choose-picture | read-choose-picture */
+export interface ExercisePictureChoice extends ExerciseBase {
+  type: "listen-choose-picture" | "read-choose-picture";
+  audioUrl?: string;
+  imagePrompt?: string;
+  options: ExerciseOption[];
+  correctOptionId: string;
+}
+
+/** listen-decide-true-false-picture */
+export interface ExerciseTrueFalsePicture extends ExerciseBase {
+  type: "listen-decide-true-false-picture";
+  audioUrl?: string;
+  imageUrl?: string;
+  isTrue: boolean;
+}
+
+/** listen-decide-true-false-sentence | read-decide-true-false-sentence */
+export interface ExerciseTrueFalseSentence extends ExerciseBase {
+  type: "listen-decide-true-false-sentence" | "read-decide-true-false-sentence";
+  audioUrl?: string;
+  statement: string;
+  isTrue: boolean;
+}
+
+/** listen-choose-options | read-choose-options | choose-right-answers */
+export interface ExerciseChooseOptions extends ExerciseBase {
+  type:
+    | "listen-choose-options"
+    | "read-choose-options"
+    | "choose-right-answers";
+  audioUrl?: string;
+  question: string;
+  options: ExerciseOption[];
+  correctOptionId: string;
+}
+
+/** fill-the-blanks */
+export interface ExerciseFillBlanks extends ExerciseBase {
+  type: "fill-the-blanks";
+  sentence: string; // uses `___` as placeholder
+  options: string[];
+  correctAnswer: string;
+}
+
+/** match-sentences */
+export interface ExerciseMatchSentences extends ExerciseBase {
+  type: "match-sentences";
+  pairs: Array<{ left: string; right: string }>;
+}
+
+/** rearrange-words */
+export interface ExerciseRearrangeWords extends ExerciseBase {
+  type: "rearrange-words";
+  words: string[];
+  correctOrder: string[];
+}
+
+export type IExercise =
+  | ExercisePictureChoice
+  | ExerciseTrueFalsePicture
+  | ExerciseTrueFalseSentence
+  | ExerciseChooseOptions
+  | ExerciseFillBlanks
+  | ExerciseMatchSentences
+  | ExerciseRearrangeWords;
+
+// ─── User ─────────────────────────────────────────────────────
+export type UserRole = "admin" | "learner";
+
+export interface IUser {
+  _id: ID;
+  email: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ─── User Progress (foundation) ──────────────────────────────
+export interface IUserProgress {
+  _id: ID;
+  user: ID;
+  course: ID;
+  lastVisitedLesson?: ID;
+  completedTabs: Array<{ lesson: ID; tab: string }>;
+  exerciseAttempts: Array<{
+    lesson: ID;
+    exercise: ID;
+    section: string;
+    attempts: number;
+    correctAttempts: number;
+    lastResult: boolean;
+    lastSubmittedAt: string;
+  }>;
+  updatedAt: string;
+}
+
+export interface ITrackLessonTabProgressPayload {
+  course: ID;
+  lesson: ID;
+  tab: string;
+  completed?: boolean;
+}
+
+export interface ITrackExerciseAttemptPayload {
+  course: ID;
+  lesson: ID;
+  exercise: ID;
+  section: string;
+  correct: boolean;
+}
+
+// ─── Auth ─────────────────────────────────────────────────────
+export interface IAuthTokens {
+  accessToken: string;
+}
+
+export interface ILoginPayload {
+  email: string;
+  password: string;
+}
+
+// ─── JSON Import ─────────────────────────────────────────────
+export type ImportContentType =
+  | "vocabulary"
+  | "reading"
+  | "grammar"
+  | "exercises";
+
+export interface IImportPayload<T> {
+  schemaVersion: number;
+  courseSlug: string;
+  lessonOrder: number;
+  contentType: ImportContentType;
+  dryRun?: boolean;
+  items: T[];
+}
+
+export interface IImportResult {
+  inserted: number;
+  updated: number;
+  skipped: number;
+  errors: Array<{ index: number; message: string }>;
+}

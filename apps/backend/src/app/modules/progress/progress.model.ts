@@ -1,0 +1,66 @@
+import mongoose, { Schema, Document, Types } from "mongoose";
+
+type CompletedTab = {
+  lesson: Types.ObjectId;
+  tab: string;
+};
+
+type ExerciseAttempt = {
+  lesson: Types.ObjectId;
+  exercise: Types.ObjectId;
+  section: string;
+  attempts: number;
+  correctAttempts: number;
+  lastResult: boolean;
+  lastSubmittedAt: Date;
+};
+
+export interface IProgressDocument extends Document {
+  user: Types.ObjectId;
+  course: Types.ObjectId;
+  lastVisitedLesson?: Types.ObjectId;
+  completedTabs: CompletedTab[];
+  exerciseAttempts: ExerciseAttempt[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const CompletedTabSchema = new Schema<CompletedTab>(
+  {
+    lesson: { type: Schema.Types.ObjectId, ref: "Lesson", required: true },
+    tab: { type: String, required: true, trim: true },
+  },
+  { _id: false },
+);
+
+const ExerciseAttemptSchema = new Schema<ExerciseAttempt>(
+  {
+    lesson: { type: Schema.Types.ObjectId, ref: "Lesson", required: true },
+    exercise: { type: Schema.Types.ObjectId, ref: "Exercise", required: true },
+    section: { type: String, required: true, trim: true },
+    attempts: { type: Number, required: true, min: 1, default: 1 },
+    correctAttempts: { type: Number, required: true, min: 0, default: 0 },
+    lastResult: { type: Boolean, required: true },
+    lastSubmittedAt: { type: Date, required: true, default: Date.now },
+  },
+  { _id: false },
+);
+
+const ProgressSchema = new Schema<IProgressDocument>(
+  {
+    user: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    course: { type: Schema.Types.ObjectId, ref: "Course", required: true },
+    lastVisitedLesson: { type: Schema.Types.ObjectId, ref: "Lesson" },
+    completedTabs: { type: [CompletedTabSchema], default: [] },
+    exerciseAttempts: { type: [ExerciseAttemptSchema], default: [] },
+  },
+  { timestamps: true },
+);
+
+ProgressSchema.index({ user: 1, course: 1 }, { unique: true });
+ProgressSchema.index({ user: 1, updatedAt: -1 });
+
+export const ProgressModel = mongoose.model<IProgressDocument>(
+  "Progress",
+  ProgressSchema,
+);

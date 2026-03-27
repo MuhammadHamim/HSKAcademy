@@ -1,0 +1,204 @@
+import type { Dispatch, SetStateAction } from "react";
+import {
+  createDefaultPicture,
+  createDefaultPictureChoiceQuestion,
+} from "./helpers";
+import { ImageUrlUploadField } from "./ImageUrlUploadField";
+import type { PictureChoiceQuestionDraft, PictureDraft } from "./types";
+
+type PictureChoiceSectionProps = {
+  accessToken: string;
+  pictures: PictureDraft[];
+  setPictures: Dispatch<SetStateAction<PictureDraft[]>>;
+  pictureChoiceQuestions: PictureChoiceQuestionDraft[];
+  setPictureChoiceQuestions: Dispatch<
+    SetStateAction<PictureChoiceQuestionDraft[]>
+  >;
+};
+
+export function PictureChoiceSection({
+  accessToken,
+  pictures,
+  setPictures,
+  pictureChoiceQuestions,
+  setPictureChoiceQuestions,
+}: PictureChoiceSectionProps) {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2 rounded-md border border-border/50 bg-background/70 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-foreground">Pictures</p>
+          <button
+            type="button"
+            className="admin-button"
+            onClick={() => {
+              setPictures((prev) => [
+                ...prev,
+                createDefaultPicture(prev.length),
+              ]);
+            }}
+          >
+            Add Picture
+          </button>
+        </div>
+
+        {pictures.map((picture, pictureIndex) => (
+          <div
+            key={`picture-${pictureIndex}`}
+            className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-[120px_1fr_auto]"
+          >
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Picture Order
+              <input
+                value={picture.order}
+                onChange={(event) => {
+                  const value = event.target.value.toUpperCase();
+                  setPictures((prev) =>
+                    prev.map((entry, index) =>
+                      index === pictureIndex
+                        ? { ...entry, order: value }
+                        : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+
+            <ImageUrlUploadField
+              label="Picture URL"
+              value={picture.url}
+              accessToken={accessToken}
+              onChange={(value) => {
+                setPictures((prev) =>
+                  prev.map((entry, index) =>
+                    index === pictureIndex ? { ...entry, url: value } : entry,
+                  ),
+                );
+              }}
+            />
+
+            <div className="flex items-end">
+              <button
+                type="button"
+                className="admin-button h-10 w-full"
+                disabled={pictures.length <= 2}
+                onClick={() => {
+                  setPictures((prev) =>
+                    prev.filter((_, index) => index !== pictureIndex),
+                  );
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-2 rounded-md border border-border/50 bg-background/70 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-foreground">Questions</p>
+          <button
+            type="button"
+            className="admin-button"
+            onClick={() => {
+              setPictureChoiceQuestions((prev) => [
+                ...prev,
+                createDefaultPictureChoiceQuestion(prev.length),
+              ]);
+            }}
+          >
+            Add Question
+          </button>
+        </div>
+
+        {pictureChoiceQuestions.map((question, questionIndex) => (
+          <div
+            key={`picture-question-${questionIndex}`}
+            className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
+          >
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Question ZH
+              <input
+                value={question.zh}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPictureChoiceQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex ? { ...entry, zh: value } : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Question EN
+              <input
+                value={question.en}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPictureChoiceQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex ? { ...entry, en: value } : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Question Pinyin
+              <input
+                value={question.pinyin}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPictureChoiceQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex
+                        ? { ...entry, pinyin: value }
+                        : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Answer (A-F)
+              <input
+                value={question.answer}
+                onChange={(event) => {
+                  const value = event.target.value.toUpperCase();
+                  setPictureChoiceQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex
+                        ? { ...entry, answer: value }
+                        : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <div className="flex items-end">
+              <button
+                type="button"
+                className="admin-button h-10 w-full"
+                disabled={pictureChoiceQuestions.length === 1}
+                onClick={() => {
+                  setPictureChoiceQuestions((prev) =>
+                    prev.filter((_, index) => index !== questionIndex),
+                  );
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

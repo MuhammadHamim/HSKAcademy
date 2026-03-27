@@ -1,0 +1,32 @@
+import mongoose, { Schema } from "mongoose";
+import { IReadingDocument } from "./reading.interface.js";
+
+const ContentBlockSchema = new Schema({
+  narrator: { type: String },
+  textZh: { type: String, required: true },
+  textEn: { type: String, required: true },
+  textPinyin: { type: String, required: true },
+  textAudio: { type: String },
+  order: { type: Number, required: true },
+});
+
+const ReadingSchema = new Schema<IReadingDocument>(
+  {
+    course: { type: Schema.Types.ObjectId, ref: "Course", required: true },
+    lesson: { type: Schema.Types.ObjectId, ref: "Lesson", required: true },
+    titleZh: { type: String, required: true },
+    titleEn: { type: String, required: true },
+    titlePinyin: { type: String, required: true },
+    listeningUrl: { type: String },
+    order: { type: Number, required: true },
+    content: [ContentBlockSchema],
+  },
+  { timestamps: true },
+);
+
+ReadingSchema.index({ lesson: 1, order: 1 });
+
+export const ReadingModel = mongoose.model<IReadingDocument>(
+  "Reading",
+  ReadingSchema,
+);

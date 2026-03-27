@@ -1,0 +1,51 @@
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: hsk-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: hsk-academy
+
+  backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: hsk-backend
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    env_file:
+      - ./apps/backend/.env
+    depends_on:
+      - mongodb
+
+  learning-web:
+    image: node:20-alpine
+    container_name: hsk-learning-web
+    working_dir: /app
+    volumes:
+      - ./apps/learning-web:/app
+      - ./packages:/repo/packages
+    ports:
+      - "5173:5173"
+    command: npm run dev -- --host
+
+  admin-panel:
+    image: node:20-alpine
+    container_name: hsk-admin-panel
+    working_dir: /app
+    volumes:
+      - ./apps/admin-panel:/app
+      - ./packages:/repo/packages
+    ports:
+      - "5174:5174"
+    command: npm run dev -- --host
+
+volumes:
+  mongo_data:

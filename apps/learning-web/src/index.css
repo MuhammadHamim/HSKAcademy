@@ -1,0 +1,258 @@
+:root {
+  color-scheme: light;
+  --bg: #f8f4ea;
+  --surface: #ffffff;
+  --surface-muted: #f4eee1;
+  --text: #1d1b19;
+  --muted: #6d665f;
+  --primary: #b9271e;
+  --primary-soft: #f6dfdc;
+  --ring: #d75f58;
+  --border: #e8dcc8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Noto Serif SC", "Inter", "Segoe UI", sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 12% 10%, #fff6e6 0%, transparent 36%),
+    radial-gradient(circle at 88% 20%, #fcefe2 0%, transparent 34%),
+    linear-gradient(180deg, #fbf8f2, #f7efe3);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.container {
+  width: min(1120px, 92vw);
+  margin: 0 auto;
+}
+
+.header-shell {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(248, 244, 234, 0.88);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.9rem 0;
+}
+
+.brand {
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+
+.nav {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.nav a {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+}
+
+.nav a:hover {
+  background: var(--primary-soft);
+}
+
+.hero {
+  margin: 2.2rem 0 1.8rem;
+  padding: 1.4rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(125deg, #fff, #fbf0ed 58%, #f8ede4);
+  border: 1px solid var(--border);
+}
+
+.grid {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.course-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.card {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  box-shadow: 0 4px 18px rgba(22, 17, 13, 0.05);
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  transition: transform 120ms ease;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.72rem;
+  background: var(--primary-soft);
+  color: #8b1f19;
+}
+
+.toolbar {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+input,
+select,
+button,
+textarea {
+  font: inherit;
+}
+
+.input,
+.select,
+.button,
+.textarea {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.5rem 0.72rem;
+}
+
+.textarea {
+  width: 100%;
+}
+
+.button {
+  cursor: pointer;
+  transition: background 100ms ease;
+}
+
+.button.primary {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.button.ghost:hover {
+  background: #f7eee3;
+}
+
+.tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tab {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 0.45rem 0.75rem;
+  cursor: pointer;
+}
+
+.tab.active {
+  border-color: var(--ring);
+  background: var(--primary-soft);
+  color: #7d1f1a;
+}
+
+.lesson-shell {
+  display: grid;
+  gap: 1rem;
+}
+
+.list {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.row {
+  display: grid;
+  gap: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.8rem;
+  background: var(--surface);
+}
+
+.row.cols-5 {
+  grid-template-columns: 1.2fr 1.2fr 1.5fr 1fr auto;
+  align-items: center;
+}
+
+.character-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.7rem;
+}
+
+.character-card {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0.8rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  z-index: 70;
+}
+
+.overlay-card {
+  width: min(560px, 92vw);
+  background: #fff;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  padding: 1rem;
+}
+
+.exercise-option {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.55rem;
+  background: #fff;
+  text-align: left;
+}
+
+.exercise-option.correct {
+  border-color: #218b4f;
+  background: #edf8f1;
+}
+
+.exercise-option.wrong {
+  border-color: #c93a3a;
+  background: #fff1f0;
+}
+
+@media (max-width: 820px) {
+  .row.cols-5 {
+    grid-template-columns: 1fr;
+  }
+}

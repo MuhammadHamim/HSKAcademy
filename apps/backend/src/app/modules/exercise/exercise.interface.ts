@@ -1,0 +1,97 @@
+import { Document, Types } from "mongoose";
+import type { ExerciseType } from "@repo/types";
+import { EXERCISE_ORDER_CHOICES } from "./exercise.constant.js";
+
+export type ExerciseOrderChoice = (typeof EXERCISE_ORDER_CHOICES)[number];
+
+export interface ITrilingual {
+  zh: string;
+  en: string;
+  pinyin: string;
+}
+
+export interface IExerciseTitle {
+  zh: string;
+  en: string;
+}
+
+export interface IExerciseOption extends ITrilingual {
+  order: string;
+}
+
+export interface IExercisePicture {
+  url: string;
+  order: ExerciseOrderChoice;
+}
+
+export interface IExerciseQuestionBase extends ITrilingual {
+  order: number;
+}
+
+export interface IExerciseQuestionWithAnswer extends IExerciseQuestionBase {
+  answer: string | boolean;
+  picture?: string;
+  options?: IExerciseOption[];
+}
+
+export interface IExerciseRearrangeWord extends ITrilingual {
+  order: number;
+}
+
+export interface IExerciseRearrangeQuestion {
+  order: number;
+  words: IExerciseRearrangeWord[];
+}
+
+export interface IExerciseChooseRightAnswerQuestion extends IExerciseQuestionWithAnswer {
+  passageZh: string;
+  passageEn: string;
+  passagePinyin: string;
+  questionPinyin: string;
+  options: IExerciseOption[];
+  answer: string;
+}
+
+export type IExerciseQuestion =
+  | IExerciseQuestionWithAnswer
+  | IExerciseRearrangeQuestion
+  | IExerciseChooseRightAnswerQuestion;
+
+export type IExerciseExample = IExerciseQuestion;
+
+export interface IExercise {
+  course: Types.ObjectId;
+  lesson: Types.ObjectId;
+  type: ExerciseType;
+  section: string;
+  title: IExerciseTitle;
+  order: number;
+  example?: IExerciseExample;
+
+  // Exercisedata-style canonical payload
+  audio?: string;
+  pictures?: IExercisePicture[];
+  options?: IExerciseOption[];
+  questions?: IExerciseQuestion[];
+
+  // Compatibility payload for current learner/admin rendering
+  audioUrl?: string;
+  imagePrompt?: string;
+  statement?: string;
+  question?: string;
+  correctOptionId?: string;
+  sentence?: string;
+  correctAnswer?: string;
+  pairs?: Array<{ left: string; right: string }>;
+  words?: string[];
+  correctOrder?: string[];
+  isTrue?: boolean;
+}
+
+export interface IExerciseDocument extends Document, IExercise {
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type ICreateExerciseInput = Record<string, unknown>;
+export type IUpdateExerciseInput = Partial<ICreateExerciseInput>;

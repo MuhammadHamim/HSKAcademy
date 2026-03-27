@@ -1,0 +1,774 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CheckboxField,
+  FieldArray,
+  FileField,
+  GenericForm,
+  SelectField,
+  TextareaField,
+  TextField,
+} from "@repo/forms";
+import {
+  createAdminContent,
+  deleteAdminContent,
+  fetchCourses,
+  hskQueryKeys,
+  importLessonContent,
+  updateAdminContent,
+  useAdminListQuery,
+} from "@repo/queries";
+import type { ICourse, ILesson, IReading, IVocabulary } from "@repo/types";
+import { Plus, Trash2 } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
+import {
+  ManageFilterPanel,
+  ParentScopeBadges,
+} from "@/features/content/shared/ManageViewDecor";
+import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
+import {
+  copyText,
+  createBaseImportPayload,
+  extractImportItems,
+  findCourseById,
+  findLessonById,
+  getStatusBannerClass,
+  parseJsonObject,
+  readImportJsonText,
+  resolveLinkedId,
+  stringifyPrettyJson,
+  toCourseOptions,
+  toErrorMessage,
+  toLessonOptions,
+  toReadingOptions,
+  vocabularyImportExample,
+} from "@/features/content/shared/helpers";
+import {
+  createVocabularySchema,
+  emptyVocabularyItem,
+  importVocabularySchema,
+  type CreateVocabularyValues,
+  type ImportVocabularyValues,
+} from "@/features/vocabulary/schemas";
+import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
+
+type VocabularyManagerProps = {
+  accessToken: string;
+};
+
+export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+
+  const scopeCourseId = useCurriculumScopeStore((state) => state.courseId);
+  const scopeLessonId = useCurriculumScopeStore((state) => state.lessonId);
+  const scopeReadingId = useCurriculumScopeStore((state) => state.readingId);
+  const setScopeCourseId = useCurriculumScopeStore((state) => state.setCourse);
+  const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
+  const setScopeReadingId = useCurriculumScopeStore(
+    (state) => state.setReading,
+  );
+  const applyScope = useCurriculumScopeStore((state) => state.applyScope);
+  const [manualFormSeed, setManualFormSeed] = useState(0);
+  const [importFormSeed, setImportFormSeed] = useState(0);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [importResult, setImportResult] = useState("");
+  const [manageSearch, setManageSearch] = useState("");
+  const [activeView, setActiveView] = useState<"form" | "manage">("form");
+  const [editingVocabulary, setEditingVocabulary] =
+    useState<IVocabulary | null>(null);
+
+  const coursesQuery = useQuery({
+    queryKey: hskQueryKeys.courses,
+    queryFn: () => fetchCourses({ sort: "order" }),
+  });
+
+  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
+    course: scopeCourseId || undefined,
+    sort: "order",
+    limit: 300,
+  });
+
+  const readingsQuery = useAdminListQuery<IReading[]>("readings", accessToken, {
+    lesson: scopeLessonId || undefined,
+    sort: "order",
+    limit: 500,
+  });
+
+  const vocabularyQuery = useAdminListQuery<IVocabulary[]>(
+    "vocabulary",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+  );
+
+  const courses = (coursesQuery.data ?? []) as ICourse[];
+  const lessons = lessonsQuery.data ?? [];
+  const readings = readingsQuery.data ?? [];
+  const vocabulary = vocabularyQuery.data ?? [];
+
+  const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
+  const lessonOptions = useMemo(() => toLessonOptions(lessons), [lessons]);
+  const readingOptions = useMemo(() => toReadingOptions(readings), [readings]);
+
+  const selectedCourse = findCourseById(courses, scopeCourseId);
+  const selectedLesson = findLessonById(lessons, scopeLessonId);
+  const courseLookup = useMemo(
+    () => new Map(courses.map((course) => [course._id, course])),
+    [courses],
+  );
+  const lessonLookup = useMemo(
+    () => new Map(lessons.map((lesson) => [lesson._id, lesson])),
+    [lessons],
+  );
+  const readingLookup = useMemo(
+    () => new Map(readings.map((reading) => [reading._id, reading])),
+    [readings],
+  );
+
+  const activeCourseLabel = selectedCourse
+    ? selectedCourse.titleEn
+    : "All courses";
+  const activeLessonLabel = selectedLesson
+    ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
+    : "All lessons";
+
+  const getCourseLabel = (courseValue: unknown) => {
+    const courseId = resolveLinkedId(courseValue);
+    if (!courseId) return activeCourseLabel;
+    return courseLookup.get(courseId)?.titleEn ?? courseId;
+  };
+
+  const getLessonLabel = (lessonValue: unknown) => {
+    const lessonId = resolveLinkedId(lessonValue);
+    if (!lessonId) return activeLessonLabel;
+
+    const lesson = lessonLookup.get(lessonId);
+    if (!lesson) return lessonId;
+    return `L${lesson.order} ${lesson.titleEn}`;
+  };
+
+  const getReadingLabel = (readingValue: unknown) => {
+    const readingId = resolveLinkedId(readingValue);
+    if (!readingId) return "Not linked";
+
+    const reading = readingLookup.get(readingId);
+    if (!reading) return readingId;
+    return `#${reading.order} ${reading.titleEn}`;
+  };
+
+  const filteredVocabulary = useMemo(() => {
+    const keyword = manageSearch.trim().toLowerCase();
+    if (!keyword) {
+      return vocabulary;
+    }
+
+    return vocabulary.filter((item) => {
+      const haystack = [
+        item.titleEn,
+        item.titleZh,
+        item.pinyin,
+        item.partsOfSpeech,
+        String(item.order),
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return haystack.includes(keyword);
+    });
+  }, [manageSearch, vocabulary]);
+
+  const canSubmitVocabulary = Boolean(selectedCourse && selectedLesson);
+  const requestedMode = searchParams.get("mode");
+  const requestedEditId = searchParams.get("edit");
+  const handledDeepLinkKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (requestedMode === "manage" || requestedMode === "form") {
+      setActiveView(requestedMode);
+    }
+  }, [requestedMode]);
+
+  useEffect(() => {
+    if (!requestedEditId || !scopeLessonId || vocabularyQuery.isLoading) {
+      return;
+    }
+
+    const deepLinkKey = `${requestedEditId}:${scopeLessonId}`;
+    if (handledDeepLinkKeyRef.current === deepLinkKey) {
+      return;
+    }
+
+    const targetVocabulary = vocabulary.find(
+      (item) => item._id === requestedEditId,
+    );
+    handledDeepLinkKeyRef.current = deepLinkKey;
+
+    if (!targetVocabulary) {
+      setStatusMessage(
+        "Requested vocabulary item was not found in the selected lesson.",
+      );
+      return;
+    }
+
+    setEditingVocabulary(targetVocabulary);
+    setActiveView("form");
+  }, [vocabulary, vocabularyQuery.isLoading, requestedEditId, scopeLessonId]);
+
+  return (
+    <PageScaffold
+      title="Vocabulary Studio"
+      description="Select course, lesson, and optional reading scope, then create vocabulary in batches or import JSON with reading-aware payloads."
+      actions={
+        <span className="admin-pill">
+          {vocabulary.length} vocabulary loaded
+        </span>
+      }
+    >
+      <ScopeSelectorCard
+        title="Scope Selection"
+        description="Select course and lesson. Optionally select a reading to prefill linkage while creating vocabulary."
+        courseOptions={courseOptions}
+        lessonOptions={lessonOptions}
+        readingOptions={readingOptions}
+        includeReading
+        initialCourseId={scopeCourseId}
+        initialLessonId={scopeLessonId}
+        initialReadingId={scopeReadingId}
+        onCourseChange={(courseId) => {
+          setScopeCourseId(courseId);
+        }}
+        onLessonChange={(lessonId) => {
+          setScopeLessonId(lessonId);
+        }}
+        onReadingChange={(readingId) => {
+          setScopeReadingId(readingId);
+        }}
+        onApply={(scope) => {
+          applyScope({
+            courseId: scope.course,
+            lessonId: scope.lesson,
+            readingId: scope.reading ?? "",
+          });
+          setManageSearch("");
+          setStatusMessage("");
+          setImportResult("");
+          setEditingVocabulary(null);
+          setActiveView("form");
+        }}
+      />
+
+      <AdminCard className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-foreground">
+            Vocabulary Workflow
+          </h3>
+          <span className="admin-pill">Submenu View</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`admin-button ${activeView === "form" ? "admin-button-primary" : ""}`}
+            onClick={() => setActiveView("form")}
+          >
+            {editingVocabulary ? "Update Form" : "Create Form"}
+          </button>
+          <button
+            type="button"
+            className={`admin-button ${activeView === "manage" ? "admin-button-primary" : ""}`}
+            onClick={() => setActiveView("manage")}
+          >
+            Manage Content
+          </button>
+        </div>
+      </AdminCard>
+
+      {activeView === "form" ? (
+        <AdminCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-foreground">
+                {editingVocabulary ? "Update Vocabulary" : "Create Vocabulary"}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {editingVocabulary
+                  ? "Editing selected vocabulary item using the same reusable form."
+                  : "Add multiple vocabulary rows with plus button and optional reading linkage."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="admin-pill">
+                Audio upload is available in each row
+              </span>
+              {editingVocabulary ? (
+                <button
+                  type="button"
+                  className="admin-button"
+                  onClick={() => setEditingVocabulary(null)}
+                >
+                  Cancel Update
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {!canSubmitVocabulary ? (
+            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Select course and lesson from the scope card first.
+            </p>
+          ) : null}
+
+          <GenericForm<CreateVocabularyValues>
+            key={`vocabulary-form-${manualFormSeed}-${scopeLessonId}-${editingVocabulary?._id ?? "create"}`}
+            schema={createVocabularySchema}
+            initialValues={{
+              items: [
+                editingVocabulary
+                  ? {
+                      reading: editingVocabulary.reading ?? scopeReadingId,
+                      titleZh: editingVocabulary.titleZh,
+                      pinyin: editingVocabulary.pinyin,
+                      titleEn: editingVocabulary.titleEn,
+                      partsOfSpeech: editingVocabulary.partsOfSpeech,
+                      audioUrl: editingVocabulary.audioUrl ?? "",
+                      order: editingVocabulary.order,
+                    }
+                  : {
+                      ...emptyVocabularyItem,
+                      reading: scopeReadingId,
+                    },
+              ],
+            }}
+            onSubmit={async (values) => {
+              try {
+                if (!selectedCourse || !selectedLesson) {
+                  throw new Error("Please select course and lesson first");
+                }
+
+                if (editingVocabulary) {
+                  const item = values.items[0];
+                  if (!item) {
+                    throw new Error("Vocabulary form row is missing");
+                  }
+
+                  await updateAdminContent(
+                    "vocabulary",
+                    editingVocabulary._id,
+                    {
+                      reading: item.reading || scopeReadingId || undefined,
+                      titleZh: item.titleZh,
+                      pinyin: item.pinyin,
+                      titleEn: item.titleEn,
+                      partsOfSpeech: item.partsOfSpeech,
+                      audioUrl: item.audioUrl.trim() || undefined,
+                      order: item.order,
+                    },
+                    accessToken,
+                  );
+
+                  setStatusMessage("Vocabulary item updated successfully.");
+                  setEditingVocabulary(null);
+                } else {
+                  for (const item of values.items) {
+                    await createAdminContent(
+                      "vocabulary",
+                      {
+                        course: selectedCourse._id,
+                        lesson: selectedLesson._id,
+                        reading: item.reading || scopeReadingId || undefined,
+                        titleZh: item.titleZh,
+                        pinyin: item.pinyin,
+                        titleEn: item.titleEn,
+                        partsOfSpeech: item.partsOfSpeech,
+                        audioUrl: item.audioUrl.trim() || undefined,
+                        order: item.order,
+                      },
+                      accessToken,
+                    );
+                  }
+
+                  setStatusMessage(
+                    `${values.items.length} vocabulary item(s) created successfully.`,
+                  );
+                  setManualFormSeed((seed) => seed + 1);
+                }
+
+                await queryClient.invalidateQueries({
+                  queryKey: ["admin", "vocabulary"],
+                });
+              } catch (error) {
+                setStatusMessage(toErrorMessage(error));
+              }
+            }}
+          >
+            <FieldArray<CreateVocabularyValues> name={"items" as const}>
+              {(vocabularyArray) => (
+                <div className="space-y-4">
+                  {vocabularyArray.fields.map((field, index) => (
+                    <div
+                      key={field.id}
+                      className="rounded-md border border-border/50 bg-card/60 p-4"
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <h4 className="text-sm font-semibold text-foreground">
+                          Vocabulary #{index + 1}
+                        </h4>
+                        <button
+                          type="button"
+                          className="admin-button h-8 px-2"
+                          onClick={() => vocabularyArray.remove(index)}
+                          disabled={
+                            editingVocabulary !== null ||
+                            vocabularyArray.fields.length === 1
+                          }
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+
+                      <div className="admin-form-grid">
+                        <LivePinyinSync<CreateVocabularyValues>
+                          sourceName={`items.${index}.titleZh` as never}
+                          targetName={`items.${index}.pinyin` as never}
+                        />
+
+                        <SelectField<CreateVocabularyValues>
+                          name={`items.${index}.reading` as never}
+                          label="Reading (Optional)"
+                          options={readingOptions}
+                          placeholder="Use selected scope reading"
+                          className="xl:col-span-4"
+                        />
+                        <TextField<CreateVocabularyValues>
+                          name={`items.${index}.titleZh` as never}
+                          label="Word ZH"
+                          className="xl:col-span-3"
+                        />
+                        <TextField<CreateVocabularyValues>
+                          name={`items.${index}.pinyin` as never}
+                          label="Pinyin"
+                          className="xl:col-span-3"
+                        />
+                        <TextField<CreateVocabularyValues>
+                          name={`items.${index}.order` as never}
+                          type="number"
+                          label="Order"
+                          className="xl:col-span-2"
+                        />
+                        <TextField<CreateVocabularyValues>
+                          name={`items.${index}.titleEn` as never}
+                          label="Word EN"
+                          className="xl:col-span-4"
+                        />
+                        <TextField<CreateVocabularyValues>
+                          name={`items.${index}.partsOfSpeech` as never}
+                          label="Part of Speech"
+                          className="xl:col-span-4"
+                        />
+                        <AudioUrlField<CreateVocabularyValues>
+                          name={`items.${index}.audioUrl` as never}
+                          label="Audio"
+                          accessToken={accessToken}
+                          className="xl:col-span-4"
+                        />
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="flex flex-wrap gap-2">
+                    {editingVocabulary ? null : (
+                      <button
+                        type="button"
+                        className="admin-button gap-2"
+                        onClick={() => {
+                          vocabularyArray.append({
+                            ...emptyVocabularyItem,
+                            reading: scopeReadingId,
+                            order: vocabularyArray.fields.length + 1,
+                          });
+                        }}
+                      >
+                        <Plus size={14} /> Add Vocabulary Row
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="admin-button admin-button-primary"
+                      disabled={!canSubmitVocabulary}
+                    >
+                      {editingVocabulary
+                        ? "Update Vocabulary"
+                        : "Create Vocabulary"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </FieldArray>
+          </GenericForm>
+
+          {statusMessage ? (
+            <p className={getStatusBannerClass(statusMessage)}>
+              {statusMessage}
+            </p>
+          ) : null}
+        </AdminCard>
+      ) : null}
+
+      {activeView === "manage" ? (
+        <AdminCard className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-bold text-foreground">
+              Manage Existing Vocabulary
+            </h3>
+            <span className="admin-pill">Edit / Delete</span>
+          </div>
+
+          <ManageFilterPanel
+            courseLabel={activeCourseLabel}
+            lessonLabel={activeLessonLabel}
+            searchValue={manageSearch}
+            onSearchChange={setManageSearch}
+            resultCount={filteredVocabulary.length}
+            totalCount={vocabulary.length}
+            placeholder="Search word, pinyin, EN meaning, or part of speech..."
+          />
+
+          {vocabulary.length === 0 ? (
+            <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+              No vocabulary found for selected scope.
+            </p>
+          ) : filteredVocabulary.length === 0 ? (
+            <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+              No vocabulary matches the current search.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {filteredVocabulary.map((item) => (
+                <div
+                  key={item._id}
+                  className="admin-subtle-card border border-border/40 bg-white/60 p-4 shadow-sm backdrop-blur-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        #{item.order} {item.titleEn}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.titleZh} · {item.pinyin}
+                      </p>
+                      <ParentScopeBadges
+                        items={[
+                          {
+                            label: "Course",
+                            value: getCourseLabel(item.course),
+                            tone: "accent",
+                          },
+                          {
+                            label: "Lesson",
+                            value: getLessonLabel(item.lesson),
+                            tone: "default",
+                          },
+                          {
+                            label: "Reading",
+                            value: getReadingLabel(item.reading),
+                            tone: "default",
+                          },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className="admin-button"
+                        onClick={() => {
+                          setEditingVocabulary(item);
+                          setActiveView("form");
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
+                        onClick={async () => {
+                          try {
+                            await deleteAdminContent(
+                              "vocabulary",
+                              item._id,
+                              accessToken,
+                            );
+
+                            await queryClient.invalidateQueries({
+                              queryKey: ["admin", "vocabulary"],
+                            });
+
+                            if (editingVocabulary?._id === item._id) {
+                              setEditingVocabulary(null);
+                            }
+
+                            setStatusMessage(
+                              "Vocabulary item deleted successfully.",
+                            );
+                          } catch (error) {
+                            setStatusMessage(toErrorMessage(error));
+                          }
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </AdminCard>
+      ) : null}
+
+      {activeView === "form" ? (
+        <AdminCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-foreground">
+                Import Vocabulary from JSON
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Include reading IDs inside each item if needed. Available
+                reading IDs are listed below.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="admin-button"
+              onClick={async () => {
+                await copyText(stringifyPrettyJson(vocabularyImportExample));
+              }}
+            >
+              Copy Example JSON
+            </button>
+          </div>
+
+          <pre className="max-h-72 overflow-auto rounded-md border border-border/60 bg-background p-3 text-xs text-muted-foreground">
+            {stringifyPrettyJson(vocabularyImportExample)}
+          </pre>
+
+          <GenericForm<ImportVocabularyValues>
+            key={`import-vocabulary-${importFormSeed}-${scopeLessonId}`}
+            schema={importVocabularySchema}
+            initialValues={{
+              dryRun: false,
+              payloadText: stringifyPrettyJson(vocabularyImportExample),
+              payloadFile: null,
+            }}
+            onSubmit={async (values) => {
+              try {
+                if (!selectedCourse || !selectedLesson) {
+                  throw new Error("Please select course and lesson first");
+                }
+
+                const text = await readImportJsonText(
+                  values.payloadText,
+                  values.payloadFile,
+                );
+                const parsed = parseJsonObject(text);
+                const items = extractImportItems(parsed);
+
+                const payload = createBaseImportPayload(
+                  "vocabulary",
+                  selectedCourse,
+                  selectedLesson,
+                  items,
+                  values.dryRun,
+                );
+
+                const response = await importLessonContent(
+                  "vocabulary",
+                  payload,
+                  accessToken,
+                );
+
+                setImportResult(stringifyPrettyJson(response));
+                setImportFormSeed((seed) => seed + 1);
+                await queryClient.invalidateQueries({
+                  queryKey: ["admin", "vocabulary"],
+                });
+              } catch (error) {
+                setImportResult(toErrorMessage(error));
+              }
+            }}
+          >
+            <div className="space-y-3">
+              <CheckboxField<ImportVocabularyValues>
+                name="dryRun"
+                label="Dry Run"
+              />
+              <FileField<ImportVocabularyValues>
+                name="payloadFile"
+                label="Upload JSON File"
+                accept="application/json,.json"
+              />
+              <TextareaField<ImportVocabularyValues>
+                name="payloadText"
+                label="Or Paste JSON"
+                rows={14}
+              />
+              <button
+                type="submit"
+                className="admin-button admin-button-primary"
+              >
+                Import Vocabulary
+              </button>
+            </div>
+          </GenericForm>
+
+          <div className="space-y-2 rounded-md border border-border/50 border-dashed bg-muted/20 p-3">
+            <h4 className="text-sm font-semibold text-foreground">
+              Available Reading IDs
+            </h4>
+            {readings.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No readings found for selected lesson.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {readings.map((reading) => (
+                  <div
+                    key={reading._id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/50 bg-card p-2"
+                  >
+                    <p className="text-sm text-foreground">
+                      #{reading.order} {reading.titleEn}
+                    </p>
+                    <button
+                      type="button"
+                      className="admin-button text-xs"
+                      onClick={async () => {
+                        await copyText(reading._id);
+                      }}
+                    >
+                      {reading._id}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {importResult ? (
+            <pre className="max-h-56 overflow-auto rounded-md border border-border/60 bg-background p-3 text-xs text-muted-foreground">
+              {importResult}
+            </pre>
+          ) : null}
+        </AdminCard>
+      ) : null}
+    </PageScaffold>
+  );
+}

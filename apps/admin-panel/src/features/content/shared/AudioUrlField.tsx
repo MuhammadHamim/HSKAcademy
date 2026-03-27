@@ -1,0 +1,168 @@
+import { useMemo, useState } from "react";
+import {
+  TextField,
+  FORM_DESCRIPTION_STYLES,
+  FORM_INPUT_BASE_STYLES,
+  FORM_INPUT_SIZE_STYLES,
+  FORM_LABEL_STYLES,
+} from "@repo/forms";
+import { uploadMedia } from "@repo/queries";
+import { cn } from "@repo/utils";
+import type { FieldValues, Path } from "react-hook-form";
+import { useFormContext } from "react-hook-form";
+import { UploadCloud } from "lucide-react";
+import { toErrorMessage } from "@/features/content/shared/helpers";
+
+type AudioInputMode = "upload" | "url";
+
+type AudioUrlFieldProps<TValues extends FieldValues> = {
+  name: Path<TValues>;
+  label: string;
+  accessToken: string;
+  placeholder?: string;
+  className?: string;
+  description?: string;
+};
+
+export function AudioUrlField<TValues extends FieldValues>({
+  name,
+  label,
+  accessToken,
+  placeholder,
+  className,
+  description,
+}: AudioUrlFieldProps<TValues>) {
+  const [mode, setMode] = useState<AudioInputMode>("upload");
+  const {
+    setValue,
+    register,
+    formState: { errors },
+  } = useFormContext<TValues>();
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const fieldError = errors[name];
+
+  const fileInputId = useMemo(
+    () => `${String(name).replace(/\./g, "-")}-audio-file`,
+    [name],
+  );
+
+  return (
+    <div className={cn("space-y-1", className)}>
+      <label className={FORM_LABEL_STYLES}>{label}</label>
+
+      <div
+        className={cn(
+          "grid items-center gap-2",
+          mode === "upload"
+            ? "grid-cols-[auto_1fr_auto]"
+            : "grid-cols-[auto_1fr]",
+        )}
+      >
+        <div className="inline-flex rounded-md border border-input bg-muted/30 p-1">
+          <button
+            type="button"
+            className={cn(
+              "rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors",
+              mode === "upload"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => {
+              setMode("upload");
+              setUploadError("");
+            }}
+          >
+            Upload
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors",
+              mode === "url"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => {
+              setMode("url");
+              setUploadError("");
+            }}
+          >
+            URL
+          </button>
+        </div>
+
+        {mode === "url" ? (
+          <input
+            type="url"
+            placeholder={placeholder ?? "https://..."}
+            className={cn(FORM_INPUT_BASE_STYLES, FORM_INPUT_SIZE_STYLES.md)}
+            {...register(name)}
+          />
+        ) : (
+          <input
+            key={fileInputKey}
+            id={fileInputId}
+            type="file"
+            accept="audio/*"
+            className={cn(FORM_INPUT_BASE_STYLES, FORM_INPUT_SIZE_STYLES.md)}
+            onChange={(event) => {
+              setSelectedFile(event.target.files?.[0] ?? null);
+              setUploadError("");
+            }}
+          />
+        )}
+
+        {mode === "upload" ? (
+          <button
+            type="button"
+            className="admin-button h-10 gap-2"
+            disabled={isUploading || !(selectedFile instanceof File)}
+            onClick={async () => {
+              try {
+                if (!(selectedFile instanceof File)) {
+                  setUploadError("Select an audio file before uploading");
+                  return;
+                }
+
+                setIsUploading(true);
+                setUploadError("");
+                const response = await uploadMedia(selectedFile, accessToken);
+                setValue(name, response.url as TValues[Path<TValues>], {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
+                setSelectedFile(null);
+                setFileInputKey((seed) => seed + 1);
+              } catch (error) {
+                setUploadError(toErrorMessage(error));
+              } finally {
+                setIsUploading(false);
+              }
+            }}
+          >
+            <UploadCloud size={14} />
+            {isUploading ? "Uploading..." : "Upload & Bind"}
+          </button>
+        ) : null}
+      </div>
+
+      {selectedFile && mode === "upload" ? (
+        <p className={FORM_DESCRIPTION_STYLES}>{selectedFile.name}</p>
+      ) : null}
+      {description ? (
+        <p className={FORM_DESCRIPTION_STYLES}>{description}</p>
+      ) : null}
+      {fieldError ? (
+        <p className="text-xs text-destructive">
+          {fieldError.message as string}
+        </p>
+      ) : null}
+      {uploadError ? (
+        <p className="text-xs text-destructive">{uploadError}</p>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Monorepo / task runners / package managers
+.turbo/
+.pnpm-store/
+
+# Vite and tooling caches
+.vite/
+.vite-cache/
+.cache/
+
+# Environment files
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+
+# Local Docker / runtime files
+*.pid
+*.seed
+*.pid.lock
+
+# Project-specific local data
+RoyalAquatic/
+exercisedata/

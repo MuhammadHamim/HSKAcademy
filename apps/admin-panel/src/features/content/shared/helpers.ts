@@ -1,0 +1,499 @@
+import { pinyin } from "pinyin-pro";
+import type {
+  ExerciseType,
+  ICourse,
+  ILesson,
+  IReading,
+  ImportContentType,
+} from "@repo/types";
+import { EXERCISE_TYPES as SHARED_EXERCISE_TYPES } from "@repo/types";
+
+export type SelectOption = {
+  value: string;
+  label: string;
+};
+
+export function toPinyin(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+
+  return pinyin(trimmed, {
+    toneType: "symbol",
+    type: "array",
+    nonZh: "consecutive",
+  })
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function toCourseOptions(courses: ICourse[]): SelectOption[] {
+  return courses.map((course) => ({
+    value: course._id,
+    label: `${course.slug} | ${course.titleEn}`,
+  }));
+}
+
+export function toLessonOptions(lessons: ILesson[]): SelectOption[] {
+  return lessons.map((lesson) => ({
+    value: lesson._id,
+    label: `L${lesson.order} | ${lesson.titleEn}`,
+  }));
+}
+
+export function toReadingOptions(readings: IReading[]): SelectOption[] {
+  return readings.map((reading) => ({
+    value: reading._id,
+    label: `#${reading.order} | ${reading.titleEn}`,
+  }));
+}
+
+export function findCourseById(courses: ICourse[], courseId: string) {
+  return courses.find((course) => course._id === courseId);
+}
+
+export function findLessonById(lessons: ILesson[], lessonId: string) {
+  return lessons.find((lesson) => lesson._id === lessonId);
+}
+
+export function resolveLinkedId(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (!value || typeof value !== "object") {
+    return "";
+  }
+
+  const maybeId = (value as { _id?: unknown })._id;
+  return typeof maybeId === "string" ? maybeId : "";
+}
+
+export async function readJsonFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.readAsText(file);
+  });
+}
+
+export async function readImportJsonText(
+  payloadText: string,
+  payloadFile: File | null,
+) {
+  if (payloadFile instanceof File) {
+    return readJsonFile(payloadFile);
+  }
+
+  return payloadText;
+}
+
+export function parseJsonObject(input: string): Record<string, unknown> {
+  const trimmed = input.trim();
+  if (!trimmed) return {};
+
+  const parsed: unknown = JSON.parse(trimmed);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("JSON payload must be an object");
+  }
+
+  return parsed as Record<string, unknown>;
+}
+
+export function extractImportItems(parsed: Record<string, unknown>) {
+  if (Array.isArray(parsed.items)) {
+    return parsed.items as Array<Record<string, unknown>>;
+  }
+
+  throw new Error("Import JSON must include an items array");
+}
+
+export async function copyText(text: string): Promise<void> {
+  if (typeof navigator !== "undefined" && navigator.clipboard) {
+    await navigator.clipboard.writeText(text);
+  }
+}
+
+export function stringifyPrettyJson(value: unknown) {
+  return JSON.stringify(value, null, 2);
+}
+
+const SYSTEM_PAYLOAD_KEYS = new Set(["_id", "__v", "createdAt", "updatedAt"]);
+
+export function sanitizeAdminContentPayload<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeAdminContentPayload(item)) as T;
+  }
+
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+
+  const cleaned: Record<string, unknown> = {};
+
+  for (const [key, nested] of Object.entries(
+    value as Record<string, unknown>,
+  )) {
+    if (SYSTEM_PAYLOAD_KEYS.has(key)) continue;
+    cleaned[key] = sanitizeAdminContentPayload(nested);
+  }
+
+  return cleaned as T;
+}
+
+export function createBaseImportPayload(
+  contentType: ImportContentType,
+  course: ICourse,
+  lesson: ILesson,
+  items: Array<Record<string, unknown>>,
+  dryRun: boolean,
+) {
+  return {
+    schemaVersion: 1 as const,
+    courseSlug: course.slug,
+    lessonOrder: lesson.order,
+    contentType,
+    dryRun,
+    items,
+  };
+}
+
+export function toErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return "Something went wrong";
+}
+
+const ERROR_MESSAGE_PATTERN =
+  /\b(error|failed|invalid|missing|required|not found|must|cannot)\b/i;
+
+export function isErrorStatusMessage(message: string) {
+  return ERROR_MESSAGE_PATTERN.test(message.trim());
+}
+
+export function getStatusBannerClass(message: string) {
+  return isErrorStatusMessage(message)
+    ? "admin-status-banner admin-status-banner-error"
+    : "admin-status-banner admin-status-banner-success";
+}
+
+export const readingImportExample = {
+  schemaVersion: 1,
+  courseSlug: "hsk1",
+  lessonOrder: 1,
+  contentType: "reading",
+  dryRun: false,
+  items: [
+    {
+      titleZh: "1.1 Reading Title",
+      titleEn: "Reading Title",
+      titlePinyin: "ke wen biao ti",
+      listeningUrl: "https://res.cloudinary.com/demo.mp3",
+      order: 1,
+      content: [
+        {
+          narrator: "A",
+          textZh: "你好",
+          textEn: "Hello",
+          textPinyin: "ni hao",
+          textAudio: "https://res.cloudinary.com/demo.mp3",
+          order: 1,
+        },
+      ],
+    },
+  ],
+} as const;
+
+export const grammarImportExample = {
+  schemaVersion: 1,
+  courseSlug: "hsk1",
+  lessonOrder: 1,
+  contentType: "grammar",
+  dryRun: false,
+  items: [
+    {
+      reading: "optional-reading-id",
+      title: "Using ma for yes/no questions",
+      order: 1,
+      explanation:
+        "<p>Place <strong>ma</strong> at the end of a statement.</p>",
+      structure: "Statement + ma?",
+      examples: [
+        {
+          textZh: "你好吗？",
+          textEn: "How are you?",
+          textPinyin: "ni hao ma",
+          textAudio: "https://res.cloudinary.com/demo.mp3",
+          order: 1,
+        },
+      ],
+    },
+  ],
+} as const;
+
+export const vocabularyImportExample = {
+  schemaVersion: 1,
+  courseSlug: "hsk1",
+  lessonOrder: 1,
+  contentType: "vocabulary",
+  dryRun: false,
+  items: [
+    {
+      reading: "optional-reading-id",
+      titleZh: "你好",
+      pinyin: "ni hao",
+      titleEn: "hello",
+      partsOfSpeech: "interjection",
+      audioUrl: "https://res.cloudinary.com/demo.mp3",
+      order: 1,
+    },
+  ],
+} as const;
+
+export const exerciseImportExample = {
+  schemaVersion: 1,
+  courseSlug: "hsk1",
+  lessonOrder: 1,
+  contentType: "exercises",
+  dryRun: false,
+  items: [
+    {
+      type: "listen-choose-options",
+      section: "Section A",
+      title: { zh: "听力选择", en: "Listening Choice" },
+      order: 1,
+      audio: "https://res.cloudinary.com/demo.mp3",
+      questions: [
+        {
+          zh: "你好吗？",
+          en: "How are you?",
+          pinyin: "ni hao ma",
+          order: 1,
+          options: [
+            {
+              zh: "我很好",
+              en: "I am good",
+              pinyin: "wo hen hao",
+              order: "A",
+            },
+            {
+              zh: "谢谢",
+              en: "Thanks",
+              pinyin: "xie xie",
+              order: "B",
+            },
+          ],
+          answer: "A",
+        },
+      ],
+    },
+  ],
+} as const;
+
+export const EXERCISE_TYPES = SHARED_EXERCISE_TYPES;
+
+const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
+  "listen-choose-picture": {
+    audio: "https://res.cloudinary.com/demo.mp3",
+    pictures: [
+      { url: "https://example.com/pic-a.jpg", order: "A" },
+      { url: "https://example.com/pic-b.jpg", order: "B" },
+    ],
+    questions: [
+      {
+        zh: "这是什么？",
+        en: "What is this?",
+        pinyin: "zhe shi shen me",
+        order: 1,
+        answer: "A",
+      },
+    ],
+  },
+  "listen-decide-true-false-picture": {
+    audio: "https://res.cloudinary.com/demo.mp3",
+    questions: [
+      {
+        zh: "图片里有一只猫。",
+        en: "There is a cat in the picture.",
+        pinyin: "tu pian li you yi zhi mao",
+        picture: "https://example.com/picture.jpg",
+        order: 1,
+        answer: true,
+      },
+    ],
+  },
+  "listen-decide-true-false-sentence": {
+    audio: "https://res.cloudinary.com/demo.mp3",
+    questions: [
+      {
+        zh: "今天是星期一。",
+        en: "Today is Monday.",
+        pinyin: "jin tian shi xing qi yi",
+        order: 1,
+        answer: false,
+      },
+    ],
+  },
+  "listen-choose-options": {
+    audio: "https://res.cloudinary.com/demo.mp3",
+    questions: [
+      {
+        zh: "你叫什么名字？",
+        en: "What is your name?",
+        pinyin: "ni jiao shen me ming zi",
+        order: 1,
+        options: [
+          {
+            zh: "我叫李明",
+            en: "My name is Li Ming",
+            pinyin: "wo jiao li ming",
+            order: "A",
+          },
+          {
+            zh: "我很好",
+            en: "I am good",
+            pinyin: "wo hen hao",
+            order: "B",
+          },
+        ],
+        answer: "A",
+      },
+    ],
+  },
+  "read-choose-picture": {
+    pictures: [
+      { url: "https://example.com/pic-a.jpg", order: "A" },
+      { url: "https://example.com/pic-b.jpg", order: "B" },
+    ],
+    questions: [
+      {
+        zh: "请选择苹果。",
+        en: "Choose the apple.",
+        pinyin: "qing xuan ze ping guo",
+        order: 1,
+        answer: "A",
+      },
+    ],
+  },
+  "read-decide-true-false-sentence": {
+    questions: [
+      {
+        zh: "我今天不上课。",
+        en: "I do not have class today.",
+        pinyin: "wo jin tian bu shang ke",
+        order: 1,
+        answer: true,
+      },
+    ],
+  },
+  "read-choose-options": {
+    questions: [
+      {
+        zh: "你住在哪儿？",
+        en: "Where do you live?",
+        pinyin: "ni zhu zai na er",
+        order: 1,
+        options: [
+          {
+            zh: "我住在北京",
+            en: "I live in Beijing",
+            pinyin: "wo zhu zai bei jing",
+            order: "A",
+          },
+          {
+            zh: "我喜欢音乐",
+            en: "I like music",
+            pinyin: "wo xi huan yin yue",
+            order: "B",
+          },
+        ],
+        answer: "A",
+      },
+    ],
+  },
+  "fill-the-blanks": {
+    options: [
+      { zh: "去", en: "go", pinyin: "qu", order: "A" },
+      { zh: "吃", en: "eat", pinyin: "chi", order: "B" },
+    ],
+    questions: [
+      {
+        zh: "我___学校。",
+        en: "I ___ to school.",
+        pinyin: "wo ___ xue xiao",
+        order: 1,
+        answer: "去",
+      },
+    ],
+  },
+  "match-sentences": {
+    options: [
+      { zh: "你好", en: "Hello", pinyin: "ni hao", order: "A" },
+      { zh: "谢谢", en: "Thank you", pinyin: "xie xie", order: "B" },
+    ],
+    questions: [
+      {
+        zh: "Hello",
+        en: "Hello",
+        pinyin: "hello",
+        order: 1,
+        answer: "A",
+      },
+    ],
+  },
+  "rearrange-words": {
+    questions: [
+      {
+        order: 1,
+        words: [
+          { zh: "我", en: "I", pinyin: "wo", order: 1 },
+          { zh: "学生", en: "student", pinyin: "xue sheng", order: 2 },
+          { zh: "是", en: "am", pinyin: "shi", order: 3 },
+        ],
+      },
+    ],
+  },
+  "choose-right-answers": {
+    questions: [
+      {
+        passageZh: "他是老师。",
+        passageEn: "He is a teacher.",
+        passagePinyin: "ta shi lao shi",
+        questionPinyin: "ta shi shen me",
+        zh: "他是什么？",
+        en: "What is he?",
+        order: 1,
+        options: [
+          { zh: "老师", en: "teacher", pinyin: "lao shi", order: "A" },
+          { zh: "学生", en: "student", pinyin: "xue sheng", order: "B" },
+        ],
+        answer: "A",
+      },
+    ],
+  },
+};
+
+export function getExercisePayloadTemplate(type: ExerciseType) {
+  return stringifyPrettyJson(exercisePayloadByType[type]);
+}
+
+export function getExerciseItemTemplate(type: ExerciseType) {
+  return {
+    type,
+    section: "Section A",
+    title: {
+      zh: "示例题目",
+      en: "Sample Exercise",
+    },
+    order: 1,
+    ...exercisePayloadByType[type],
+  };
+}
+
+export function getExerciseImportExampleByType(type: ExerciseType) {
+  return {
+    ...exerciseImportExample,
+    items: [getExerciseItemTemplate(type)],
+  };
+}

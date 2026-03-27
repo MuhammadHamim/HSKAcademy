@@ -1,0 +1,584 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { FieldArray, GenericForm } from "@repo/forms";
+import {
+  createAdminContent,
+  deleteAdminContent,
+  fetchCourses,
+  hskQueryKeys,
+  updateAdminContent,
+  useAdminListQuery,
+} from "@repo/queries";
+import type { ICourse, IExercise, ILesson } from "@repo/types";
+import { Plus } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
+import {
+  findCourseById,
+  findLessonById,
+  getStatusBannerClass,
+  parseJsonObject,
+  resolveLinkedId,
+  sanitizeAdminContentPayload,
+  stringifyPrettyJson,
+  toCourseOptions,
+  toErrorMessage,
+  toLessonOptions,
+} from "@/features/content/shared/helpers";
+import { ExerciseImportSection } from "@/features/exercises/components/ExerciseImportSection";
+import { ExerciseRowCard } from "@/features/exercises/components/ExerciseRowCard";
+import {
+  formatPayloadValidationErrors,
+  validateExercisePayload,
+} from "@/features/exercises/payloadValidation";
+import {
+  createExercisesSchema,
+  emptyExerciseItem,
+  EXERCISE_REQUIRED_PAYLOAD_KEYS,
+  requiresExerciseAudio,
+  type CreateExercisesValues,
+} from "@/features/exercises/schemas";
+import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
+
+type ExercisesManagerProps = {
+  accessToken: string;
+};
+
+export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+
+  const scopeCourseId = useCurriculumScopeStore((state) => state.courseId);
+  const scopeLessonId = useCurriculumScopeStore((state) => state.lessonId);
+  const setScopeCourseId = useCurriculumScopeStore((state) => state.setCourse);
+  const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
+  const applyScope = useCurriculumScopeStore((state) => state.applyScope);
+  const [manualFormSeed, setManualFormSeed] = useState(0);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [activeView, setActiveView] = useState<
+    "form" | "json" | "manage" | "import"
+  >("form");
+  const [editingExercise, setEditingExercise] = useState<IExercise | null>(
+    null,
+  );
+
+  const coursesQuery = useQuery({
+    queryKey: hskQueryKeys.courses,
+    queryFn: () => fetchCourses({ sort: "order" }),
+  });
+
+  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
+    course: scopeCourseId || undefined,
+    sort: "order",
+    limit: 300,
+  });
+
+  const exercisesQuery = useAdminListQuery<IExercise[]>(
+    "exercises",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+  );
+
+  const courses = (coursesQuery.data ?? []) as ICourse[];
+  const lessons = lessonsQuery.data ?? [];
+  const exercises = exercisesQuery.data ?? [];
+
+  const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
+  const lessonOptions = useMemo(() => toLessonOptions(lessons), [lessons]);
+
+  const selectedCourse = findCourseById(courses, scopeCourseId);
+  const selectedLesson = findLessonById(lessons, scopeLessonId);
+  const courseLookup = useMemo(
+    () => new Map(courses.map((course) => [course._id, course])),
+    [courses],
+  );
+  const lessonLookup = useMemo(
+    () => new Map(lessons.map((lesson) => [lesson._id, lesson])),
+    [lessons],
+  );
+
+  const activeCourseLabel = selectedCourse
+    ? selectedCourse.titleEn
+    : "All courses";
+  const activeLessonLabel = selectedLesson
+    ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
+    : "All lessons";
+
+  const getCourseLabel = (courseValue: unknown) => {
+    const courseId = resolveLinkedId(courseValue);
+    if (!courseId) return activeCourseLabel;
+    return courseLookup.get(courseId)?.titleEn ?? courseId;
+  };
+
+  const getLessonLabel = (lessonValue: unknown) => {
+    const lessonId = resolveLinkedId(lessonValue);
+    if (!lessonId) return activeLessonLabel;
+
+    const lesson = lessonLookup.get(lessonId);
+    if (!lesson) return lessonId;
+    return `L${lesson.order} ${lesson.titleEn}`;
+  };
+
+  const canSubmitExercises = Boolean(selectedCourse && selectedLesson);
+  const requestedMode = searchParams.get("mode");
+  const requestedEditId = searchParams.get("edit");
+  const handledDeepLinkKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (
+      requestedMode === "form" ||
+      requestedMode === "json" ||
+      requestedMode === "manage" ||
+      requestedMode === "import"
+    ) {
+      setActiveView(requestedMode);
+    }
+  }, [requestedMode]);
+
+  useEffect(() => {
+    if (!requestedEditId || !scopeLessonId || exercisesQuery.isLoading) {
+      return;
+    }
+
+    const deepLinkKey = `${requestedEditId}:${scopeLessonId}`;
+    if (handledDeepLinkKeyRef.current === deepLinkKey) {
+      return;
+    }
+
+    const targetExercise = exercises.find(
+      (item) => item._id === requestedEditId,
+    );
+    handledDeepLinkKeyRef.current = deepLinkKey;
+
+    if (!targetExercise) {
+      setStatusMessage(
+        "Requested exercise item was not found in the selected lesson.",
+      );
+      return;
+    }
+
+    setEditingExercise(targetExercise);
+    setActiveView(requestedMode === "json" ? "json" : "form");
+  }, [
+    exercises,
+    exercisesQuery.isLoading,
+    requestedEditId,
+    requestedMode,
+    scopeLessonId,
+  ]);
+
+  const toExerciseFormItem = (
+    item: IExercise,
+  ): CreateExercisesValues["items"][number] => {
+    const payload = sanitizeAdminContentPayload(item as unknown) as Record<
+      string,
+      unknown
+    >;
+
+    delete payload.course;
+    delete payload.lesson;
+    delete payload.type;
+    delete payload.section;
+    delete payload.title;
+    delete payload.order;
+
+    return {
+      type: item.type,
+      section: item.section,
+      order: item.order,
+      titleZh: item.title?.zh ?? "",
+      titleEn: item.title?.en ?? "",
+      audioUrl: typeof payload.audio === "string" ? payload.audio : "",
+      payloadJson: stringifyPrettyJson(payload),
+    };
+  };
+
+  return (
+    <PageScaffold
+      title="Exercise Studio"
+      description="Create mixed exercise types for one lesson with dynamic payload guidance, per-row audio upload, and backend-compatible JSON imports."
+      actions={
+        <span className="admin-pill">{exercises.length} exercises loaded</span>
+      }
+    >
+      <ScopeSelectorCard
+        title="Scope Selection"
+        description="Select course and lesson before creating or importing exercises."
+        courseOptions={courseOptions}
+        lessonOptions={lessonOptions}
+        initialCourseId={scopeCourseId}
+        initialLessonId={scopeLessonId}
+        onCourseChange={(courseId) => {
+          setScopeCourseId(courseId);
+        }}
+        onLessonChange={(lessonId) => {
+          setScopeLessonId(lessonId);
+        }}
+        onApply={(scope) => {
+          applyScope({
+            courseId: scope.course,
+            lessonId: scope.lesson,
+          });
+          setStatusMessage("");
+          setEditingExercise(null);
+          setActiveView("form");
+        }}
+      />
+
+      <AdminCard className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-foreground">
+            Exercise Workflow
+          </h3>
+          <span className="admin-pill">Submenu View</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`admin-button ${activeView === "form" ? "admin-button-primary" : ""}`}
+            onClick={() => setActiveView("form")}
+          >
+            {editingExercise ? "Update Form" : "Create Form"}
+          </button>
+          <button
+            type="button"
+            className={`admin-button ${activeView === "json" ? "admin-button-primary" : ""}`}
+            onClick={() => setActiveView("json")}
+          >
+            {editingExercise ? "Update JSON" : "Create JSON"}
+          </button>
+          <button
+            type="button"
+            className={`admin-button ${activeView === "manage" ? "admin-button-primary" : ""}`}
+            onClick={() => setActiveView("manage")}
+          >
+            Manage Content
+          </button>
+          <button
+            type="button"
+            className={`admin-button ${activeView === "import" ? "admin-button-primary" : ""}`}
+            onClick={() => setActiveView("import")}
+          >
+            Import JSON
+          </button>
+        </div>
+      </AdminCard>
+
+      {activeView === "form" || activeView === "json" ? (
+        <AdminCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-foreground">
+                {editingExercise
+                  ? activeView === "json"
+                    ? "Update Exercise (JSON)"
+                    : "Update Exercise (Guided Form)"
+                  : activeView === "json"
+                    ? "Create Exercises (JSON)"
+                    : "Create Exercises (Guided Form)"}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {editingExercise
+                  ? activeView === "json"
+                    ? "Editing selected exercise with direct JSON payload controls."
+                    : "Editing selected exercise with guided manual fields."
+                  : activeView === "json"
+                    ? "Add multiple rows, choose type, then write and validate payload JSON directly."
+                    : "Add multiple rows, choose type, then use guided manual fields to build payload safely."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="admin-pill">
+                {activeView === "json"
+                  ? "Direct JSON editor + validators"
+                  : "Guided builder + validators"}
+              </span>
+              {editingExercise ? (
+                <button
+                  type="button"
+                  className="admin-button"
+                  onClick={() => setEditingExercise(null)}
+                >
+                  Cancel Update
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {!canSubmitExercises ? (
+            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Select course and lesson from the scope card first.
+            </p>
+          ) : null}
+
+          <GenericForm<CreateExercisesValues>
+            key={`exercise-form-${activeView}-${manualFormSeed}-${scopeLessonId}-${editingExercise?._id ?? "create"}`}
+            schema={createExercisesSchema}
+            initialValues={{
+              items: [
+                editingExercise
+                  ? toExerciseFormItem(editingExercise)
+                  : emptyExerciseItem,
+              ],
+            }}
+            onSubmit={async (values) => {
+              try {
+                if (!selectedCourse || !selectedLesson) {
+                  throw new Error("Please select course and lesson first");
+                }
+
+                const rows = editingExercise
+                  ? values.items.slice(0, 1)
+                  : values.items;
+
+                for (const [index, item] of rows.entries()) {
+                  const parsedPayload = parseJsonObject(item.payloadJson);
+
+                  if (requiresExerciseAudio(item.type)) {
+                    const audioFromField = item.audioUrl.trim();
+                    const audioFromPayload =
+                      typeof parsedPayload.audio === "string"
+                        ? parsedPayload.audio.trim()
+                        : "";
+
+                    const resolvedAudio = audioFromField || audioFromPayload;
+                    if (!resolvedAudio) {
+                      throw new Error(
+                        `Exercise #${index + 1} (${item.type}) requires audio. Upload audio or include audio in payload.`,
+                      );
+                    }
+
+                    parsedPayload.audio = resolvedAudio;
+                  }
+
+                  const missingKeys = EXERCISE_REQUIRED_PAYLOAD_KEYS[
+                    item.type
+                  ].filter((key) => {
+                    const value = parsedPayload[key];
+                    if (value == null) return true;
+                    if (typeof value === "string" && !value.trim()) return true;
+                    return false;
+                  });
+
+                  if (missingKeys.length > 0) {
+                    throw new Error(
+                      `Exercise #${index + 1} (${item.type}) missing payload keys: ${missingKeys.join(", ")}`,
+                    );
+                  }
+
+                  const validation = validateExercisePayload(
+                    item.type,
+                    parsedPayload,
+                  );
+                  if (validation.errors.length > 0) {
+                    throw new Error(
+                      `Exercise #${index + 1} (${item.type}) ${formatPayloadValidationErrors(validation.errors)}`,
+                    );
+                  }
+
+                  const payload = {
+                    ...parsedPayload,
+                    ...(editingExercise
+                      ? {}
+                      : {
+                          course: selectedCourse._id,
+                          lesson: selectedLesson._id,
+                        }),
+                    type: item.type,
+                    section: item.section,
+                    title: {
+                      zh: item.titleZh,
+                      en: item.titleEn,
+                    },
+                    order: item.order,
+                  };
+
+                  if (editingExercise) {
+                    await updateAdminContent(
+                      "exercises",
+                      editingExercise._id,
+                      payload,
+                      accessToken,
+                    );
+                  } else {
+                    await createAdminContent("exercises", payload, accessToken);
+                  }
+                }
+
+                await queryClient.invalidateQueries({
+                  queryKey: ["admin", "exercises"],
+                });
+
+                if (editingExercise) {
+                  setStatusMessage("Exercise item updated successfully.");
+                  setEditingExercise(null);
+                } else {
+                  setStatusMessage(
+                    `${values.items.length} exercise item(s) created successfully.`,
+                  );
+                  setManualFormSeed((seed) => seed + 1);
+                }
+              } catch (error) {
+                setStatusMessage(toErrorMessage(error));
+              }
+            }}
+          >
+            <FieldArray<CreateExercisesValues> name={"items" as const}>
+              {(exerciseArray) => (
+                <div className="space-y-4">
+                  {exerciseArray.fields.map((field, index) => (
+                    <ExerciseRowCard
+                      key={field.id}
+                      index={index}
+                      editorMode={activeView === "json" ? "json" : "guided"}
+                      canRemove={
+                        editingExercise === null &&
+                        exerciseArray.fields.length > 1
+                      }
+                      accessToken={accessToken}
+                      onRemove={() => exerciseArray.remove(index)}
+                      onStatus={setStatusMessage}
+                    />
+                  ))}
+
+                  <div className="flex flex-wrap gap-2">
+                    {editingExercise ? null : (
+                      <button
+                        type="button"
+                        className="admin-button gap-2"
+                        onClick={() => {
+                          exerciseArray.append({
+                            ...emptyExerciseItem,
+                            order: exerciseArray.fields.length + 1,
+                          });
+                        }}
+                      >
+                        <Plus size={14} /> Add Exercise Row
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="admin-button admin-button-primary"
+                      disabled={!canSubmitExercises}
+                    >
+                      {editingExercise ? "Update Exercise" : "Create Exercises"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </FieldArray>
+          </GenericForm>
+        </AdminCard>
+      ) : null}
+
+      {activeView === "manage" ? (
+        <AdminCard className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-bold text-foreground">
+              Manage Existing Content
+            </h3>
+            <span className="admin-pill">Edit / Delete</span>
+          </div>
+
+          <div className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+            Filter: Course {activeCourseLabel} | Lesson {activeLessonLabel}
+          </div>
+
+          {exercises.length === 0 ? (
+            <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+              No exercises found for selected scope.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {exercises.map((item) => (
+                <div
+                  key={item._id}
+                  className="admin-subtle-card flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      #{item.order} {item.title.en}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.type} · {item.section}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Course {getCourseLabel(item.course)} | Lesson{" "}
+                      {getLessonLabel(item.lesson)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="admin-button"
+                      onClick={() => {
+                        setEditingExercise(item);
+                        setActiveView("form");
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
+                      onClick={async () => {
+                        try {
+                          await deleteAdminContent(
+                            "exercises",
+                            item._id,
+                            accessToken,
+                          );
+
+                          await queryClient.invalidateQueries({
+                            queryKey: ["admin", "exercises"],
+                          });
+
+                          if (editingExercise?._id === item._id) {
+                            setEditingExercise(null);
+                          }
+
+                          setStatusMessage(
+                            "Exercise item deleted successfully.",
+                          );
+                        } catch (error) {
+                          setStatusMessage(toErrorMessage(error));
+                        }
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </AdminCard>
+      ) : null}
+
+      {activeView === "import" ? (
+        <ExerciseImportSection
+          accessToken={accessToken}
+          selectedCourse={selectedCourse}
+          selectedLesson={selectedLesson}
+          onImported={async () => {
+            await queryClient.invalidateQueries({
+              queryKey: ["admin", "exercises"],
+            });
+            setStatusMessage("Exercise import completed.");
+          }}
+        />
+      ) : null}
+
+      {statusMessage ? (
+        <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
+      ) : null}
+    </PageScaffold>
+  );
+}

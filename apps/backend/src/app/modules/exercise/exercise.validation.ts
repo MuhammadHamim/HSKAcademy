@@ -1,0 +1,336 @@
+import { z } from "zod";
+
+const objectIdSchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, "Invalid ObjectId");
+
+const ExerciseOrderEnum = z.enum(["A", "B", "C", "D", "E", "F"]);
+
+const TrilingualSchema = z.object({
+  zh: z.string().min(1),
+  en: z.string().min(1),
+  pinyin: z.string().min(1),
+});
+
+const OptionItemSchema = TrilingualSchema.extend({
+  order: z.string().min(1),
+});
+
+const PictureItemSchema = z.object({
+  url: z.string().min(1),
+  order: ExerciseOrderEnum,
+});
+
+const QuestionBaseSchema = TrilingualSchema.extend({
+  order: z.number().int().min(0),
+});
+
+const PictureChoiceQuestionSchema = QuestionBaseSchema.extend({
+  answer: ExerciseOrderEnum,
+});
+
+const TrueFalsePictureQuestionSchema = QuestionBaseSchema.extend({
+  picture: z.string().min(1),
+  answer: z.boolean(),
+});
+
+const TrueFalseSentenceQuestionSchema = QuestionBaseSchema.extend({
+  answer: z.boolean(),
+});
+
+const ChooseOptionsQuestionSchema = QuestionBaseSchema.extend({
+  options: z.array(OptionItemSchema).min(2).max(3),
+  answer: z.enum(["A", "B", "C"]),
+});
+
+const FillTheBlankQuestionSchema = QuestionBaseSchema.extend({
+  answer: z.string().min(1),
+});
+
+const MatchSentencesQuestionSchema = QuestionBaseSchema.extend({
+  answer: ExerciseOrderEnum,
+});
+
+const RearrangeWordsQuestionSchema = z.object({
+  order: z.number().int().min(0),
+  words: z
+    .array(TrilingualSchema.extend({ order: z.number().int().min(1) }))
+    .min(2),
+});
+
+const ChooseRightAnswersQuestionSchema = z.object({
+  passageZh: z.string().min(1),
+  passageEn: z.string().min(1),
+  passagePinyin: z.string().min(1),
+  questionPinyin: z.string().min(1),
+  zh: z.string().min(1),
+  en: z.string().min(1),
+  options: z.array(OptionItemSchema).min(2).max(3),
+  answer: z.enum(["A", "B", "C"]),
+  order: z.number().int().min(0),
+});
+
+const ExerciseExampleSchema = z.union([
+  PictureChoiceQuestionSchema,
+  TrueFalsePictureQuestionSchema,
+  TrueFalseSentenceQuestionSchema,
+  ChooseOptionsQuestionSchema,
+  FillTheBlankQuestionSchema,
+  MatchSentencesQuestionSchema,
+  RearrangeWordsQuestionSchema,
+  ChooseRightAnswersQuestionSchema,
+]);
+
+const ExerciseBaseBodySchema = z.object({
+  course: objectIdSchema,
+  lesson: objectIdSchema,
+  section: z.string().min(1),
+  title: z.object({
+    zh: z.string().min(1),
+    en: z.string().min(1),
+  }),
+  order: z.number().int().min(0),
+});
+
+// Exercisedata canonical validators
+const ListenChoosePictureV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("listen-choose-picture"),
+  example: PictureChoiceQuestionSchema.optional(),
+  audio: z.string().min(1),
+  pictures: z.array(PictureItemSchema).min(2),
+  questions: z.array(PictureChoiceQuestionSchema).min(1),
+});
+
+const ListenTrueFalsePictureV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("listen-decide-true-false-picture"),
+  example: TrueFalsePictureQuestionSchema.optional(),
+  audio: z.string().min(1),
+  questions: z.array(TrueFalsePictureQuestionSchema).min(1),
+});
+
+const ListenTrueFalseSentenceV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("listen-decide-true-false-sentence"),
+  example: TrueFalseSentenceQuestionSchema.optional(),
+  audio: z.string().min(1),
+  questions: z.array(TrueFalseSentenceQuestionSchema).min(1),
+});
+
+const ReadTrueFalseSentenceV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("read-decide-true-false-sentence"),
+  example: TrueFalseSentenceQuestionSchema.optional(),
+  questions: z.array(TrueFalseSentenceQuestionSchema).min(1),
+});
+
+const ListenChooseOptionsV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("listen-choose-options"),
+  example: ChooseOptionsQuestionSchema.optional(),
+  audio: z.string().min(1),
+  questions: z.array(ChooseOptionsQuestionSchema).min(1),
+});
+
+const ReadChooseOptionsV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("read-choose-options"),
+  example: ChooseOptionsQuestionSchema.optional(),
+  questions: z.array(ChooseOptionsQuestionSchema).min(1),
+});
+
+const ReadChoosePictureV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("read-choose-picture"),
+  example: PictureChoiceQuestionSchema.optional(),
+  pictures: z.array(PictureItemSchema).min(2),
+  questions: z.array(PictureChoiceQuestionSchema).min(1),
+});
+
+const FillTheBlanksV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("fill-the-blanks"),
+  example: FillTheBlankQuestionSchema.optional(),
+  options: z.array(OptionItemSchema).min(1),
+  questions: z.array(FillTheBlankQuestionSchema).min(1),
+});
+
+const MatchSentencesV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("match-sentences"),
+  example: MatchSentencesQuestionSchema.optional(),
+  options: z
+    .array(
+      TrilingualSchema.extend({
+        order: ExerciseOrderEnum,
+      }),
+    )
+    .min(2),
+  questions: z.array(MatchSentencesQuestionSchema).min(1),
+});
+
+const RearrangeWordsV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("rearrange-words"),
+  example: RearrangeWordsQuestionSchema.optional(),
+  questions: z.array(RearrangeWordsQuestionSchema).min(1),
+});
+
+const ChooseRightAnswersV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("choose-right-answers"),
+  example: ChooseRightAnswersQuestionSchema.optional(),
+  questions: z.array(ChooseRightAnswersQuestionSchema).min(1),
+});
+
+// Legacy compatibility validators
+const LegacyOptionSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().optional(),
+  imageUrl: z.string().min(1).optional(),
+});
+
+const ListenChoosePictureLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("listen-choose-picture"),
+  example: PictureChoiceQuestionSchema.optional(),
+  audioUrl: z.string().min(1).optional(),
+  imagePrompt: z.string().optional(),
+  options: z.array(LegacyOptionSchema).min(2),
+  correctOptionId: z.string().min(1),
+});
+
+const ReadChoosePictureLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("read-choose-picture"),
+  example: PictureChoiceQuestionSchema.optional(),
+  imagePrompt: z.string().optional(),
+  options: z.array(LegacyOptionSchema).min(2),
+  correctOptionId: z.string().min(1),
+});
+
+const ListenTrueFalsePictureLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("listen-decide-true-false-picture"),
+  example: TrueFalsePictureQuestionSchema.optional(),
+  audioUrl: z.string().min(1).optional(),
+  imageUrl: z.string().min(1).optional(),
+  isTrue: z.boolean(),
+});
+
+const ListenTrueFalseSentenceLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("listen-decide-true-false-sentence"),
+  example: TrueFalseSentenceQuestionSchema.optional(),
+  audioUrl: z.string().min(1).optional(),
+  statement: z.string().min(1),
+  isTrue: z.boolean(),
+});
+
+const ReadTrueFalseSentenceLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("read-decide-true-false-sentence"),
+  example: TrueFalseSentenceQuestionSchema.optional(),
+  statement: z.string().min(1),
+  isTrue: z.boolean(),
+});
+
+const ListenChooseOptionsLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("listen-choose-options"),
+  example: ChooseOptionsQuestionSchema.optional(),
+  audioUrl: z.string().min(1).optional(),
+  question: z.string().min(1),
+  options: z.array(LegacyOptionSchema).min(2),
+  correctOptionId: z.string().min(1),
+});
+
+const ReadChooseOptionsLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("read-choose-options"),
+  example: ChooseOptionsQuestionSchema.optional(),
+  question: z.string().min(1),
+  options: z.array(LegacyOptionSchema).min(2),
+  correctOptionId: z.string().min(1),
+});
+
+const FillBlanksLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("fill-the-blanks"),
+  example: FillTheBlankQuestionSchema.optional(),
+  sentence: z.string().min(1),
+  options: z.array(z.string().min(1)).min(1),
+  correctAnswer: z.string().min(1),
+});
+
+const MatchSentencesLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("match-sentences"),
+  example: MatchSentencesQuestionSchema.optional(),
+  pairs: z
+    .array(z.object({ left: z.string().min(1), right: z.string().min(1) }))
+    .min(1),
+});
+
+const RearrangeWordsLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("rearrange-words"),
+  example: RearrangeWordsQuestionSchema.optional(),
+  words: z.array(z.string().min(1)).min(2),
+  correctOrder: z.array(z.string().min(1)).min(2),
+});
+
+const ChooseRightAnswersLegacy = ExerciseBaseBodySchema.extend({
+  type: z.literal("choose-right-answers"),
+  example: ChooseRightAnswersQuestionSchema.optional(),
+  question: z.string().min(1),
+  options: z.array(LegacyOptionSchema).min(2),
+  correctOptionId: z.string().min(1),
+});
+
+const CreateExerciseBodyUnion = z.union([
+  ListenChoosePictureV2,
+  ListenTrueFalsePictureV2,
+  ListenTrueFalseSentenceV2,
+  ListenChooseOptionsV2,
+  ReadChoosePictureV2,
+  ReadTrueFalseSentenceV2,
+  ReadChooseOptionsV2,
+  FillTheBlanksV2,
+  MatchSentencesV2,
+  RearrangeWordsV2,
+  ChooseRightAnswersV2,
+
+  ListenChoosePictureLegacy,
+  ListenTrueFalsePictureLegacy,
+  ListenTrueFalseSentenceLegacy,
+  ListenChooseOptionsLegacy,
+  ReadChoosePictureLegacy,
+  ReadTrueFalseSentenceLegacy,
+  ReadChooseOptionsLegacy,
+  FillBlanksLegacy,
+  MatchSentencesLegacy,
+  RearrangeWordsLegacy,
+  ChooseRightAnswersLegacy,
+]);
+
+export const CreateExerciseSchema = z.object({ body: CreateExerciseBodyUnion });
+
+export const UpdateExerciseSchema = z.object({
+  body: z
+    .object({
+      course: objectIdSchema.optional(),
+      lesson: objectIdSchema.optional(),
+      section: z.string().min(1).optional(),
+      title: z
+        .object({ zh: z.string().min(1), en: z.string().min(1) })
+        .partial()
+        .optional(),
+      order: z.number().int().min(0).optional(),
+      example: ExerciseExampleSchema.optional(),
+      type: z.string().optional(),
+    })
+    .passthrough(),
+});
+
+export const ExerciseImportItemSchema = z
+  .object({
+    type: z.enum([
+      "listen-choose-picture",
+      "listen-decide-true-false-picture",
+      "listen-decide-true-false-sentence",
+      "listen-choose-options",
+      "read-choose-picture",
+      "read-decide-true-false-sentence",
+      "read-choose-options",
+      "fill-the-blanks",
+      "match-sentences",
+      "rearrange-words",
+      "choose-right-answers",
+    ]),
+    section: z.string().min(1),
+    title: z.object({ zh: z.string().min(1), en: z.string().min(1) }),
+    order: z.number().int().min(0),
+    example: ExerciseExampleSchema.optional(),
+  })
+  .passthrough();

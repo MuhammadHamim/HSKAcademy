@@ -1,0 +1,25 @@
+{
+  "name": "@repo/queries",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/types": "*",
+    "@repo/utils": "*",
+    "@tanstack/react-query": "^5.95.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "react": "^19.2.4",
+    "typescript": "^6.0.2"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  }
+}

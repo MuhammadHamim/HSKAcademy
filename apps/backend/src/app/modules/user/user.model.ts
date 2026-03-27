@@ -1,0 +1,35 @@
+import mongoose, { Schema } from "mongoose";
+import { IUserDocument } from "./user.interface.js";
+import { USER_ROLE, USER_STATUSES } from "./user.constant.js";
+
+const UserSchema = new Schema<IUserDocument>(
+  {
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    name: { type: String, required: true, trim: true },
+    role: {
+      type: String,
+      enum: [USER_ROLE],
+      default: USER_ROLE,
+      immutable: true,
+      required: true,
+    },
+    status: {
+      type: String,
+      enum: USER_STATUSES,
+      default: "active",
+      required: true,
+    },
+    passwordHash: { type: String, required: true, select: false },
+    tokenVersion: { type: Number, default: 0, required: true },
+    lastLoginAt: { type: Date },
+  },
+  { timestamps: true },
+);
+
+export const UserModel = mongoose.model<IUserDocument>("User", UserSchema);

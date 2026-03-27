@@ -1,0 +1,545 @@
+import {
+  QueryClient,
+  useMutation,
+  useQuery,
+  type QueryKey,
+} from "@tanstack/react-query";
+import type {
+  ApiResponse,
+  ICourse,
+  ILesson,
+  IVocabulary,
+  IReading,
+  IGrammar,
+  IExercise,
+  IUser,
+  IUserProgress,
+  IImportPayload,
+  IImportResult,
+  ITrackLessonTabProgressPayload,
+  ITrackExerciseAttemptPayload,
+  ImportContentType,
+} from "@repo/types";
+import { createApiClient } from "@repo/utils";
+
+declare global {
+  interface Window {
+    __HSK_API_URL__?: string;
+  }
+}
+
+const DEFAULT_API_BASE_URL = "http://localhost:5000/api/v1";
+
+function normalizeApiBaseUrl(baseUrl: string): string {
+  const trimmed = baseUrl.trim().replace(/\/+$/, "");
+  if (!trimmed) return "http://localhost:5000/api/v1";
+
+  if (/\/api\/v\d+$/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  return `${trimmed}/api/v1`;
+}
+
+export function resolveApiBaseUrl(): string {
+  if (typeof window !== "undefined" && window.__HSK_API_URL__) {
+    return normalizeApiBaseUrl(window.__HSK_API_URL__);
+  }
+
+  return normalizeApiBaseUrl(DEFAULT_API_BASE_URL);
+}
+
+export const apiClient = createApiClient(resolveApiBaseUrl());
+
+const authHeaders = (token?: string) =>
+  token
+    ? {
+        Authorization: `Bearer ${token}`,
+      }
+    : undefined;
+
+const unwrap = <T>(response: { data: ApiResponse<T> }) => response.data.data;
+
+const toQueryParams = (
+  params?: Record<string, string | number | boolean | undefined>,
+) => {
+  const query = new URLSearchParams();
+  if (!params) return query;
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === "") continue;
+    query.set(key, String(value));
+  }
+
+  return query;
+};
+
+export const hskQueryKeys = {
+  courses: ["courses"] as const,
+  courseBySlug: (slug: string) => ["course", slug] as const,
+  courseLessons: (slug: string) => ["course-lessons", slug] as const,
+  lessonById: (lessonId: string) => ["lesson", lessonId] as const,
+  lessonVocabulary: (lessonId: string) =>
+    ["lesson-vocabulary", lessonId] as const,
+  lessonReadings: (lessonId: string) => ["lesson-readings", lessonId] as const,
+  lessonGrammar: (lessonId: string) => ["lesson-grammar", lessonId] as const,
+  lessonExercises: (lessonId: string) =>
+    ["lesson-exercises", lessonId] as const,
+  lessonCharacters: (lessonId: string) =>
+    ["lesson-characters", lessonId] as const,
+  lessonCulture: (lessonId: string) => ["lesson-culture", lessonId] as const,
+  adminList: (resource: string, query?: string) =>
+    ["admin", resource, query ?? ""] as const,
+};
+
+export function createHskQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        refetchOnWindowFocus: false,
+      },
+    },
+  });
+}
+
+export async function fetchCourses(
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  const response = await apiClient.get<ApiResponse<ICourse[]>>(
+    `/courses?${toQueryParams(params).toString()}`,
+  );
+  return unwrap(response);
+}
+
+export async function fetchCourseBySlug(courseSlug: string) {
+  const response = await apiClient.get<ApiResponse<ICourse>>(
+    `/courses/${courseSlug}`,
+  );
+  return unwrap(response);
+}
+
+export async function fetchCourseLessons(courseSlug: string) {
+  const response = await apiClient.get<ApiResponse<ILesson[]>>(
+    `/courses/${courseSlug}/lessons`,
+  );
+  return unwrap(response);
+}
+
+export async function fetchLessonById(lessonId: string) {
+  const response = await apiClient.get<ApiResponse<ILesson>>(
+    `/lessons/${lessonId}`,
+  );
+  return unwrap(response);
+}
+
+export async function fetchLessonVocabulary(lessonId: string) {
+  const response = await apiClient.get<ApiResponse<IVocabulary[]>>(
+    `/lessons/${lessonId}/vocabulary`,
+  );
+  return unwrap(response);
+}
+
+export async function fetchLessonReadings(lessonId: string) {
+  const response = await apiClient.get<ApiResponse<IReading[]>>(
+    `/lessons/${lessonId}/readings`,
+  );
+  return unwrap(response);
+}
+
+export async function fetchLessonGrammar(lessonId: string) {
+  const response = await apiClient.get<ApiResponse<IGrammar[]>>(
+    `/lessons/${lessonId}/grammar`,
+  );
+  return unwrap(response);
+}
+
+export async function fetchLessonExercises(lessonId: string) {
+  const response = await apiClient.get<ApiResponse<IExercise[]>>(
+    `/lessons/${lessonId}/exercises`,
+  );
+  return unwrap(response);
+}
+
+export type LessonCharacter = {
+  char: string;
+  pinyin?: string;
+};
+
+export async function fetchLessonCharacters(lessonId: string) {
+  const response = await apiClient.get<ApiResponse<LessonCharacter[]>>(
+    `/lessons/${lessonId}/characters`,
+  );
+  return unwrap(response);
+}
+
+export type CulturePayload = {
+  lessonId: string;
+  status: "placeholder" | "ready";
+  title: string;
+  body: string;
+  relatedTopics: string[];
+  generatedAt?: string;
+};
+
+export async function fetchLessonCulture(lessonId: string) {
+  const response = await apiClient.get<ApiResponse<CulturePayload>>(
+    `/lessons/${lessonId}/culture`,
+  );
+  return unwrap(response);
+}
+
+export function useCoursesQuery(
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  return useQuery({
+    queryKey: [...hskQueryKeys.courses, params ?? {}],
+    queryFn: () => fetchCourses(params),
+  });
+}
+
+export function useCourseBySlugQuery(courseSlug: string) {
+  return useQuery({
+    queryKey: hskQueryKeys.courseBySlug(courseSlug),
+    queryFn: () => fetchCourseBySlug(courseSlug),
+    enabled: Boolean(courseSlug),
+  });
+}
+
+export function useAdminListQuery<T>(
+  resourcePath: string,
+  accessToken?: string,
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  const query = toQueryParams(params).toString();
+
+  return useQuery({
+    queryKey: hskQueryKeys.adminList(resourcePath, query),
+    queryFn: async () => {
+      const response = await apiClient.get<ApiResponse<T>>(
+        `/admin/${resourcePath}?${query}`,
+        {
+          headers: authHeaders(accessToken),
+        },
+      );
+      return unwrap(response);
+    },
+    enabled: Boolean(accessToken),
+  });
+}
+
+export function useAdminMutation<TPayload, TResult>(
+  config: {
+    method: "post" | "patch" | "delete";
+    path: string;
+    accessToken?: string;
+    invalidate?: QueryKey[];
+    onSuccess?: (result: TResult) => void;
+  },
+  queryClient: QueryClient,
+) {
+  return useMutation({
+    mutationFn: async (payload: TPayload) => {
+      const requestConfig = {
+        headers: authHeaders(config.accessToken),
+      };
+
+      if (config.method === "post") {
+        const response = await apiClient.post<ApiResponse<TResult>>(
+          config.path,
+          payload,
+          requestConfig,
+        );
+        return unwrap(response);
+      }
+
+      if (config.method === "patch") {
+        const response = await apiClient.patch<ApiResponse<TResult>>(
+          config.path,
+          payload,
+          requestConfig,
+        );
+        return unwrap(response);
+      }
+
+      const response = await apiClient.delete<ApiResponse<TResult>>(
+        config.path,
+        requestConfig,
+      );
+      return unwrap(response);
+    },
+    onSuccess: async (result) => {
+      if (config.invalidate) {
+        await Promise.all(
+          config.invalidate.map((key) =>
+            queryClient.invalidateQueries({ queryKey: key }),
+          ),
+        );
+      }
+      config.onSuccess?.(result);
+    },
+  });
+}
+
+export async function loginAdmin(email: string, password: string) {
+  const response = await apiClient.post<
+    ApiResponse<{ accessToken: string; user: IUser }>
+  >("/auth/admin/login", {
+    email,
+    password,
+  });
+  return unwrap(response);
+}
+
+export async function createCourse(
+  payload: Partial<ICourse>,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<ICourse>>(
+    "/admin/courses",
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+export async function updateCourse(
+  id: string,
+  payload: Partial<ICourse>,
+  accessToken?: string,
+) {
+  const response = await apiClient.patch<ApiResponse<ICourse>>(
+    `/admin/courses/${id}`,
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+export async function toggleCoursePublish(id: string, accessToken?: string) {
+  const response = await apiClient.patch<ApiResponse<ICourse>>(
+    `/admin/courses/${id}/publish`,
+    {},
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+export async function deleteCourse(id: string, accessToken?: string) {
+  const response = await apiClient.delete<ApiResponse<null>>(
+    `/admin/courses/${id}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+export async function createLesson(
+  payload: Partial<ILesson>,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<ILesson>>(
+    "/admin/lessons",
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+export async function updateLesson(
+  id: string,
+  payload: Partial<ILesson>,
+  accessToken?: string,
+) {
+  const response = await apiClient.patch<ApiResponse<ILesson>>(
+    `/admin/lessons/${id}`,
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+export async function toggleLessonPublish(id: string, accessToken?: string) {
+  const response = await apiClient.patch<ApiResponse<ILesson>>(
+    `/admin/lessons/${id}/publish`,
+    {},
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+export async function deleteLesson(id: string, accessToken?: string) {
+  const response = await apiClient.delete<ApiResponse<null>>(
+    `/admin/lessons/${id}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+const contentResourcePath: Record<ImportContentType, string> = {
+  vocabulary: "vocabulary",
+  reading: "readings",
+  grammar: "grammar",
+  exercises: "exercises",
+};
+
+export async function listAdminContent<T>(
+  contentType: ImportContentType,
+  accessToken?: string,
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  const query = toQueryParams(params).toString();
+  const response = await apiClient.get<ApiResponse<T>>(
+    `/admin/${contentResourcePath[contentType]}?${query}`,
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
+export async function createAdminContent<T>(
+  contentType: ImportContentType,
+  payload: Record<string, unknown>,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<T>>(
+    `/admin/${contentResourcePath[contentType]}`,
+    payload,
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
+export async function updateAdminContent<T>(
+  contentType: ImportContentType,
+  id: string,
+  payload: Record<string, unknown>,
+  accessToken?: string,
+) {
+  const response = await apiClient.patch<ApiResponse<T>>(
+    `/admin/${contentResourcePath[contentType]}/${id}`,
+    payload,
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
+export async function deleteAdminContent(
+  contentType: ImportContentType,
+  id: string,
+  accessToken?: string,
+) {
+  const response = await apiClient.delete<ApiResponse<null>>(
+    `/admin/${contentResourcePath[contentType]}/${id}`,
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
+export async function importLessonContent<TItem>(
+  contentType: ImportContentType,
+  payload: IImportPayload<TItem>,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<IImportResult>>(
+    `/admin/import/${contentType}`,
+    payload,
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
+export async function exportLessonContent(
+  contentType: ImportContentType,
+  courseSlug: string,
+  lessonOrder: number,
+  accessToken?: string,
+) {
+  const response = await apiClient.get<
+    ApiResponse<{
+      schemaVersion: number;
+      courseSlug: string;
+      lessonOrder: number;
+      contentType: ImportContentType;
+      items: unknown[];
+    }>
+  >(
+    `/admin/import/${contentType}?courseSlug=${courseSlug}&lessonOrder=${lessonOrder}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function uploadMedia(file: File, accessToken?: string) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await apiClient.post<
+    ApiResponse<{ publicId: string; url: string }>
+  >("/media/upload", formData, {
+    headers: {
+      ...authHeaders(accessToken),
+      "Content-Type": "multipart/form-data",
+    },
+  });
+
+  return unwrap(response);
+}
+
+export async function fetchMyProgress(courseId: string, accessToken?: string) {
+  const response = await apiClient.get<ApiResponse<IUserProgress | null>>(
+    `/progress/me?course=${courseId}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function trackLessonTabProgress(
+  payload: ITrackLessonTabProgressPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<IUserProgress>>(
+    "/progress/lesson-tab",
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function trackExerciseAttemptProgress(
+  payload: ITrackExerciseAttemptPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<IUserProgress>>(
+    "/progress/exercise-attempt",
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}

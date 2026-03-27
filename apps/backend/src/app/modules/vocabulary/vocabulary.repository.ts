@@ -1,0 +1,27 @@
+import { injectable } from "tsyringe";
+import { BaseRepository } from "@/lib/core/BaseRepository.js";
+import { VocabularyModel } from "./vocabulary.model.js";
+import { IVocabularyDocument } from "./vocabulary.interface.js";
+
+@injectable()
+export class VocabularyRepository extends BaseRepository<IVocabularyDocument> {
+  constructor() {
+    super(VocabularyModel);
+  }
+
+  async findByLesson(lessonId: string) {
+    return VocabularyModel.find({ lesson: lessonId }).sort({ order: 1 }).exec();
+  }
+  async upsertByOrder(
+    courseId: string,
+    lessonId: string,
+    order: number,
+    data: Partial<IVocabularyDocument>,
+  ) {
+    return VocabularyModel.findOneAndUpdate(
+      { course: courseId, lesson: lessonId, order },
+      { $set: { ...data, course: courseId, lesson: lessonId, order } },
+      { upsert: true, new: true },
+    ).exec();
+  }
+}

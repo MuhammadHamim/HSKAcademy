@@ -1,0 +1,32 @@
+{
+  "name": "hsk-academy",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "npm@11.0.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "typecheck": "turbo run typecheck",
+    "seed:admin": "npx tsx apps/backend/scripts/seed-admin.ts",
+    "seed:demo": "npx tsx apps/backend/scripts/seed-demo-content.ts"
+  },
+  "devDependencies": {
+    "prettier": "^3.8.1",
+    "turbo": "^2.8.20",
+    "typescript": "^6.0.2"
+  },
+  "overrides": {
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  }
+}

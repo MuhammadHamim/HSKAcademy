@@ -1,0 +1,68 @@
+import { singleton, inject } from "tsyringe";
+import { Request, Response } from "express";
+import { Controller } from "@/lib/decorator/controller.decorator.js";
+import { Get, Post, Patch, Delete } from "@/lib/decorator/router.decorator.js";
+import validateRequest from "@/lib/middlewares/validateRequest.js";
+import {
+  requireAuth,
+  requireAdmin,
+} from "@/lib/middlewares/auth.middleware.js";
+import sendResponse from "@/lib/utils/sendResponse.js";
+import { ExerciseService } from "./exercise.service.js";
+import {
+  CreateExerciseSchema,
+  UpdateExerciseSchema,
+} from "./exercise.validation.js";
+
+@singleton()
+@Controller("/api/v1/admin/exercises")
+export class ExerciseController {
+  constructor(
+    @inject(ExerciseService) private readonly exerciseService: ExerciseService,
+  ) {}
+
+  @Get("/", [requireAuth, requireAdmin])
+  async list(req: Request, res: Response) {
+    const result = await this.exerciseService.listByQuery(
+      req.query as Record<string, unknown>,
+    );
+    sendResponse(res, {
+      statusCode: 200,
+      data: result.data,
+      meta: result.meta,
+    });
+  }
+
+  @Get("/types", [requireAuth, requireAdmin])
+  async listTypes(_req: Request, res: Response) {
+    sendResponse(res, {
+      statusCode: 200,
+      data: this.exerciseService.getTypeOptions(),
+    });
+  }
+
+  @Post("/", [requireAuth, requireAdmin, validateRequest(CreateExerciseSchema)])
+  async create(req: Request, res: Response) {
+    const item = await this.exerciseService.create(req.body);
+    sendResponse(res, { statusCode: 201, data: item });
+  }
+
+  @Patch("/:id", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(UpdateExerciseSchema),
+  ])
+  async update(req: Request, res: Response) {
+    const item = await this.exerciseService.update(
+      String(req.params.id),
+      req.body,
+    );
+    sendResponse(res, { statusCode: 200, data: item });
+  }
+
+  @Delete("/:id", [requireAuth, requireAdmin])
+  async remove(req: Request, res: Response) {
+    await this.exerciseService.delete(String(req.params.id));
+    sendResponse(res, { statusCode: 200, data: null });
+  }
+}
