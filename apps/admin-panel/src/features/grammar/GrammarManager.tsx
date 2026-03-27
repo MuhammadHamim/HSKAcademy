@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CheckboxField,
   FieldArray,
-  FileField,
   GenericForm,
   SelectField,
   TextField,
@@ -14,7 +12,6 @@ import {
   deleteAdminContent,
   fetchCourses,
   hskQueryKeys,
-  importLessonContent,
   updateAdminContent,
   useAdminListQuery,
 } from "@repo/queries";
@@ -23,6 +20,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { ContentWorkflowGuide } from "@/features/content/shared/ContentWorkflowGuide";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -32,27 +30,20 @@ import { RichTextEditorField } from "@/features/content/shared/RichTextEditorFie
 import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   copyText,
-  createBaseImportPayload,
-  extractImportItems,
   findCourseById,
   findLessonById,
   getStatusBannerClass,
-  grammarImportExample,
-  parseJsonObject,
-  readImportJsonText,
   resolveLinkedId,
-  stringifyPrettyJson,
   toCourseOptions,
   toErrorMessage,
   toLessonOptions,
   toReadingOptions,
 } from "@/features/content/shared/helpers";
+import { GrammarAutoFillPanel } from "@/features/grammar/GrammarFormAutomation";
 import {
   createGrammarSchema,
   emptyGrammarItem,
-  importGrammarSchema,
   type CreateGrammarValues,
-  type ImportGrammarValues,
 } from "@/features/grammar/schemas";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
@@ -70,9 +61,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
   const [manualFormSeed, setManualFormSeed] = useState(0);
-  const [importFormSeed, setImportFormSeed] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
-  const [importResult, setImportResult] = useState("");
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingGrammar, setEditingGrammar] = useState<IGrammar | null>(null);
@@ -131,6 +120,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const activeLessonLabel = selectedLesson
     ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
     : "All lessons";
+  const manageFilterSelectClass =
+    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   const getCourseLabel = (courseValue: unknown) => {
     const courseId = resolveLinkedId(courseValue);
@@ -216,39 +207,13 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   return (
     <PageScaffold
       title="Grammar Studio"
-      description="Create grammar points with rich-text explanations, linked readings, ordered examples, and JSON import support."
+      description="Paste grammar points and auto-fill structured forms for quick editing."
       actions={
         <span className="admin-pill">
           {grammarItems.length} grammar points loaded
         </span>
       }
     >
-      <ScopeSelectorCard
-        title="Scope Selection"
-        description="Select course and lesson first, then create grammar points for that lesson."
-        courseOptions={courseOptions}
-        lessonOptions={lessonOptions}
-        initialCourseId={scopeCourseId}
-        initialLessonId={scopeLessonId}
-        onCourseChange={(courseId) => {
-          setScopeCourseId(courseId);
-        }}
-        onLessonChange={(lessonId) => {
-          setScopeLessonId(lessonId);
-        }}
-        onApply={(scope) => {
-          applyScope({
-            courseId: scope.course,
-            lessonId: scope.lesson,
-          });
-          setManageSearch("");
-          setStatusMessage("");
-          setImportResult("");
-          setEditingGrammar(null);
-          setActiveView("form");
-        }}
-      />
-
       <AdminCard className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold text-foreground">
@@ -273,6 +238,32 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
           </button>
         </div>
       </AdminCard>
+
+      {activeView !== "manage" ? (
+        <ScopeSelectorCard
+          title="Scope Selection"
+          description="Select course and lesson first, then create grammar points for that lesson."
+          courseOptions={courseOptions}
+          lessonOptions={lessonOptions}
+          initialCourseId={scopeCourseId}
+          initialLessonId={scopeLessonId}
+          onCourseChange={(courseId) => {
+            setScopeCourseId(courseId);
+          }}
+          onLessonChange={(lessonId) => {
+            setScopeLessonId(lessonId);
+          }}
+          onApply={(scope) => {
+            applyScope({
+              courseId: scope.course,
+              lessonId: scope.lesson,
+            });
+            setManageSearch("");
+            setStatusMessage("");
+            setEditingGrammar(null);
+          }}
+        />
+      ) : null}
 
       {activeView === "form" ? (
         <AdminCard className="space-y-4">
@@ -308,6 +299,16 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
+
+          {editingGrammar ? null : (
+            <ContentWorkflowGuide
+              steps={[
+                "Paste grammar blocks with Title, Explanation, Structure, and Examples.",
+                "Use append mode to add additional grammar points without overwriting existing form rows.",
+                "Use Manage Content filters to quickly update specific grammar points by scope.",
+              ]}
+            />
+          )}
 
           <GenericForm<CreateGrammarValues>
             key={`grammar-form-${manualFormSeed}-${scopeLessonId}-${editingGrammar?._id ?? "create"}`}
@@ -406,6 +407,13 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               }
             }}
           >
+            {editingGrammar ? null : (
+              <GrammarAutoFillPanel
+                disabled={!canSubmitGrammar}
+                onStatus={setStatusMessage}
+              />
+            )}
+
             <FieldArray<CreateGrammarValues> name={"items" as const}>
               {(grammarArray) => (
                 <div className="space-y-4">
@@ -597,7 +605,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                       className="admin-button admin-button-primary"
                       disabled={!canSubmitGrammar}
                     >
-                      {editingGrammar ? "Update Grammar" : "Create Grammar"}
+                      {editingGrammar ? "Update Grammar" : "Save Grammar"}
                     </button>
                   </div>
                 </div>
@@ -623,13 +631,59 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
           </div>
 
           <ManageFilterPanel
-            courseLabel={activeCourseLabel}
-            lessonLabel={activeLessonLabel}
             searchValue={manageSearch}
             onSearchChange={setManageSearch}
             resultCount={filteredGrammar.length}
             totalCount={grammarItems.length}
             placeholder="Search grammar title, structure, explanation..."
+            beforeSearch={
+              <label className="block">
+                <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
+                  Course Filter
+                </span>
+                <select
+                  value={scopeCourseId}
+                  onChange={(event) => {
+                    setScopeCourseId(event.target.value);
+                    setManageSearch("");
+                    setEditingGrammar(null);
+                  }}
+                  className={manageFilterSelectClass}
+                >
+                  <option value="">All courses</option>
+                  {courseOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+            afterSearch={
+              <label className="block">
+                <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
+                  Lesson Filter
+                </span>
+                <select
+                  value={scopeLessonId}
+                  onChange={(event) => {
+                    setScopeLessonId(event.target.value);
+                    setManageSearch("");
+                    setEditingGrammar(null);
+                  }}
+                  className={manageFilterSelectClass}
+                >
+                  <option value="">All lessons</option>
+                  {lessonOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+            courseLabel={activeCourseLabel}
+            lessonLabel={activeLessonLabel}
           />
 
           {grammarItems.length === 0 ? (
@@ -722,112 +776,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               ))}
             </div>
           )}
-        </AdminCard>
-      ) : null}
-
-      {activeView === "form" ? (
-        <AdminCard className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-lg font-bold text-foreground">
-                Import Grammar from JSON
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                Paste JSON or upload file. Explanation supports HTML from
-                rich-text editor output.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="admin-button"
-              onClick={async () => {
-                await copyText(stringifyPrettyJson(grammarImportExample));
-              }}
-            >
-              Copy Example JSON
-            </button>
-          </div>
-
-          <pre className="max-h-72 overflow-auto rounded-md border border-border/60 bg-background p-3 text-xs text-muted-foreground">
-            {stringifyPrettyJson(grammarImportExample)}
-          </pre>
-
-          <GenericForm<ImportGrammarValues>
-            key={`import-grammar-${importFormSeed}-${scopeLessonId}`}
-            schema={importGrammarSchema}
-            initialValues={{
-              dryRun: false,
-              payloadText: stringifyPrettyJson(grammarImportExample),
-              payloadFile: null,
-            }}
-            onSubmit={async (values) => {
-              try {
-                if (!selectedCourse || !selectedLesson) {
-                  throw new Error("Please select course and lesson first");
-                }
-
-                const text = await readImportJsonText(
-                  values.payloadText,
-                  values.payloadFile,
-                );
-                const parsed = parseJsonObject(text);
-                const items = extractImportItems(parsed);
-
-                const payload = createBaseImportPayload(
-                  "grammar",
-                  selectedCourse,
-                  selectedLesson,
-                  items,
-                  values.dryRun,
-                );
-
-                const response = await importLessonContent(
-                  "grammar",
-                  payload,
-                  accessToken,
-                );
-
-                setImportResult(stringifyPrettyJson(response));
-                setImportFormSeed((seed) => seed + 1);
-                await queryClient.invalidateQueries({
-                  queryKey: ["admin", "grammar"],
-                });
-              } catch (error) {
-                setImportResult(toErrorMessage(error));
-              }
-            }}
-          >
-            <div className="space-y-3">
-              <CheckboxField<ImportGrammarValues>
-                name="dryRun"
-                label="Dry Run"
-              />
-              <FileField<ImportGrammarValues>
-                name="payloadFile"
-                label="Upload JSON File"
-                accept="application/json,.json"
-              />
-              <TextareaField<ImportGrammarValues>
-                name="payloadText"
-                label="Or Paste JSON"
-                rows={14}
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="submit"
-                  className="admin-button admin-button-primary"
-                >
-                  Import Grammar
-                </button>
-              </div>
-            </div>
-          </GenericForm>
-
-          {importResult ? (
-            <pre className="max-h-56 overflow-auto rounded-md border border-border/60 bg-background p-3 text-xs text-muted-foreground">
-              {importResult}
-            </pre>
-          ) : null}
         </AdminCard>
       ) : null}
     </PageScaffold>

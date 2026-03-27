@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Search, X } from "lucide-react";
 
 type ParentScopeBadge = {
@@ -38,23 +39,27 @@ export function ParentScopeBadges({ items }: ParentScopeBadgesProps) {
 }
 
 type ManageFilterPanelProps = {
-  courseLabel: string;
-  lessonLabel: string;
   searchValue: string;
   onSearchChange: (value: string) => void;
   resultCount: number;
   totalCount: number;
   placeholder: string;
+  beforeSearch?: ReactNode;
+  afterSearch?: ReactNode;
+  courseLabel?: string;
+  lessonLabel?: string;
 };
 
 export function ManageFilterPanel({
-  courseLabel,
-  lessonLabel,
   searchValue,
   onSearchChange,
   resultCount,
   totalCount,
   placeholder,
+  beforeSearch,
+  afterSearch,
+  courseLabel,
+  lessonLabel,
 }: ManageFilterPanelProps) {
   return (
     <div className="rounded-md border border-border/40 bg-white/50 p-4 shadow-sm backdrop-blur-sm md:p-5">
@@ -67,7 +72,14 @@ export function ManageFilterPanel({
         </span>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
+      <div className="space-y-3">
+        {beforeSearch || afterSearch ? (
+          <div className="grid gap-3 md:grid-cols-2 md:items-end">
+            <div>{beforeSearch ?? null}</div>
+            <div>{afterSearch ?? null}</div>
+          </div>
+        ) : null}
+
         <label className="relative block">
           <Search
             size={14}
@@ -90,16 +102,29 @@ export function ManageFilterPanel({
             </button>
           ) : null}
         </label>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex rounded-full border border-border/60 bg-white/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            Course: <span className="ml-1 normal-case font-semibold">{courseLabel}</span>
-          </span>
-          <span className="inline-flex rounded-full border border-border/60 bg-white/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            Lesson: <span className="ml-1 normal-case font-semibold">{lessonLabel}</span>
-          </span>
-        </div>
       </div>
+
+      {courseLabel || lessonLabel ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {courseLabel ? (
+            <span className="inline-flex rounded-full border border-border/60 bg-white/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              Course:
+              <span className="ml-1 normal-case font-semibold">
+                {courseLabel}
+              </span>
+            </span>
+          ) : null}
+
+          {lessonLabel ? (
+            <span className="inline-flex rounded-full border border-border/60 bg-white/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              Lesson:
+              <span className="ml-1 normal-case font-semibold">
+                {lessonLabel}
+              </span>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

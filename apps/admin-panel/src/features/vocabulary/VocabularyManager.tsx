@@ -1,20 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  CheckboxField,
-  FieldArray,
-  FileField,
-  GenericForm,
-  SelectField,
-  TextareaField,
-  TextField,
-} from "@repo/forms";
+import { FieldArray, GenericForm, SelectField, TextField } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
   fetchCourses,
   hskQueryKeys,
-  importLessonContent,
   updateAdminContent,
   useAdminListQuery,
 } from "@repo/queries";
@@ -23,6 +14,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { ContentWorkflowGuide } from "@/features/content/shared/ContentWorkflowGuide";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -30,29 +22,21 @@ import {
 } from "@/features/content/shared/ManageViewDecor";
 import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
-  copyText,
-  createBaseImportPayload,
-  extractImportItems,
   findCourseById,
   findLessonById,
   getStatusBannerClass,
-  parseJsonObject,
-  readImportJsonText,
   resolveLinkedId,
-  stringifyPrettyJson,
   toCourseOptions,
   toErrorMessage,
   toLessonOptions,
   toReadingOptions,
-  vocabularyImportExample,
 } from "@/features/content/shared/helpers";
 import {
   createVocabularySchema,
   emptyVocabularyItem,
-  importVocabularySchema,
   type CreateVocabularyValues,
-  type ImportVocabularyValues,
 } from "@/features/vocabulary/schemas";
+import { VocabularyAutoFillPanel } from "@/features/vocabulary/VocabularyFormAutomation";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type VocabularyManagerProps = {
@@ -73,9 +57,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   );
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
   const [manualFormSeed, setManualFormSeed] = useState(0);
-  const [importFormSeed, setImportFormSeed] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
-  const [importResult, setImportResult] = useState("");
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingVocabulary, setEditingVocabulary] =
@@ -139,6 +121,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const activeLessonLabel = selectedLesson
     ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
     : "All lessons";
+  const manageFilterSelectClass =
+    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   const getCourseLabel = (courseValue: unknown) => {
     const courseId = resolveLinkedId(courseValue);
@@ -225,46 +209,13 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   return (
     <PageScaffold
       title="Vocabulary Studio"
-      description="Select course, lesson, and optional reading scope, then create vocabulary in batches or import JSON with reading-aware payloads."
+      description="Paste vocabulary lines and auto-fill structured rows with pinyin and ordering."
       actions={
         <span className="admin-pill">
           {vocabulary.length} vocabulary loaded
         </span>
       }
     >
-      <ScopeSelectorCard
-        title="Scope Selection"
-        description="Select course and lesson. Optionally select a reading to prefill linkage while creating vocabulary."
-        courseOptions={courseOptions}
-        lessonOptions={lessonOptions}
-        readingOptions={readingOptions}
-        includeReading
-        initialCourseId={scopeCourseId}
-        initialLessonId={scopeLessonId}
-        initialReadingId={scopeReadingId}
-        onCourseChange={(courseId) => {
-          setScopeCourseId(courseId);
-        }}
-        onLessonChange={(lessonId) => {
-          setScopeLessonId(lessonId);
-        }}
-        onReadingChange={(readingId) => {
-          setScopeReadingId(readingId);
-        }}
-        onApply={(scope) => {
-          applyScope({
-            courseId: scope.course,
-            lessonId: scope.lesson,
-            readingId: scope.reading ?? "",
-          });
-          setManageSearch("");
-          setStatusMessage("");
-          setImportResult("");
-          setEditingVocabulary(null);
-          setActiveView("form");
-        }}
-      />
-
       <AdminCard className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold text-foreground">
@@ -290,6 +241,39 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
         </div>
       </AdminCard>
 
+      {activeView !== "manage" ? (
+        <ScopeSelectorCard
+          title="Scope Selection"
+          description="Select course and lesson. Optionally select a reading to prefill linkage while creating vocabulary."
+          courseOptions={courseOptions}
+          lessonOptions={lessonOptions}
+          readingOptions={readingOptions}
+          includeReading
+          initialCourseId={scopeCourseId}
+          initialLessonId={scopeLessonId}
+          initialReadingId={scopeReadingId}
+          onCourseChange={(courseId) => {
+            setScopeCourseId(courseId);
+          }}
+          onLessonChange={(lessonId) => {
+            setScopeLessonId(lessonId);
+          }}
+          onReadingChange={(readingId) => {
+            setScopeReadingId(readingId);
+          }}
+          onApply={(scope) => {
+            applyScope({
+              courseId: scope.course,
+              lessonId: scope.lesson,
+              readingId: scope.reading ?? "",
+            });
+            setManageSearch("");
+            setStatusMessage("");
+            setEditingVocabulary(null);
+          }}
+        />
+      ) : null}
+
       {activeView === "form" ? (
         <AdminCard className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -300,7 +284,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               <p className="text-sm text-muted-foreground">
                 {editingVocabulary
                   ? "Editing selected vocabulary item using the same reusable form."
-                  : "Add multiple vocabulary rows with plus button and optional reading linkage."}
+                  : "Paste lines to auto-fill rows, then fine-tune entries before saving."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -324,6 +308,16 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
+
+          {editingVocabulary ? null : (
+            <ContentWorkflowGuide
+              steps={[
+                "Paste vocabulary lines in bulk, then use preview warnings to fix malformed lines.",
+                "Enable append mode when adding extra rows after an initial autofill.",
+                "Use Manage Content with search + scope filters to keep vocabulary clean and ordered.",
+              ]}
+            />
+          )}
 
           <GenericForm<CreateVocabularyValues>
             key={`vocabulary-form-${manualFormSeed}-${scopeLessonId}-${editingVocabulary?._id ?? "create"}`}
@@ -408,6 +402,14 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               }
             }}
           >
+            {editingVocabulary ? null : (
+              <VocabularyAutoFillPanel
+                disabled={!canSubmitVocabulary}
+                defaultReading={scopeReadingId}
+                onStatus={setStatusMessage}
+              />
+            )}
+
             <FieldArray<CreateVocabularyValues> name={"items" as const}>
               {(vocabularyArray) => (
                 <div className="space-y-4">
@@ -531,13 +533,59 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
           </div>
 
           <ManageFilterPanel
-            courseLabel={activeCourseLabel}
-            lessonLabel={activeLessonLabel}
             searchValue={manageSearch}
             onSearchChange={setManageSearch}
             resultCount={filteredVocabulary.length}
             totalCount={vocabulary.length}
             placeholder="Search word, pinyin, EN meaning, or part of speech..."
+            beforeSearch={
+              <label className="block">
+                <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
+                  Course Filter
+                </span>
+                <select
+                  value={scopeCourseId}
+                  onChange={(event) => {
+                    setScopeCourseId(event.target.value);
+                    setManageSearch("");
+                    setEditingVocabulary(null);
+                  }}
+                  className={manageFilterSelectClass}
+                >
+                  <option value="">All courses</option>
+                  {courseOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+            afterSearch={
+              <label className="block">
+                <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
+                  Lesson Filter
+                </span>
+                <select
+                  value={scopeLessonId}
+                  onChange={(event) => {
+                    setScopeLessonId(event.target.value);
+                    setManageSearch("");
+                    setEditingVocabulary(null);
+                  }}
+                  className={manageFilterSelectClass}
+                >
+                  <option value="">All lessons</option>
+                  {lessonOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+            courseLabel={activeCourseLabel}
+            lessonLabel={activeLessonLabel}
           />
 
           {vocabulary.length === 0 ? (
@@ -630,143 +678,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               ))}
             </div>
           )}
-        </AdminCard>
-      ) : null}
-
-      {activeView === "form" ? (
-        <AdminCard className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-lg font-bold text-foreground">
-                Import Vocabulary from JSON
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                Include reading IDs inside each item if needed. Available
-                reading IDs are listed below.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="admin-button"
-              onClick={async () => {
-                await copyText(stringifyPrettyJson(vocabularyImportExample));
-              }}
-            >
-              Copy Example JSON
-            </button>
-          </div>
-
-          <pre className="max-h-72 overflow-auto rounded-md border border-border/60 bg-background p-3 text-xs text-muted-foreground">
-            {stringifyPrettyJson(vocabularyImportExample)}
-          </pre>
-
-          <GenericForm<ImportVocabularyValues>
-            key={`import-vocabulary-${importFormSeed}-${scopeLessonId}`}
-            schema={importVocabularySchema}
-            initialValues={{
-              dryRun: false,
-              payloadText: stringifyPrettyJson(vocabularyImportExample),
-              payloadFile: null,
-            }}
-            onSubmit={async (values) => {
-              try {
-                if (!selectedCourse || !selectedLesson) {
-                  throw new Error("Please select course and lesson first");
-                }
-
-                const text = await readImportJsonText(
-                  values.payloadText,
-                  values.payloadFile,
-                );
-                const parsed = parseJsonObject(text);
-                const items = extractImportItems(parsed);
-
-                const payload = createBaseImportPayload(
-                  "vocabulary",
-                  selectedCourse,
-                  selectedLesson,
-                  items,
-                  values.dryRun,
-                );
-
-                const response = await importLessonContent(
-                  "vocabulary",
-                  payload,
-                  accessToken,
-                );
-
-                setImportResult(stringifyPrettyJson(response));
-                setImportFormSeed((seed) => seed + 1);
-                await queryClient.invalidateQueries({
-                  queryKey: ["admin", "vocabulary"],
-                });
-              } catch (error) {
-                setImportResult(toErrorMessage(error));
-              }
-            }}
-          >
-            <div className="space-y-3">
-              <CheckboxField<ImportVocabularyValues>
-                name="dryRun"
-                label="Dry Run"
-              />
-              <FileField<ImportVocabularyValues>
-                name="payloadFile"
-                label="Upload JSON File"
-                accept="application/json,.json"
-              />
-              <TextareaField<ImportVocabularyValues>
-                name="payloadText"
-                label="Or Paste JSON"
-                rows={14}
-              />
-              <button
-                type="submit"
-                className="admin-button admin-button-primary"
-              >
-                Import Vocabulary
-              </button>
-            </div>
-          </GenericForm>
-
-          <div className="space-y-2 rounded-md border border-border/50 border-dashed bg-muted/20 p-3">
-            <h4 className="text-sm font-semibold text-foreground">
-              Available Reading IDs
-            </h4>
-            {readings.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No readings found for selected lesson.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {readings.map((reading) => (
-                  <div
-                    key={reading._id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/50 bg-card p-2"
-                  >
-                    <p className="text-sm text-foreground">
-                      #{reading.order} {reading.titleEn}
-                    </p>
-                    <button
-                      type="button"
-                      className="admin-button text-xs"
-                      onClick={async () => {
-                        await copyText(reading._id);
-                      }}
-                    >
-                      {reading._id}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {importResult ? (
-            <pre className="max-h-56 overflow-auto rounded-md border border-border/60 bg-background p-3 text-xs text-muted-foreground">
-              {importResult}
-            </pre>
-          ) : null}
         </AdminCard>
       ) : null}
     </PageScaffold>

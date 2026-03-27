@@ -1,54 +1,204 @@
+import { Volume2 } from "lucide-react";
 import type { IReading } from "@repo/types";
-import { AudioButton } from "./AudioButton";
+import { playAudioOrTts } from "@/lib/audio";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AudioButton } from "./AudioButton";
 
 type ReadingTabProps = {
   readings: IReading[];
 };
 
+const READING_TAB_TONES = [
+  "from-rose-50 to-orange-50",
+  "from-amber-50 to-yellow-50",
+  "from-teal-50 to-cyan-50",
+  "from-fuchsia-50 to-rose-50",
+];
+
+const NARRATOR_PINYIN_LOOKUP: Record<string, string> = {
+  "\u8001\u5e08": "lao shi",
+  "\u7537\u751f": "nan sheng",
+  "\u5973\u751f": "nu sheng",
+  "\u540c\u5b66": "tong xue",
+  "\u5988\u5988": "ma ma",
+  "\u7238\u7238": "ba ba",
+};
+
+function splitNarrator(rawNarrator?: string): { name: string; pinyin: string } {
+  const narrator = rawNarrator?.trim();
+  if (!narrator) {
+    return { name: "Narrator", pinyin: "" };
+  }
+
+  const withParen = narrator.match(
+    /^(.+?)\s*[\(\uFF08]([^\)\uFF09]+)[\)\uFF09]\s*$/,
+  );
+  if (withParen) {
+    const [, namePart = "", pinyinPart = ""] = withParen;
+    return {
+      name: namePart.trim(),
+      pinyin: pinyinPart.trim(),
+    };
+  }
+
+  return {
+    name: narrator,
+    pinyin: NARRATOR_PINYIN_LOOKUP[narrator] ?? "",
+  };
+}
+
 export function ReadingTab({ readings }: ReadingTabProps) {
   const { showEnglish, showPinyin } = useLessonPreferencesStore();
 
+  if (readings.length === 0) {
+    return (
+      <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm text-stone-600 shadow-sm">
+        No reading entries found for this lesson.
+      </div>
+    );
+  }
+
+  const sortedReadings = readings.slice().sort((a, b) => a.order - b.order);
+  const defaultReading = sortedReadings[0]?._id;
+
   return (
-    <div className="list">
-      {readings.map((reading) => (
-        <div key={reading._id} className="card list">
-          <div className="toolbar" style={{ justifyContent: "space-between" }}>
-            <div>
-              <h3 style={{ margin: 0 }}>{reading.titleEn}</h3>
-              <div style={{ color: "var(--muted)" }}>{reading.titleZh}</div>
-            </div>
-            <AudioButton
-              audioUrl={reading.listeningUrl}
-              fallbackText={reading.titleZh}
-              label="Play Lesson Audio"
-            />
-          </div>
-          <div className="list">
-            {reading.content
-              .slice()
-              .sort((a, b) => a.order - b.order)
-              .map((block) => (
-                <div key={`${reading._id}-${block.order}`} className="row">
-                  <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                    {block.narrator || "Narrator"}
-                  </div>
-                  <div style={{ fontSize: "1.12rem" }}>{block.textZh}</div>
-                  {showPinyin ? (
-                    <div style={{ color: "var(--muted)" }}>
-                      {block.textPinyin}
+    <Tabs defaultValue={defaultReading} className="grid gap-3">
+      <div className="rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm">
+        <TabsList className="h-auto w-full flex-wrap gap-2 rounded-md border-red-100 bg-linear-to-r from-white to-orange-50/40 p-2">
+          {sortedReadings.map((reading, index) => (
+            <TabsTrigger
+              key={reading._id}
+              value={reading._id}
+              className={[
+                "group relative min-h-10 flex-1 rounded-md border bg-linear-to-r px-3 py-2 text-xs font-semibold cursor-pointer text-stone-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:text-red-700",
+                READING_TAB_TONES[index % READING_TAB_TONES.length],
+                "data-[state=active]:border-red-300 data-[state=active]:from-red-100 data-[state=active]:to-orange-100 data-[state=active]:text-red-800 data-[state=active]:ring-2 data-[state=active]:ring-red-200 data-[state=active]:shadow-sm",
+              ].join(" ")}
+            >
+              {reading.titleEn || `Reading ${index + 1}`}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+
+      {sortedReadings.map((reading) => (
+        <TabsContent key={reading._id} value={reading._id} className="mt-0">
+          {(() => {
+            const narratorNames = Array.from(
+              new Set(
+                reading.content
+                  .slice()
+                  .sort((a, b) => a.order - b.order)
+                  .map((block) => splitNarrator(block.narrator).name),
+              ),
+            );
+
+            const narratorTone = new Map<string, string>();
+            narratorNames.forEach((name, index) => {
+              narratorTone.set(
+                name,
+                index % 2 === 0
+                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                  : "border-teal-200 bg-teal-50 text-teal-700",
+              );
+            });
+
+            return (
+              <div className="grid gap-3 rounded-md border border-stone-200 bg-gradient-to-br from-white to-orange-50/60 p-4 shadow-sm sm:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xl font-black tracking-tight text-stone-900 sm:text-2xl">
+                      {reading.titleEn}
+                    </h3>
+                    <div className="text-2xl font-black tracking-tight text-red-700 sm:text-3xl">
+                      {reading.titleZh}
                     </div>
-                  ) : null}
-                  {showEnglish ? <div>{block.textEn}</div> : null}
+                    <div className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-700">
+                      {reading.titlePinyin}
+                    </div>
+                  </div>
                   <AudioButton
-                    audioUrl={block.textAudio}
-                    fallbackText={block.textZh}
+                    audioUrl={reading.listeningUrl}
+                    fallbackText={reading.titleZh}
+                    label="Play lesson audio"
                   />
                 </div>
-              ))}
-          </div>
-        </div>
+
+                <div className="grid gap-2.5">
+                  {reading.content
+                    .slice()
+                    .sort((a, b) => a.order - b.order)
+                    .map((block) => {
+                      const narrator = splitNarrator(block.narrator);
+                      const narratorToneClass =
+                        narratorTone.get(narrator.name) ??
+                        "border-stone-200 bg-stone-100 text-stone-700";
+
+                      return (
+                        <div
+                          key={`${reading._id}-${block.order}`}
+                          role="button"
+                          tabIndex={0}
+                          className="group grid gap-1.5 rounded-md border border-stone-200 bg-stone-50/70 p-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/80 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
+                          onClick={() => {
+                            void playAudioOrTts(block.textAudio, block.textZh);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              void playAudioOrTts(
+                                block.textAudio,
+                                block.textZh,
+                              );
+                            }
+                          }}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="grid gap-0.5">
+                              <div
+                                className={[
+                                  "inline-flex w-fit rounded-md border px-2 py-1 text-sm font-bold",
+                                  narratorToneClass,
+                                ].join(" ")}
+                              >
+                                {narrator.name}
+                              </div>
+                              {showPinyin && narrator.pinyin ? (
+                                <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700">
+                                  {narrator.pinyin}
+                                </div>
+                              ) : null}
+                            </div>
+                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-500 transition-colors group-hover:border-amber-300 group-hover:bg-amber-100 group-hover:text-amber-700">
+                              <Volume2 size={14} aria-hidden />
+                            </span>
+                          </div>
+
+                          <div className="text-3xl font-black leading-tight text-stone-900">
+                            {block.textZh}
+                          </div>
+
+                          {showPinyin ? (
+                            <div className="text-base font-semibold text-amber-700">
+                              {block.textPinyin}
+                            </div>
+                          ) : null}
+
+                          {showEnglish ? (
+                            <div className="text-sm font-semibold text-stone-700">
+                              {block.textEn}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            );
+          })()}
+        </TabsContent>
       ))}
-    </div>
+    </Tabs>
   );
 }

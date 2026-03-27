@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import type { IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
 import { useExerciseProgress } from "../hooks/useExerciseProgress";
@@ -39,7 +39,7 @@ export function ExercisesTab({
   }, [exercises]);
 
   return (
-    <div className="list">
+    <div className="grid gap-3">
       {grouped.map(([section, sectionExercises]) => {
         const answered = sectionExercises.filter(
           (exercise) => (attemptsByExercise[exercise._id]?.attempts ?? 0) > 0,
@@ -67,19 +67,30 @@ export function ExercisesTab({
         });
 
         return (
-          <div key={section} className="card list">
-            <div
-              className="toolbar"
-              style={{ justifyContent: "space-between" }}
-            >
-              <h3 style={{ margin: 0 }}>{section}</h3>
-              <div className="toolbar">
-                {isSyncing ? <span className="badge">Syncing</span> : null}
-                <span className="badge">
+          <div
+            key={section}
+            className="grid gap-3 rounded-md border border-stone-200 bg-white/90 p-4 shadow-sm sm:p-5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xl font-black tracking-tight text-stone-900">
+                {section}
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                {isSyncing ? (
+                  <span className="inline-flex rounded-md border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
+                    Syncing
+                  </span>
+                ) : null}
+                <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
                   {answered}/{sectionExercises.length} answered
                 </span>
               </div>
             </div>
+
+            <p className="text-sm text-stone-600">
+              Complete each exercise, then retry incorrect items to reinforce
+              weak spots.
+            </p>
 
             {sectionExercises.map((exercise) => (
               <ExerciseRenderer
@@ -91,22 +102,21 @@ export function ExercisesTab({
               />
             ))}
 
-            <div
-              className="toolbar"
-              style={{ justifyContent: "space-between" }}
-            >
-              <div className="list" style={{ gap: "0.25rem" }}>
-                <strong>Section Score (latest)</strong>
-                <span>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="grid gap-1">
+                <strong className="text-sm font-bold text-stone-700">
+                  Section Score (latest)
+                </strong>
+                <span className="text-sm font-semibold text-stone-800">
                   {score}/{sectionExercises.length}
                 </span>
-                <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                <span className="text-xs text-stone-500">
                   Attempt accuracy: {totalCorrectAttempts}/{totalAttempts || 0}
                 </span>
               </div>
               <button
                 type="button"
-                className="button ghost"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={!incorrectExercises.length}
                 onClick={() => {
                   setRetryVersion((prev) => {
@@ -127,3 +137,4 @@ export function ExercisesTab({
     </div>
   );
 }
+

@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  CheckboxField,
-  FieldArray,
-  FileField,
-  GenericForm,
-  TextField,
-  TextareaField,
-} from "@repo/forms";
+import { FieldArray, GenericForm, TextField, TextareaField } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
   fetchCourses,
   hskQueryKeys,
-  importLessonContent,
   updateAdminContent,
   useAdminListQuery,
 } from "@repo/queries";
@@ -22,6 +14,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { ContentWorkflowGuide } from "@/features/content/shared/ContentWorkflowGuide";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -30,26 +23,23 @@ import {
 import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   copyText,
-  createBaseImportPayload,
-  extractImportItems,
   findCourseById,
   findLessonById,
   getStatusBannerClass,
-  parseJsonObject,
-  readingImportExample,
-  readImportJsonText,
   resolveLinkedId,
-  stringifyPrettyJson,
   toCourseOptions,
   toErrorMessage,
   toLessonOptions,
 } from "@/features/content/shared/helpers";
 import {
+  LiveReadingBlockPinyinSync,
+  ReadingAutoFillPanel,
+  ReadingDraftMissingNotice,
+} from "@/features/readings/ReadingFormAutomation";
+import {
   createReadingsSchema,
   emptyReadingItem,
-  importReadingsSchema,
   type CreateReadingsValues,
-  type ImportReadingsValues,
 } from "@/features/readings/schemas";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
@@ -67,9 +57,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
   const [manualFormSeed, setManualFormSeed] = useState(0);
-  const [importFormSeed, setImportFormSeed] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
-  const [importResult, setImportResult] = useState("");
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingReading, setEditingReading] = useState<IReading | null>(null);
@@ -116,6 +104,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const activeLessonLabel = selectedLesson
     ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
     : "All lessons";
+  const manageFilterSelectClass =
+    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   const getCourseLabel = (courseValue: unknown) => {
     const courseId = resolveLinkedId(courseValue);
@@ -190,37 +180,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   return (
     <PageScaffold
       title="Reading Content Studio"
-      description="Select course and lesson, create readings with modular blocks, and import JSON in backend-compatible format."
+      description="Select course and lesson, paste reading content, and auto-fill form blocks for quick editing."
       actions={
         <span className="admin-pill">{readings.length} readings loaded</span>
       }
     >
-      <ScopeSelectorCard
-        title="Scope Selection"
-        description="Always select course and lesson before creating or importing readings."
-        courseOptions={courseOptions}
-        lessonOptions={lessonOptions}
-        initialCourseId={scopeCourseId}
-        initialLessonId={scopeLessonId}
-        onCourseChange={(courseId) => {
-          setScopeCourseId(courseId);
-        }}
-        onLessonChange={(lessonId) => {
-          setScopeLessonId(lessonId);
-        }}
-        onApply={(scope) => {
-          applyScope({
-            courseId: scope.course,
-            lessonId: scope.lesson,
-          });
-          setManageSearch("");
-          setStatusMessage("");
-          setImportResult("");
-          setEditingReading(null);
-          setActiveView("form");
-        }}
-      />
-
       <AdminCard className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold text-foreground">
@@ -245,6 +209,32 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           </button>
         </div>
       </AdminCard>
+
+      {activeView !== "manage" ? (
+        <ScopeSelectorCard
+          title="Scope Selection"
+          description="Always select course and lesson before creating readings."
+          courseOptions={courseOptions}
+          lessonOptions={lessonOptions}
+          initialCourseId={scopeCourseId}
+          initialLessonId={scopeLessonId}
+          onCourseChange={(courseId) => {
+            setScopeCourseId(courseId);
+          }}
+          onLessonChange={(lessonId) => {
+            setScopeLessonId(lessonId);
+          }}
+          onApply={(scope) => {
+            applyScope({
+              courseId: scope.course,
+              lessonId: scope.lesson,
+            });
+            setManageSearch("");
+            setStatusMessage("");
+            setEditingReading(null);
+          }}
+        />
+      ) : null}
 
       {activeView === "form" ? (
         <AdminCard className="space-y-4">
@@ -281,6 +271,16 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             </p>
           ) : null}
 
+          {editingReading ? null : (
+            <ContentWorkflowGuide
+              steps={[
+                "Set course and lesson scope, then paste all reading sections in one batch.",
+                "Use Auto Fill with append mode when adding more sections later.",
+                "After saving, switch to Manage Content and use search + filters for quick edits.",
+              ]}
+            />
+          )}
+
           <GenericForm<CreateReadingsValues>
             key={`reading-form-${manualFormSeed}-${scopeLessonId}-${editingReading?._id ?? "create"}`}
             schema={createReadingsSchema}
@@ -289,15 +289,15 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 editingReading
                   ? {
                       titleZh: editingReading.titleZh,
-                      titleEn: editingReading.titleEn,
-                      titlePinyin: editingReading.titlePinyin,
+                      titleEn: editingReading.titleEn ?? "",
+                      titlePinyin: editingReading.titlePinyin ?? "",
                       listeningUrl: editingReading.listeningUrl ?? "",
                       order: editingReading.order,
                       content: editingReading.content?.map((block, index) => ({
                         narrator: block.narrator ?? "",
                         textZh: block.textZh,
-                        textEn: block.textEn,
-                        textPinyin: block.textPinyin,
+                        textEn: block.textEn ?? "",
+                        textPinyin: block.textPinyin ?? "",
                         textAudio: block.textAudio ?? "",
                         order: block.order ?? index + 1,
                       })) ?? [emptyReadingItem.content[0]],
@@ -366,7 +366,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   }
 
                   setStatusMessage(
-                    `${values.items.length} reading item(s) created successfully.`,
+                    `${values.items.length} reading item(s) saved successfully.`,
                   );
                   setManualFormSeed((seed) => seed + 1);
                 }
@@ -379,6 +379,15 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               }
             }}
           >
+            {editingReading ? null : (
+              <ReadingAutoFillPanel
+                disabled={!canSubmitReading}
+                onStatus={setStatusMessage}
+              />
+            )}
+
+            <ReadingDraftMissingNotice className="mt-3" />
+
             <FieldArray<CreateReadingsValues> name={"items" as const}>
               {(readingArray) => (
                 <div className="space-y-4">
@@ -479,7 +488,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                     </div>
 
                                     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                      <LivePinyinSync<CreateReadingsValues>
+                                      <LiveReadingBlockPinyinSync<CreateReadingsValues>
+                                        narratorName={
+                                          `items.${readingIndex}.content.${contentIndex}.narrator` as never
+                                        }
                                         sourceName={
                                           `items.${readingIndex}.content.${contentIndex}.textZh` as never
                                         }
@@ -582,7 +594,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                       className="admin-button admin-button-primary"
                       disabled={!canSubmitReading}
                     >
-                      {editingReading ? "Update Reading" : "Create Readings"}
+                      {editingReading ? "Update Reading" : "Save Readings"}
                     </button>
                   </div>
                 </div>
@@ -608,13 +620,59 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           </div>
 
           <ManageFilterPanel
-            courseLabel={activeCourseLabel}
-            lessonLabel={activeLessonLabel}
             searchValue={manageSearch}
             onSearchChange={setManageSearch}
             resultCount={filteredReadings.length}
             totalCount={readings.length}
             placeholder="Search reading title, pinyin, or order..."
+            beforeSearch={
+              <label className="block">
+                <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
+                  Course Filter
+                </span>
+                <select
+                  value={scopeCourseId}
+                  onChange={(event) => {
+                    setScopeCourseId(event.target.value);
+                    setManageSearch("");
+                    setEditingReading(null);
+                  }}
+                  className={manageFilterSelectClass}
+                >
+                  <option value="">All courses</option>
+                  {courseOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+            afterSearch={
+              <label className="block">
+                <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
+                  Lesson Filter
+                </span>
+                <select
+                  value={scopeLessonId}
+                  onChange={(event) => {
+                    setScopeLessonId(event.target.value);
+                    setManageSearch("");
+                    setEditingReading(null);
+                  }}
+                  className={manageFilterSelectClass}
+                >
+                  <option value="">All lessons</option>
+                  {lessonOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+            courseLabel={activeCourseLabel}
+            lessonLabel={activeLessonLabel}
           />
 
           {readings.length === 0 ? (
@@ -702,114 +760,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               ))}
             </div>
           )}
-        </AdminCard>
-      ) : null}
-
-      {activeView === "form" ? (
-        <AdminCard className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-lg font-bold text-foreground">
-                Import Readings from JSON
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                Paste JSON or upload a .json file. Use the example format and
-                copy it.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="admin-button"
-              onClick={async () => {
-                await copyText(stringifyPrettyJson(readingImportExample));
-              }}
-            >
-              Copy Example JSON
-            </button>
-          </div>
-
-          <pre className="max-h-72 overflow-auto rounded-md border border-border/60 bg-background p-3 text-xs text-muted-foreground">
-            {stringifyPrettyJson(readingImportExample)}
-          </pre>
-
-          <GenericForm<ImportReadingsValues>
-            key={`import-readings-${importFormSeed}-${scopeLessonId}`}
-            schema={importReadingsSchema}
-            initialValues={{
-              dryRun: false,
-              payloadText: stringifyPrettyJson(readingImportExample),
-              payloadFile: null,
-            }}
-            onSubmit={async (values) => {
-              try {
-                if (!selectedCourse || !selectedLesson) {
-                  throw new Error("Please select course and lesson first");
-                }
-
-                const text = await readImportJsonText(
-                  values.payloadText,
-                  values.payloadFile,
-                );
-                const parsed = parseJsonObject(text);
-                const items = extractImportItems(parsed);
-
-                const payload = createBaseImportPayload(
-                  "reading",
-                  selectedCourse,
-                  selectedLesson,
-                  items,
-                  values.dryRun,
-                );
-
-                const response = await importLessonContent(
-                  "reading",
-                  payload,
-                  accessToken,
-                );
-
-                setImportResult(stringifyPrettyJson(response));
-                setImportFormSeed((seed) => seed + 1);
-                await queryClient.invalidateQueries({
-                  queryKey: ["admin", "readings"],
-                });
-              } catch (error) {
-                setImportResult(toErrorMessage(error));
-              }
-            }}
-          >
-            <div className="space-y-3">
-              <div className="grid gap-4 md:grid-cols-2">
-                <CheckboxField<ImportReadingsValues>
-                  name="dryRun"
-                  label="Dry Run"
-                />
-                <FileField<ImportReadingsValues>
-                  name="payloadFile"
-                  label="Upload JSON File"
-                  accept="application/json,.json"
-                />
-              </div>
-              <TextareaField<ImportReadingsValues>
-                name="payloadText"
-                label="Or Paste JSON"
-                rows={14}
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="submit"
-                  className="admin-button admin-button-primary"
-                >
-                  Import Readings
-                </button>
-              </div>
-            </div>
-          </GenericForm>
-
-          {importResult ? (
-            <pre className="max-h-56 overflow-auto rounded-md border border-border/60 bg-background p-3 text-xs text-muted-foreground">
-              {importResult}
-            </pre>
-          ) : null}
         </AdminCard>
       ) : null}
 

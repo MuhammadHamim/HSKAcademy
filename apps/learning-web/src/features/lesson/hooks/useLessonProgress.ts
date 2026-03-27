@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchMyProgress, trackLessonTabProgress } from "@repo/queries";
-import type {
-  LessonScope,
-  StandardTab,
-} from "@/stores/lessonPreferences.store";
+import type { StandardTab } from "@/stores/lessonPreferences.store";
 
 const TRACKABLE_STANDARD_TABS: StandardTab[] = [
   "vocabulary",
@@ -66,14 +63,12 @@ function writeLocalCompletedTabs(
 type UseLessonProgressArgs = {
   courseId: string;
   lessonId: string;
-  activeScope: LessonScope;
   activeStandardTab: StandardTab;
 };
 
 export function useLessonProgress({
   courseId,
   lessonId,
-  activeScope,
   activeStandardTab,
 }: UseLessonProgressArgs) {
   const accessToken = getAccessTokenFromStorage();
@@ -117,7 +112,6 @@ export function useLessonProgress({
   }, [lessonId, localCompletedTabs, progressQuery.data]);
 
   useEffect(() => {
-    if (activeScope !== "standard") return;
     if (completedSet.has(activeStandardTab)) return;
 
     setLocalCompletedTabs((prev) => {
@@ -132,7 +126,6 @@ export function useLessonProgress({
     }
   }, [
     accessToken,
-    activeScope,
     activeStandardTab,
     completedSet,
     courseId,

@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { ICourse, ILesson } from "@repo/types";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
 
 type LessonHeaderProps = {
   course: ICourse;
@@ -14,107 +15,105 @@ type LessonHeaderProps = {
 };
 
 export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
-  const {
-    activeScope,
-    setActiveScope,
-    showPinyin,
-    setShowPinyin,
-    showEnglish,
-    setShowEnglish,
-    uiLanguage,
-    setUiLanguage,
-  } = useLessonPreferencesStore();
-
-  const labels =
-    uiLanguage === "zh"
-      ? {
-          courses: "课程",
-          lesson: "课",
-          standard: "标准",
-          workbook: "练习册",
-          progress: "进度",
-          pinyin: "拼音",
-          english: "英文",
-          language: "界面",
-        }
-      : {
-          courses: "Courses",
-          lesson: "Lesson",
-          standard: "Standard",
-          workbook: "Workbook",
-          progress: "Progress",
-          pinyin: "Pinyin",
-          english: "English",
-          language: "UI",
-        };
+  const { showPinyin, setShowPinyin, showEnglish, setShowEnglish } =
+    useLessonPreferencesStore();
+  const showLessonZh = shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn);
+  const showLessonPinyin = shouldShowLocalizedLine(
+    lesson.titlePinyin,
+    showLessonZh ? lesson.titleZh : lesson.titleEn,
+  );
 
   return (
-    <div className="card" style={{ display: "grid", gap: "0.8rem" }}>
-      <div style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
-        <Link to="/courses">{labels.courses}</Link> /{" "}
-        <Link to={`/course/${course.slug}`}>{course.titleEn}</Link> /{" "}
-        {labels.lesson} {lesson.order}
+    <section className="grid gap-4 rounded-md border border-orange-200/80 bg-gradient-to-br from-white via-amber-50/70 to-orange-50/70 p-4 shadow-sm sm:p-5">
+      <div className="text-sm text-stone-500">
+        <Link className="hover:text-red-700" to="/courses">
+          Courses
+        </Link>
+        <span aria-hidden> / </span>
+        <Link className="hover:text-red-700" to={`/course/${course.slug}`}>
+          {course.titleEn}
+        </Link>
+        <span aria-hidden> / </span>
+        <span>Lesson {lesson.order}</span>
       </div>
-      <div className="toolbar" style={{ justifyContent: "space-between" }}>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] lg:items-start">
         <div>
-          <h1 style={{ margin: 0 }}>{lesson.titleEn}</h1>
-          <div style={{ color: "var(--muted)" }}>
-            {lesson.titleZh} · {lesson.titlePinyin}
-          </div>
+          <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-red-700">
+            {lesson.type}
+          </span>
+          <h1 className="mt-3 text-3xl font-black tracking-tight text-stone-900 sm:text-4xl">
+            {lesson.titleEn}
+          </h1>
+          {showLessonZh ? (
+            <div className="mt-2 text-3xl font-black tracking-tight text-red-700 sm:text-4xl">
+              {lesson.titleZh}
+            </div>
+          ) : null}
+          {showLessonPinyin ? (
+            <div className="mt-1 text-sm font-semibold uppercase tracking-[0.12em] text-amber-700">
+              {lesson.titlePinyin}
+            </div>
+          ) : null}
         </div>
-        <span className="badge">
-          {lesson.type === "workbook" ? "Workbook" : "Standard"}
-        </span>
-      </div>
-      <div className="toolbar">
-        <button
-          type="button"
-          className={`tab ${activeScope === "standard" ? "active" : ""}`}
-          onClick={() => setActiveScope("standard")}
-        >
-          {labels.standard}
-        </button>
-        <button
-          type="button"
-          className={`tab ${activeScope === "workbook" ? "active" : ""}`}
-          onClick={() => setActiveScope("workbook")}
-        >
-          {labels.workbook}
-        </button>
-        <span className="badge">
-          {labels.progress} {progress.percent}% ({progress.completedCount}/
-          {progress.total}){progress.isSyncing ? " Syncing" : ""}
-        </span>
-        <label className="toolbar" style={{ marginLeft: "auto" }}>
-          {labels.language}
-          <select
-            className="select"
-            value={uiLanguage}
-            onChange={(event) =>
-              setUiLanguage(event.target.value as "en" | "zh")
-            }
+
+        <div className="grid gap-3 rounded-md border border-emerald-200 bg-linear-to-br from-emerald-50 to-teal-50 p-3 text-sm text-stone-700 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <strong className="text-stone-800">Progress</strong>
+            <span className="inline-flex rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700">
+              {progress.percent}%
+            </span>
+          </div>
+          <div
+            className="h-2 overflow-hidden rounded-md bg-emerald-200"
+            aria-hidden
           >
-            <option value="en">EN</option>
-            <option value="zh">中文</option>
-          </select>
-        </label>
-        <label className="toolbar">
+            <span
+              className="block h-full bg-emerald-600 transition-all duration-300"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </div>
+          <span>
+            {progress.completedCount}/{progress.total} checkpoints
+            {progress.isSyncing ? " - Syncing" : ""}
+          </span>
+
+          <button
+            type="button"
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-4 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5"
+          >
+            Mark Complete
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-red-200 hover:bg-red-50/60 hover:text-red-700">
           <input
+            className="accent-red-600"
             type="checkbox"
             checked={showPinyin}
             onChange={(event) => setShowPinyin(event.target.checked)}
           />
-          {labels.pinyin}
+          Show pinyin
         </label>
-        <label className="toolbar">
+
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-red-200 hover:bg-red-50/60 hover:text-red-700">
           <input
+            className="accent-red-600"
             type="checkbox"
             checked={showEnglish}
             onChange={(event) => setShowEnglish(event.target.checked)}
           />
-          {labels.english}
+          Show English
         </label>
       </div>
-    </div>
+
+      <div className="flex items-center justify-end gap-2">
+        <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+          Lesson {lesson.order}
+        </span>
+      </div>
+    </section>
   );
 }

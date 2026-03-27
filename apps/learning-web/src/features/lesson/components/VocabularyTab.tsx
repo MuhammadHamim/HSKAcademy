@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+﻿import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import type { IVocabulary } from "@repo/types";
 import { AudioButton } from "./AudioButton";
@@ -32,10 +32,10 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
   }, [vocabulary, query, pos]);
 
   return (
-    <div className="card list">
-      <div className="toolbar">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-gradient-to-br from-white to-amber-50/40 p-4 shadow-sm sm:p-5">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input
-          className="input"
+          className="h-10 flex-1 rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-800 outline-none ring-red-200 transition focus:border-red-300 focus:ring-2"
           placeholder="Search by hanzi, pinyin, or English"
           value={query}
           onChange={(event) => {
@@ -45,7 +45,7 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
           }}
         />
         <select
-          className="select"
+          className="h-10 cursor-pointer rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-700 outline-none ring-red-200 transition focus:border-red-300 focus:ring-2"
           value={pos}
           onChange={(event) => {
             const next = new URLSearchParams(searchParams);
@@ -61,12 +61,27 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
         </select>
       </div>
 
+      <p className="text-xs text-stone-500">
+        {filtered.length} of {vocabulary.length} vocabulary items
+      </p>
+
       {filtered.map((item) => (
-        <div key={item._id} className="row cols-5">
-          <div style={{ fontSize: "1.3rem" }}>{item.titleZh}</div>
-          <div>{showPinyin ? item.pinyin : "• • •"}</div>
-          <div>{showEnglish ? item.titleEn : "• • •"}</div>
-          <span className="badge">{item.partsOfSpeech}</span>
+        <div
+          key={item._id}
+          className="grid items-center gap-2 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300 hover:bg-amber-50/70 hover:shadow-sm sm:grid-cols-[1.2fr_1.2fr_1.5fr_1fr_auto]"
+        >
+          <div className="text-4xl font-black leading-none text-red-700">
+            {item.titleZh}
+          </div>
+          <div className="text-sm font-semibold uppercase tracking-[0.08em] text-amber-700">
+            {showPinyin ? item.pinyin : "..."}
+          </div>
+          <div className="text-sm text-stone-700">
+            {showEnglish ? item.titleEn : "..."}
+          </div>
+          <span className="inline-flex rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-600">
+            {item.partsOfSpeech}
+          </span>
           <AudioButton audioUrl={item.audioUrl} fallbackText={item.titleZh} />
         </div>
       ))}

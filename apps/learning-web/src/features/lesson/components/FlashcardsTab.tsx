@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary } from "@repo/types";
-import { AudioButton } from "./AudioButton";
+import { playAudioOrTts } from "@/lib/audio";
 
 type FlashcardsTabProps = {
   vocabulary: IVocabulary[];
@@ -168,7 +169,6 @@ export function FlashcardsTab({
   }, [deck.length, index]);
 
   const current = deck[index];
-
   const dueCount = dueCardIds.size;
 
   const applyReview = (difficulty: Difficulty) => {
@@ -188,18 +188,25 @@ export function FlashcardsTab({
   };
 
   if (!current) {
-    return <div className="card">No vocabulary in this lesson yet.</div>;
+    return (
+      <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm text-stone-600 shadow-sm">
+        No vocabulary in this lesson yet.
+      </div>
+    );
   }
 
   return (
-    <div className="card list">
-      <div className="toolbar" style={{ justifyContent: "space-between" }}>
-        <span className="badge">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-gradient-to-br from-white via-amber-50/60 to-rose-50/50 p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+          <Sparkles size={13} aria-hidden />
           Card {index + 1} of {deck.length}
         </span>
-        <div className="toolbar">
-          <label className="toolbar" style={{ fontSize: "0.85rem" }}>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-amber-300 hover:bg-amber-50">
             <input
+              className="accent-red-600"
               type="checkbox"
               checked={dueOnly}
               onChange={(event) => {
@@ -209,75 +216,90 @@ export function FlashcardsTab({
             />
             Due only ({dueCount})
           </label>
+
           <button
             type="button"
-            className="button ghost"
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5"
             onClick={() => {
-              setDeckSeed((s) => s + 1);
+              setDeckSeed((seed) => seed + 1);
               setIndex(0);
             }}
           >
+            <RotateCw size={13} aria-hidden />
             Shuffle
           </button>
-          <AudioButton
-            audioUrl={current.audioUrl}
-            fallbackText={current.titleZh}
-          />
         </div>
       </div>
 
-      <button
-        type="button"
-        className="row"
-        style={{
-          minHeight: "220px",
-          justifyContent: "center",
-          textAlign: "center",
-          background: "#fff",
-        }}
-        onClick={() => setFlipped((value) => !value)}
-      >
-        {!flipped ? (
-          <div style={{ fontSize: "3rem", fontWeight: 600 }}>
-            {current.titleZh}
-          </div>
-        ) : (
-          <div className="list">
-            <div style={{ fontSize: "1.35rem" }}>{current.pinyin}</div>
-            <div style={{ fontSize: "1.2rem" }}>{current.titleEn}</div>
-            <span className="badge" style={{ justifySelf: "center" }}>
-              {current.partsOfSpeech}
-            </span>
-          </div>
-        )}
-      </button>
-
-      {flipped ? (
-        <div className="toolbar" style={{ justifyContent: "center" }}>
+      <div className="grid gap-3 rounded-md border border-orange-200/70 bg-white/60 p-3">
+        <div className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+          Vocabulary card
+        </div>
+        <div className="flex justify-center">
           <button
             type="button"
-            className="button ghost"
+            className="group relative grid min-h-[250px] w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-orange-200 bg-gradient-to-br from-orange-100 via-amber-100 to-rose-100 p-5 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-lg active:translate-y-0.5"
+            onClick={() => {
+              setFlipped((value) => !value);
+              void playAudioOrTts(current.audioUrl, current.titleZh);
+            }}
+          >
+            <span className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md border border-orange-200 bg-white/80 text-amber-700 transition-colors group-hover:border-amber-300 group-hover:bg-amber-100">
+              <Volume2 size={14} aria-hidden />
+            </span>
+
+            {!flipped ? (
+              <div className="grid justify-items-center gap-2">
+                <div className="text-7xl font-black leading-none tracking-tight text-red-700 sm:text-8xl">
+                  {current.titleZh}
+                </div>
+                <div className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-700">
+                  Tap to flip and hear pronunciation
+                </div>
+              </div>
+            ) : (
+              <div className="grid justify-items-center gap-2">
+                <div className="text-2xl font-bold uppercase tracking-[0.08em] text-amber-700">
+                  {current.pinyin}
+                </div>
+                <div className="text-xl font-bold text-stone-900">
+                  {current.titleEn}
+                </div>
+                <span className="inline-flex rounded-md border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700">
+                  {current.partsOfSpeech}
+                </span>
+              </div>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {flipped ? (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5"
             onClick={() => applyReview("again")}
           >
             Again
           </button>
           <button
             type="button"
-            className="button ghost"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 active:translate-y-0.5"
             onClick={() => applyReview("hard")}
           >
             Hard
           </button>
           <button
             type="button"
-            className="button"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-700 shadow-sm transition-all duration-200 hover:bg-amber-100 active:translate-y-0.5"
             onClick={() => applyReview("good")}
           >
             Good
           </button>
           <button
             type="button"
-            className="button primary"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5"
             onClick={() => applyReview("easy")}
           >
             Easy
@@ -285,10 +307,10 @@ export function FlashcardsTab({
         </div>
       ) : null}
 
-      <div className="toolbar" style={{ justifyContent: "center" }}>
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
-          className="button ghost"
+          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5"
           onClick={() => {
             setFlipped(false);
             setIndex((value) => (value - 1 + deck.length) % deck.length);
@@ -298,14 +320,14 @@ export function FlashcardsTab({
         </button>
         <button
           type="button"
-          className="button"
+          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-700 shadow-sm transition-all duration-200 hover:bg-amber-100 active:translate-y-0.5"
           onClick={() => setFlipped((value) => !value)}
         >
           Flip
         </button>
         <button
           type="button"
-          className="button ghost"
+          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5"
           onClick={() => {
             setFlipped(false);
             setIndex((value) => (value + 1) % deck.length);

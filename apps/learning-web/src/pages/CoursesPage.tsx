@@ -1,4 +1,4 @@
-import { useLoaderData } from "react-router";
+﻿import { useLoaderData } from "react-router";
 import type { ICourse } from "@repo/types";
 import { CourseGrid } from "@/features/course/components/CourseGrid";
 
@@ -10,12 +10,21 @@ export default function CoursesPage() {
   const { courses } = useLoaderData() as CoursesPageLoaderData;
 
   return (
-    <section className="list">
-      <h1 style={{ marginBottom: 0 }}>All Courses</h1>
-      <p style={{ marginTop: 0, color: "var(--muted)" }}>
-        HSK 1 to HSK 9 supported.
-      </p>
+    <section className="grid gap-6">
+      <article className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6">
+        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-stone-500">
+          Course Library
+        </p>
+        <h1 className="mt-2 text-3xl font-black tracking-tight text-stone-900">
+          Pick your current HSK track
+        </h1>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-stone-600">
+          Structured lessons from HSK 1 through HSK 9, each with vocabulary,
+          listening, grammar, and exercise workflows.
+        </p>
+      </article>
       <CourseGrid courses={courses} />
     </section>
   );
 }
+

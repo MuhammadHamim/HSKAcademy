@@ -1,22 +1,180 @@
-import { Link, Outlet } from "react-router";
+﻿import {
+  BookOpen,
+  ChevronRight,
+  Compass,
+  GraduationCap,
+  Home,
+  LibraryBig,
+  type LucideIcon,
+} from "lucide-react";
+import { NavLink, Outlet, useLocation, useNavigation } from "react-router";
+import {
+  PageSkeleton,
+  type SkeletonVariant,
+} from "../components/loading/PageSkeleton";
+
+const RAIL_LINKS = [
+  {
+    to: "/",
+    label: "Dashboard",
+    hint: "Workspace",
+    icon: Home,
+  },
+  {
+    to: "/courses",
+    label: "Courses",
+    hint: "Lesson Tracks",
+    icon: LibraryBig,
+  },
+] as const;
+
+type RailItem = {
+  to: string;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+};
+
+function getSkeletonVariant(pathname: string): SkeletonVariant {
+  if (pathname.startsWith("/course/") && pathname.includes("/lesson/")) {
+    return "lesson";
+  }
+  if (pathname.startsWith("/course/")) {
+    return "course";
+  }
+  if (pathname.startsWith("/courses")) {
+    return "courses";
+  }
+  return "home";
+}
+
+function RailLink({ item }: { item: RailItem }) {
+  const Icon = item.icon;
+
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === "/"}
+      className={({ isActive }) =>
+        [
+          "group flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 text-sm transition-all duration-200",
+          isActive
+            ? "border-red-300/70 bg-red-50 text-red-700 shadow-sm"
+            : "border-transparent bg-transparent text-stone-600 hover:border-red-200/70 hover:bg-red-50/70 hover:text-red-700",
+        ].join(" ")
+      }
+    >
+      <span
+        className="grid h-8 w-8 place-items-center rounded-md border border-stone-200 bg-white text-stone-700 group-hover:text-red-700"
+        aria-hidden
+      >
+        <Icon size={15} />
+      </span>
+      <span className="mr-auto grid gap-0.5">
+        <span className="text-sm font-semibold leading-none">{item.label}</span>
+        <span className="text-xs text-stone-500">{item.hint}</span>
+      </span>
+      <Compass size={14} className="opacity-60" aria-hidden />
+    </NavLink>
+  );
+}
 
 export function RootLayout() {
+  const location = useLocation();
+  const navigation = useNavigation();
+  const isLoading = navigation.state === "loading";
+  const loadingTargetPath = navigation.location?.pathname ?? location.pathname;
+
   return (
-    <>
-      <div className="header-shell">
-        <header className="container header">
-          <Link to="/" className="brand">
-            HSKAcademy
-          </Link>
-          <nav className="nav">
-            <Link to="/">Home</Link>
-            <Link to="/courses">Courses</Link>
-          </nav>
-        </header>
+    <div className="min-h-screen bg-gradient-to-b from-orange-50 via-amber-50 to-rose-50 text-stone-900 lg:grid lg:grid-cols-[17rem_1fr]">
+      <aside
+        className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-stone-200/80 bg-white/80 p-4 backdrop-blur lg:flex"
+        aria-label="Primary"
+      >
+        <div className="flex items-center gap-3 rounded-md border border-stone-200 bg-white p-3 shadow-sm">
+          <div
+            className="grid h-9 w-9 place-items-center rounded-md bg-red-600 text-white"
+            aria-hidden
+          >
+            <GraduationCap size={18} />
+          </div>
+          <div>
+            <p className="text-sm font-extrabold leading-none">HSK Academy</p>
+            <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
+              Learner Portal
+            </span>
+          </div>
+        </div>
+
+        <nav className="grid gap-3" aria-label="Learning Navigation">
+          <section className="rounded-md border border-stone-200/80 bg-amber-50/70 p-2">
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center justify-between rounded-md bg-white/80 px-2.5 py-2 text-sm font-bold text-red-700 transition-colors hover:bg-red-50/70"
+              aria-expanded
+            >
+              <span>Learning</span>
+              <ChevronRight size={14} className="rotate-90" />
+            </button>
+
+            <div className="mt-2 grid gap-1.5">
+              {RAIL_LINKS.map((item) => (
+                <RailLink key={item.to} item={item} />
+              ))}
+            </div>
+          </section>
+        </nav>
+
+        <div
+          className="mt-auto inline-flex items-center gap-2 self-start rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="h-2 w-2 rounded-md bg-emerald-500" aria-hidden />
+          Learner mode
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        <div className="sticky top-0 z-20 border-b border-stone-200/80 bg-white/85 backdrop-blur">
+          <div
+            className={[
+              "h-1 w-full bg-linear-to-r from-red-500 via-amber-400 to-rose-500 transition-opacity duration-150",
+              isLoading ? "opacity-100 animate-loading-bar" : "opacity-0",
+            ].join(" ")}
+            aria-hidden
+          />
+          <header className="mx-auto flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3">
+              <p className="text-sm font-extrabold">HSK Academy</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+                Learning Workspace
+              </p>
+            </div>
+            <div
+              className="inline-flex items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600"
+              role="status"
+              aria-live="polite"
+            >
+              <BookOpen size={14} aria-hidden />
+              Structured lesson flow
+            </div>
+          </header>
+        </div>
+
+        <main className="mx-auto w-full px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+          <div
+            key={isLoading ? `loading:${loadingTargetPath}` : location.pathname}
+            className="animate-page-enter"
+          >
+            {isLoading ? (
+              <PageSkeleton variant={getSkeletonVariant(loadingTargetPath)} />
+            ) : (
+              <Outlet />
+            )}
+          </div>
+        </main>
       </div>
-      <main className="container" style={{ padding: "1rem 0 2rem" }}>
-        <Outlet />
-      </main>
-    </>
+    </div>
   );
 }

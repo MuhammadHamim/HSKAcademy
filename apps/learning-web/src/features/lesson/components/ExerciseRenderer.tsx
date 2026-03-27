@@ -93,31 +93,19 @@ function ExerciseExamplePreview({
   }
 
   return (
-    <div
-      className="row"
-      style={{
-        border: "1px dashed rgba(15, 23, 42, 0.25)",
-        borderRadius: "0.5rem",
-        background: "rgba(15, 23, 42, 0.03)",
-      }}
-    >
-      <div className="toolbar" style={{ justifyContent: "space-between" }}>
-        <strong>Example</strong>
+    <div className="row exercise-preview">
+      <div className="toolbar toolbar-space-between">
+        <strong className="lesson-label">Example</strong>
         {answer ? <span className="badge">Answer: {answer}</span> : null}
       </div>
-      {prompt ? <div>{prompt}</div> : null}
-      {words.length ? <div>{words.join(" ")}</div> : null}
+      {prompt ? <p className="lesson-copy-strong">{prompt}</p> : null}
+      {words.length ? <p className="lesson-copy">{words.join(" ")}</p> : null}
       {options.length ? (
-        <div className="toolbar" style={{ flexWrap: "wrap" }}>
+        <div className="toolbar toolbar-wrap">
           {options.map((option) => (
             <span
               key={`${option.order}-${option.label}`}
-              className="badge"
-              style={
-                answer === option.order
-                  ? { backgroundColor: "#16a34a", color: "#fff" }
-                  : undefined
-              }
+              className={`badge ${answer === option.order ? "exercise-option-badge-correct" : ""}`}
             >
               {option.order}. {option.label}
             </span>
@@ -137,10 +125,10 @@ function ChoiceRenderer({ exercise, onAnswered }: RendererProps) {
 
   return (
     <div className="row">
-      <div className="toolbar" style={{ justifyContent: "space-between" }}>
-        <strong>
+      <div className="toolbar toolbar-space-between">
+        <p className="lesson-question">
           {"question" in ex ? ex.question : ex.imagePrompt || ex.title.en}
-        </strong>
+        </p>
         {"audioUrl" in ex ? (
           <AudioButton audioUrl={ex.audioUrl} fallbackText={ex.title.zh} />
         ) : null}
@@ -157,15 +145,10 @@ function ChoiceRenderer({ exercise, onAnswered }: RendererProps) {
               <img
                 src={option.imageUrl}
                 alt={option.text || option.id}
-                style={{
-                  width: "100%",
-                  maxHeight: 110,
-                  objectFit: "cover",
-                  borderRadius: "0.5rem",
-                }}
+                className="exercise-option-image"
               />
             ) : null}
-            <div>{option.text || option.id}</div>
+            <div className="lesson-copy">{option.text || option.id}</div>
           </button>
         ))}
       </div>
@@ -199,18 +182,14 @@ function TrueFalseRenderer({ exercise, onAnswered }: RendererProps) {
 
   return (
     <div className="row">
-      <div className="toolbar" style={{ justifyContent: "space-between" }}>
-        <strong>{prompt}</strong>
+      <div className="toolbar toolbar-space-between">
+        <p className="lesson-question">{prompt}</p>
         {"audioUrl" in ex ? (
           <AudioButton audioUrl={ex.audioUrl} fallbackText={ex.title.zh} />
         ) : null}
       </div>
       {"imageUrl" in ex && ex.imageUrl ? (
-        <img
-          src={ex.imageUrl}
-          alt="exercise"
-          style={{ width: "100%", maxWidth: 320, borderRadius: "0.5rem" }}
-        />
+        <img src={ex.imageUrl} alt="exercise" className="exercise-media" />
       ) : null}
       <div className="toolbar">
         <button type="button" className="button" onClick={() => setValue(true)}>
@@ -254,8 +233,8 @@ function FillBlanksRenderer({ exercise, onAnswered }: RendererProps) {
 
   return (
     <div className="row">
-      <strong>{ex.sentence}</strong>
-      <div className="toolbar" style={{ flexWrap: "wrap" }}>
+      <p className="lesson-question">{ex.sentence}</p>
+      <div className="toolbar toolbar-wrap">
         {ex.options.map((option) => (
           <button
             key={option}
@@ -305,15 +284,11 @@ function MatchSentencesRenderer({ exercise, onAnswered }: RendererProps) {
 
   return (
     <div className="row">
-      <strong>Match sentence pairs</strong>
+      <p className="lesson-question">Match sentence pairs</p>
       <div className="list">
         {ex.pairs.map((pair) => (
-          <div
-            key={pair.left}
-            className="toolbar"
-            style={{ justifyContent: "space-between" }}
-          >
-            <span>{pair.left}</span>
+          <div key={pair.left} className="toolbar toolbar-space-between">
+            <span className="lesson-copy">{pair.left}</span>
             <select
               className="select"
               value={mapping[pair.left] ?? ""}
@@ -363,8 +338,10 @@ function RearrangeWordsRenderer({ exercise, onAnswered }: RendererProps) {
 
   return (
     <div className="row">
-      <strong>Arrange the words into a correct sentence</strong>
-      <div className="toolbar" style={{ flexWrap: "wrap" }}>
+      <p className="lesson-question">
+        Arrange the words into a correct sentence
+      </p>
+      <div className="toolbar toolbar-wrap">
         {available.map((word, index) => (
           <button
             key={`${word}-${index}`}
@@ -376,10 +353,12 @@ function RearrangeWordsRenderer({ exercise, onAnswered }: RendererProps) {
           </button>
         ))}
       </div>
-      <div className="row" style={{ minHeight: "60px" }}>
-        {arranged.length
-          ? arranged.map((item) => item.split("-")[0]).join(" ")
-          : "Tap words in order"}
+      <div className="row exercise-arranged-row">
+        <span className="lesson-copy-strong">
+          {arranged.length
+            ? arranged.map((item) => item.split("-")[0]).join(" ")
+            : "Tap words in order"}
+        </span>
       </div>
       <div className="toolbar">
         <button

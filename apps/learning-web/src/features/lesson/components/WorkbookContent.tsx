@@ -40,20 +40,20 @@ function WorkbookListening({ readings }: { readings: IReading[] }) {
 
   return (
     <div className="card list">
-      <h3 style={{ margin: 0 }}>Workbook Listening Practice</h3>
-      <p style={{ margin: 0, color: "var(--muted)" }}>
+      <h3 className="section-title">Workbook Listening Practice</h3>
+      <p className="lesson-copy">
         Listen, repeat aloud, then verify your understanding.
       </p>
       {drills.map((drill, idx) => (
         <div key={drill.key} className="row list">
-          <div className="toolbar" style={{ justifyContent: "space-between" }}>
-            <strong>
+          <div className="toolbar toolbar-space-between">
+            <p className="lesson-question">
               Drill {idx + 1}: {drill.narrator}
-            </strong>
+            </p>
             <AudioButton audioUrl={drill.audio} fallbackText={drill.textZh} />
           </div>
-          <p style={{ margin: 0, fontSize: "1.1rem" }}>{drill.textZh}</p>
-          <p style={{ margin: 0, color: "var(--muted)" }}>{drill.textEn}</p>
+          <p className="reading-main-text">{drill.textZh}</p>
+          <p className="lesson-copy-strong">{drill.textEn}</p>
         </div>
       ))}
     </div>
@@ -88,17 +88,17 @@ function WorkbookReading({ readings }: { readings: IReading[] }) {
 
   return (
     <div className="card list">
-      <h3 style={{ margin: 0 }}>Workbook Reading Comprehension</h3>
-      <p style={{ margin: 0, color: "var(--muted)" }}>
+      <h3 className="section-title">Workbook Reading Comprehension</h3>
+      <p className="lesson-copy">
         Read first in Chinese, then reveal the English translation to
         self-check.
       </p>
       {passages.map((passage, idx) => (
         <div key={passage.id} className="row list">
-          <div className="toolbar" style={{ justifyContent: "space-between" }}>
-            <strong>
+          <div className="toolbar toolbar-space-between">
+            <p className="lesson-question">
               Passage {idx + 1}: {passage.title}
-            </strong>
+            </p>
             <button
               type="button"
               className="button ghost"
@@ -115,14 +115,11 @@ function WorkbookReading({ readings }: { readings: IReading[] }) {
           {passage.blocks.slice(0, 4).map((block) => (
             <div
               key={`${passage.id}-${block.order}`}
-              className="list"
-              style={{ gap: "0.2rem" }}
+              className="compact-list compact-list-xxs"
             >
-              <p style={{ margin: 0, fontSize: "1.05rem" }}>{block.textZh}</p>
+              <p className="reading-main-text">{block.textZh}</p>
               {revealed[passage.id] ? (
-                <p style={{ margin: 0, color: "var(--muted)" }}>
-                  {block.textEn}
-                </p>
+                <p className="lesson-copy-strong">{block.textEn}</p>
               ) : null}
             </div>
           ))}
@@ -166,15 +163,15 @@ function WorkbookWriting({
 
   return (
     <div className="card list">
-      <h3 style={{ margin: 0 }}>Workbook Writing Practice</h3>
-      <p style={{ margin: 0, color: "var(--muted)" }}>
+      <h3 className="section-title">Workbook Writing Practice</h3>
+      <p className="lesson-copy">
         Build your own sentences and use the grammar hints as scaffolding.
       </p>
       {prompts.map((prompt, idx) => (
         <div key={prompt.id} className="row list">
-          <strong>
+          <p className="lesson-question">
             Prompt {idx + 1}. {prompt.prompt}
-          </strong>
+          </p>
           {prompt.grammarHint ? (
             <span className="badge">Grammar hint: {prompt.grammarHint}</span>
           ) : null}
@@ -190,7 +187,7 @@ function WorkbookWriting({
             }
             placeholder={`Type your sentence using ${prompt.keyword}`}
           />
-          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+          <span className="meta-note">
             {answers[prompt.id]?.trim().length || 0} characters
           </span>
         </div>

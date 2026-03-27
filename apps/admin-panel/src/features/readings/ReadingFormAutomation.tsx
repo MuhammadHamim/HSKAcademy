@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { FieldPath, FieldValues } from "react-hook-form";
+import { useFormContext, useWatch } from "react-hook-form";
+import { toErrorMessage, toPinyin } from "@/features/content/shared/helpers";
+import type { CreateReadingsValues } from "./schemas";
+import {
+  buildReadingItemsFromPaste,
+  composeDialogueText,
+  countMissingDraftFields,
+  parseReadingPasteText,
+} from "./readingAutoFill";
+
+type ReadingAutoFillPanelProps = {
+  disabled?: boolean;
+  onStatus: (message: string) => void;
+};
+
+export function ReadingAutoFillPanel({
+  disabled = false,
+  onStatus,
+}: ReadingAutoFillPanelProps) {
+  const { getValues, setValue } = useFormContext<CreateReadingsValues>();
+  const [pasteText, setPasteText] = useState("");
+  const [appendMode, setAppendMode] = useState(false);
+
+  const preview = useMemo(() => {
+    const sections = parseReadingPasteText(pasteText);
+    const lineCount = sections.reduce(
+      (sum, section) => sum + section.lines.length,
+      0,
+    );
+    const bilingualLineCount = sections.reduce(
+      (sum, section) =>
+        sum +
+        section.lines.filter((line) => Boolean(line.textEn.trim())).length,
+      0,
+    );
+
+    return {
+      sectionCount: sections.length,
+      lineCount,
+      bilingualLineCount,
+    };
+  }, [pasteText]);
+
+  const handleAutoFill = () => {
+    try {
+      const items = buildReadingItemsFromPaste(pasteText);
+      if (items.length === 0) {
+        throw new Error(
+          "No reading sections found. Use headings like 课文 1 and dialogue lines.",
+        );
+      }
+
+      const existing = getValues("items") ?? [];
+      const merged = appendMode
+        ? [...existing, ...items].map((item, index) => ({
+            ...item,
+            order: index + 1,
+          }))
+        : items;
+
+      setValue("items", merged, {
+        shouldDirty: true,
+        shouldTouch: true,
+        shouldValidate: true,
+      });
+
+      onStatus(
+        `Auto-filled ${items.length} reading(s)${appendMode ? " and appended to existing rows" : ""}. You can adjust fields before saving.`,
+      );
+    } catch (error) {
+      onStatus(toErrorMessage(error));
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-md border border-border/50 bg-muted/20 p-4">
+      <div>
+        <h4 className="text-sm font-semibold text-foreground">
+          Paste Dialog Content
+        </h4>
+        <p className="text-xs text-muted-foreground">
+          Paste plain text with headings like 课文 1 and dialogue lines using :
+          or ：. You can add an English line under each Chinese line and it will
+          map into EN fields automatically.
+        </p>
+      </div>
+
+      <textarea
+        value={pasteText}
+        onChange={(event) => setPasteText(event.target.value)}
+        rows={12}
+        placeholder={
+          "课文 1\n周明：我的眼镜呢？怎么突然找不到了？\nZhou Ming: Where are my glasses?\n周太太：我没看见啊。\nMrs. Zhou: I haven't seen them.\n\n课文 2\n同学：今天的作业你做完了吗？\nClassmate: Have you finished today's homework?"
+        }
+        className="h-72 w-full rounded-md border border-border/60 bg-white/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+        disabled={disabled}
+      />
+
+      <div className="rounded-md border border-border/50 bg-background/70 p-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Supported Format
+        </p>
+        <pre className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
+          {`课文 1
+说话人A：句子...
+English Name: English translation...
+说话人B：句子...
+
+课文 2
+说话人A：句子...
+English Name: English translation...
+说话人B：句子...`}
+        </pre>
+      </div>
+
+      <div className="rounded-md border border-border/50 bg-background/70 p-3 text-xs text-muted-foreground">
+        <p>
+          Preview: {preview.sectionCount} reading section(s),{" "}
+          {preview.lineCount} dialogue line(s), {preview.bilingualLineCount}{" "}
+          line(s) with EN mapping.
+        </p>
+      </div>
+
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <input
+          type="checkbox"
+          checked={appendMode}
+          onChange={(event) => setAppendMode(event.target.checked)}
+          disabled={disabled}
+        />
+        Append to existing rows instead of replacing current rows
+      </label>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="admin-button"
+          onClick={handleAutoFill}
+          disabled={disabled}
+        >
+          Auto Fill
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type ReadingDraftMissingNoticeProps = {
+  className?: string;
+};
+
+export function ReadingDraftMissingNotice({
+  className = "",
+}: ReadingDraftMissingNoticeProps) {
+  const { control } = useFormContext<CreateReadingsValues>();
+  const items = useWatch({ control, name: "items" }) ?? [];
+
+  const missing = countMissingDraftFields({ items });
+
+  if (missing.totalMissing === 0) {
+    return (
+      <p
+        className={`admin-status-banner admin-status-banner-success ${className}`}
+      >
+        No missing translation/pinyin fields. Ready for final publish workflow.
+      </p>
+    );
+  }
+
+  return (
+    <p className={`admin-status-banner admin-status-banner-error ${className}`}>
+      Draft warning: {missing.missingTitleEn} title EN missing,{" "}
+      {missing.missingTitlePinyin} title pinyin missing, {missing.missingTextEn}{" "}
+      line EN missing, {missing.missingTextPinyin} line pinyin missing. You can
+      still save and complete later.
+    </p>
+  );
+}
+
+type LiveReadingBlockPinyinSyncProps<TValues extends FieldValues> = {
+  narratorName: FieldPath<TValues>;
+  sourceName: FieldPath<TValues>;
+  targetName: FieldPath<TValues>;
+};
+
+export function LiveReadingBlockPinyinSync<TValues extends FieldValues>({
+  narratorName,
+  sourceName,
+  targetName,
+}: LiveReadingBlockPinyinSyncProps<TValues>) {
+  const { control, setValue } = useFormContext<TValues>();
+  const narratorValue = useWatch({ control, name: narratorName });
+  const sourceValue = useWatch({ control, name: sourceName });
+  const lastGenerated = useRef<string>("");
+
+  useEffect(() => {
+    const narrator = typeof narratorValue === "string" ? narratorValue : "";
+    const zh = typeof sourceValue === "string" ? sourceValue : "";
+    const composed = composeDialogueText(narrator, zh);
+    const nextPinyin = toPinyin(composed);
+
+    if (nextPinyin === lastGenerated.current) return;
+    lastGenerated.current = nextPinyin;
+
+    setValue(targetName, nextPinyin as TValues[FieldPath<TValues>], {
+      shouldDirty: true,
+      shouldValidate: false,
+      shouldTouch: false,
+    });
+  }, [narratorValue, sourceValue, setValue, targetName]);
+
+  return null;
+}

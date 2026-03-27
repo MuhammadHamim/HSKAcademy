@@ -4,8 +4,8 @@ import { IReadingDocument } from "./reading.interface.js";
 const ContentBlockSchema = new Schema({
   narrator: { type: String },
   textZh: { type: String, required: true },
-  textEn: { type: String, required: true },
-  textPinyin: { type: String, required: true },
+  textEn: { type: String, default: "" },
+  textPinyin: { type: String, default: "" },
   textAudio: { type: String },
   order: { type: Number, required: true },
 });
@@ -15,8 +15,8 @@ const ReadingSchema = new Schema<IReadingDocument>(
     course: { type: Schema.Types.ObjectId, ref: "Course", required: true },
     lesson: { type: Schema.Types.ObjectId, ref: "Lesson", required: true },
     titleZh: { type: String, required: true },
-    titleEn: { type: String, required: true },
-    titlePinyin: { type: String, required: true },
+    titleEn: { type: String, default: "" },
+    titlePinyin: { type: String, default: "" },
     listeningUrl: { type: String },
     order: { type: Number, required: true },
     content: [ContentBlockSchema],

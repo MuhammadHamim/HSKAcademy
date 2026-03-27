@@ -1,6 +1,8 @@
-import { useLoaderData } from "react-router";
+﻿import { useLoaderData } from "react-router";
 import type { ICourse } from "@repo/types";
 import { CourseGrid } from "@/features/course/components/CourseGrid";
+import { LearnerHero } from "@/features/course/components/LearnerHero";
+import { LearningAssistantPanel } from "@/features/course/components/LearningAssistantPanel";
 
 type HomePageLoaderData = {
   courses: ICourse[];
@@ -8,19 +10,45 @@ type HomePageLoaderData = {
 
 export default function HomePage() {
   const { courses } = useLoaderData() as HomePageLoaderData;
+  const totalCourses = courses.length;
+  const featuredCourse = courses[0];
 
   return (
-    <>
-      <section className="hero">
-        <h1 style={{ margin: "0 0 0.5rem" }}>
-          Interactive HSK Learning, Built Lesson-First
-        </h1>
-        <p style={{ margin: 0, color: "var(--muted)" }}>
-          Study vocabulary, reading, grammar, characters, flashcards, and
-          exercises in one flow.
-        </p>
+    <div className="grid gap-6">
+      <header className="flex min-h-24 flex-wrap items-center justify-between gap-3 rounded-md border border-stone-200/80 bg-white/90 px-5 py-4 shadow-sm sm:px-6">
+        <div>
+          <h2 className="text-2xl font-black tracking-tight text-stone-900">
+            Learning Workspace
+          </h2>
+          <p className="mt-1 text-sm text-stone-600">
+            Continue your current track and keep a consistent daily rhythm.
+          </p>
+        </div>
+        <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
+          {totalCourses} active tracks
+        </span>
+      </header>
+
+      <LearnerHero
+        courseCount={totalCourses}
+        featuredCourseSlug={featuredCourse?.slug}
+      />
+
+      <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid gap-4 rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-2xl font-black tracking-tight text-stone-900">
+              Course Library
+            </h2>
+            <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+              HSK 1-9
+            </span>
+          </div>
+          <CourseGrid courses={courses.slice(0, 8)} />
+        </div>
+        <LearningAssistantPanel />
       </section>
-      <CourseGrid courses={courses.slice(0, 6)} />
-    </>
+    </div>
   );
 }
+

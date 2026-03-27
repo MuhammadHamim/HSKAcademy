@@ -4,12 +4,9 @@ type WorkbookPlaceholderProps = {
 
 export function WorkbookPlaceholder({ title }: WorkbookPlaceholderProps) {
   return (
-    <div
-      className="card"
-      style={{ textAlign: "center", padding: "2.4rem 1rem" }}
-    >
-      <h3 style={{ marginBottom: "0.6rem" }}>{title}</h3>
-      <p style={{ margin: 0, color: "var(--muted)" }}>
+    <div className="card workbook-placeholder">
+      <h3 className="section-title">{title}</h3>
+      <p className="course-page-copy">
         This workbook module is intentionally scaffolded and will be implemented
         in a future phase.
       </p>

@@ -13,6 +13,10 @@ import type { ICourse, IExercise, ILesson } from "@repo/types";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import {
+  ManageFilterPanel,
+  ParentScopeBadges,
+} from "@/features/content/shared/ManageViewDecor";
 import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   findCourseById,
@@ -56,6 +60,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
   const [manualFormSeed, setManualFormSeed] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
+  const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<
     "form" | "json" | "manage" | "import"
   >("form");
@@ -109,6 +114,8 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const activeLessonLabel = selectedLesson
     ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
     : "All lessons";
+  const manageFilterSelectClass =
+    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   const getCourseLabel = (courseValue: unknown) => {
     const courseId = resolveLinkedId(courseValue);
@@ -124,6 +131,27 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     if (!lesson) return lessonId;
     return `L${lesson.order} ${lesson.titleEn}`;
   };
+
+  const filteredExercises = useMemo(() => {
+    const keyword = manageSearch.trim().toLowerCase();
+    if (!keyword) {
+      return exercises;
+    }
+
+    return exercises.filter((item) => {
+      const haystack = [
+        item.title.en,
+        item.title.zh,
+        item.type,
+        item.section,
+        String(item.order),
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return haystack.includes(keyword);
+    });
+  }, [exercises, manageSearch]);
 
   const canSubmitExercises = Boolean(selectedCourse && selectedLesson);
   const requestedMode = searchParams.get("mode");
@@ -207,30 +235,6 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
         <span className="admin-pill">{exercises.length} exercises loaded</span>
       }
     >
-      <ScopeSelectorCard
-        title="Scope Selection"
-        description="Select course and lesson before creating or importing exercises."
-        courseOptions={courseOptions}
-        lessonOptions={lessonOptions}
-        initialCourseId={scopeCourseId}
-        initialLessonId={scopeLessonId}
-        onCourseChange={(courseId) => {
-          setScopeCourseId(courseId);
-        }}
-        onLessonChange={(lessonId) => {
-          setScopeLessonId(lessonId);
-        }}
-        onApply={(scope) => {
-          applyScope({
-            courseId: scope.course,
-            lessonId: scope.lesson,
-          });
-          setStatusMessage("");
-          setEditingExercise(null);
-          setActiveView("form");
-        }}
-      />
-
       <AdminCard className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold text-foreground">
@@ -269,6 +273,32 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
           </button>
         </div>
       </AdminCard>
+
+      {activeView !== "manage" ? (
+        <ScopeSelectorCard
+          title="Scope Selection"
+          description="Select course and lesson before creating or importing exercises."
+          courseOptions={courseOptions}
+          lessonOptions={lessonOptions}
+          initialCourseId={scopeCourseId}
+          initialLessonId={scopeLessonId}
+          onCourseChange={(courseId) => {
+            setScopeCourseId(courseId);
+          }}
+          onLessonChange={(lessonId) => {
+            setScopeLessonId(lessonId);
+          }}
+          onApply={(scope) => {
+            applyScope({
+              courseId: scope.course,
+              lessonId: scope.lesson,
+            });
+            setManageSearch("");
+            setStatusMessage("");
+            setEditingExercise(null);
+          }}
+        />
+      ) : null}
 
       {activeView === "form" || activeView === "json" ? (
         <AdminCard className="space-y-4">
@@ -486,74 +516,142 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             <span className="admin-pill">Edit / Delete</span>
           </div>
 
-          <div className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
-            Filter: Course {activeCourseLabel} | Lesson {activeLessonLabel}
-          </div>
+          <ManageFilterPanel
+            searchValue={manageSearch}
+            onSearchChange={setManageSearch}
+            resultCount={filteredExercises.length}
+            totalCount={exercises.length}
+            placeholder="Search exercise title, type, section, or order..."
+            beforeSearch={
+              <label className="block">
+                <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
+                  Course Filter
+                </span>
+                <select
+                  value={scopeCourseId}
+                  onChange={(event) => {
+                    setScopeCourseId(event.target.value);
+                    setManageSearch("");
+                    setEditingExercise(null);
+                  }}
+                  className={manageFilterSelectClass}
+                >
+                  <option value="">All courses</option>
+                  {courseOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+            afterSearch={
+              <label className="block">
+                <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
+                  Lesson Filter
+                </span>
+                <select
+                  value={scopeLessonId}
+                  onChange={(event) => {
+                    setScopeLessonId(event.target.value);
+                    setManageSearch("");
+                    setEditingExercise(null);
+                  }}
+                  className={manageFilterSelectClass}
+                >
+                  <option value="">All lessons</option>
+                  {lessonOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+            courseLabel={activeCourseLabel}
+            lessonLabel={activeLessonLabel}
+          />
 
           {exercises.length === 0 ? (
             <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
               No exercises found for selected scope.
             </p>
+          ) : filteredExercises.length === 0 ? (
+            <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+              No exercises match the current search.
+            </p>
           ) : (
             <div className="space-y-2">
-              {exercises.map((item) => (
+              {filteredExercises.map((item) => (
                 <div
                   key={item._id}
-                  className="admin-subtle-card flex flex-wrap items-center justify-between gap-2"
+                  className="admin-subtle-card border border-border/40 bg-white/60 p-4 shadow-sm backdrop-blur-sm"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">
-                      #{item.order} {item.title.en}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.type} · {item.section}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Course {getCourseLabel(item.course)} | Lesson{" "}
-                      {getLessonLabel(item.lesson)}
-                    </p>
-                  </div>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        #{item.order} {item.title.en}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.type} · {item.section}
+                      </p>
+                      <ParentScopeBadges
+                        items={[
+                          {
+                            label: "Course",
+                            value: getCourseLabel(item.course),
+                            tone: "accent",
+                          },
+                          {
+                            label: "Lesson",
+                            value: getLessonLabel(item.lesson),
+                            tone: "default",
+                          },
+                        ]}
+                      />
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      className="admin-button"
-                      onClick={() => {
-                        setEditingExercise(item);
-                        setActiveView("form");
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
-                      onClick={async () => {
-                        try {
-                          await deleteAdminContent(
-                            "exercises",
-                            item._id,
-                            accessToken,
-                          );
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className="admin-button"
+                        onClick={() => {
+                          setEditingExercise(item);
+                          setActiveView("form");
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
+                        onClick={async () => {
+                          try {
+                            await deleteAdminContent(
+                              "exercises",
+                              item._id,
+                              accessToken,
+                            );
 
-                          await queryClient.invalidateQueries({
-                            queryKey: ["admin", "exercises"],
-                          });
+                            await queryClient.invalidateQueries({
+                              queryKey: ["admin", "exercises"],
+                            });
 
-                          if (editingExercise?._id === item._id) {
-                            setEditingExercise(null);
+                            if (editingExercise?._id === item._id) {
+                              setEditingExercise(null);
+                            }
+
+                            setStatusMessage(
+                              "Exercise item deleted successfully.",
+                            );
+                          } catch (error) {
+                            setStatusMessage(toErrorMessage(error));
                           }
-
-                          setStatusMessage(
-                            "Exercise item deleted successfully.",
-                          );
-                        } catch (error) {
-                          setStatusMessage(toErrorMessage(error));
-                        }
-                      }}
-                    >
-                      Delete
-                    </button>
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}

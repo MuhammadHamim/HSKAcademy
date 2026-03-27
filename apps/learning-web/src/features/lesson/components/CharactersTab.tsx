@@ -7,21 +7,21 @@ type CharactersTabProps = {
 };
 
 const RADICAL_LOOKUP: Record<string, string> = {
-  你: "亻",
-  好: "女",
-  学: "子",
-  习: "乙",
-  我: "戈",
-  们: "亻",
+  "\u4f60": "\u4ebb",
+  "\u597d": "\u5973",
+  "\u5b66": "\u5b50",
+  "\u4e60": "\u4e59",
+  "\u6211": "\u6208",
+  "\u4eec": "\u4ebb",
 };
 
 const STROKE_LOOKUP: Record<string, number> = {
-  你: 7,
-  好: 6,
-  学: 8,
-  习: 3,
-  我: 7,
-  们: 5,
+  "\u4f60": 7,
+  "\u597d": 6,
+  "\u5b66": 8,
+  "\u4e60": 3,
+  "\u6211": 7,
+  "\u4eec": 5,
 };
 
 function CharacterWriterOverlay({
@@ -53,29 +53,36 @@ function CharacterWriterOverlay({
     } catch {
       // Render fallback char if animation data fails to load.
       if (writerRef.current) {
-        writerRef.current.innerHTML = `<div style=\"font-size:72px;text-align:center;line-height:260px;\">${openChar}</div>`;
+        writerRef.current.innerHTML = `<div style="font-size:72px;text-align:center;line-height:260px;">${openChar}</div>`;
       }
     }
   }, [openChar]);
 
   return (
-    <div className="overlay" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-stone-900/35 p-3"
+      onClick={onClose}
+    >
       <div
-        className="overlay-card"
+        className="w-full max-w-xl rounded-md border border-stone-200 bg-white p-4 shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="toolbar" style={{ justifyContent: "space-between" }}>
-          <h3 style={{ margin: 0 }}>Stroke Order</h3>
-          <button type="button" className="button ghost" onClick={onClose}>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xl font-black tracking-tight text-stone-900">
+            Stroke Order
+          </h3>
+          <button
+            type="button"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5"
+            onClick={onClose}
+          >
             Close
           </button>
         </div>
-        <div
-          style={{ display: "grid", placeItems: "center", padding: "0.8rem 0" }}
-        >
+        <div className="grid place-items-center py-3">
           <div ref={writerRef} />
         </div>
-        <div className="toolbar" style={{ justifyContent: "space-between" }}>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
           <span>Pinyin: {pinyin || "N/A"}</span>
           <span>Radical: {RADICAL_LOOKUP[openChar] ?? "Unknown"}</span>
           <span>Strokes: {STROKE_LOOKUP[openChar] ?? "Unknown"}</span>
@@ -98,17 +105,19 @@ export function CharactersTab({ characters }: CharactersTabProps) {
   }, [characters]);
 
   return (
-    <div className="card list">
-      <div className="character-grid">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-gradient-to-br from-white to-rose-50/40 p-4 shadow-sm sm:p-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {uniqueChars.map((item) => (
           <button
             type="button"
             key={item.char}
-            className="character-card"
+            className="grid cursor-pointer gap-1 rounded-md border border-stone-200 bg-stone-50/70 px-3 py-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/70 hover:shadow-sm active:translate-y-0.5"
             onClick={() => setOpenChar(item.char)}
           >
-            <div style={{ fontSize: "2rem" }}>{item.char}</div>
-            <div style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
+            <div className="text-6xl font-black leading-none text-red-700">
+              {item.char}
+            </div>
+            <div className="text-xs font-semibold uppercase tracking-[0.1em] text-amber-700">
               {item.pinyin || "-"}
             </div>
           </button>

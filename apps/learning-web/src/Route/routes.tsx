@@ -1,7 +1,11 @@
-import { Suspense, type ReactNode } from "react";
+﻿import { Suspense, type ReactNode } from "react";
 import type { RouteObject } from "react-router";
 import { RootLayout } from "@/layouts/RootLayout";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import {
+  PageSkeleton,
+  type SkeletonVariant,
+} from "@/components/loading/PageSkeleton";
 import { coursesLoader } from "@/pages/CoursesPage.loader";
 import { courseLoader } from "@/pages/CoursePage.loader";
 import { lessonLoader } from "@/pages/LessonPage.loader";
@@ -12,15 +16,15 @@ import {
   LessonPage,
 } from "@/Route/lazy-pages";
 
-function SuspenseWrapper({ children }: { children: ReactNode }) {
+function SuspenseWrapper({
+  children,
+  variant,
+}: {
+  children: ReactNode;
+  variant: SkeletonVariant;
+}) {
   return (
-    <Suspense
-      fallback={
-        <div className="card" style={{ marginTop: "1rem" }}>
-          Loading...
-        </div>
-      }
-    >
+    <Suspense fallback={<PageSkeleton className="mt-4" variant={variant} />}>
       {children}
     </Suspense>
   );
@@ -36,7 +40,7 @@ export const routes: RouteObject[] = [
         index: true,
         loader: coursesLoader,
         element: (
-          <SuspenseWrapper>
+          <SuspenseWrapper variant="home">
             <HomePage />
           </SuspenseWrapper>
         ),
@@ -45,7 +49,7 @@ export const routes: RouteObject[] = [
         path: "courses",
         loader: coursesLoader,
         element: (
-          <SuspenseWrapper>
+          <SuspenseWrapper variant="courses">
             <CoursesPage />
           </SuspenseWrapper>
         ),
@@ -54,7 +58,7 @@ export const routes: RouteObject[] = [
         path: "course/:courseSlug",
         loader: courseLoader,
         element: (
-          <SuspenseWrapper>
+          <SuspenseWrapper variant="course">
             <CoursePage />
           </SuspenseWrapper>
         ),
@@ -63,7 +67,7 @@ export const routes: RouteObject[] = [
         path: "course/:courseSlug/lesson/:lessonOrder",
         loader: lessonLoader,
         element: (
-          <SuspenseWrapper>
+          <SuspenseWrapper variant="lesson">
             <LessonPage />
           </SuspenseWrapper>
         ),

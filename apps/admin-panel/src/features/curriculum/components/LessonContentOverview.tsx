@@ -8,6 +8,7 @@ import type {
 } from "@repo/types";
 import { Link } from "react-router";
 import { AdminCard } from "@/components/admin/PageScaffold";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export type CurriculumSectionId =
   | "readings"
@@ -63,7 +64,7 @@ function createContentSections({
       description: "Dialogue and passage blocks for the selected lesson.",
       managePath: "/readings",
       count: readings.length,
-      previewItems: readings.slice(0, 5).map((item) => ({
+      previewItems: readings.map((item) => ({
         id: item._id,
         label: `#${item.order} ${item.titleEn}`,
         subtitle: item.titleZh,
@@ -75,7 +76,7 @@ function createContentSections({
       description: "Words and linked reading vocabulary entries.",
       managePath: "/vocabulary",
       count: vocabulary.length,
-      previewItems: vocabulary.slice(0, 5).map((item) => ({
+      previewItems: vocabulary.map((item) => ({
         id: item._id,
         label: `${item.titleZh} (${item.pinyin})`,
         subtitle: item.titleEn,
@@ -87,7 +88,7 @@ function createContentSections({
       description: "Grammar points with structures and examples.",
       managePath: "/grammar",
       count: grammar.length,
-      previewItems: grammar.slice(0, 5).map((item) => ({
+      previewItems: grammar.map((item) => ({
         id: item._id,
         label: `#${item.order} ${item.title}`,
         subtitle: item.structure,
@@ -99,7 +100,7 @@ function createContentSections({
       description: "Interactive exercise rows grouped by type and section.",
       managePath: "/exercises",
       count: exercises.length,
-      previewItems: exercises.slice(0, 5).map((item) => ({
+      previewItems: exercises.map((item) => ({
         id: item._id,
         label: `#${item.order} ${item.title.en}`,
         subtitle: `${item.type} • ${item.section}`,
@@ -187,69 +188,71 @@ export function LessonContentOverview({
                 No {section.title.toLowerCase()} in this lesson yet.
               </p>
             ) : (
-              <ul className="space-y-2 text-sm text-foreground">
-                {section.previewItems.map((item, index) => (
-                  <li
-                    key={`${section.id}-${index}`}
-                    className="rounded-sm border border-border/50 bg-muted/20 px-2 py-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 space-y-0.5">
-                        <p
-                          className="truncate font-medium text-foreground"
-                          title={item.label}
-                        >
-                          {item.label}
-                        </p>
-                        {item.subtitle ? (
+              <ScrollArea className="h-64 pr-3">
+                <ul className="space-y-2 text-sm text-foreground">
+                  {section.previewItems.map((item) => (
+                    <li
+                      key={`${section.id}-${item.id}`}
+                      className="rounded-sm border border-border/50 bg-muted/20 px-2 py-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-0.5">
                           <p
-                            className="truncate text-xs text-muted-foreground"
-                            title={item.subtitle}
+                            className="truncate font-medium text-foreground"
+                            title={item.label}
                           >
-                            {item.subtitle}
+                            {item.label}
                           </p>
-                        ) : null}
+                          {item.subtitle ? (
+                            <p
+                              className="truncate text-xs text-muted-foreground"
+                              title={item.subtitle}
+                            >
+                              {item.subtitle}
+                            </p>
+                          ) : null}
+                        </div>
+                        <Link
+                          to={`${section.managePath}?mode=manage&edit=${encodeURIComponent(item.id)}`}
+                          className="admin-button h-7 px-2 text-xs"
+                        >
+                          Edit
+                        </Link>
+                        <button
+                          type="button"
+                          className="admin-button h-7 px-2 text-xs"
+                          disabled={actionsDisabled}
+                          onClick={() => {
+                            onRequestItemAction?.({
+                              sectionId: section.id,
+                              action: "duplicate",
+                              itemId: item.id,
+                              itemLabel: item.label,
+                            });
+                          }}
+                        >
+                          Duplicate
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-button h-7 border-destructive/30 px-2 text-xs text-destructive hover:bg-destructive/10"
+                          disabled={actionsDisabled}
+                          onClick={() => {
+                            onRequestItemAction?.({
+                              sectionId: section.id,
+                              action: "delete",
+                              itemId: item.id,
+                              itemLabel: item.label,
+                            });
+                          }}
+                        >
+                          Delete
+                        </button>
                       </div>
-                      <Link
-                        to={`${section.managePath}?mode=manage&edit=${encodeURIComponent(item.id)}`}
-                        className="admin-button h-7 px-2 text-xs"
-                      >
-                        Edit
-                      </Link>
-                      <button
-                        type="button"
-                        className="admin-button h-7 px-2 text-xs"
-                        disabled={actionsDisabled}
-                        onClick={() => {
-                          onRequestItemAction?.({
-                            sectionId: section.id,
-                            action: "duplicate",
-                            itemId: item.id,
-                            itemLabel: item.label,
-                          });
-                        }}
-                      >
-                        Duplicate
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-button h-7 border-destructive/30 px-2 text-xs text-destructive hover:bg-destructive/10"
-                        disabled={actionsDisabled}
-                        onClick={() => {
-                          onRequestItemAction?.({
-                            sectionId: section.id,
-                            action: "delete",
-                            itemId: item.id,
-                            itemLabel: item.label,
-                          });
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </ScrollArea>
             )}
 
             <div className="flex flex-wrap gap-2 pt-1">
