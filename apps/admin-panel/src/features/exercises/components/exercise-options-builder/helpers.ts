@@ -179,6 +179,9 @@ export function createDefaultRearrangeQuestion(
 ): RearrangeQuestionDraft {
   return {
     order: index + 1,
+    sentenceZh: "",
+    sentenceEn: "",
+    sentencePinyin: "",
     words: [createDefaultRearrangeWord(0), createDefaultRearrangeWord(1)],
   };
 }
@@ -389,9 +392,18 @@ export function readRearrangeQuestions(
         order: toNumberValue(wordSource.order, wordIndex + 1),
       };
     });
+    const fallbackSentenceZh = words
+      .slice()
+      .sort((a, b) => a.order - b.order)
+      .map((word) => word.zh.trim())
+      .filter(Boolean)
+      .join("");
 
     return {
       order: toNumberValue(source.order, questionIndex + 1),
+      sentenceZh: toStringValue(source.sentenceZh) || fallbackSentenceZh,
+      sentenceEn: toStringValue(source.sentenceEn),
+      sentencePinyin: toStringValue(source.sentencePinyin),
       words:
         words.length > 0
           ? words

@@ -383,60 +383,226 @@ function MatchSentencesRenderer({ exercise, onAnswered }: RendererProps) {
 
 function RearrangeWordsRenderer({ exercise, onAnswered }: RendererProps) {
   const ex = exercise as ExerciseRearrangeWords;
-  const [arranged, setArranged] = useState<string[]>([]);
-  const [submitted, setSubmitted] = useState(false);
+  const questions = useMemo(() => {
+    const fromPayload = Array.isArray(ex.rearrangeQuestions)
+      ? ex.rearrangeQuestions
+          .filter(
+            (question) =>
+              Array.isArray(question.wordBank) &&
+              question.wordBank.length >= 2 &&
+              Array.isArray(question.correctOrder) &&
+              question.correctOrder.length >= 2,
+          )
+          .slice()
+          .sort((a, b) => a.order - b.order)
+      : [];
 
-  const available = ex.words.filter(
-    (word, idx) => !arranged.includes(`${word}-${idx}`),
+    if (fromPayload.length > 0) {
+      return fromPayload;
+    }
+
+    const fallbackWords =
+      ex.words.length > 0
+        ? ex.words
+        : ex.correctOrder.length > 0
+          ? ex.correctOrder
+          : [];
+    const fallbackCorrectOrder =
+      ex.correctOrder.length > 0 ? ex.correctOrder : fallbackWords;
+
+    return [
+      {
+        order: 1,
+        sentenceZh: ex.sentenceZh?.trim() || fallbackCorrectOrder.join(""),
+        sentenceEn: ex.sentenceEn?.trim() || "",
+        sentencePinyin: ex.sentencePinyin?.trim() || "",
+        correctOrder: fallbackCorrectOrder,
+        wordBank: fallbackWords.map((word, index) => ({
+          id: `legacy-${index + 1}`,
+          zh: word,
+          en: word,
+          pinyin: "",
+          order: index + 1,
+        })),
+      },
+    ];
+  }, [
+    ex.correctOrder,
+    ex.rearrangeQuestions,
+    ex.sentenceEn,
+    ex.sentencePinyin,
+    ex.sentenceZh,
+    ex.words,
+  ]);
+
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
+  const [arrangedByQuestion, setArrangedByQuestion] = useState<
+    Record<number, string[]>
+  >({});
+  const [submittedByQuestion, setSubmittedByQuestion] = useState<
+    Record<number, boolean>
+  >({});
+  const [resultByQuestion, setResultByQuestion] = useState<
+    Record<number, boolean>
+  >({});
+
+  const activeQuestion = questions[activeQuestionIndex] ??
+    questions[0] ?? {
+      order: 1,
+      sentenceZh: "",
+      sentenceEn: "",
+      sentencePinyin: "",
+      correctOrder: [],
+      wordBank: [],
+    };
+
+  const arrangedIds = arrangedByQuestion[activeQuestionIndex] ?? [];
+  const tokenById = new Map(
+    activeQuestion.wordBank.map((word) => [word.id, word]),
   );
+  const arrangedWords = arrangedIds
+    .map((id) => tokenById.get(id)?.zh ?? "")
+    .filter(Boolean);
+  const available = activeQuestion.wordBank.filter(
+    (word) => !arrangedIds.includes(word.id),
+  );
+
+  const submitted = Boolean(submittedByQuestion[activeQuestionIndex]);
+  const isCorrect = Boolean(resultByQuestion[activeQuestionIndex]);
 
   return (
     <div className="row">
       <p className="lesson-question">
         Arrange the words into a correct sentence
       </p>
+
+      {questions.length > 1 ? (
+        <div className="toolbar toolbar-wrap">
+          {questions.map((question, index) => (
+            <button
+              key={`rearrange-question-${question.order}-${index}`}
+              type="button"
+              className={`button ${index === activeQuestionIndex ? "primary" : "ghost"}`}
+              onClick={() => setActiveQuestionIndex(index)}
+            >
+              {`Q${question.order}`}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {activeQuestion.sentenceEn ? (
+        <p className="lesson-copy">
+          <strong>Meaning:</strong> {activeQuestion.sentenceEn}
+        </p>
+      ) : null}
+
       <div className="toolbar toolbar-wrap">
-        {available.map((word, index) => (
+        {available.map((word) => (
           <button
-            key={`${word}-${index}`}
+            key={word.id}
             type="button"
             className="button ghost"
-            onClick={() => setArranged((prev) => [...prev, `${word}-${index}`])}
+            onClick={() => {
+              setArrangedByQuestion((prev) => ({
+                ...prev,
+                [activeQuestionIndex]: [
+                  ...(prev[activeQuestionIndex] ?? []),
+                  word.id,
+                ],
+              }));
+            }}
           >
-            {word}
+            <span className="lesson-copy-strong">{word.zh}</span>
+            {word.pinyin ? (
+              <span className="lesson-copy">{word.pinyin}</span>
+            ) : null}
           </button>
         ))}
       </div>
+
       <div className="row exercise-arranged-row">
         <span className="lesson-copy-strong">
-          {arranged.length
-            ? arranged.map((item) => item.split("-")[0]).join(" ")
+          {arrangedWords.length
+            ? arrangedWords.join(" ")
             : "Tap words in order"}
         </span>
       </div>
+
       <div className="toolbar">
         <button
           type="button"
           className="button"
-          onClick={() => setArranged([])}
+          onClick={() => {
+            setArrangedByQuestion((prev) => ({
+              ...prev,
+              [activeQuestionIndex]: [],
+            }));
+            setSubmittedByQuestion((prev) => ({
+              ...prev,
+              [activeQuestionIndex]: false,
+            }));
+          }}
         >
           Reset
         </button>
         <button
           type="button"
-          className="button primary"
+          className="button"
+          disabled={arrangedIds.length === 0}
           onClick={() => {
-            const arrangedWords = arranged.map((item) => item.split("-")[0]);
-            const isCorrect =
-              arrangedWords.join(" ") === ex.correctOrder.join(" ");
-            setSubmitted(true);
-            onAnswered(exercise._id, isCorrect);
+            setArrangedByQuestion((prev) => ({
+              ...prev,
+              [activeQuestionIndex]: (prev[activeQuestionIndex] ?? []).slice(
+                0,
+                -1,
+              ),
+            }));
+          }}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className="button primary"
+          disabled={arrangedIds.length !== activeQuestion.wordBank.length}
+          onClick={() => {
+            const nextResult =
+              arrangedWords.join(" ") === activeQuestion.correctOrder.join(" ");
+
+            setSubmittedByQuestion((prev) => ({
+              ...prev,
+              [activeQuestionIndex]: true,
+            }));
+            setResultByQuestion((prev) => ({
+              ...prev,
+              [activeQuestionIndex]: nextResult,
+            }));
+            onAnswered(exercise._id, nextResult);
           }}
         >
           Submit
         </button>
       </div>
-      {submitted ? <span className="badge">Submitted</span> : null}
+
+      {submitted ? (
+        <span className="badge">{isCorrect ? "Correct" : "Incorrect"}</span>
+      ) : null}
+
+      {submitted && !isCorrect ? (
+        <div className="row exercise-preview">
+          <strong className="lesson-label">Correct Answer</strong>
+          <p className="lesson-copy-strong">
+            {activeQuestion.correctOrder.join(" ")}
+          </p>
+          {activeQuestion.sentencePinyin ? (
+            <p className="lesson-copy">{activeQuestion.sentencePinyin}</p>
+          ) : null}
+          {activeQuestion.sentenceEn ? (
+            <p className="lesson-copy">{activeQuestion.sentenceEn}</p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

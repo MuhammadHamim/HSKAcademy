@@ -1,4 +1,6 @@
 import { injectable, inject } from "tsyringe";
+import nodejieba from "nodejieba";
+import { pinyin } from "pinyin-pro";
 import { BaseService } from "@/lib/core/BaseService.js";
 import { QueryBuilder } from "@/lib/core/QueryBuilder.js";
 import AppError from "@/lib/errors/AppError.js";
@@ -29,6 +31,366 @@ export class ExerciseService extends BaseService<
     }
 
     return value.trim();
+  }
+
+  private containsChinese(text: string) {
+    return /[\u3400-\u9fff]/.test(text);
+  }
+
+  private toPinyinText(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      return "";
+    }
+
+    return pinyin(trimmed, {
+      toneType: "symbol",
+      type: "array",
+      nonZh: "consecutive",
+    })
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  private sanitizeRearrangeToken(token: string) {
+    return token
+      .trim()
+      .replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "")
+      .trim();
+  }
+
+  private tokenizeRearrangeSentence(sentenceZh: string) {
+    const rawTokens = nodejieba.cut(sentenceZh, true);
+    const normalizedTokens = rawTokens
+      .map((token) => this.sanitizeRearrangeToken(token))
+      .filter(Boolean);
+
+    if (normalizedTokens.length >= 2) {
+      return normalizedTokens;
+    }
+
+    const fallbackTokens = sentenceZh
+      .split(/\s+/)
+      .map((token) => this.sanitizeRearrangeToken(token))
+      .filter(Boolean);
+
+    if (fallbackTokens.length >= 2) {
+      return fallbackTokens;
+    }
+
+    const compactText = sentenceZh.replace(
+      /[\s，。！？；：、,.!?;:()\[\]{}《》【】"'“”‘’]/g,
+      "",
+    );
+    const charTokens = Array.from(compactText)
+      .map((token) => token.trim())
+      .filter(Boolean);
+
+    if (charTokens.length >= 2) {
+      return charTokens;
+    }
+
+    throw new AppError(
+      400,
+      `Unable to tokenize sentence: "${sentenceZh}". Please provide a valid Chinese sentence with at least 2 words.`,
+    );
+  }
+
+  private shuffleItems<T>(items: T[]) {
+    const cloned = [...items];
+    for (let index = cloned.length - 1; index > 0; index -= 1) {
+      const randomIndex = Math.floor(Math.random() * (index + 1));
+      [cloned[index], cloned[randomIndex]] = [
+        cloned[randomIndex],
+        cloned[index],
+      ];
+    }
+    return cloned;
+  }
+
+  private parseRearrangeTitlesFromInput(
+    lines: string[],
+    firstQuestionLine: number,
+  ) {
+    const headingLines = lines
+      .slice(0, firstQuestionLine)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .filter((line) => !/^(?:example|例如)\s*[:：]?/i.test(line));
+
+    const titleZh =
+      headingLines.find((line) => this.containsChinese(line)) ?? "连词成句";
+    const titleEn =
+      headingLines.find((line) => !this.containsChinese(line)) ??
+      "Rearrange the words/phrases to make sentences.";
+
+    return {
+      titleZh: titleZh.trim(),
+      titleEn: titleEn.trim(),
+    };
+  }
+
+  private parseRearrangeQuestionsFromInput(lines: string[]) {
+    const questionHeadingPattern = /^(\d+)\s*[.)、:：]\s*(.+)$/;
+    const questionStartIndexes = lines.reduce<number[]>((acc, line, index) => {
+      if (questionHeadingPattern.test(line.trim())) {
+        acc.push(index);
+      }
+      return acc;
+    }, []);
+
+    if (questionStartIndexes.length === 0) {
+      const fallback = this.parseRearrangeQuestionsFromPlainLines(lines);
+      if (fallback.questions.length > 0) {
+        return fallback;
+      }
+
+      throw new AppError(
+        400,
+        "No question lines found. Use lines like '36. 下课了就去买书。' or plain Chinese sentence lines followed by Meaning lines.",
+      );
+    }
+
+    const questions = questionStartIndexes
+      .map((startLineIndex, questionIndex) => {
+        const endLineIndex =
+          questionStartIndexes[questionIndex + 1] ?? lines.length;
+        const heading = lines[startLineIndex]?.trim() ?? "";
+        const headingMatch = heading.match(questionHeadingPattern);
+        const sentenceZh = headingMatch?.[2]?.trim() ?? "";
+
+        if (!sentenceZh) {
+          return null;
+        }
+
+        const meaningLines: string[] = [];
+        let collectMeaning = false;
+
+        for (
+          let lineIndex = startLineIndex + 1;
+          lineIndex < endLineIndex;
+          lineIndex += 1
+        ) {
+          const currentLine = lines[lineIndex]?.trim() ?? "";
+          if (!currentLine) {
+            if (collectMeaning && meaningLines.length > 0) {
+              meaningLines.push("");
+            }
+            continue;
+          }
+
+          const meaningMatch = currentLine.match(/^meaning\s*[:：]\s*(.*)$/i);
+          if (meaningMatch) {
+            collectMeaning = true;
+            const inlineMeaning = meaningMatch[1]?.trim() ?? "";
+            if (inlineMeaning) {
+              meaningLines.push(inlineMeaning);
+            }
+            continue;
+          }
+
+          if (collectMeaning) {
+            if (/^[a-z][a-z\s]*\s*[:：]/i.test(currentLine)) {
+              collectMeaning = false;
+              continue;
+            }
+
+            meaningLines.push(currentLine);
+          }
+        }
+
+        return {
+          sentenceZh,
+          sentenceEn: meaningLines.join(" ").replace(/\s+/g, " ").trim(),
+        };
+      })
+      .filter(
+        (
+          question,
+        ): question is {
+          sentenceZh: string;
+          sentenceEn: string;
+        } => question !== null,
+      );
+
+    if (questions.length === 0) {
+      throw new AppError(
+        400,
+        "Unable to parse any rearrange questions from the pasted text.",
+      );
+    }
+
+    return {
+      firstQuestionLine: questionStartIndexes[0] ?? 0,
+      questions,
+    };
+  }
+
+  private isRearrangeHeadingLine(line: string) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      return true;
+    }
+
+    if (/^(?:example|例如)\s*[:：]?/i.test(trimmed)) {
+      return true;
+    }
+
+    if (/^第\s*\d+\s*[-—–~到至]\s*\d+\s*题\s*[:：]?/i.test(trimmed)) {
+      return true;
+    }
+
+    if (
+      /^questions?\s*\d+\s*[-—–~]\s*\d+\s*[:：]?/i.test(trimmed) ||
+      /rearrange\s+the\s+words?/i.test(trimmed)
+    ) {
+      return true;
+    }
+
+    if (/连词成句/.test(trimmed) && /第\s*\d+/.test(trimmed)) {
+      return true;
+    }
+
+    return false;
+  }
+
+  private parseRearrangeQuestionsFromPlainLines(lines: string[]) {
+    const questions: Array<{ sentenceZh: string; sentenceEn: string }> = [];
+    let currentSentence = "";
+    let currentMeaningLines: string[] = [];
+    let firstQuestionLine = -1;
+    let collectingMeaning = false;
+
+    const commitCurrent = () => {
+      const sentenceZh = currentSentence.trim();
+      if (!sentenceZh) {
+        return;
+      }
+
+      questions.push({
+        sentenceZh,
+        sentenceEn: currentMeaningLines.join(" ").replace(/\s+/g, " ").trim(),
+      });
+
+      currentSentence = "";
+      currentMeaningLines = [];
+      collectingMeaning = false;
+    };
+
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+      const currentLine = lines[lineIndex]?.trim() ?? "";
+      if (!currentLine) {
+        if (collectingMeaning && currentMeaningLines.length > 0) {
+          currentMeaningLines.push("");
+        }
+        continue;
+      }
+
+      const meaningMatch = currentLine.match(/^meaning\s*[:：]\s*(.*)$/i);
+      if (meaningMatch) {
+        if (currentSentence) {
+          collectingMeaning = true;
+          const inlineMeaning = meaningMatch[1]?.trim() ?? "";
+          if (inlineMeaning) {
+            currentMeaningLines.push(inlineMeaning);
+          }
+        }
+        continue;
+      }
+
+      if (this.isRearrangeHeadingLine(currentLine)) {
+        continue;
+      }
+
+      const isSentenceCandidate = this.containsChinese(currentLine);
+
+      if (isSentenceCandidate) {
+        if (firstQuestionLine < 0) {
+          firstQuestionLine = lineIndex;
+        }
+
+        commitCurrent();
+        currentSentence = currentLine;
+        currentMeaningLines = [];
+        collectingMeaning = false;
+        continue;
+      }
+
+      if (collectingMeaning && currentSentence) {
+        currentMeaningLines.push(currentLine);
+      }
+    }
+
+    commitCurrent();
+
+    return {
+      firstQuestionLine: firstQuestionLine >= 0 ? firstQuestionLine : 0,
+      questions,
+    };
+  }
+
+  private toLearnerRearrangeQuestion(
+    question: Record<string, unknown>,
+    questionIndex: number,
+  ) {
+    const words = Array.isArray(question.words)
+      ? (question.words as Array<Record<string, unknown>>)
+      : [];
+
+    const orderedWords = words
+      .slice()
+      .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+      .map((word, wordIndex) => {
+        const zh = String(word.zh ?? word.en ?? "").trim();
+        if (!zh) {
+          return null;
+        }
+
+        const en = String(word.en ?? "").trim() || zh;
+        const pinyinText =
+          String(word.pinyin ?? "").trim() || this.toPinyinText(zh);
+
+        return {
+          id: `${questionIndex + 1}-${wordIndex + 1}`,
+          zh,
+          en,
+          pinyin: pinyinText,
+          order: wordIndex + 1,
+        };
+      })
+      .filter(
+        (
+          word,
+        ): word is {
+          id: string;
+          zh: string;
+          en: string;
+          pinyin: string;
+          order: number;
+        } => word !== null,
+      );
+
+    if (orderedWords.length < 2) {
+      return null;
+    }
+
+    const fallbackSentenceZh = orderedWords.map((word) => word.zh).join("");
+    const sentenceZh =
+      String(question.sentenceZh ?? "").trim() || fallbackSentenceZh;
+    const sentenceEn = String(question.sentenceEn ?? "").trim();
+    const sentencePinyin =
+      String(question.sentencePinyin ?? "").trim() ||
+      this.toPinyinText(sentenceZh);
+
+    return {
+      order: Number(question.order ?? questionIndex + 1) || questionIndex + 1,
+      sentenceZh,
+      sentenceEn,
+      sentencePinyin,
+      correctOrder: orderedWords.map((word) => word.zh),
+      wordBank: this.shuffleItems(orderedWords),
+    };
   }
 
   private resolvePayloadAudioUrl(source: Record<string, unknown>) {
@@ -528,6 +890,53 @@ export class ExerciseService extends BaseService<
     }));
   }
 
+  parseRearrangeWordsAutoFill(input: string) {
+    const normalizedInput = input.replace(/\r\n?/g, "\n").trim();
+    if (!normalizedInput) {
+      throw new AppError(400, "Paste text is empty.");
+    }
+
+    const lines = normalizedInput.split("\n");
+    const parsed = this.parseRearrangeQuestionsFromInput(lines);
+    const { titleZh, titleEn } = this.parseRearrangeTitlesFromInput(
+      lines,
+      parsed.firstQuestionLine,
+    );
+
+    const questions = parsed.questions.map((question, questionIndex) => {
+      const tokens = this.tokenizeRearrangeSentence(question.sentenceZh);
+
+      return {
+        order: questionIndex + 1,
+        sentenceZh: question.sentenceZh,
+        sentenceEn: question.sentenceEn,
+        sentencePinyin: this.toPinyinText(question.sentenceZh),
+        words: tokens.map((token, tokenIndex) => ({
+          zh: token,
+          en: "",
+          pinyin: this.toPinyinText(token),
+          order: tokenIndex + 1,
+        })),
+      };
+    });
+
+    return {
+      type: "rearrange-words",
+      titleZh,
+      titleEn,
+      payloadPatch: {
+        questions,
+        example: questions[0]
+          ? {
+              ...questions[0],
+              order: 0,
+            }
+          : undefined,
+      },
+      summary: `Auto-filled ${questions.length} rearrange question(s) with nodejieba tokenization.`,
+    };
+  }
+
   private toLearnerPayload(exercise: IExerciseDocument) {
     const result = exercise.toObject({ virtuals: false }) as Record<
       string,
@@ -745,16 +1154,39 @@ export class ExerciseService extends BaseService<
       }
 
       if (type === "rearrange-words") {
-        const words = Array.isArray(firstQuestion.words)
-          ? (firstQuestion.words as Array<Record<string, unknown>>)
-          : [];
-        const ordered = words
-          .slice()
-          .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
-          .map((word) => String(word.zh ?? word.en ?? ""));
+        const learnerQuestions = questionList
+          .map((question, questionIndex) =>
+            this.toLearnerRearrangeQuestion(question, questionIndex),
+          )
+          .filter(
+            (
+              question,
+            ): question is {
+              order: number;
+              sentenceZh: string;
+              sentenceEn: string;
+              sentencePinyin: string;
+              correctOrder: string[];
+              wordBank: Array<{
+                id: string;
+                zh: string;
+                en: string;
+                pinyin: string;
+                order: number;
+              }>;
+            } => question !== null,
+          );
 
-        result.correctOrder = ordered;
-        result.words = [...ordered].sort(() => Math.random() - 0.5);
+        if (learnerQuestions.length > 0) {
+          const firstLearnerQuestion = learnerQuestions[0];
+
+          result.rearrangeQuestions = learnerQuestions;
+          result.correctOrder = [...firstLearnerQuestion.correctOrder];
+          result.words = firstLearnerQuestion.wordBank.map((word) => word.zh);
+          result.sentenceZh = firstLearnerQuestion.sentenceZh;
+          result.sentenceEn = firstLearnerQuestion.sentenceEn;
+          result.sentencePinyin = firstLearnerQuestion.sentencePinyin;
+        }
       }
     }
 

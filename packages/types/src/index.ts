@@ -182,6 +182,23 @@ export interface ExerciseCanonicalWord {
   order: number;
 }
 
+export interface ExerciseRearrangeLearnerWord {
+  id: string;
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+}
+
+export interface ExerciseRearrangeLearnerQuestion {
+  order: number;
+  sentenceZh: string;
+  sentenceEn: string;
+  sentencePinyin: string;
+  correctOrder: string[];
+  wordBank: ExerciseRearrangeLearnerWord[];
+}
+
 export type ExerciseExample =
   | (ExerciseCanonicalQuestionBase & {
       answer: string | boolean;
@@ -194,6 +211,9 @@ export type ExerciseExample =
     })
   | {
       order: number;
+      sentenceZh?: string;
+      sentenceEn?: string;
+      sentencePinyin?: string;
       words: ExerciseCanonicalWord[];
     };
 
@@ -269,6 +289,18 @@ export interface ExerciseRearrangeWords extends ExerciseBase {
   type: "rearrange-words";
   words: string[];
   correctOrder: string[];
+  sentenceZh?: string;
+  sentenceEn?: string;
+  sentencePinyin?: string;
+  rearrangeQuestions?: ExerciseRearrangeLearnerQuestion[];
+}
+
+export interface ExerciseAutoFillResponse {
+  type: ExerciseType;
+  titleZh: string;
+  titleEn: string;
+  payloadPatch: Record<string, unknown>;
+  summary: string;
 }
 
 /**

@@ -534,8 +534,8 @@ function validateRearrangeWordsPayload(
     }
 
     const words = toArray(questionRecord.words);
-    if (words.length < 2 || words.length > 10) {
-      errors.push(`${questionPath}.words: requires 2-10 words.`);
+    if (words.length < 2 || words.length > 20) {
+      errors.push(`${questionPath}.words: requires 2-20 words.`);
     }
 
     const seenWordOrders = new Set<number>();
@@ -547,12 +547,6 @@ function validateRearrangeWordsPayload(
         `${wordPath}.zh`,
         errors,
         "Word ZH",
-      );
-      validateRequiredString(
-        wordRecord.en,
-        `${wordPath}.en`,
-        errors,
-        "Word EN",
       );
       validateRequiredString(
         wordRecord.pinyin,
@@ -586,8 +580,8 @@ function validateRearrangeWordsPayload(
   }
 
   const words = toArray(exampleRecord.words);
-  if (words.length < 2 || words.length > 10) {
-    errors.push("example.words: requires 2-10 words.");
+  if (words.length < 2 || words.length > 20) {
+    errors.push("example.words: requires 2-20 words.");
     return;
   }
 
@@ -596,7 +590,6 @@ function validateRearrangeWordsPayload(
     const wordPath = `example.words[${wordIndex}]`;
     const wordRecord = toRecord(word);
     validateRequiredString(wordRecord.zh, `${wordPath}.zh`, errors, "Word ZH");
-    validateRequiredString(wordRecord.en, `${wordPath}.en`, errors, "Word EN");
     validateRequiredString(
       wordRecord.pinyin,
       `${wordPath}.pinyin`,

@@ -345,11 +345,16 @@ registerDiscriminator(
         new Schema(
           {
             order: { type: Number, required: true },
+            sentenceZh: { type: String },
+            sentenceEn: { type: String },
+            sentencePinyin: { type: String },
             words: {
               type: [
                 new Schema(
                   {
-                    ...TrilingualSchema.obj,
+                    zh: { type: String, required: true },
+                    en: { type: String },
+                    pinyin: { type: String, required: true },
                     order: { type: Number, required: true },
                   },
                   { _id: false },

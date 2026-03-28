@@ -19,6 +19,7 @@ import type {
   ITrackLessonTabProgressPayload,
   ITrackExerciseAttemptPayload,
   ImportContentType,
+  ExerciseAutoFillResponse,
 } from "@repo/types";
 import { createApiClient } from "@repo/utils";
 
@@ -462,6 +463,21 @@ export async function exportLessonContent(
     }>
   >(
     `/admin/import/${contentType}?courseSlug=${courseSlug}&lessonOrder=${lessonOrder}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function parseRearrangeWordsAutoFill(
+  input: string,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<ExerciseAutoFillResponse>>(
+    "/admin/exercises/rearrange-words/auto-fill",
+    { input },
     {
       headers: authHeaders(accessToken),
     },

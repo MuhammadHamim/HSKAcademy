@@ -10,7 +10,12 @@ import {
   parseReadTrueFalseSentenceAutoFill,
 } from "./listenTrueFalseSentenceAutoFill";
 import { parseReadChoosePictureAutoFill } from "./readChoosePictureAutoFill";
-import type { ExerciseAutoFillParser, ExerciseAutoFillResult } from "./types";
+import { parseRearrangeWordsAutoFill } from "./rearrangeWordsAutoFill";
+import type {
+  ExerciseAutoFillParseOptions,
+  ExerciseAutoFillParser,
+  ExerciseAutoFillResult,
+} from "./types";
 
 const AUTO_FILL_PARSERS: Partial<Record<ExerciseType, ExerciseAutoFillParser>> =
   {
@@ -23,6 +28,7 @@ const AUTO_FILL_PARSERS: Partial<Record<ExerciseType, ExerciseAutoFillParser>> =
     "choose-right-answers": parseChooseRightAnswersAutoFill,
     "fill-the-blanks": parseFillTheBlanksAutoFill,
     "match-sentences": parseMatchSentencesAutoFill,
+    "rearrange-words": parseRearrangeWordsAutoFill,
   };
 
 const AUTO_FILL_HINTS: Partial<Record<ExerciseType, string>> = {
@@ -44,6 +50,8 @@ const AUTO_FILL_HINTS: Partial<Record<ExerciseType, string>> = {
     "Paste title, word bank A-F, one example block, question blocks with Chinese/English sentence lines, and answer key letters. The form auto-fills title, word bank options, question answers, and example.",
   "match-sentences":
     "Paste title, Response Options (A-F) with Chinese/English lines, one example sentence block with answer, question sentence blocks, and answer key letters. The form auto-fills options, questions, and example.",
+  "rearrange-words":
+    "Paste title lines, then Chinese sentence lines (numbered or plain) with Meaning lines. Auto-fill calls backend nodejieba tokenization to generate ordered words, sentence pinyin, and meaning fields.",
 };
 
 const AUTO_FILL_TEMPLATES: Partial<Record<ExerciseType, string>> = {
@@ -277,6 +285,21 @@ Sentence (English):
 ...
 Answer Key:
 Questions 21-25: C D A F B`,
+  "rearrange-words": `第36-40 题:连词成句
+Questions 36-40: Rearrange the words/phrases to make sentences.
+例如: 河上有一条小船。
+example:
+
+36. 下课了就去买书。
+Meaning: After class is over, [we/I] will go buy books.
+37. 快下楼去看看吧。
+Meaning: Quickly go downstairs and take a look.
+38. 我弟弟飞机上就睡觉。
+Meaning: My younger brother sleeps as soon as he is on the plane.
+39. 我写完了作业就出去玩儿。
+Meaning: I will go out to play as soon as I finish my homework.
+40. 请快进来教室。
+Meaning: Please come into the classroom quickly.`,
 };
 
 export function supportsExerciseAutoFill(type: ExerciseType) {
@@ -294,14 +317,15 @@ export function getExerciseAutoFillTemplate(type: ExerciseType) {
   return AUTO_FILL_TEMPLATES[type] ?? "Paste structured exercise text here.";
 }
 
-export function parseExerciseAutoFillText(
+export async function parseExerciseAutoFillText(
   type: ExerciseType,
   input: string,
-): ExerciseAutoFillResult {
+  options?: ExerciseAutoFillParseOptions,
+): Promise<ExerciseAutoFillResult> {
   const parser = AUTO_FILL_PARSERS[type];
   if (!parser) {
     throw new Error(`Auto-fill is not available for \"${type}\" yet.`);
   }
 
-  return parser(input);
+  return parser(input, options);
 }

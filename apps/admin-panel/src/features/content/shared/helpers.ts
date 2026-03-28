@@ -588,19 +588,31 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
   "rearrange-words": {
     example: {
       order: 0,
+      sentenceZh: "我是在学校学习汉语。",
+      sentenceEn: "I am studying Chinese at school.",
+      sentencePinyin: "wo shi zai xue xiao xue xi han yu",
       words: [
-        { zh: "我", en: "I", pinyin: "wo", order: 1 },
-        { zh: "学生", en: "student", pinyin: "xue sheng", order: 2 },
-        { zh: "是", en: "am", pinyin: "shi", order: 3 },
+        { zh: "我", en: "", pinyin: "wo", order: 1 },
+        { zh: "是", en: "", pinyin: "shi", order: 2 },
+        { zh: "在", en: "", pinyin: "zai", order: 3 },
+        { zh: "学校", en: "", pinyin: "xue xiao", order: 4 },
+        { zh: "学习", en: "", pinyin: "xue xi", order: 5 },
+        { zh: "汉语", en: "", pinyin: "han yu", order: 6 },
       ],
     },
     questions: [
       {
         order: 1,
+        sentenceZh: "我是在学校学习汉语。",
+        sentenceEn: "I am studying Chinese at school.",
+        sentencePinyin: "wo shi zai xue xiao xue xi han yu",
         words: [
-          { zh: "我", en: "I", pinyin: "wo", order: 1 },
-          { zh: "学生", en: "student", pinyin: "xue sheng", order: 2 },
-          { zh: "是", en: "am", pinyin: "shi", order: 3 },
+          { zh: "我", en: "", pinyin: "wo", order: 1 },
+          { zh: "是", en: "", pinyin: "shi", order: 2 },
+          { zh: "在", en: "", pinyin: "zai", order: 3 },
+          { zh: "学校", en: "", pinyin: "xue xiao", order: 4 },
+          { zh: "学习", en: "", pinyin: "xue xi", order: 5 },
+          { zh: "汉语", en: "", pinyin: "han yu", order: 6 },
         ],
       },
     ],

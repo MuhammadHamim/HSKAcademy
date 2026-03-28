@@ -134,7 +134,7 @@ export function ExerciseRowCard({
     }
   };
 
-  const applyPasteAutoFill = () => {
+  const applyPasteAutoFill = async () => {
     try {
       if (!supportsAutoFill) {
         onStatus(
@@ -149,7 +149,13 @@ export function ExerciseRowCard({
         return;
       }
 
-      const parsedAutoFill = parseExerciseAutoFillText(currentType, pastedText);
+      const parsedAutoFill = await parseExerciseAutoFillText(
+        currentType,
+        pastedText,
+        {
+          accessToken,
+        },
+      );
       const existingPayload = parseJsonObject(
         String(getValues(payloadPath) ?? "{}"),
       );

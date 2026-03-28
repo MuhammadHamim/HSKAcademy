@@ -47,7 +47,7 @@ export function ReadingAutoFillPanel({
       const items = buildReadingItemsFromPaste(pasteText);
       if (items.length === 0) {
         throw new Error(
-          "No reading sections found. Use headings like 课文 1 and dialogue lines.",
+          "No reading sections found. Use headings like 课文 1 中文标题, then an English title line, and dialogue lines.",
         );
       }
 
@@ -80,9 +80,9 @@ export function ReadingAutoFillPanel({
           Paste Dialog Content
         </h4>
         <p className="text-xs text-muted-foreground">
-          Paste plain text with headings like 课文 1 and dialogue lines using :
-          or ：. You can add an English line under each Chinese line and it will
-          map into EN fields automatically.
+          Paste plain text with headings like 课文 1 中文标题, then an English
+          title line, and dialogue lines using : or ：. English dialogue lines
+          under each Chinese line map into EN fields automatically.
         </p>
       </div>
 
@@ -91,7 +91,7 @@ export function ReadingAutoFillPanel({
         onChange={(event) => setPasteText(event.target.value)}
         rows={12}
         placeholder={
-          "课文 1\n周明：我的眼镜呢？怎么突然找不到了？\nZhou Ming: Where are my glasses?\n周太太：我没看见啊。\nMrs. Zhou: I haven't seen them.\n\n课文 2\n同学：今天的作业你做完了吗？\nClassmate: Have you finished today's homework?"
+          "课文 1 谈周末的打算\nTalking about the plan for the weekend\n小丽：周末你有什么打算?\nXiaoli: What are your plans for the weekend?\n小刚：我早就想好了,请你吃饭、看电影、喝咖啡。\nXiaogang: I've already thought it through - I'll treat you to dinner, a movie, and coffee.\n\n课文 2 在家\nAt home\n妈妈：你一直玩儿电脑游戏,作业写完了吗?\nMom: You've been playing computer games all this time, have you finished your homework?"
         }
         className="h-72 w-full rounded-md border border-border/60 bg-white/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
         disabled={disabled}
@@ -102,15 +102,19 @@ export function ReadingAutoFillPanel({
           Supported Format
         </p>
         <pre className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
-          {`课文 1
-说话人A：句子...
-English Name: English translation...
-说话人B：句子...
+          {`课文 1 中文标题
+English title
+说话人A：中文句子...
+Speaker A: English translation...
+说话人B：中文句子...
+Speaker B: English translation...
 
-课文 2
-说话人A：句子...
-English Name: English translation...
-说话人B：句子...`}
+课文 2 中文标题
+English title
+说话人A：中文句子...
+Speaker A: English translation...
+说话人B：中文句子...
+Speaker B: English translation...`}
         </pre>
       </div>
 

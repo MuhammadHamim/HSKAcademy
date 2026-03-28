@@ -84,5 +84,8 @@ export type RearrangeWordDraft = {
 
 export type RearrangeQuestionDraft = {
   order: number;
+  sentenceZh: string;
+  sentenceEn: string;
+  sentencePinyin: string;
   words: RearrangeWordDraft[];
 };

@@ -9,6 +9,7 @@ type ReadingLineDraft = {
 
 type ReadingSectionDraft = {
   titleZh: string;
+  titleEn: string;
   lines: ReadingLineDraft[];
 };
 
@@ -64,6 +65,20 @@ function containsChinese(text: string) {
   return /[\u3400-\u9fff]/.test(text);
 }
 
+function containsEnglishLetters(text: string) {
+  return /[A-Za-z]/.test(text);
+}
+
+function parseSectionTitleEn(line: string): string | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+  if (containsChinese(trimmed)) return null;
+  if (!containsEnglishLetters(trimmed)) return null;
+  if (trimmed.search(/[:：]/) >= 0) return null;
+
+  return trimmed.replace(/\s+/g, " ");
+}
+
 function splitDialogueLine(rawLine: string) {
   const trimmed = rawLine.trim();
   if (!trimmed) return null;
@@ -101,11 +116,24 @@ export function parseReadingPasteText(input: string): ReadingSectionDraft[] {
     if (sectionHeader) {
       currentSection = {
         titleZh: sectionHeader,
+        titleEn: "",
         lines: [],
       };
       sections.push(currentSection);
       lastDialogueLine = null;
       continue;
+    }
+
+    if (
+      currentSection &&
+      currentSection.lines.length === 0 &&
+      !currentSection.titleEn.trim()
+    ) {
+      const sectionTitleEn = parseSectionTitleEn(line);
+      if (sectionTitleEn) {
+        currentSection.titleEn = sectionTitleEn;
+        continue;
+      }
     }
 
     const splitLine = splitDialogueLine(line);
@@ -128,6 +156,7 @@ export function parseReadingPasteText(input: string): ReadingSectionDraft[] {
     if (!currentSection) {
       currentSection = {
         titleZh: `课文 ${sections.length + 1}`,
+        titleEn: "",
         lines: [],
       };
       sections.push(currentSection);
@@ -147,7 +176,7 @@ export function buildReadingItemsFromPaste(
 
   return sections.map((section, sectionIndex) => ({
     titleZh: section.titleZh,
-    titleEn: "",
+    titleEn: section.titleEn,
     titlePinyin: toPinyin(section.titleZh),
     listeningUrl: "",
     order: sectionIndex + 1,

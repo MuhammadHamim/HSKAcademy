@@ -524,6 +524,9 @@ export function ExerciseOptionsBuilder({
         const normalizedQuestions = rearrangeQuestions.map(
           (question, questionIndex) => ({
             order: toNumberValue(question.order, questionIndex + 1),
+            sentenceZh: question.sentenceZh.trim(),
+            sentenceEn: question.sentenceEn.trim(),
+            sentencePinyin: question.sentencePinyin.trim(),
             words: question.words.map((word, wordIndex) => ({
               zh: word.zh.trim(),
               en: word.en.trim(),

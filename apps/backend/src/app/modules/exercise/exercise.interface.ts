@@ -37,13 +37,36 @@ export interface IExerciseQuestionWithAnswer extends IExerciseQuestionBase {
   options?: IExerciseOption[];
 }
 
-export interface IExerciseRearrangeWord extends ITrilingual {
+export interface IExerciseRearrangeWord {
+  zh: string;
+  en?: string;
+  pinyin: string;
   order: number;
 }
 
 export interface IExerciseRearrangeQuestion {
   order: number;
+  sentenceZh?: string;
+  sentenceEn?: string;
+  sentencePinyin?: string;
   words: IExerciseRearrangeWord[];
+}
+
+export interface IExerciseRearrangeLearnerWord {
+  id: string;
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+}
+
+export interface IExerciseRearrangeLearnerQuestion {
+  order: number;
+  sentenceZh: string;
+  sentenceEn: string;
+  sentencePinyin: string;
+  correctOrder: string[];
+  wordBank: IExerciseRearrangeLearnerWord[];
 }
 
 export interface IExerciseChooseRightAnswerQuestion {
@@ -95,6 +118,7 @@ export interface IExercise {
   pairs?: Array<{ left: string; right: string }>;
   words?: string[];
   correctOrder?: string[];
+  rearrangeQuestions?: IExerciseRearrangeLearnerQuestion[];
   isTrue?: boolean;
 }
 

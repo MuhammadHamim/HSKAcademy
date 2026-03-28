@@ -78,8 +78,18 @@ const MatchSentencesExampleSchema = MatchSentencesQuestionSchema.extend({
 
 const RearrangeWordsQuestionSchema = z.object({
   order: z.number().int().min(0),
+  sentenceZh: z.string().min(1).optional(),
+  sentenceEn: z.string().min(1).optional(),
+  sentencePinyin: z.string().min(1).optional(),
   words: z
-    .array(TrilingualSchema.extend({ order: z.number().int().min(1) }))
+    .array(
+      z.object({
+        zh: z.string().min(1),
+        en: z.string().optional(),
+        pinyin: z.string().min(1),
+        order: z.number().int().min(1),
+      }),
+    )
     .min(2),
 });
 
@@ -338,6 +348,12 @@ export const UpdateExerciseSchema = z.object({
       type: z.string().optional(),
     })
     .passthrough(),
+});
+
+export const ParseRearrangeWordsAutoFillSchema = z.object({
+  body: z.object({
+    input: z.string().min(1),
+  }),
 });
 
 export const ExerciseImportItemSchema = z

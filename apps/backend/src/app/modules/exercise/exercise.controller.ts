@@ -11,6 +11,7 @@ import sendResponse from "@/lib/utils/sendResponse.js";
 import { ExerciseService } from "./exercise.service.js";
 import {
   CreateExerciseSchema,
+  ParseRearrangeWordsAutoFillSchema,
   UpdateExerciseSchema,
 } from "./exercise.validation.js";
 
@@ -38,6 +39,21 @@ export class ExerciseController {
     sendResponse(res, {
       statusCode: 200,
       data: this.exerciseService.getTypeOptions(),
+    });
+  }
+
+  @Post("/rearrange-words/auto-fill", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(ParseRearrangeWordsAutoFillSchema),
+  ])
+  async parseRearrangeWordsAutoFill(req: Request, res: Response) {
+    const result = this.exerciseService.parseRearrangeWordsAutoFill(
+      String(req.body.input ?? ""),
+    );
+    sendResponse(res, {
+      statusCode: 200,
+      data: result,
     });
   }
 

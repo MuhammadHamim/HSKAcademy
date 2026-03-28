@@ -107,7 +107,7 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
   "match-sentences":
     "Requires options with order A-F and questions with answer A-F.",
   "rearrange-words":
-    "Requires questions where each question includes ordered words array.",
+    "Requires questions with ordered words array; sentenceZh/sentenceEn/sentencePinyin are supported for learner feedback.",
   "choose-right-answers":
     "Requires passage fields and questions with 2-3 options and answer A-C.",
 };

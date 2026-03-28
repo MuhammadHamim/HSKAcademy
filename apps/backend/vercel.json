@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "buildCommand": "cd ../.. && npx turbo run build --filter=@repo/backend",
+  "installCommand": "cd ../.. && npm install --include=dev",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/server.ts": {
+      "memory": 1024,
+      "maxDuration": 30
+    }
+  },
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/api/server"
+    }
+  ]
+}

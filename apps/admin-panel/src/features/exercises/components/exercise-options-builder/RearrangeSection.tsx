@@ -77,6 +77,69 @@ export function RearrangeSection({
             </button>
           </div>
 
+          <div className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-3">
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Correct Sentence (ZH)
+              <input
+                value={question.sentenceZh}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setRearrangeQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex
+                        ? {
+                            ...entry,
+                            sentenceZh: value,
+                          }
+                        : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Meaning (EN)
+              <input
+                value={question.sentenceEn}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setRearrangeQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex
+                        ? {
+                            ...entry,
+                            sentenceEn: value,
+                          }
+                        : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Sentence Pinyin
+              <input
+                value={question.sentencePinyin}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setRearrangeQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex
+                        ? {
+                            ...entry,
+                            sentencePinyin: value,
+                          }
+                        : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+          </div>
+
           <div className="space-y-2">
             {question.words.map((word, wordIndex) => (
               <div

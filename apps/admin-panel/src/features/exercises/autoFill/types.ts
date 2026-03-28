@@ -1,11 +1,12 @@
-import type { ExerciseType } from "@repo/types";
+import type { ExerciseAutoFillResponse, ExerciseType } from "@repo/types";
 
-export type ExerciseAutoFillResult = {
-  type: ExerciseType;
-  titleZh: string;
-  titleEn: string;
-  payloadPatch: Record<string, unknown>;
-  summary: string;
+export type ExerciseAutoFillResult = ExerciseAutoFillResponse;
+
+export type ExerciseAutoFillParseOptions = {
+  accessToken?: string;
 };
 
-export type ExerciseAutoFillParser = (input: string) => ExerciseAutoFillResult;
+export type ExerciseAutoFillParser = (
+  input: string,
+  options?: ExerciseAutoFillParseOptions,
+) => ExerciseAutoFillResult | Promise<ExerciseAutoFillResult>;

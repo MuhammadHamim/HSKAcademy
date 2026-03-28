@@ -1,0 +1,27 @@
+{
+  "framework": "vite",
+  "buildCommand": "cd ../.. && npx turbo run build --filter=@repo/learning-web",
+  "outputDirectory": "dist",
+  "installCommand": "cd ../.. && npm install --include=dev",
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/((?!assets/).*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
