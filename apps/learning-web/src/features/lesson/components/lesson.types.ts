@@ -6,7 +6,7 @@ import type {
   IGrammar,
   IExercise,
 } from "@repo/types";
-import type { CulturePayload, LessonCharacter } from "@repo/queries";
+import type { LessonCharacter } from "@repo/queries";
 
 export type LessonLoaderData = {
   course: ICourse;
@@ -17,5 +17,4 @@ export type LessonLoaderData = {
   grammar: IGrammar[];
   exercises: IExercise[];
   characters: LessonCharacter[];
-  culture: CulturePayload;
 };

@@ -1,5 +1,7 @@
 import type {
+  BankOptionsExampleDraft,
   CanonicalOptionDraft,
+  PictureChoiceExampleDraft,
   PictureChoiceQuestionDraft,
   PictureDraft,
   QuestionWithAnswerDraft,
@@ -92,7 +94,17 @@ export function createDefaultQuestionWithAnswer(
     en: "",
     pinyin: "",
     order: index + 1,
-    answer: "",
+    answer: "A",
+  };
+}
+
+export function createDefaultBankOptionsExample(): BankOptionsExampleDraft {
+  return {
+    zh: "",
+    en: "",
+    pinyin: "",
+    order: 0,
+    answer: "A",
   };
 }
 
@@ -115,10 +127,23 @@ export function createDefaultPictureChoiceQuestion(
   };
 }
 
+export function createDefaultPictureChoiceExample(): PictureChoiceExampleDraft {
+  return {
+    zh: "",
+    en: "",
+    pinyin: "",
+    order: 0,
+    answer: "A",
+  };
+}
+
 export function createDefaultTrueFalseSentenceQuestion(
   index: number,
 ): TrueFalseSentenceQuestionDraft {
   return {
+    sentenceZh: "",
+    sentenceEn: "",
+    sentencePinyin: "",
     zh: "",
     en: "",
     pinyin: "",
@@ -131,7 +156,11 @@ export function createDefaultTrueFalsePictureQuestion(
   index: number,
 ): TrueFalsePictureQuestionDraft {
   return {
-    ...createDefaultTrueFalseSentenceQuestion(index),
+    zh: "",
+    en: "",
+    pinyin: "",
+    order: index + 1,
+    answer: true,
     picture: "",
   };
 }
@@ -224,11 +253,29 @@ export function readQuestionsWithAnswers(
       en: toStringValue(source.en),
       pinyin: toStringValue(source.pinyin),
       order: toNumberValue(source.order, index + 1),
-      answer: toStringValue(source.answer),
+      answer: toStringValue(source.answer).trim().toUpperCase(),
     };
   });
 
   return mapped.length > 0 ? mapped : [createDefaultQuestionWithAnswer(0)];
+}
+
+export function readBankOptionsExample(
+  payload: Record<string, unknown>,
+): BankOptionsExampleDraft {
+  const source = toRecord(payload.example);
+
+  if (Object.keys(source).length === 0) {
+    return createDefaultBankOptionsExample();
+  }
+
+  return {
+    zh: toStringValue(source.zh),
+    en: toStringValue(source.en),
+    pinyin: toStringValue(source.pinyin),
+    order: toNumberValue(source.order, 0),
+    answer: (toStringValue(source.answer) || "A").toUpperCase(),
+  };
 }
 
 export function readPictures(payload: Record<string, unknown>): PictureDraft[] {
@@ -264,6 +311,24 @@ export function readPictureChoiceQuestions(
   return mapped.length > 0 ? mapped : [createDefaultPictureChoiceQuestion(0)];
 }
 
+export function readPictureChoiceExample(
+  payload: Record<string, unknown>,
+): PictureChoiceExampleDraft {
+  const source = toRecord(payload.example);
+
+  if (Object.keys(source).length === 0) {
+    return createDefaultPictureChoiceExample();
+  }
+
+  return {
+    zh: toStringValue(source.zh),
+    en: toStringValue(source.en),
+    pinyin: toStringValue(source.pinyin),
+    order: toNumberValue(source.order, 0),
+    answer: (toStringValue(source.answer) || "A").toUpperCase(),
+  };
+}
+
 export function readTrueFalseSentenceQuestions(
   payload: Record<string, unknown>,
 ): TrueFalseSentenceQuestionDraft[] {
@@ -271,6 +336,9 @@ export function readTrueFalseSentenceQuestions(
   const mapped = records.map((question, index) => {
     const source = toRecord(question);
     return {
+      sentenceZh: toStringValue(source.sentenceZh),
+      sentenceEn: toStringValue(source.sentenceEn),
+      sentencePinyin: toStringValue(source.sentencePinyin),
       zh: toStringValue(source.zh),
       en: toStringValue(source.en),
       pinyin: toStringValue(source.pinyin),

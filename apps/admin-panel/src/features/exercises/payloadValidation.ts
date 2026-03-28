@@ -154,6 +154,11 @@ function validateQuestionsArray(
   return questions;
 }
 
+function getExampleRecord(payload: Record<string, unknown>) {
+  const exampleRecord = toRecord(payload.example);
+  return Object.keys(exampleRecord).length > 0 ? exampleRecord : null;
+}
+
 function validatePictureArray(value: unknown, path: string, errors: string[]) {
   const pictures = toArray(value);
   if (pictures.length < 2 || pictures.length > 6) {
@@ -262,6 +267,66 @@ function validateChooseOptionsPayload(
       );
     }
   });
+
+  const exampleRecord = getExampleRecord(payload);
+  if (!exampleRecord) {
+    return;
+  }
+
+  validateQuestionBase(exampleRecord, "example", errors, !includePassageFields);
+
+  if (includePassageFields) {
+    validateRequiredString(
+      exampleRecord.passageZh,
+      "example.passageZh",
+      errors,
+      "Passage ZH",
+    );
+    validateRequiredString(
+      exampleRecord.passageEn,
+      "example.passageEn",
+      errors,
+      "Passage EN",
+    );
+    validateRequiredString(
+      exampleRecord.passagePinyin,
+      "example.passagePinyin",
+      errors,
+      "Passage pinyin",
+    );
+    validateRequiredString(
+      exampleRecord.questionPinyin,
+      "example.questionPinyin",
+      errors,
+      "Question pinyin",
+    );
+  }
+
+  const exampleOptionOrders = validateOptionArray(
+    exampleRecord.options,
+    "example.options",
+    errors,
+    2,
+    3,
+    ANSWER_A_TO_C,
+  );
+
+  if (!isNonEmptyString(exampleRecord.answer)) {
+    errors.push("example.answer: is required.");
+    return;
+  }
+
+  const normalizedExampleAnswer = exampleRecord.answer.trim().toUpperCase();
+  if (!ANSWER_A_TO_C.has(normalizedExampleAnswer)) {
+    errors.push("example.answer: must be one of A/B/C.");
+  }
+
+  if (
+    exampleOptionOrders.size > 0 &&
+    !exampleOptionOrders.has(normalizedExampleAnswer)
+  ) {
+    errors.push("example.answer: must match one of the option orders.");
+  }
 }
 
 function validatePictureChoicePayload(
@@ -301,11 +366,34 @@ function validatePictureChoicePayload(
       );
     }
   });
+
+  const exampleRecord = getExampleRecord(payload);
+  if (!exampleRecord) {
+    return;
+  }
+
+  validateQuestionBase(exampleRecord, "example", errors, true);
+
+  if (!isNonEmptyString(exampleRecord.answer)) {
+    errors.push("example.answer: is required.");
+    return;
+  }
+
+  const normalizedExampleAnswer = exampleRecord.answer.trim().toUpperCase();
+  if (!ANSWER_A_TO_F.has(normalizedExampleAnswer)) {
+    errors.push("example.answer: must be one of A/B/C/D/E/F.");
+    return;
+  }
+
+  if (pictureOrders.size > 0 && !pictureOrders.has(normalizedExampleAnswer)) {
+    errors.push("example.answer: must match one of the picture orders.");
+  }
 }
 
 function validateTrueFalseSentencePayload(
   payload: Record<string, unknown>,
   errors: string[],
+  requireSentenceContext: boolean,
 ) {
   const questions = validateQuestionsArray(
     payload.questions,
@@ -318,10 +406,73 @@ function validateTrueFalseSentencePayload(
     const questionRecord = toRecord(question);
     validateQuestionBase(questionRecord, questionPath, errors, true);
 
+    const hasAnySentenceContextField =
+      isNonEmptyString(questionRecord.sentenceZh) ||
+      isNonEmptyString(questionRecord.sentenceEn) ||
+      isNonEmptyString(questionRecord.sentencePinyin);
+
+    if (requireSentenceContext || hasAnySentenceContextField) {
+      validateRequiredString(
+        questionRecord.sentenceZh,
+        `${questionPath}.sentenceZh`,
+        errors,
+        "Sentence ZH",
+      );
+      validateRequiredString(
+        questionRecord.sentenceEn,
+        `${questionPath}.sentenceEn`,
+        errors,
+        "Sentence EN",
+      );
+      validateRequiredString(
+        questionRecord.sentencePinyin,
+        `${questionPath}.sentencePinyin`,
+        errors,
+        "Sentence pinyin",
+      );
+    }
+
     if (typeof questionRecord.answer !== "boolean") {
       errors.push(`${questionPath}.answer: must be true or false.`);
     }
   });
+
+  const exampleRecord = getExampleRecord(payload);
+  if (!exampleRecord) {
+    return;
+  }
+
+  validateQuestionBase(exampleRecord, "example", errors, true);
+
+  const hasAnySentenceContextField =
+    isNonEmptyString(exampleRecord.sentenceZh) ||
+    isNonEmptyString(exampleRecord.sentenceEn) ||
+    isNonEmptyString(exampleRecord.sentencePinyin);
+
+  if (requireSentenceContext || hasAnySentenceContextField) {
+    validateRequiredString(
+      exampleRecord.sentenceZh,
+      "example.sentenceZh",
+      errors,
+      "Sentence ZH",
+    );
+    validateRequiredString(
+      exampleRecord.sentenceEn,
+      "example.sentenceEn",
+      errors,
+      "Sentence EN",
+    );
+    validateRequiredString(
+      exampleRecord.sentencePinyin,
+      "example.sentencePinyin",
+      errors,
+      "Sentence pinyin",
+    );
+  }
+
+  if (typeof exampleRecord.answer !== "boolean") {
+    errors.push("example.answer: must be true or false.");
+  }
 }
 
 function validateTrueFalsePicturePayload(
@@ -347,6 +498,21 @@ function validateTrueFalsePicturePayload(
       errors.push(`${questionPath}.answer: must be true or false.`);
     }
   });
+
+  const exampleRecord = getExampleRecord(payload);
+  if (!exampleRecord) {
+    return;
+  }
+
+  validateQuestionBase(exampleRecord, "example", errors, true);
+
+  if (!isValidUrl(exampleRecord.picture)) {
+    errors.push("example.picture: must be a valid URL.");
+  }
+
+  if (typeof exampleRecord.answer !== "boolean") {
+    errors.push("example.answer: must be true or false.");
+  }
 }
 
 function validateRearrangeWordsPayload(
@@ -409,37 +575,62 @@ function validateRearrangeWordsPayload(
       seenWordOrders.add(normalizedOrder);
     });
   });
+
+  const exampleRecord = getExampleRecord(payload);
+  if (!exampleRecord) {
+    return;
+  }
+
+  if (!isNonNegativeInteger(exampleRecord.order)) {
+    errors.push("example.order: order must be an integer >= 0.");
+  }
+
+  const words = toArray(exampleRecord.words);
+  if (words.length < 2 || words.length > 10) {
+    errors.push("example.words: requires 2-10 words.");
+    return;
+  }
+
+  const seenWordOrders = new Set<number>();
+  words.forEach((word, wordIndex) => {
+    const wordPath = `example.words[${wordIndex}]`;
+    const wordRecord = toRecord(word);
+    validateRequiredString(wordRecord.zh, `${wordPath}.zh`, errors, "Word ZH");
+    validateRequiredString(wordRecord.en, `${wordPath}.en`, errors, "Word EN");
+    validateRequiredString(
+      wordRecord.pinyin,
+      `${wordPath}.pinyin`,
+      errors,
+      "Word pinyin",
+    );
+
+    if (!isPositiveInteger(wordRecord.order)) {
+      errors.push(`${wordPath}.order: order must be an integer >= 1.`);
+      return;
+    }
+
+    const normalizedOrder = wordRecord.order;
+    if (seenWordOrders.has(normalizedOrder)) {
+      errors.push(
+        `${wordPath}.order: duplicate word order '${normalizedOrder}'.`,
+      );
+    }
+    seenWordOrders.add(normalizedOrder);
+  });
 }
 
 function validateFillTheBlanksPayload(
   payload: Record<string, unknown>,
   errors: string[],
 ) {
-  validateOptionArray(payload.options, "options", errors, 1, 10);
-
-  const questions = validateQuestionsArray(
-    payload.questions,
-    "questions",
+  const optionOrders = validateOptionArray(
+    payload.options,
+    "options",
     errors,
+    1,
+    6,
+    ANSWER_A_TO_F,
   );
-  questions.forEach((question, index) => {
-    const questionPath = `questions[${index}]`;
-    const questionRecord = toRecord(question);
-    validateQuestionBase(questionRecord, questionPath, errors, true);
-    validateRequiredString(
-      questionRecord.answer,
-      `${questionPath}.answer`,
-      errors,
-      "Answer",
-    );
-  });
-}
-
-function validateMatchSentencesPayload(
-  payload: Record<string, unknown>,
-  errors: string[],
-) {
-  validateOptionArray(payload.options, "options", errors, 2, 6, ANSWER_A_TO_F);
 
   const questions = validateQuestionsArray(
     payload.questions,
@@ -459,8 +650,101 @@ function validateMatchSentencesPayload(
     const normalized = questionRecord.answer.trim().toUpperCase();
     if (!ANSWER_A_TO_F.has(normalized)) {
       errors.push(`${questionPath}.answer: must be one of A/B/C/D/E/F.`);
+      return;
+    }
+
+    if (optionOrders.size > 0 && !optionOrders.has(normalized)) {
+      errors.push(
+        `${questionPath}.answer: must match one of the option orders.`,
+      );
     }
   });
+
+  const exampleRecord = getExampleRecord(payload);
+  if (!exampleRecord) {
+    return;
+  }
+
+  validateQuestionBase(exampleRecord, "example", errors, true);
+
+  if (!isNonEmptyString(exampleRecord.answer)) {
+    errors.push("example.answer: is required.");
+    return;
+  }
+
+  const normalized = exampleRecord.answer.trim().toUpperCase();
+  if (!ANSWER_A_TO_F.has(normalized)) {
+    errors.push("example.answer: must be one of A/B/C/D/E/F.");
+    return;
+  }
+
+  if (optionOrders.size > 0 && !optionOrders.has(normalized)) {
+    errors.push("example.answer: must match one of the option orders.");
+  }
+}
+
+function validateMatchSentencesPayload(
+  payload: Record<string, unknown>,
+  errors: string[],
+) {
+  const optionOrders = validateOptionArray(
+    payload.options,
+    "options",
+    errors,
+    2,
+    6,
+    ANSWER_A_TO_F,
+  );
+
+  const questions = validateQuestionsArray(
+    payload.questions,
+    "questions",
+    errors,
+  );
+  questions.forEach((question, index) => {
+    const questionPath = `questions[${index}]`;
+    const questionRecord = toRecord(question);
+    validateQuestionBase(questionRecord, questionPath, errors, true);
+
+    if (!isNonEmptyString(questionRecord.answer)) {
+      errors.push(`${questionPath}.answer: is required.`);
+      return;
+    }
+
+    const normalized = questionRecord.answer.trim().toUpperCase();
+    if (!ANSWER_A_TO_F.has(normalized)) {
+      errors.push(`${questionPath}.answer: must be one of A/B/C/D/E/F.`);
+      return;
+    }
+
+    if (optionOrders.size > 0 && !optionOrders.has(normalized)) {
+      errors.push(
+        `${questionPath}.answer: must match one of the option orders.`,
+      );
+    }
+  });
+
+  const exampleRecord = getExampleRecord(payload);
+  if (!exampleRecord) {
+    return;
+  }
+
+  validateQuestionBase(exampleRecord, "example", errors, true);
+
+  if (!isNonEmptyString(exampleRecord.answer)) {
+    errors.push("example.answer: is required.");
+    return;
+  }
+
+  const normalized = exampleRecord.answer.trim().toUpperCase();
+  if (!ANSWER_A_TO_F.has(normalized)) {
+    errors.push("example.answer: must be one of A/B/C/D/E/F.");
+    return;
+  }
+
+  if (optionOrders.size > 0 && !optionOrders.has(normalized)) {
+    errors.push("example.answer: must match one of the option orders.");
+  }
 }
 
 export function validateExercisePayload(
@@ -485,8 +769,10 @@ export function validateExercisePayload(
       validateTrueFalsePicturePayload(payload, errors);
       break;
     case "listen-decide-true-false-sentence":
+      validateTrueFalseSentencePayload(payload, errors, true);
+      break;
     case "read-decide-true-false-sentence":
-      validateTrueFalseSentencePayload(payload, errors);
+      validateTrueFalseSentencePayload(payload, errors, true);
       break;
     case "rearrange-words":
       validateRearrangeWordsPayload(payload, errors);

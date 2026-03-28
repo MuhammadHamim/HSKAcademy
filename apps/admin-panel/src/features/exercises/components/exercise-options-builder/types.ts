@@ -26,6 +26,14 @@ export type QuestionWithAnswerDraft = {
   answer: string;
 };
 
+export type BankOptionsExampleDraft = {
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+  answer: string;
+};
+
 export type PictureDraft = {
   url: string;
   order: string;
@@ -39,7 +47,18 @@ export type PictureChoiceQuestionDraft = {
   answer: string;
 };
 
+export type PictureChoiceExampleDraft = {
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+  answer: string;
+};
+
 export type TrueFalseSentenceQuestionDraft = {
+  sentenceZh: string;
+  sentenceEn: string;
+  sentencePinyin: string;
   zh: string;
   en: string;
   pinyin: string;
@@ -47,7 +66,12 @@ export type TrueFalseSentenceQuestionDraft = {
   answer: boolean;
 };
 
-export type TrueFalsePictureQuestionDraft = TrueFalseSentenceQuestionDraft & {
+export type TrueFalsePictureQuestionDraft = {
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+  answer: boolean;
   picture: string;
 };
 

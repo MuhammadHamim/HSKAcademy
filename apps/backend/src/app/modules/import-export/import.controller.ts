@@ -197,8 +197,6 @@ export class ImportController {
             {
               course: course._id,
               lesson: lesson._id,
-              type: exerciseType,
-              section,
               order,
             },
             { $set: { ...commonPayload, order } },

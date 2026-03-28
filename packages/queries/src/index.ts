@@ -87,7 +87,6 @@ export const hskQueryKeys = {
     ["lesson-exercises", lessonId] as const,
   lessonCharacters: (lessonId: string) =>
     ["lesson-characters", lessonId] as const,
-  lessonCulture: (lessonId: string) => ["lesson-culture", lessonId] as const,
   adminList: (resource: string, query?: string) =>
     ["admin", resource, query ?? ""] as const,
 };
@@ -169,22 +168,6 @@ export type LessonCharacter = {
 export async function fetchLessonCharacters(lessonId: string) {
   const response = await apiClient.get<ApiResponse<LessonCharacter[]>>(
     `/lessons/${lessonId}/characters`,
-  );
-  return unwrap(response);
-}
-
-export type CulturePayload = {
-  lessonId: string;
-  status: "placeholder" | "ready";
-  title: string;
-  body: string;
-  relatedTopics: string[];
-  generatedAt?: string;
-};
-
-export async function fetchLessonCulture(lessonId: string) {
-  const response = await apiClient.get<ApiResponse<CulturePayload>>(
-    `/lessons/${lessonId}/culture`,
   );
   return unwrap(response);
 }

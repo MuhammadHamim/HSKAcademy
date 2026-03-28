@@ -24,9 +24,9 @@ export function QuestionOptionsSection({
           className="space-y-3 rounded-md border border-border/50 bg-background/70 p-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-foreground">
+            <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
               Question {questionIndex + 1}
-            </p>
+            </span>
             <button
               type="button"
               className="admin-button h-8 px-2"

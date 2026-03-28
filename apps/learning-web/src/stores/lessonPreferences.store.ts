@@ -5,7 +5,6 @@ export type StandardTab =
   | "reading"
   | "grammar"
   | "characters"
-  | "culture"
   | "flashcards"
   | "exercises";
 

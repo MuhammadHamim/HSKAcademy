@@ -516,7 +516,19 @@ const seedCourses: SeedCourse[] = [
 ];
 
 function buildExerciseShowcase() {
-  const section = "Section A";
+  const section = "Listening";
+
+  const getSectionByType = (type: ExerciseType) => {
+    if (type.startsWith("listen-")) {
+      return "Listening";
+    }
+
+    if (type.startsWith("read-") || type === "choose-right-answers") {
+      return "Reading";
+    }
+
+    return "Writing";
+  };
 
   const exercises: Array<Record<string, unknown>> = [
     {
@@ -579,6 +591,9 @@ function buildExerciseShowcase() {
       audio: "tts://wo-jiao-li-ming",
       questions: [
         {
+          sentenceZh: "他说：我叫李明。",
+          sentenceEn: "He says: My name is Li Ming.",
+          sentencePinyin: "ta shuo wo jiao li ming",
           zh: "他说：我叫李明。",
           en: "He says: My name is Li Ming.",
           pinyin: "ta shuo wo jiao li ming",
@@ -587,6 +602,9 @@ function buildExerciseShowcase() {
         },
       ],
       example: {
+        sentenceZh: "示例：他说“我叫李明”。",
+        sentenceEn: "Example: he says, my name is Li Ming.",
+        sentencePinyin: "shi li ta shuo wo jiao li ming",
         zh: "示例：他说“我叫李明”。",
         en: "Example: he says, my name is Li Ming.",
         pinyin: "shi li ta shuo wo jiao li ming",
@@ -660,6 +678,9 @@ function buildExerciseShowcase() {
       title: { zh: "阅读判断", en: "Read true or false" },
       questions: [
         {
+          sentenceZh: "我叫安娜。",
+          sentenceEn: "My name is Anna.",
+          sentencePinyin: "wo jiao an na",
           zh: "我叫安娜。",
           en: "My name is Anna.",
           pinyin: "wo jiao an na",
@@ -668,6 +689,9 @@ function buildExerciseShowcase() {
         },
       ],
       example: {
+        sentenceZh: "示例：我叫安娜。",
+        sentenceEn: "Example: my name is Anna.",
+        sentencePinyin: "shi li wo jiao an na",
         zh: "示例：我叫安娜。",
         en: "Example: my name is Anna.",
         pinyin: "shi li wo jiao an na",
@@ -722,7 +746,7 @@ function buildExerciseShowcase() {
           en: "I am called Li Ming.",
           pinyin: "wo ___ li ming",
           order: 1,
-          answer: "叫",
+          answer: "A",
         },
       ],
       example: {
@@ -730,7 +754,7 @@ function buildExerciseShowcase() {
         en: "Example: I am called Li Ming.",
         pinyin: "shi li wo ___ li ming",
         order: 0,
-        answer: "叫",
+        answer: "A",
       },
     },
     {
@@ -850,7 +874,13 @@ function buildExerciseShowcase() {
     },
   ];
 
-  return exercises;
+  return exercises.map((exercise) => {
+    const type = exercise.type as ExerciseType;
+    return {
+      ...exercise,
+      section: getSectionByType(type),
+    };
+  });
 }
 
 async function seed() {

@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { EXERCISE_TYPES } from "@repo/types";
+import { EXERCISE_SECTIONS, EXERCISE_TYPES } from "@repo/types";
 import { IExerciseDocument } from "./exercise.interface.js";
 
 // ─── Base fields shared by all exercise types ─────────────────
@@ -9,7 +9,7 @@ const ExerciseBaseSchema = new Schema(
     course: { type: Schema.Types.ObjectId, ref: "Course", required: true },
     lesson: { type: Schema.Types.ObjectId, ref: "Lesson", required: true },
     type: { type: String, enum: EXERCISE_TYPES, required: true },
-    section: { type: String, required: true },
+    section: { type: String, enum: EXERCISE_SECTIONS, required: true },
     title: {
       zh: { type: String, required: true },
       en: { type: String, required: true },
@@ -169,6 +169,9 @@ registerDiscriminator(
         new Schema(
           {
             ...QuestionBaseSchema.obj,
+            sentenceZh: { type: String },
+            sentenceEn: { type: String },
+            sentencePinyin: { type: String },
             answer: { type: Boolean, required: true },
           },
           { _id: false },
@@ -191,6 +194,9 @@ registerDiscriminator(
         new Schema(
           {
             ...QuestionBaseSchema.obj,
+            sentenceZh: { type: String },
+            sentenceEn: { type: String },
+            sentencePinyin: { type: String },
             answer: { type: Boolean, required: true },
           },
           { _id: false },
@@ -205,12 +211,8 @@ registerDiscriminator(
   }),
 );
 
-// listen-choose-options | read-choose-options | choose-right-answers
-for (const t of [
-  "listen-choose-options",
-  "read-choose-options",
-  "choose-right-answers",
-] as const) {
+// listen-choose-options | read-choose-options
+for (const t of ["listen-choose-options", "read-choose-options"] as const) {
   registerDiscriminator(
     t,
     new Schema({
@@ -241,6 +243,39 @@ for (const t of [
     }),
   );
 }
+
+// choose-right-answers
+registerDiscriminator(
+  "choose-right-answers",
+  new Schema({
+    questions: {
+      type: [
+        new Schema(
+          {
+            zh: { type: String, required: true },
+            en: { type: String, required: true },
+            // Optional for compatibility: canonical payload uses questionPinyin.
+            pinyin: { type: String },
+            order: { type: Number, required: true },
+            options: { type: [OptionItemSchema], default: [] },
+            answer: { type: String, required: true },
+            passageZh: { type: String },
+            passageEn: { type: String },
+            passagePinyin: { type: String },
+            questionPinyin: { type: String },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+
+    // Compatibility fields
+    question: { type: String },
+    options: { type: [LegacyOptionSchema], default: [] },
+    correctOptionId: { type: String },
+  }),
+);
 
 // fill-the-blanks
 registerDiscriminator(

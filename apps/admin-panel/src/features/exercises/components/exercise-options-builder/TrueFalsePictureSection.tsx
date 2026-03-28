@@ -37,6 +37,10 @@ export function TrueFalsePictureSection({
           key={`tf-picture-question-${questionIndex}`}
           className="space-y-2 rounded-md border border-border/50 bg-background p-2"
         >
+          <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
+            Question {questionIndex + 1}
+          </span>
+
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
             <label className="space-y-1 text-xs text-muted-foreground">
               Question ZH

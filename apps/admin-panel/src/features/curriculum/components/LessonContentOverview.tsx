@@ -1,6 +1,6 @@
 import type {
+  IAdminExercise,
   ICourse,
-  IExercise,
   IGrammar,
   ILesson,
   IReading,
@@ -24,7 +24,7 @@ type LessonContentOverviewProps = {
   readings: IReading[];
   vocabulary: IVocabulary[];
   grammar: IGrammar[];
-  exercises: IExercise[];
+  exercises: IAdminExercise[];
   isLoading: boolean;
   onRequestItemAction?: (args: {
     sectionId: CurriculumSectionId;

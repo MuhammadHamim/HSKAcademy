@@ -1,12 +1,16 @@
 import { pinyin } from "pinyin-pro";
 import type {
+  ExerciseSection,
   ExerciseType,
   ICourse,
   ILesson,
   IReading,
   ImportContentType,
 } from "@repo/types";
-import { EXERCISE_TYPES as SHARED_EXERCISE_TYPES } from "@repo/types";
+import {
+  EXERCISE_SECTIONS as SHARED_EXERCISE_SECTIONS,
+  EXERCISE_TYPES as SHARED_EXERCISE_TYPES,
+} from "@repo/types";
 
 export type SelectOption = {
   value: string;
@@ -67,6 +71,28 @@ export function resolveLinkedId(value: unknown): string {
 
   const maybeId = (value as { _id?: unknown })._id;
   return typeof maybeId === "string" ? maybeId : "";
+}
+
+type LinkedScopeSource = {
+  course?: unknown;
+  lesson?: unknown;
+  reading?: unknown;
+};
+
+export type LinkedScopeIds = {
+  courseId: string;
+  lessonId: string;
+  readingId: string;
+};
+
+export function resolveContentScopeIds(
+  value: LinkedScopeSource,
+): LinkedScopeIds {
+  return {
+    courseId: resolveLinkedId(value.course),
+    lessonId: resolveLinkedId(value.lesson),
+    readingId: resolveLinkedId(value.reading),
+  };
 }
 
 export async function readJsonFile(file: File): Promise<string> {
@@ -260,7 +286,7 @@ export const exerciseImportExample = {
   items: [
     {
       type: "listen-choose-options",
-      section: "Section A",
+      section: "Listening",
       title: { zh: "听力选择", en: "Listening Choice" },
       order: 1,
       audio: "https://res.cloudinary.com/demo.mp3",
@@ -292,6 +318,19 @@ export const exerciseImportExample = {
 } as const;
 
 export const EXERCISE_TYPES = SHARED_EXERCISE_TYPES;
+export const EXERCISE_SECTIONS = SHARED_EXERCISE_SECTIONS;
+
+export function getExerciseSectionByType(type: ExerciseType): ExerciseSection {
+  if (type.startsWith("listen-")) {
+    return "Listening";
+  }
+
+  if (type.startsWith("read-") || type === "choose-right-answers") {
+    return "Reading";
+  }
+
+  return "Writing";
+}
 
 const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
   "listen-choose-picture": {
@@ -300,6 +339,13 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
       { url: "https://example.com/pic-a.jpg", order: "A" },
       { url: "https://example.com/pic-b.jpg", order: "B" },
     ],
+    example: {
+      zh: "这是苹果。",
+      en: "This is an apple.",
+      pinyin: "zhe shi ping guo",
+      order: 0,
+      answer: "A",
+    },
     questions: [
       {
         zh: "这是什么？",
@@ -312,6 +358,14 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
   },
   "listen-decide-true-false-picture": {
     audio: "https://res.cloudinary.com/demo.mp3",
+    example: {
+      zh: "图片里有一只猫。",
+      en: "There is a cat in the picture.",
+      pinyin: "tu pian li you yi zhi mao",
+      picture: "https://example.com/picture.jpg",
+      order: 0,
+      answer: true,
+    },
     questions: [
       {
         zh: "图片里有一只猫。",
@@ -325,8 +379,21 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
   },
   "listen-decide-true-false-sentence": {
     audio: "https://res.cloudinary.com/demo.mp3",
+    example: {
+      sentenceZh: "明天我们八点出发。",
+      sentenceEn: "We will leave at eight tomorrow.",
+      sentencePinyin: "ming tian wo men ba dian chu fa",
+      zh: "今天是星期一。",
+      en: "Today is Monday.",
+      pinyin: "jin tian shi xing qi yi",
+      order: 0,
+      answer: false,
+    },
     questions: [
       {
+        sentenceZh: "明天我们八点出发。",
+        sentenceEn: "We will leave at eight tomorrow.",
+        sentencePinyin: "ming tian wo men ba dian chu fa",
         zh: "今天是星期一。",
         en: "Today is Monday.",
         pinyin: "jin tian shi xing qi yi",
@@ -337,6 +404,27 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
   },
   "listen-choose-options": {
     audio: "https://res.cloudinary.com/demo.mp3",
+    example: {
+      zh: "你叫什么名字？",
+      en: "What is your name?",
+      pinyin: "ni jiao shen me ming zi",
+      order: 0,
+      options: [
+        {
+          zh: "我叫李明",
+          en: "My name is Li Ming",
+          pinyin: "wo jiao li ming",
+          order: "A",
+        },
+        {
+          zh: "我很好",
+          en: "I am good",
+          pinyin: "wo hen hao",
+          order: "B",
+        },
+      ],
+      answer: "A",
+    },
     questions: [
       {
         zh: "你叫什么名字？",
@@ -366,6 +454,13 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
       { url: "https://example.com/pic-a.jpg", order: "A" },
       { url: "https://example.com/pic-b.jpg", order: "B" },
     ],
+    example: {
+      zh: "请选择苹果。",
+      en: "Choose the apple.",
+      pinyin: "qing xuan ze ping guo",
+      order: 0,
+      answer: "A",
+    },
     questions: [
       {
         zh: "请选择苹果。",
@@ -377,8 +472,21 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     ],
   },
   "read-decide-true-false-sentence": {
+    example: {
+      sentenceZh: "我今天不上课。",
+      sentenceEn: "I do not have class today.",
+      sentencePinyin: "wo jin tian bu shang ke",
+      zh: "我今天不上课。",
+      en: "I do not have class today.",
+      pinyin: "wo jin tian bu shang ke",
+      order: 0,
+      answer: true,
+    },
     questions: [
       {
+        sentenceZh: "我今天不上课。",
+        sentenceEn: "I do not have class today.",
+        sentencePinyin: "wo jin tian bu shang ke",
         zh: "我今天不上课。",
         en: "I do not have class today.",
         pinyin: "wo jin tian bu shang ke",
@@ -388,6 +496,27 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     ],
   },
   "read-choose-options": {
+    example: {
+      zh: "你住在哪儿？",
+      en: "Where do you live?",
+      pinyin: "ni zhu zai na er",
+      order: 0,
+      options: [
+        {
+          zh: "我住在北京",
+          en: "I live in Beijing",
+          pinyin: "wo zhu zai bei jing",
+          order: "A",
+        },
+        {
+          zh: "我喜欢音乐",
+          en: "I like music",
+          pinyin: "wo xi huan yin yue",
+          order: "B",
+        },
+      ],
+      answer: "A",
+    },
     questions: [
       {
         zh: "你住在哪儿？",
@@ -417,13 +546,20 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
       { zh: "去", en: "go", pinyin: "qu", order: "A" },
       { zh: "吃", en: "eat", pinyin: "chi", order: "B" },
     ],
+    example: {
+      zh: "我___学校。",
+      en: "I ___ to school.",
+      pinyin: "wo ___ xue xiao",
+      order: 0,
+      answer: "A",
+    },
     questions: [
       {
         zh: "我___学校。",
         en: "I ___ to school.",
         pinyin: "wo ___ xue xiao",
         order: 1,
-        answer: "去",
+        answer: "A",
       },
     ],
   },
@@ -432,6 +568,13 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
       { zh: "你好", en: "Hello", pinyin: "ni hao", order: "A" },
       { zh: "谢谢", en: "Thank you", pinyin: "xie xie", order: "B" },
     ],
+    example: {
+      zh: "Hello",
+      en: "Hello",
+      pinyin: "hello",
+      order: 0,
+      answer: "A",
+    },
     questions: [
       {
         zh: "Hello",
@@ -443,6 +586,14 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     ],
   },
   "rearrange-words": {
+    example: {
+      order: 0,
+      words: [
+        { zh: "我", en: "I", pinyin: "wo", order: 1 },
+        { zh: "学生", en: "student", pinyin: "xue sheng", order: 2 },
+        { zh: "是", en: "am", pinyin: "shi", order: 3 },
+      ],
+    },
     questions: [
       {
         order: 1,
@@ -455,6 +606,20 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     ],
   },
   "choose-right-answers": {
+    example: {
+      passageZh: "他是老师。",
+      passageEn: "He is a teacher.",
+      passagePinyin: "ta shi lao shi",
+      questionPinyin: "ta shi shen me",
+      zh: "他是什么？",
+      en: "What is he?",
+      order: 0,
+      options: [
+        { zh: "老师", en: "teacher", pinyin: "lao shi", order: "A" },
+        { zh: "学生", en: "student", pinyin: "xue sheng", order: "B" },
+      ],
+      answer: "A",
+    },
     questions: [
       {
         passageZh: "他是老师。",
@@ -481,7 +646,7 @@ export function getExercisePayloadTemplate(type: ExerciseType) {
 export function getExerciseItemTemplate(type: ExerciseType) {
   return {
     type,
-    section: "Section A",
+    section: getExerciseSectionByType(type),
     title: {
       zh: "示例题目",
       en: "Sample Exercise",

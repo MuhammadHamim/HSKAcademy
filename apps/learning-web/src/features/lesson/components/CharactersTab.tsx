@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import HanziWriter from "hanzi-writer";
+import { pinyin } from "pinyin-pro";
 import type { LessonCharacter } from "@repo/queries";
 
 type CharactersTabProps = {
@@ -23,6 +24,19 @@ const STROKE_LOOKUP: Record<string, number> = {
   "\u6211": 7,
   "\u4eec": 5,
 };
+
+function toCharacterPinyin(char: string): string {
+  const generated = pinyin(char, {
+    toneType: "symbol",
+    type: "array",
+    nonZh: "consecutive",
+  })
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return generated || "N/A";
+}
 
 function CharacterWriterOverlay({
   openChar,
@@ -96,8 +110,13 @@ export function CharactersTab({ characters }: CharactersTabProps) {
   const [openChar, setOpenChar] = useState<string | null>(null);
 
   const uniqueChars = useMemo(() => {
-    const map = new Map<string, string | undefined>();
-    characters.forEach((item) => map.set(item.char, item.pinyin));
+    const map = new Map<string, string>();
+    characters.forEach((item) => {
+      if (!map.has(item.char)) {
+        map.set(item.char, toCharacterPinyin(item.char));
+      }
+    });
+
     return Array.from(map.entries()).map(([char, pinyin]) => ({
       char,
       pinyin,

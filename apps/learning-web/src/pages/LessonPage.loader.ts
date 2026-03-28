@@ -2,7 +2,6 @@ import {
   fetchCourseBySlug,
   fetchCourseLessons,
   fetchLessonCharacters,
-  fetchLessonCulture,
   fetchLessonExercises,
   fetchLessonGrammar,
   fetchLessonReadings,
@@ -33,14 +32,13 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
     throw new Response("Lesson not found", { status: 404 });
   }
 
-  const [vocabulary, readings, grammar, exercises, characters, culture] =
+  const [vocabulary, readings, grammar, exercises, characters] =
     await Promise.all([
       fetchLessonVocabulary(lesson._id),
       fetchLessonReadings(lesson._id),
       fetchLessonGrammar(lesson._id),
       fetchLessonExercises(lesson._id),
       fetchLessonCharacters(lesson._id),
-      fetchLessonCulture(lesson._id),
     ]);
 
   return {
@@ -52,6 +50,5 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
     grammar,
     exercises,
     characters,
-    culture,
   };
 }

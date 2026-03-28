@@ -27,7 +27,6 @@ import { ExerciseController } from "@/app/modules/exercise/exercise.controller.j
 import { MediaController } from "@/app/modules/media/media.controller.js";
 import { ImportController } from "@/app/modules/import-export/import.controller.js";
 import { ProgressController } from "@/app/modules/progress/progress.controller.js";
-import { CultureController } from "@/app/modules/culture/culture.controller.js";
 
 const app: Application = express();
 
@@ -100,7 +99,6 @@ registerControllers(app, [
   MediaController,
   ImportController,
   ProgressController,
-  CultureController,
 ]);
 
 // 404 + global error handler

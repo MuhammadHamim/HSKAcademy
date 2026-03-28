@@ -86,14 +86,6 @@ function splitDialogueLine(rawLine: string) {
   };
 }
 
-export function composeDialogueText(narrator: string, textZh: string) {
-  const cleanNarrator = narrator.trim();
-  const cleanText = textZh.trim();
-
-  if (!cleanNarrator) return cleanText;
-  return `${cleanNarrator}：${cleanText}`;
-}
-
 export function parseReadingPasteText(input: string): ReadingSectionDraft[] {
   const normalized = normalizeLineBreaks(input);
   const lines = normalized.split("\n");
@@ -163,7 +155,7 @@ export function buildReadingItemsFromPaste(
       narrator: line.narrator,
       textZh: line.textZh,
       textEn: line.textEn,
-      textPinyin: toPinyin(composeDialogueText(line.narrator, line.textZh)),
+      textPinyin: toPinyin(line.textZh),
       textAudio: "",
       order: lineIndex + 1,
     })),

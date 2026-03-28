@@ -9,7 +9,7 @@ import {
   updateAdminContent,
   useAdminListQuery,
 } from "@repo/queries";
-import type { ICourse, IExercise, ILesson } from "@repo/types";
+import type { IAdminExercise, ICourse, ILesson } from "@repo/types";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
@@ -23,6 +23,7 @@ import {
   findLessonById,
   getStatusBannerClass,
   parseJsonObject,
+  resolveContentScopeIds,
   resolveLinkedId,
   sanitizeAdminContentPayload,
   stringifyPrettyJson,
@@ -40,6 +41,7 @@ import {
   createExercisesSchema,
   emptyExerciseItem,
   EXERCISE_REQUIRED_PAYLOAD_KEYS,
+  normalizeExerciseSection,
   requiresExerciseAudio,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
@@ -64,7 +66,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const [activeView, setActiveView] = useState<
     "form" | "json" | "manage" | "import"
   >("form");
-  const [editingExercise, setEditingExercise] = useState<IExercise | null>(
+  const [editingExercise, setEditingExercise] = useState<IAdminExercise | null>(
     null,
   );
 
@@ -79,7 +81,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     limit: 300,
   });
 
-  const exercisesQuery = useAdminListQuery<IExercise[]>(
+  const exercisesQuery = useAdminListQuery<IAdminExercise[]>(
     "exercises",
     accessToken,
     {
@@ -93,6 +95,17 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = lessonsQuery.data ?? [];
   const exercises = exercisesQuery.data ?? [];
+  const nextLessonExerciseOrder = useMemo(() => {
+    const maxOrder = exercises.reduce((max, exercise) => {
+      const current = Number(exercise.order);
+      if (!Number.isFinite(current)) {
+        return max;
+      }
+      return Math.max(max, current);
+    }, 0);
+
+    return maxOrder + 1;
+  }, [exercises]);
 
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
   const lessonOptions = useMemo(() => toLessonOptions(lessons), [lessons]);
@@ -202,7 +215,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   ]);
 
   const toExerciseFormItem = (
-    item: IExercise,
+    item: IAdminExercise,
   ): CreateExercisesValues["items"][number] => {
     const payload = sanitizeAdminContentPayload(item as unknown) as Record<
       string,
@@ -218,11 +231,16 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
 
     return {
       type: item.type,
-      section: item.section,
+      section: normalizeExerciseSection(item.section, item.type),
       order: item.order,
       titleZh: item.title?.zh ?? "",
       titleEn: item.title?.en ?? "",
-      audioUrl: typeof payload.audio === "string" ? payload.audio : "",
+      audioUrl:
+        typeof payload.audio === "string"
+          ? payload.audio
+          : typeof payload.audioUrl === "string"
+            ? payload.audioUrl
+            : "",
       payloadJson: stringifyPrettyJson(payload),
     };
   };
@@ -295,7 +313,6 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             });
             setManageSearch("");
             setStatusMessage("");
-            setEditingExercise(null);
           }}
         />
       ) : null}
@@ -348,13 +365,16 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
           ) : null}
 
           <GenericForm<CreateExercisesValues>
-            key={`exercise-form-${activeView}-${manualFormSeed}-${scopeLessonId}-${editingExercise?._id ?? "create"}`}
+            key={`exercise-form-${activeView}-${manualFormSeed}-${editingExercise?._id ?? "create"}`}
             schema={createExercisesSchema}
             initialValues={{
               items: [
                 editingExercise
                   ? toExerciseFormItem(editingExercise)
-                  : emptyExerciseItem,
+                  : {
+                      ...emptyExerciseItem,
+                      order: nextLessonExerciseOrder,
+                    },
               ],
             }}
             onSubmit={async (values) => {
@@ -375,7 +395,9 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                     const audioFromPayload =
                       typeof parsedPayload.audio === "string"
                         ? parsedPayload.audio.trim()
-                        : "";
+                        : typeof parsedPayload.audioUrl === "string"
+                          ? parsedPayload.audioUrl.trim()
+                          : "";
 
                     const resolvedAudio = audioFromField || audioFromPayload;
                     if (!resolvedAudio) {
@@ -385,6 +407,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                     }
 
                     parsedPayload.audio = resolvedAudio;
+                    delete parsedPayload.audioUrl;
                   }
 
                   const missingKeys = EXERCISE_REQUIRED_PAYLOAD_KEYS[
@@ -414,12 +437,8 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
 
                   const payload = {
                     ...parsedPayload,
-                    ...(editingExercise
-                      ? {}
-                      : {
-                          course: selectedCourse._id,
-                          lesson: selectedLesson._id,
-                        }),
+                    course: selectedCourse._id,
+                    lesson: selectedLesson._id,
                     type: item.type,
                     section: item.section,
                     title: {
@@ -483,9 +502,20 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                         type="button"
                         className="admin-button gap-2"
                         onClick={() => {
+                          const highestDraftOrder = exerciseArray.fields.reduce(
+                            (max, field) => {
+                              const current = Number(field.order);
+                              if (!Number.isFinite(current)) {
+                                return max;
+                              }
+                              return Math.max(max, current);
+                            },
+                            nextLessonExerciseOrder - 1,
+                          );
+
                           exerciseArray.append({
                             ...emptyExerciseItem,
-                            order: exerciseArray.fields.length + 1,
+                            order: highestDraftOrder + 1,
                           });
                         }}
                       >
@@ -616,7 +646,16 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                         type="button"
                         className="admin-button"
                         onClick={() => {
+                          const { courseId, lessonId } =
+                            resolveContentScopeIds(item);
+
+                          applyScope({
+                            courseId: courseId || scopeCourseId,
+                            lessonId: lessonId || scopeLessonId,
+                            readingId: "",
+                          });
                           setEditingExercise(item);
+                          setStatusMessage("");
                           setActiveView("form");
                         }}
                       >

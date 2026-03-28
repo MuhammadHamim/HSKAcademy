@@ -26,6 +26,7 @@ import {
   findCourseById,
   findLessonById,
   getStatusBannerClass,
+  resolveContentScopeIds,
   resolveLinkedId,
   toCourseOptions,
   toErrorMessage,
@@ -231,7 +232,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             });
             setManageSearch("");
             setStatusMessage("");
-            setEditingReading(null);
           }}
         />
       ) : null}
@@ -282,7 +282,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           )}
 
           <GenericForm<CreateReadingsValues>
-            key={`reading-form-${manualFormSeed}-${scopeLessonId}-${editingReading?._id ?? "create"}`}
+            key={`reading-form-${manualFormSeed}-${editingReading?._id ?? "create"}`}
             schema={createReadingsSchema}
             initialValues={{
               items: [
@@ -321,6 +321,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     "reading",
                     editingReading._id,
                     {
+                      course: selectedCourse._id,
+                      lesson: selectedLesson._id,
                       titleZh: item.titleZh,
                       titleEn: item.titleEn,
                       titlePinyin: item.titlePinyin,
@@ -489,9 +491,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
                                     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                                       <LiveReadingBlockPinyinSync<CreateReadingsValues>
-                                        narratorName={
-                                          `items.${readingIndex}.content.${contentIndex}.narrator` as never
-                                        }
                                         sourceName={
                                           `items.${readingIndex}.content.${contentIndex}.textZh` as never
                                         }
@@ -719,7 +718,16 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                         type="button"
                         className="admin-button"
                         onClick={() => {
+                          const { courseId, lessonId } =
+                            resolveContentScopeIds(item);
+
+                          applyScope({
+                            courseId: courseId || scopeCourseId,
+                            lessonId: lessonId || scopeLessonId,
+                            readingId: "",
+                          });
                           setEditingReading(item);
+                          setStatusMessage("");
                           setActiveView("form");
                         }}
                       >

@@ -1,14 +1,19 @@
 import { z } from "zod";
-import type { ExerciseType } from "@repo/types";
-import { EXERCISE_TYPES } from "@repo/types";
+import type { ExerciseSection, ExerciseType } from "@repo/types";
+import {
+  EXERCISE_SECTIONS as SHARED_EXERCISE_SECTIONS,
+  EXERCISE_TYPES,
+} from "@repo/types";
 import { getExercisePayloadTemplate } from "@/features/content/shared/helpers";
+
+export const EXERCISE_SECTIONS = SHARED_EXERCISE_SECTIONS;
 
 export const exerciseItemSchema = z.object({
   type: z.enum(EXERCISE_TYPES),
-  section: z.string().min(1),
+  section: z.enum(EXERCISE_SECTIONS),
   titleZh: z.string().min(1),
   titleEn: z.string().min(1),
-  order: z.coerce.number().int().min(0),
+  order: z.coerce.number().int().min(1),
   audioUrl: z.string().default(""),
   payloadJson: z.string().min(2),
 });
@@ -31,6 +36,33 @@ export type CreateExercisesValues = z.infer<typeof createExercisesSchema>;
 export type ImportExercisesValues = z.infer<typeof importExercisesSchema>;
 
 export const defaultExerciseType: ExerciseType = "listen-choose-options";
+
+export const EXERCISE_SECTION_BY_TYPE: Record<ExerciseType, ExerciseSection> = {
+  "listen-choose-picture": "Listening",
+  "listen-decide-true-false-picture": "Listening",
+  "listen-decide-true-false-sentence": "Listening",
+  "listen-choose-options": "Listening",
+  "read-choose-picture": "Reading",
+  "read-decide-true-false-sentence": "Reading",
+  "read-choose-options": "Reading",
+  "fill-the-blanks": "Writing",
+  "match-sentences": "Writing",
+  "rearrange-words": "Writing",
+  "choose-right-answers": "Reading",
+};
+
+export function getDefaultExerciseSection(type: ExerciseType): ExerciseSection {
+  return EXERCISE_SECTION_BY_TYPE[type];
+}
+
+export function normalizeExerciseSection(
+  value: unknown,
+  type: ExerciseType,
+): ExerciseSection {
+  return EXERCISE_SECTIONS.includes(value as ExerciseSection)
+    ? (value as ExerciseSection)
+    : getDefaultExerciseSection(type);
+}
 
 export const LISTEN_EXERCISE_TYPES: readonly ExerciseType[] = [
   "listen-choose-picture",
@@ -62,16 +94,16 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
   "listen-decide-true-false-picture":
     "Requires audio and questions with picture URL + boolean answer.",
   "listen-decide-true-false-sentence":
-    "Requires audio and sentence questions with boolean answer.",
+    "Requires audio and questions with sentenceZh/sentenceEn/sentencePinyin plus question zh/en/pinyin and boolean answer.",
   "listen-choose-options":
     "Requires audio and questions with 2-3 options and answer A-C.",
   "read-choose-picture":
     "Requires pictures (2-6) and questions with answer A-F.",
   "read-decide-true-false-sentence":
-    "Requires sentence questions with boolean answer.",
+    "Requires questions with sentenceZh/sentenceEn/sentencePinyin plus question zh/en/pinyin and boolean answer.",
   "read-choose-options": "Requires questions with 2-3 options and answer A-C.",
   "fill-the-blanks":
-    "Requires options bank and questions where answer matches an option zh value.",
+    "Requires options with order A-F and questions where answer is one of those order letters.",
   "match-sentences":
     "Requires options with order A-F and questions with answer A-F.",
   "rearrange-words":
@@ -86,7 +118,7 @@ export function requiresExerciseAudio(type: ExerciseType) {
 
 export const emptyExerciseItem: CreateExercisesValues["items"][number] = {
   type: defaultExerciseType,
-  section: "Section A",
+  section: getDefaultExerciseSection(defaultExerciseType),
   titleZh: "",
   titleEn: "",
   order: 1,

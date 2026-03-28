@@ -34,20 +34,41 @@ function formatExampleAnswer(answer: unknown) {
 
 function ExerciseExamplePreview({
   example,
+  exercise,
 }: {
   example?: IExercise["example"];
+  exercise: IExercise;
 }) {
   if (!example || typeof example !== "object") {
     return null;
   }
 
   const payload = example as Record<string, unknown>;
+  const exercisePayload = exercise as unknown as Record<string, unknown>;
+  const getText = (value: unknown) => {
+    if (typeof value !== "string") {
+      return null;
+    }
+
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  };
+
   const prompt =
-    typeof payload.zh === "string"
-      ? payload.zh
-      : typeof payload.en === "string"
-        ? payload.en
-        : null;
+    getText(payload.zh) ??
+    getText(payload.en) ??
+    getText(payload.question) ??
+    getText(payload.statement);
+
+  const contextLines = [
+    getText(payload.sentenceZh),
+    getText(payload.sentenceEn),
+    getText(payload.passageZh),
+    getText(payload.passageEn),
+  ]
+    .filter((line): line is string => Boolean(line))
+    .filter((line, index, all) => all.indexOf(line) === index)
+    .filter((line) => line !== prompt);
 
   const words = Array.isArray(payload.words)
     ? (payload.words as Array<Record<string, unknown>>)
@@ -63,24 +84,46 @@ function ExerciseExamplePreview({
         .filter(Boolean)
     : [];
 
-  const options = Array.isArray(payload.options)
-    ? (payload.options as Array<Record<string, unknown>>)
+  const optionsSource = Array.isArray(payload.options)
+    ? (payload.options as Array<Record<string, unknown> | string>)
+    : Array.isArray(exercisePayload.options)
+      ? (exercisePayload.options as Array<Record<string, unknown> | string>)
+      : [];
+
+  const options = optionsSource.length
+    ? optionsSource
         .map((option) => {
+          if (typeof option === "string") {
+            return {
+              order: "",
+              label: option.trim(),
+            };
+          }
+
           const label =
-            typeof option.zh === "string"
-              ? option.zh
-              : typeof option.en === "string"
-                ? option.en
-                : "";
+            getText(option.zh) ??
+            getText(option.text) ??
+            getText(option.en) ??
+            "";
+          const orderRaw = option.order ?? option.id;
+          const order =
+            typeof orderRaw === "string"
+              ? orderRaw.trim()
+              : String(orderRaw ?? "").trim();
 
           return {
-            order:
-              typeof option.order === "string"
-                ? option.order
-                : String(option.order ?? ""),
+            order,
             label,
           };
         })
+        .map((option, index) =>
+          option.order
+            ? option
+            : {
+                ...option,
+                order: String.fromCharCode(65 + index),
+              },
+        )
         .filter((option) => option.order && option.label)
     : [];
 
@@ -88,7 +131,13 @@ function ExerciseExamplePreview({
     formatExampleAnswer(payload.answer) ??
     (words.length ? words.join(" ") : null);
 
-  if (!prompt && !words.length && !options.length && !answer) {
+  if (
+    !prompt &&
+    !contextLines.length &&
+    !words.length &&
+    !options.length &&
+    !answer
+  ) {
     return null;
   }
 
@@ -98,6 +147,11 @@ function ExerciseExamplePreview({
         <strong className="lesson-label">Example</strong>
         {answer ? <span className="badge">Answer: {answer}</span> : null}
       </div>
+      {contextLines.map((line) => (
+        <p key={line} className="lesson-copy">
+          {line}
+        </p>
+      ))}
       {prompt ? <p className="lesson-copy-strong">{prompt}</p> : null}
       {words.length ? <p className="lesson-copy">{words.join(" ")}</p> : null}
       {options.length ? (
@@ -403,9 +457,165 @@ const EXERCISE_RENDERERS: Record<ExerciseType, Renderer> = {
 
 export function ExerciseRenderer(props: RendererProps) {
   const RendererComponent = EXERCISE_RENDERERS[props.exercise.type];
+  const previewExample = useMemo(() => {
+    const rawExample = props.exercise.example;
+
+    const hasRenderableExample = (candidate: IExercise["example"]) => {
+      if (
+        !candidate ||
+        typeof candidate !== "object" ||
+        Array.isArray(candidate)
+      ) {
+        return false;
+      }
+
+      const record = candidate as Record<string, unknown>;
+      const hasText = [
+        record.zh,
+        record.en,
+        record.question,
+        record.statement,
+        record.sentenceZh,
+        record.sentenceEn,
+        record.passageZh,
+        record.passageEn,
+      ].some((value) => typeof value === "string" && value.trim().length > 0);
+
+      const hasWords = Array.isArray(record.words)
+        ? record.words.some((word) => {
+            const wordRecord =
+              word && typeof word === "object" && !Array.isArray(word)
+                ? (word as Record<string, unknown>)
+                : null;
+            if (!wordRecord) {
+              return false;
+            }
+
+            return [wordRecord.zh, wordRecord.en].some(
+              (value) => typeof value === "string" && value.trim().length > 0,
+            );
+          })
+        : false;
+
+      const hasOptions = Array.isArray(record.options)
+        ? record.options.some((option) => {
+            if (typeof option === "string") {
+              return option.trim().length > 0;
+            }
+
+            const optionRecord =
+              option && typeof option === "object" && !Array.isArray(option)
+                ? (option as Record<string, unknown>)
+                : null;
+
+            if (!optionRecord) {
+              return false;
+            }
+
+            return [optionRecord.zh, optionRecord.en, optionRecord.text].some(
+              (value) => typeof value === "string" && value.trim().length > 0,
+            );
+          })
+        : false;
+
+      const hasAnswer =
+        typeof record.answer === "boolean" ||
+        (typeof record.answer === "string" && record.answer.trim().length > 0);
+
+      return hasText || hasWords || hasOptions || hasAnswer;
+    };
+
+    if (hasRenderableExample(rawExample)) {
+      return rawExample;
+    }
+
+    const exercisePayload = props.exercise as unknown as Record<
+      string,
+      unknown
+    >;
+
+    if (props.exercise.type === "match-sentences") {
+      const pairs = Array.isArray(exercisePayload.pairs)
+        ? (exercisePayload.pairs as Array<Record<string, unknown>>)
+        : [];
+      const firstPair = pairs[0];
+      const firstLeft = String(firstPair?.left ?? "").trim();
+      const firstRight = String(firstPair?.right ?? "").trim();
+
+      const optionEntries = Array.isArray(exercisePayload.options)
+        ? (exercisePayload.options as Array<Record<string, unknown> | string>)
+            .map((option, index) => {
+              if (typeof option === "string") {
+                const label = option.trim();
+                return {
+                  order: String.fromCharCode(65 + index),
+                  label,
+                };
+              }
+
+              const order = String(option.order ?? option.id ?? "")
+                .trim()
+                .toUpperCase();
+              const label = String(
+                option.zh ?? option.text ?? option.en ?? "",
+              ).trim();
+
+              return {
+                order,
+                label,
+              };
+            })
+            .filter((option) => option.order && option.label)
+        : [];
+
+      const answerOrder =
+        optionEntries.find((option) => option.label === firstRight)?.order ??
+        "";
+
+      if (!firstLeft && !firstRight && optionEntries.length === 0) {
+        return rawExample;
+      }
+
+      return {
+        zh: firstLeft || firstRight,
+        en: firstLeft || firstRight,
+        pinyin: "",
+        order: 0,
+        answer: answerOrder || undefined,
+        options: optionEntries.map((option) => ({
+          order: option.order,
+          zh: option.label,
+          en: option.label,
+          pinyin: "",
+        })),
+      } as IExercise["example"];
+    }
+
+    if (props.exercise.type === "fill-the-blanks") {
+      const sentence = String(exercisePayload.sentence ?? "").trim();
+      const answer = String(exercisePayload.correctAnswer ?? "").trim();
+      if (!sentence && !answer) {
+        return rawExample;
+      }
+
+      return {
+        zh: sentence,
+        en: sentence,
+        pinyin: "",
+        order: 0,
+        answer,
+      } as IExercise["example"];
+    }
+
+    return rawExample;
+  }, [props.exercise]);
+
   return (
     <>
-      <ExerciseExamplePreview example={props.exercise.example} />
+      <ExerciseExamplePreview
+        example={previewExample}
+        exercise={props.exercise}
+      />
       <RendererComponent {...props} />
     </>
   );

@@ -34,7 +34,6 @@ export const STANDARD_TABS = [
   "reading",
   "grammar",
   "characters",
-  "culture",
   "flashcards",
   "exercises",
 ] as const;

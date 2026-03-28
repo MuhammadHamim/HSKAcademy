@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { EXERCISE_SECTIONS } from "@repo/types";
 
 const objectIdSchema = z
   .string()
   .regex(/^[0-9a-fA-F]{24}$/, "Invalid ObjectId");
 
 const ExerciseOrderEnum = z.enum(["A", "B", "C", "D", "E", "F"]);
+const ExerciseSectionSchema = z.enum(EXERCISE_SECTIONS);
 
 const TrilingualSchema = z.object({
   zh: z.string().min(1),
@@ -38,17 +40,40 @@ const TrueFalseSentenceQuestionSchema = QuestionBaseSchema.extend({
   answer: z.boolean(),
 });
 
+const TrueFalseSentenceWithContextQuestionSchema =
+  TrueFalseSentenceQuestionSchema.extend({
+    sentenceZh: z.string().min(1),
+    sentenceEn: z.string().min(1),
+    sentencePinyin: z.string().min(1),
+  });
+
 const ChooseOptionsQuestionSchema = QuestionBaseSchema.extend({
   options: z.array(OptionItemSchema).min(2).max(3),
   answer: z.enum(["A", "B", "C"]),
 });
 
 const FillTheBlankQuestionSchema = QuestionBaseSchema.extend({
-  answer: z.string().min(1),
+  answer: ExerciseOrderEnum,
+});
+
+const FillTheBlankOptionSchema = TrilingualSchema.extend({
+  order: ExerciseOrderEnum,
 });
 
 const MatchSentencesQuestionSchema = QuestionBaseSchema.extend({
   answer: ExerciseOrderEnum,
+});
+
+const MatchSentencesExampleSchema = MatchSentencesQuestionSchema.extend({
+  options: z
+    .array(
+      TrilingualSchema.extend({
+        order: ExerciseOrderEnum,
+      }),
+    )
+    .min(2)
+    .max(6)
+    .optional(),
 });
 
 const RearrangeWordsQuestionSchema = z.object({
@@ -73,10 +98,11 @@ const ChooseRightAnswersQuestionSchema = z.object({
 const ExerciseExampleSchema = z.union([
   PictureChoiceQuestionSchema,
   TrueFalsePictureQuestionSchema,
+  TrueFalseSentenceWithContextQuestionSchema,
   TrueFalseSentenceQuestionSchema,
   ChooseOptionsQuestionSchema,
   FillTheBlankQuestionSchema,
-  MatchSentencesQuestionSchema,
+  MatchSentencesExampleSchema,
   RearrangeWordsQuestionSchema,
   ChooseRightAnswersQuestionSchema,
 ]);
@@ -84,12 +110,12 @@ const ExerciseExampleSchema = z.union([
 const ExerciseBaseBodySchema = z.object({
   course: objectIdSchema,
   lesson: objectIdSchema,
-  section: z.string().min(1),
+  section: ExerciseSectionSchema,
   title: z.object({
     zh: z.string().min(1),
     en: z.string().min(1),
   }),
-  order: z.number().int().min(0),
+  order: z.number().int().min(1),
 });
 
 // Exercisedata canonical validators
@@ -110,15 +136,15 @@ const ListenTrueFalsePictureV2 = ExerciseBaseBodySchema.extend({
 
 const ListenTrueFalseSentenceV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("listen-decide-true-false-sentence"),
-  example: TrueFalseSentenceQuestionSchema.optional(),
+  example: TrueFalseSentenceWithContextQuestionSchema.optional(),
   audio: z.string().min(1),
-  questions: z.array(TrueFalseSentenceQuestionSchema).min(1),
+  questions: z.array(TrueFalseSentenceWithContextQuestionSchema).min(1),
 });
 
 const ReadTrueFalseSentenceV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("read-decide-true-false-sentence"),
-  example: TrueFalseSentenceQuestionSchema.optional(),
-  questions: z.array(TrueFalseSentenceQuestionSchema).min(1),
+  example: TrueFalseSentenceWithContextQuestionSchema.optional(),
+  questions: z.array(TrueFalseSentenceWithContextQuestionSchema).min(1),
 });
 
 const ListenChooseOptionsV2 = ExerciseBaseBodySchema.extend({
@@ -144,20 +170,21 @@ const ReadChoosePictureV2 = ExerciseBaseBodySchema.extend({
 const FillTheBlanksV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("fill-the-blanks"),
   example: FillTheBlankQuestionSchema.optional(),
-  options: z.array(OptionItemSchema).min(1),
+  options: z.array(FillTheBlankOptionSchema).min(1).max(6),
   questions: z.array(FillTheBlankQuestionSchema).min(1),
 });
 
 const MatchSentencesV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("match-sentences"),
-  example: MatchSentencesQuestionSchema.optional(),
+  example: MatchSentencesExampleSchema.optional(),
   options: z
     .array(
       TrilingualSchema.extend({
         order: ExerciseOrderEnum,
       }),
     )
-    .min(2),
+    .min(2)
+    .max(6),
   questions: z.array(MatchSentencesQuestionSchema).min(1),
 });
 
@@ -241,13 +268,13 @@ const FillBlanksLegacy = ExerciseBaseBodySchema.extend({
   type: z.literal("fill-the-blanks"),
   example: FillTheBlankQuestionSchema.optional(),
   sentence: z.string().min(1),
-  options: z.array(z.string().min(1)).min(1),
-  correctAnswer: z.string().min(1),
+  options: z.array(z.string().min(1)).min(1).max(6),
+  correctAnswer: ExerciseOrderEnum,
 });
 
 const MatchSentencesLegacy = ExerciseBaseBodySchema.extend({
   type: z.literal("match-sentences"),
-  example: MatchSentencesQuestionSchema.optional(),
+  example: MatchSentencesExampleSchema.optional(),
   pairs: z
     .array(z.object({ left: z.string().min(1), right: z.string().min(1) }))
     .min(1),
@@ -301,12 +328,12 @@ export const UpdateExerciseSchema = z.object({
     .object({
       course: objectIdSchema.optional(),
       lesson: objectIdSchema.optional(),
-      section: z.string().min(1).optional(),
+      section: ExerciseSectionSchema.optional(),
       title: z
         .object({ zh: z.string().min(1), en: z.string().min(1) })
         .partial()
         .optional(),
-      order: z.number().int().min(0).optional(),
+      order: z.number().int().min(1).optional(),
       example: ExerciseExampleSchema.optional(),
       type: z.string().optional(),
     })
@@ -328,9 +355,9 @@ export const ExerciseImportItemSchema = z
       "rearrange-words",
       "choose-right-answers",
     ]),
-    section: z.string().min(1),
+    section: ExerciseSectionSchema,
     title: z.object({ zh: z.string().min(1), en: z.string().min(1) }),
-    order: z.number().int().min(0),
+    order: z.number().int().min(1),
     example: ExerciseExampleSchema.optional(),
   })
   .passthrough();

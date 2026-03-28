@@ -8,7 +8,6 @@ const TRACKABLE_STANDARD_TABS: StandardTab[] = [
   "reading",
   "grammar",
   "characters",
-  "culture",
   "flashcards",
   "exercises",
 ];

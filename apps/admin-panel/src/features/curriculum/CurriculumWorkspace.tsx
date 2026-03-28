@@ -10,8 +10,8 @@ import {
   useAdminListQuery,
 } from "@repo/queries";
 import type {
+  IAdminExercise,
   ICourse,
-  IExercise,
   IGrammar,
   ILesson,
   IReading,
@@ -174,7 +174,7 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
   const exercisesQuery = useQuery({
     queryKey: ["curriculum-content", "exercises", scopeLessonId],
     queryFn: () =>
-      listAdminContent<IExercise[]>("exercises", accessToken, {
+      listAdminContent<IAdminExercise[]>("exercises", accessToken, {
         lesson: scopeLessonId,
         sort: "order",
         limit: 500,

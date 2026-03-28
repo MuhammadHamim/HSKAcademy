@@ -1,5 +1,5 @@
 import { Document, Types } from "mongoose";
-import type { ExerciseType } from "@repo/types";
+import type { ExerciseSection, ExerciseType } from "@repo/types";
 import { EXERCISE_ORDER_CHOICES } from "./exercise.constant.js";
 
 export type ExerciseOrderChoice = (typeof EXERCISE_ORDER_CHOICES)[number];
@@ -31,6 +31,9 @@ export interface IExerciseQuestionBase extends ITrilingual {
 export interface IExerciseQuestionWithAnswer extends IExerciseQuestionBase {
   answer: string | boolean;
   picture?: string;
+  sentenceZh?: string;
+  sentenceEn?: string;
+  sentencePinyin?: string;
   options?: IExerciseOption[];
 }
 
@@ -43,7 +46,11 @@ export interface IExerciseRearrangeQuestion {
   words: IExerciseRearrangeWord[];
 }
 
-export interface IExerciseChooseRightAnswerQuestion extends IExerciseQuestionWithAnswer {
+export interface IExerciseChooseRightAnswerQuestion {
+  zh: string;
+  en: string;
+  pinyin?: string;
+  order: number;
   passageZh: string;
   passageEn: string;
   passagePinyin: string;
@@ -63,7 +70,7 @@ export interface IExercise {
   course: Types.ObjectId;
   lesson: Types.ObjectId;
   type: ExerciseType;
-  section: string;
+  section: ExerciseSection;
   title: IExerciseTitle;
   order: number;
   example?: IExerciseExample;
@@ -81,6 +88,9 @@ export interface IExercise {
   question?: string;
   correctOptionId?: string;
   sentence?: string;
+  sentenceZh?: string;
+  sentenceEn?: string;
+  sentencePinyin?: string;
   correctAnswer?: string;
   pairs?: Array<{ left: string; right: string }>;
   words?: string[];

@@ -151,6 +151,10 @@ export const EXERCISE_TYPES = [
 
 export type ExerciseType = (typeof EXERCISE_TYPES)[number];
 
+export const EXERCISE_SECTIONS = ["Listening", "Reading", "Writing"] as const;
+
+export type ExerciseSection = (typeof EXERCISE_SECTIONS)[number];
+
 export interface ExerciseOption {
   id: string;
   text?: string;
@@ -198,7 +202,7 @@ export interface ExerciseBase {
   course: ID;
   lesson: ID;
   type: ExerciseType;
-  section: string;
+  section: ExerciseSection;
   title: { zh: string; en: string };
   order: number;
   example?: ExerciseExample;
@@ -227,6 +231,9 @@ export interface ExerciseTrueFalsePicture extends ExerciseBase {
 export interface ExerciseTrueFalseSentence extends ExerciseBase {
   type: "listen-decide-true-false-sentence" | "read-decide-true-false-sentence";
   audioUrl?: string;
+  sentenceZh?: string;
+  sentenceEn?: string;
+  sentencePinyin?: string;
   statement: string;
   isTrue: boolean;
 }
@@ -262,6 +269,33 @@ export interface ExerciseRearrangeWords extends ExerciseBase {
   type: "rearrange-words";
   words: string[];
   correctOrder: string[];
+}
+
+/**
+ * Admin endpoints can return canonical payload fields, compatibility fields,
+ * or both. Keep this type permissive so admin tooling can safely edit mixed data.
+ */
+export interface IAdminExercise extends ExerciseBase {
+  audio?: string;
+  pictures?: Array<{ url: string; order: string }>;
+  options?: ExerciseOption[] | ExerciseCanonicalOption[] | string[];
+  questions?: Array<Record<string, unknown>>;
+
+  audioUrl?: string;
+  imagePrompt?: string;
+  imageUrl?: string;
+  statement?: string;
+  question?: string;
+  correctOptionId?: string;
+  sentence?: string;
+  sentenceZh?: string;
+  sentenceEn?: string;
+  sentencePinyin?: string;
+  correctAnswer?: string;
+  pairs?: Array<{ left: string; right: string }>;
+  words?: string[];
+  correctOrder?: string[];
+  isTrue?: boolean;
 }
 
 export type IExercise =

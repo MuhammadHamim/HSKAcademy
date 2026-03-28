@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SelectField, TextareaField, TextField } from "@repo/forms";
 import type { ExerciseType } from "@repo/types";
 import { Trash2 } from "lucide-react";
@@ -12,16 +12,22 @@ import {
   toErrorMessage,
 } from "@/features/content/shared/helpers";
 import {
+  parseExerciseAutoFillText,
+  supportsExerciseAutoFill,
+} from "@/features/exercises/autoFill";
+import {
   formatPayloadValidationErrors,
   validateExercisePayload,
 } from "@/features/exercises/payloadValidation";
 import {
   defaultExerciseType,
   EXERCISE_REQUIRED_PAYLOAD_KEYS,
+  EXERCISE_SECTIONS,
   EXERCISE_TYPE_HELP_TEXT,
   requiresExerciseAudio,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
+import { ExercisePasteAutoFillPanel } from "./ExercisePasteAutoFillPanel";
 import { ExerciseOptionsBuilder } from "./ExerciseOptionsBuilder";
 
 type ExerciseRowCardProps = {
@@ -44,6 +50,8 @@ export function ExerciseRowCard({
   const { getValues, setValue } = useFormContext<CreateExercisesValues>();
 
   const typePath = `items.${index}.type` as const;
+  const titleZhPath = `items.${index}.titleZh` as const;
+  const titleEnPath = `items.${index}.titleEn` as const;
   const payloadPath = `items.${index}.payloadJson` as const;
   const audioPath = `items.${index}.audioUrl` as const;
 
@@ -54,6 +62,9 @@ export function ExerciseRowCard({
   const currentType = selectedType ?? defaultExerciseType;
   const isJsonEditor = editorMode === "json";
   const previousTypeRef = useRef<ExerciseType>(currentType);
+  const [autoFillInput, setAutoFillInput] = useState("");
+  const [builderRefreshKey, setBuilderRefreshKey] = useState(0);
+  const supportsAutoFill = supportsExerciseAutoFill(currentType);
 
   useEffect(() => {
     const previousType = previousTypeRef.current;
@@ -76,6 +87,19 @@ export function ExerciseRowCard({
   const normalizePayload = () => {
     try {
       const parsed = parseJsonObject(String(getValues(payloadPath) ?? "{}"));
+
+      if (requiresExerciseAudio(currentType)) {
+        const audioFromPayload =
+          typeof parsed.audio === "string"
+            ? parsed.audio.trim()
+            : typeof parsed.audioUrl === "string"
+              ? parsed.audioUrl.trim()
+              : "";
+        if (audioFromPayload) {
+          parsed.audio = audioFromPayload;
+          delete parsed.audioUrl;
+        }
+      }
 
       const validation = validateExercisePayload(currentType, parsed);
       if (validation.errors.length > 0) {
@@ -102,10 +126,62 @@ export function ExerciseRowCard({
 
       const parsed = parseJsonObject(String(getValues(payloadPath) ?? "{}"));
       parsed.audio = audioUrl;
+      delete parsed.audioUrl;
       setValue(payloadPath, stringifyPrettyJson(parsed), { shouldDirty: true });
       onStatus(`Exercise #${index + 1}: audio injected into payload.`);
     } catch (error) {
       onStatus(toErrorMessage(error));
+    }
+  };
+
+  const applyPasteAutoFill = () => {
+    try {
+      if (!supportsAutoFill) {
+        onStatus(
+          `Exercise #${index + 1}: auto-fill is not available for ${currentType}.`,
+        );
+        return;
+      }
+
+      const pastedText = autoFillInput.trim();
+      if (!pastedText) {
+        onStatus(`Exercise #${index + 1}: paste text first.`);
+        return;
+      }
+
+      const parsedAutoFill = parseExerciseAutoFillText(currentType, pastedText);
+      const existingPayload = parseJsonObject(
+        String(getValues(payloadPath) ?? "{}"),
+      );
+
+      const nextPayload: Record<string, unknown> = {
+        ...existingPayload,
+        ...parsedAutoFill.payloadPatch,
+      };
+
+      const audioFromField = String(selectedAudioUrl ?? "").trim();
+      if (audioFromField) {
+        nextPayload.audio = audioFromField;
+      } else if (typeof existingPayload.audio === "string") {
+        nextPayload.audio = existingPayload.audio;
+      } else if (typeof existingPayload.audioUrl === "string") {
+        nextPayload.audio = existingPayload.audioUrl;
+      }
+
+      if (typeof nextPayload.audio === "string" && nextPayload.audio.trim()) {
+        delete nextPayload.audioUrl;
+      }
+
+      setValue(titleZhPath, parsedAutoFill.titleZh, { shouldDirty: true });
+      setValue(titleEnPath, parsedAutoFill.titleEn, { shouldDirty: true });
+      setValue(payloadPath, stringifyPrettyJson(nextPayload), {
+        shouldDirty: true,
+      });
+
+      setBuilderRefreshKey((value) => value + 1);
+      onStatus(`Exercise #${index + 1}: ${parsedAutoFill.summary}`);
+    } catch (error) {
+      onStatus(`Exercise #${index + 1}: ${toErrorMessage(error)}`);
     }
   };
 
@@ -135,9 +211,13 @@ export function ExerciseRowCard({
           }))}
           className="xl:col-span-4"
         />
-        <TextField<CreateExercisesValues>
+        <SelectField<CreateExercisesValues>
           name={`items.${index}.section` as never}
           label="Section"
+          options={EXERCISE_SECTIONS.map((section) => ({
+            value: section,
+            label: section,
+          }))}
           className="xl:col-span-2"
         />
         <TextField<CreateExercisesValues>
@@ -176,8 +256,18 @@ export function ExerciseRowCard({
         ) : null}
       </div>
 
+      {supportsAutoFill ? (
+        <ExercisePasteAutoFillPanel
+          type={currentType}
+          value={autoFillInput}
+          onValueChange={setAutoFillInput}
+          onApply={applyPasteAutoFill}
+        />
+      ) : null}
+
       {!isJsonEditor ? (
         <ExerciseOptionsBuilder
+          key={`exercise-builder-${index}-${currentType}-${builderRefreshKey}`}
           type={currentType}
           rowNumber={index + 1}
           payloadText={payloadText}
@@ -191,6 +281,9 @@ export function ExerciseRowCard({
 
       <div className="mt-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm text-muted-foreground">
         <p>{EXERCISE_TYPE_HELP_TEXT[currentType]}</p>
+        <p className="mt-1">
+          Order is lesson-wide and must be unique across all exercise types.
+        </p>
         <p className="mt-1">Required payload keys: {requiredKeys.join(", ")}</p>
       </div>
 

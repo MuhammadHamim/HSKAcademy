@@ -5,7 +5,6 @@ import { toErrorMessage, toPinyin } from "@/features/content/shared/helpers";
 import type { CreateReadingsValues } from "./schemas";
 import {
   buildReadingItemsFromPaste,
-  composeDialogueText,
   countMissingDraftFields,
   parseReadingPasteText,
 } from "./readingAutoFill";
@@ -180,26 +179,21 @@ export function ReadingDraftMissingNotice({
 }
 
 type LiveReadingBlockPinyinSyncProps<TValues extends FieldValues> = {
-  narratorName: FieldPath<TValues>;
   sourceName: FieldPath<TValues>;
   targetName: FieldPath<TValues>;
 };
 
 export function LiveReadingBlockPinyinSync<TValues extends FieldValues>({
-  narratorName,
   sourceName,
   targetName,
 }: LiveReadingBlockPinyinSyncProps<TValues>) {
   const { control, setValue } = useFormContext<TValues>();
-  const narratorValue = useWatch({ control, name: narratorName });
   const sourceValue = useWatch({ control, name: sourceName });
   const lastGenerated = useRef<string>("");
 
   useEffect(() => {
-    const narrator = typeof narratorValue === "string" ? narratorValue : "";
     const zh = typeof sourceValue === "string" ? sourceValue : "";
-    const composed = composeDialogueText(narrator, zh);
-    const nextPinyin = toPinyin(composed);
+    const nextPinyin = toPinyin(zh);
 
     if (nextPinyin === lastGenerated.current) return;
     lastGenerated.current = nextPinyin;
@@ -209,7 +203,7 @@ export function LiveReadingBlockPinyinSync<TValues extends FieldValues>({
       shouldValidate: false,
       shouldTouch: false,
     });
-  }, [narratorValue, sourceValue, setValue, targetName]);
+  }, [sourceValue, setValue, targetName]);
 
   return null;
 }

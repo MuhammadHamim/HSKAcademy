@@ -26,8 +26,10 @@ export function ExercisesTab({
     exercises
       .slice()
       .sort((a, b) => {
-        if (a.section === b.section) return a.order - b.order;
-        return a.section.localeCompare(b.section);
+        if (a.order === b.order) {
+          return a.section.localeCompare(b.section);
+        }
+        return a.order - b.order;
       })
       .forEach((exercise) => {
         const existing = bySection.get(exercise.section) ?? [];
@@ -93,13 +95,20 @@ export function ExercisesTab({
             </p>
 
             {sectionExercises.map((exercise) => (
-              <ExerciseRenderer
+              <div
                 key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
-                exercise={exercise}
-                onAnswered={(exerciseId, correct) => {
-                  recordAttempt(exerciseId, section, correct);
-                }}
-              />
+                className="grid gap-2"
+              >
+                <div className="toolbar toolbar-space-between">
+                  <span className="badge">Question {exercise.order}</span>
+                </div>
+                <ExerciseRenderer
+                  exercise={exercise}
+                  onAnswered={(exerciseId, correct) => {
+                    recordAttempt(exerciseId, section, correct);
+                  }}
+                />
+              </div>
             ))}
 
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -137,4 +146,3 @@ export function ExercisesTab({
     </div>
   );
 }
-

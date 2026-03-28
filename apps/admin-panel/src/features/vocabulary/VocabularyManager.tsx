@@ -25,6 +25,7 @@ import {
   findCourseById,
   findLessonById,
   getStatusBannerClass,
+  resolveContentScopeIds,
   resolveLinkedId,
   toCourseOptions,
   toErrorMessage,
@@ -269,7 +270,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
             });
             setManageSearch("");
             setStatusMessage("");
-            setEditingVocabulary(null);
           }}
         />
       ) : null}
@@ -320,7 +320,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
           )}
 
           <GenericForm<CreateVocabularyValues>
-            key={`vocabulary-form-${manualFormSeed}-${scopeLessonId}-${editingVocabulary?._id ?? "create"}`}
+            key={`vocabulary-form-${manualFormSeed}-${editingVocabulary?._id ?? "create"}`}
             schema={createVocabularySchema}
             initialValues={{
               items: [
@@ -356,6 +356,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     "vocabulary",
                     editingVocabulary._id,
                     {
+                      course: selectedCourse._id,
+                      lesson: selectedLesson._id,
                       reading: item.reading || scopeReadingId || undefined,
                       titleZh: item.titleZh,
                       pinyin: item.pinyin,
@@ -637,7 +639,16 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                         type="button"
                         className="admin-button"
                         onClick={() => {
+                          const { courseId, lessonId, readingId } =
+                            resolveContentScopeIds(item);
+
+                          applyScope({
+                            courseId: courseId || scopeCourseId,
+                            lessonId: lessonId || scopeLessonId,
+                            readingId,
+                          });
                           setEditingVocabulary(item);
+                          setStatusMessage("");
                           setActiveView("form");
                         }}
                       >

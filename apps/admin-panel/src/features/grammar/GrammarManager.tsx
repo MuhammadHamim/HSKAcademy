@@ -33,6 +33,7 @@ import {
   findCourseById,
   findLessonById,
   getStatusBannerClass,
+  resolveContentScopeIds,
   resolveLinkedId,
   toCourseOptions,
   toErrorMessage,
@@ -260,7 +261,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
             });
             setManageSearch("");
             setStatusMessage("");
-            setEditingGrammar(null);
           }}
         />
       ) : null}
@@ -311,7 +311,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
           )}
 
           <GenericForm<CreateGrammarValues>
-            key={`grammar-form-${manualFormSeed}-${scopeLessonId}-${editingGrammar?._id ?? "create"}`}
+            key={`grammar-form-${manualFormSeed}-${editingGrammar?._id ?? "create"}`}
             schema={createGrammarSchema}
             initialValues={{
               items: [
@@ -351,6 +351,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                     "grammar",
                     editingGrammar._id,
                     {
+                      course: selectedCourse._id,
+                      lesson: selectedLesson._id,
                       reading: item.reading || undefined,
                       title: item.title,
                       order: item.order,
@@ -735,7 +737,16 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                         type="button"
                         className="admin-button"
                         onClick={() => {
+                          const { courseId, lessonId } =
+                            resolveContentScopeIds(item);
+
+                          applyScope({
+                            courseId: courseId || scopeCourseId,
+                            lessonId: lessonId || scopeLessonId,
+                            readingId: "",
+                          });
                           setEditingGrammar(item);
+                          setStatusMessage("");
                           setActiveView("form");
                         }}
                       >

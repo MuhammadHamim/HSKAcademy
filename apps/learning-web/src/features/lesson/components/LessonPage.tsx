@@ -5,7 +5,6 @@ import {
   Languages,
   LibraryBig,
   PenSquare,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
@@ -15,7 +14,6 @@ import { VocabularyTab } from "./VocabularyTab";
 import { ReadingTab } from "./ReadingTab";
 import { GrammarTab } from "./GrammarTab";
 import { CharactersTab } from "./CharactersTab";
-import { CultureTab } from "./CultureTab";
 import { FlashcardsTab } from "./FlashcardsTab";
 import { ExercisesTab } from "./ExercisesTab";
 import { useLessonProgress } from "../hooks/useLessonProgress";
@@ -44,12 +42,6 @@ const STANDARD_TABS = [
     label: "Characters",
     icon: PenSquare,
     tone: "from-fuchsia-50 to-rose-50",
-  },
-  {
-    key: "culture",
-    label: "Culture",
-    icon: Sparkles,
-    tone: "from-violet-50 to-indigo-50",
   },
   {
     key: "flashcards",
@@ -168,9 +160,6 @@ export function LessonPage() {
       ) : null}
       {activeStandardTab === "characters" ? (
         <CharactersTab characters={data.characters} />
-      ) : null}
-      {activeStandardTab === "culture" ? (
-        <CultureTab culture={data.culture} />
       ) : null}
       {activeStandardTab === "flashcards" ? (
         <FlashcardsTab
