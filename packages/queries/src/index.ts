@@ -48,13 +48,28 @@ function normalizeApiBaseUrl(baseUrl: string): string {
   return `${trimmed}/api/v1`;
 }
 
+function resolveViteApiUrlFromEnv(): string | undefined {
+  const viteEnv = (
+    import.meta as ImportMeta & {
+      env?: { VITE_API_URL?: string };
+    }
+  ).env;
+
+  return viteEnv?.VITE_API_URL;
+}
+
 export function resolveApiBaseUrl(): string {
   if (typeof window !== "undefined" && window.__HSK_API_URL__) {
     return normalizeApiBaseUrl(window.__HSK_API_URL__);
   }
 
+  const viteApiUrl = resolveViteApiUrlFromEnv();
+  if (viteApiUrl) {
+    return normalizeApiBaseUrl(viteApiUrl);
+  }
+
   throw new Error(
-    "API base URL is not configured. Please ensure VITE_API_URL environment variable is set in your build environment.",
+    "API base URL is not configured. Please ensure VITE_API_URL environment variable is set.",
   );
 }
 
