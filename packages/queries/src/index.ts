@@ -33,11 +33,13 @@ declare global {
   }
 }
 
-const DEFAULT_API_BASE_URL = "http://localhost:5000/api/v1";
-
 function normalizeApiBaseUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, "");
-  if (!trimmed) return "http://localhost:5000/api/v1";
+  if (!trimmed) {
+    throw new Error(
+      "API base URL cannot be empty. Please provide a valid VITE_API_URL environment variable.",
+    );
+  }
 
   if (/\/api\/v\d+$/i.test(trimmed)) {
     return trimmed;
@@ -51,7 +53,9 @@ export function resolveApiBaseUrl(): string {
     return normalizeApiBaseUrl(window.__HSK_API_URL__);
   }
 
-  return normalizeApiBaseUrl(DEFAULT_API_BASE_URL);
+  throw new Error(
+    "API base URL is not configured. Please ensure VITE_API_URL environment variable is set.",
+  );
 }
 
 export const apiClient = createApiClient(resolveApiBaseUrl());
@@ -555,12 +559,11 @@ export async function fetchCourseProgressSummary(
   courseId: string,
   accessToken?: string,
 ) {
-  const response = await apiClient.get<ApiResponse<IProgressCourseSummary | null>>(
-    `/progress/summary?course=${courseId}`,
-    {
-      headers: authHeaders(accessToken),
-    },
-  );
+  const response = await apiClient.get<
+    ApiResponse<IProgressCourseSummary | null>
+  >(`/progress/summary?course=${courseId}`, {
+    headers: authHeaders(accessToken),
+  });
 
   return unwrap(response);
 }
@@ -570,12 +573,11 @@ export async function fetchLessonProgressDetail(
   lessonId: string,
   accessToken?: string,
 ) {
-  const response = await apiClient.get<ApiResponse<IProgressLessonDetail | null>>(
-    `/progress/lesson?course=${courseId}&lesson=${lessonId}`,
-    {
-      headers: authHeaders(accessToken),
-    },
-  );
+  const response = await apiClient.get<
+    ApiResponse<IProgressLessonDetail | null>
+  >(`/progress/lesson?course=${courseId}&lesson=${lessonId}`, {
+    headers: authHeaders(accessToken),
+  });
 
   return unwrap(response);
 }

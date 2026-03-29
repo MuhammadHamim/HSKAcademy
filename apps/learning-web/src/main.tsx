@@ -11,8 +11,13 @@ declare global {
   }
 }
 
-const envApiBase = import.meta.env.VITE_API_URL as string | undefined;
-window.__HSK_API_URL__ = envApiBase ?? "http://localhost:5000/api/v1";
+const envApiBase = import.meta.env.VITE_API_URL;
+if (!envApiBase) {
+  throw new Error(
+    "VITE_API_URL environment variable is required but not set. Please set it in your .env file.",
+  );
+}
+window.__HSK_API_URL__ = envApiBase;
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
