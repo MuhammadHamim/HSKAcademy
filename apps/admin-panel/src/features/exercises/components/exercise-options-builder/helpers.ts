@@ -5,10 +5,13 @@ import type {
   PictureChoiceQuestionDraft,
   PictureDraft,
   QuestionWithAnswerDraft,
+  QuestionWithOptionsExampleDraft,
   QuestionWithOptionsDraft,
   RearrangeQuestionDraft,
   RearrangeWordDraft,
+  TrueFalsePictureExampleDraft,
   TrueFalsePictureQuestionDraft,
+  TrueFalseSentenceExampleDraft,
   TrueFalseSentenceQuestionDraft,
 } from "./types";
 
@@ -180,6 +183,13 @@ export function createDefaultQuestionWithOptions(
   };
 }
 
+export function createDefaultQuestionWithOptionsExample(): QuestionWithOptionsExampleDraft {
+  return {
+    ...createDefaultQuestionWithOptions(0),
+    order: 0,
+  };
+}
+
 export function createDefaultQuestionWithAnswer(
   index: number,
 ): QuestionWithAnswerDraft {
@@ -246,6 +256,13 @@ export function createDefaultTrueFalseSentenceQuestion(
   };
 }
 
+export function createDefaultTrueFalseSentenceExample(): TrueFalseSentenceExampleDraft {
+  return {
+    ...createDefaultTrueFalseSentenceQuestion(0),
+    order: 0,
+  };
+}
+
 export function createDefaultTrueFalsePictureQuestion(
   index: number,
 ): TrueFalsePictureQuestionDraft {
@@ -256,6 +273,13 @@ export function createDefaultTrueFalsePictureQuestion(
     order: index + 1,
     answer: true,
     picture: "",
+  };
+}
+
+export function createDefaultTrueFalsePictureExample(): TrueFalsePictureExampleDraft {
+  return {
+    ...createDefaultTrueFalsePictureQuestion(0),
+    order: 0,
   };
 }
 
@@ -303,6 +327,7 @@ export function normalizeOptions(value: unknown): CanonicalOptionDraft[] {
 export function readQuestionsWithOptions(
   payload: Record<string, unknown>,
   includePassageFields: boolean,
+  useQuestionPinyinField = includePassageFields,
 ): QuestionWithOptionsDraft[] {
   const questionRecords = Array.isArray(payload.questions)
     ? payload.questions
@@ -314,7 +339,9 @@ export function readQuestionsWithOptions(
     return {
       zh: toStringValue(source.zh),
       en: toStringValue(source.en),
-      pinyin: includePassageFields ? "" : toStringValue(source.pinyin),
+      pinyin: useQuestionPinyinField
+        ? ""
+        : toStringValue(source.pinyin || source.questionPinyin),
       order: toNumberValue(source.order, index + 1),
       answer: toStringValue(source.answer) || options[0]?.order || "A",
       passageZh: includePassageFields ? toStringValue(source.passageZh) : "",
@@ -322,7 +349,7 @@ export function readQuestionsWithOptions(
       passagePinyin: includePassageFields
         ? toStringValue(source.passagePinyin)
         : "",
-      questionPinyin: includePassageFields
+      questionPinyin: useQuestionPinyinField
         ? toStringValue(source.questionPinyin || source.pinyin)
         : "",
       options,
@@ -330,6 +357,50 @@ export function readQuestionsWithOptions(
   });
 
   return mapped.length > 0 ? mapped : [createDefaultQuestionWithOptions(0)];
+}
+
+export function readQuestionOptionsExample(
+  payload: Record<string, unknown>,
+  includePassageFields: boolean,
+  useQuestionPinyinField = includePassageFields,
+): QuestionWithOptionsExampleDraft {
+  const directExample = toRecord(payload.example);
+  const questionRecords = Array.isArray(payload.questions)
+    ? payload.questions
+    : [];
+  const firstQuestion = toRecord(questionRecords[0]);
+
+  const source =
+    Object.keys(directExample).length > 0
+      ? directExample
+      : Object.keys(firstQuestion).length > 0
+        ? firstQuestion
+        : null;
+
+  if (!source) {
+    return createDefaultQuestionWithOptionsExample();
+  }
+
+  const options = normalizeOptions(source.options);
+
+  return {
+    zh: toStringValue(source.zh),
+    en: toStringValue(source.en),
+    pinyin: useQuestionPinyinField
+      ? ""
+      : toStringValue(source.pinyin || source.questionPinyin),
+    order: toNumberValue(source.order, 0),
+    answer: toStringValue(source.answer) || options[0]?.order || "A",
+    passageZh: includePassageFields ? toStringValue(source.passageZh) : "",
+    passageEn: includePassageFields ? toStringValue(source.passageEn) : "",
+    passagePinyin: includePassageFields
+      ? toStringValue(source.passagePinyin)
+      : "",
+    questionPinyin: useQuestionPinyinField
+      ? toStringValue(source.questionPinyin || source.pinyin)
+      : "",
+    options,
+  };
 }
 
 export function readOptionBank(
@@ -531,6 +602,38 @@ export function readTrueFalseSentenceQuestions(
     : [createDefaultTrueFalseSentenceQuestion(0)];
 }
 
+export function readTrueFalseSentenceExample(
+  payload: Record<string, unknown>,
+): TrueFalseSentenceExampleDraft {
+  const directExample = toRecord(payload.example);
+  const questionRecords = Array.isArray(payload.questions)
+    ? payload.questions
+    : [];
+  const firstQuestion = toRecord(questionRecords[0]);
+
+  const source =
+    Object.keys(directExample).length > 0
+      ? directExample
+      : Object.keys(firstQuestion).length > 0
+        ? firstQuestion
+        : null;
+
+  if (!source) {
+    return createDefaultTrueFalseSentenceExample();
+  }
+
+  return {
+    sentenceZh: toStringValue(source.sentenceZh),
+    sentenceEn: toStringValue(source.sentenceEn),
+    sentencePinyin: toStringValue(source.sentencePinyin),
+    zh: toStringValue(source.zh),
+    en: toStringValue(source.en),
+    pinyin: toStringValue(source.pinyin),
+    order: toNumberValue(source.order, 0),
+    answer: toBooleanValue(source.answer, true),
+  };
+}
+
 export function readTrueFalsePictureQuestions(
   payload: Record<string, unknown>,
 ): TrueFalsePictureQuestionDraft[] {
@@ -550,6 +653,36 @@ export function readTrueFalsePictureQuestions(
   return mapped.length > 0
     ? mapped
     : [createDefaultTrueFalsePictureQuestion(0)];
+}
+
+export function readTrueFalsePictureExample(
+  payload: Record<string, unknown>,
+): TrueFalsePictureExampleDraft {
+  const directExample = toRecord(payload.example);
+  const questionRecords = Array.isArray(payload.questions)
+    ? payload.questions
+    : [];
+  const firstQuestion = toRecord(questionRecords[0]);
+
+  const source =
+    Object.keys(directExample).length > 0
+      ? directExample
+      : Object.keys(firstQuestion).length > 0
+        ? firstQuestion
+        : null;
+
+  if (!source) {
+    return createDefaultTrueFalsePictureExample();
+  }
+
+  return {
+    zh: toStringValue(source.zh),
+    en: toStringValue(source.en),
+    pinyin: toStringValue(source.pinyin),
+    order: toNumberValue(source.order, 0),
+    answer: toBooleanValue(source.answer, true),
+    picture: toStringValue(source.picture),
+  };
 }
 
 export function readRearrangeQuestions(

@@ -22,6 +22,26 @@ export interface IRefreshResult {
   accessToken: string;
 }
 
+export interface IRegisterLearnerInput {
+  email: string;
+  name: string;
+  password: string;
+}
+
+export interface IForgotPasswordInput {
+  email: string;
+}
+
+export interface IForgotPasswordResult {
+  issued: boolean;
+  resetToken?: string;
+}
+
+export interface IResetPasswordInput {
+  token: string;
+  password: string;
+}
+
 export interface IJwtAuthPayload {
   _id: string;
   email: string;

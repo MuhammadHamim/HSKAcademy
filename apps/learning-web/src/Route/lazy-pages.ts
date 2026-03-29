@@ -4,3 +4,12 @@ export const HomePage = lazy(() => import("@/pages/HomePage"));
 export const CoursesPage = lazy(() => import("@/pages/CoursesPage"));
 export const CoursePage = lazy(() => import("@/pages/CoursePage"));
 export const LessonPage = lazy(() => import("@/pages/LessonPage"));
+export const ProfilePage = lazy(() => import("@/pages/ProfilePage"));
+export const LoginPage = lazy(() => import("@/pages/LoginPage"));
+export const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
+export const ForgotPasswordPage = lazy(
+  () => import("@/pages/ForgotPasswordPage"),
+);
+export const ResetPasswordPage = lazy(
+  () => import("@/pages/ResetPasswordPage"),
+);

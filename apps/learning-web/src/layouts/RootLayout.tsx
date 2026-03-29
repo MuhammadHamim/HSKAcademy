@@ -1,18 +1,30 @@
-﻿import {
+﻿import { useEffect } from "react";
+import {
   BookOpen,
   ChevronRight,
   Compass,
   GraduationCap,
   Home,
   LibraryBig,
+  LogOut,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { NavLink, Outlet, useLocation, useNavigation } from "react-router";
+import { logoutAuth } from "@repo/queries";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useNavigation,
+} from "react-router";
+import { toast } from "sonner";
 import {
   PageSkeleton,
   type SkeletonVariant,
 } from "../components/loading/PageSkeleton";
-import { LearnerToastViewport } from "../components/ui/LearnerToastViewport";
+import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 
 const RAIL_LINKS = [
   {
@@ -26,6 +38,12 @@ const RAIL_LINKS = [
     label: "Courses",
     hint: "Lesson Tracks",
     icon: LibraryBig,
+  },
+  {
+    to: "/profile",
+    label: "Profile",
+    hint: "Progress",
+    icon: UserRound,
   },
 ] as const;
 
@@ -82,9 +100,55 @@ function RailLink({ item }: { item: RailItem }) {
 
 export function RootLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const navigation = useNavigation();
+  const accessToken = useLearnerAuthStore((state) => state.accessToken);
+  const learner = useLearnerAuthStore((state) => state.user);
+  const clearSession = useLearnerAuthStore((state) => state.clearSession);
   const isLoading = navigation.state === "loading";
   const loadingTargetPath = navigation.location?.pathname ?? location.pathname;
+
+  useEffect(() => {
+    const handleExpired = () => {
+      clearSession();
+      toast.info("Continue as guest", {
+        description: "Login to sync progress across devices.",
+        action: {
+          label: "Login",
+          onClick: () => {
+            navigate("/login", {
+              state: { from: { pathname: location.pathname } },
+            });
+          },
+        },
+      });
+    };
+
+    window.addEventListener("auth:expired", handleExpired);
+    return () => {
+      window.removeEventListener("auth:expired", handleExpired);
+    };
+  }, [clearSession, location.pathname, navigate]);
+
+  async function onLogout() {
+    try {
+      await logoutAuth(accessToken);
+    } catch {
+      // Local session should always be cleared even if API logout fails.
+    } finally {
+      clearSession();
+      toast.info("Logged out", {
+        description: "You can keep learning as a guest.",
+        action: {
+          label: "Login",
+          onClick: () => {
+            navigate("/login");
+          },
+        },
+      });
+      navigate("/", { replace: true });
+    }
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 via-amber-50 to-rose-50 text-stone-900 lg:grid lg:grid-cols-[17rem_1fr]">
@@ -152,13 +216,53 @@ export function RootLayout() {
                 Learning Workspace
               </p>
             </div>
-            <div
-              className="inline-flex items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600"
-              role="status"
-              aria-live="polite"
-            >
-              <BookOpen size={14} aria-hidden />
-              Structured lesson flow
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div
+                className="inline-flex items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600"
+                role="status"
+                aria-live="polite"
+              >
+                <BookOpen size={14} aria-hidden />
+                Structured lesson flow
+              </div>
+
+              {accessToken ? (
+                <>
+                  <Link
+                    to="/profile"
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700"
+                  >
+                    <UserRound size={14} aria-hidden />
+                    {learner?.name ?? "Profile"}
+                  </Link>
+                  <button
+                    type="button"
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
+                    onClick={() => {
+                      void onLogout();
+                    }}
+                  >
+                    <LogOut size={14} aria-hidden />
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="inline-flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="inline-flex h-9 items-center rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
+                  >
+                    Register
+                  </Link>
+                </>
+              )}
             </div>
           </header>
         </div>
@@ -175,7 +279,6 @@ export function RootLayout() {
             )}
           </div>
         </main>
-        <LearnerToastViewport />
       </div>
     </div>
   );

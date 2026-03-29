@@ -1,6 +1,7 @@
 import { injectable, inject } from "tsyringe";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import crypto from "node:crypto";
 import config from "@/app/config/index.js";
 import AppError from "@/lib/errors/AppError.js";
 import {
@@ -8,10 +9,14 @@ import {
   IAdminSafe,
 } from "@/app/modules/admin/admin.interface.js";
 import {
+  IForgotPasswordInput,
+  IForgotPasswordResult,
   IJwtAuthPayload,
   ILoginInput,
   ILoginResult,
+  IRegisterLearnerInput,
   IRefreshResult,
+  IResetPasswordInput,
   TAuthRole,
 } from "./auth.interface.js";
 import { IUserDocument, IUserSafe } from "@/app/modules/user/user.interface.js";
@@ -99,6 +104,85 @@ export class AuthService {
       refreshToken,
       user: this.toSafeLearner(user),
     };
+  }
+
+  async registerLearner({
+    email,
+    name,
+    password,
+  }: IRegisterLearnerInput): Promise<ILoginResult> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing =
+      await this.authRepository.findLearnerByEmailWithPassword(normalizedEmail);
+
+    if (existing) {
+      throw new AppError(409, "Learner email already exists");
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const learner = await this.authRepository.createLearner({
+      email: normalizedEmail,
+      name,
+      passwordHash,
+    });
+
+    const accessToken = this.generateAccessToken(learner, "learner");
+    const refreshToken = this.generateRefreshToken(learner, "learner");
+
+    await this.authRepository.touchLastLogin(String(learner._id), "learner");
+
+    return {
+      accessToken,
+      refreshToken,
+      user: this.toSafeLearner(learner),
+    };
+  }
+
+  async forgotPassword({
+    email,
+  }: IForgotPasswordInput): Promise<IForgotPasswordResult> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const learner =
+      await this.authRepository.findLearnerByEmailWithPassword(normalizedEmail);
+
+    if (!learner || learner.status !== "active") {
+      return { issued: true };
+    }
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetTokenHash = crypto
+      .createHash("sha256")
+      .update(resetToken)
+      .digest("hex");
+    const resetTokenExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+
+    await this.authRepository.saveLearnerPasswordResetToken(
+      String(learner._id),
+      resetTokenHash,
+      resetTokenExpiresAt,
+    );
+
+    if (config.NODE_ENV === "production") {
+      return { issued: true };
+    }
+
+    return { issued: true, resetToken };
+  }
+
+  async resetPassword({ token, password }: IResetPasswordInput): Promise<void> {
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const learner =
+      await this.authRepository.findLearnerByPasswordResetTokenHash(tokenHash);
+
+    if (!learner) {
+      throw new AppError(400, "Reset token is invalid or expired");
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    await this.authRepository.updateLearnerPassword(
+      String(learner._id),
+      passwordHash,
+    );
   }
 
   async refresh(refreshToken: string): Promise<IRefreshResult> {

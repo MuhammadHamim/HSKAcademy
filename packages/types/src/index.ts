@@ -342,14 +342,16 @@ export type IExercise =
 
 // ─── User ─────────────────────────────────────────────────────
 export type UserRole = "admin" | "learner";
+export type UserStatus = "active" | "inactive";
 
 export interface IUser {
   _id: ID;
   email: string;
   name: string;
   role: UserRole;
-  createdAt: string;
-  updatedAt: string;
+  status: UserStatus;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 // ─── User Progress (foundation) ──────────────────────────────
@@ -459,6 +461,40 @@ export interface IAuthTokens {
 export interface ILoginPayload {
   email: string;
   password: string;
+}
+
+export interface IRegisterLearnerPayload {
+  email: string;
+  name: string;
+  password: string;
+  role?: "learner";
+}
+
+export interface IForgotPasswordPayload {
+  email: string;
+}
+
+export interface IForgotPasswordResult {
+  issued: boolean;
+  resetToken?: string;
+}
+
+export interface IResetPasswordPayload {
+  token: string;
+  password: string;
+}
+
+export interface ICreateLearnerPayload {
+  email: string;
+  name: string;
+  password: string;
+}
+
+export interface IUpdateLearnerPayload {
+  email?: string;
+  name?: string;
+  status?: UserStatus;
+  password?: string;
 }
 
 // ─── JSON Import ─────────────────────────────────────────────

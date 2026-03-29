@@ -14,7 +14,14 @@ type LessonHeaderProps = {
     lessonCompletedAt?: string;
     canMarkComplete: boolean;
     isMarkingComplete: boolean;
-    markLessonComplete: () => void;
+    completionVerification: {
+      requiredTabsCompleted: number;
+      requiredTabsTotal: number;
+      answeredExercises: number;
+      requiredAnsweredExercises: number;
+      isVerifiedComplete: boolean;
+    };
+    markLessonComplete: (options?: { source?: "manual" | "auto-next" }) => void;
   };
 };
 
@@ -25,6 +32,11 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
   const completedAtLabel = progress.lessonCompletedAt
     ? new Date(progress.lessonCompletedAt).toLocaleString()
     : undefined;
+  const verificationStatus = progress.completionVerification.isVerifiedComplete
+    ? "Verified"
+    : isCompleted
+      ? "Manual"
+      : "In progress";
   const showLessonZh = shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn);
   const showLessonPinyin = shouldShowLocalizedLine(
     lesson.titlePinyin,
@@ -32,7 +44,7 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
   );
 
   return (
-    <section className="grid gap-4 rounded-md border border-orange-200/80 bg-gradient-to-br from-white via-amber-50/70 to-orange-50/70 p-4 shadow-sm sm:p-5">
+    <section className="grid gap-4 rounded-md border border-orange-200/80 bg-linear-to-br from-white via-amber-50/70 to-orange-50/70 p-4 shadow-sm sm:p-5">
       <div className="text-sm text-stone-500">
         <Link className="hover:text-red-700" to="/courses">
           Courses
@@ -86,11 +98,34 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
             {progress.isSyncing ? " - Syncing" : ""}
           </span>
 
+          <div className="grid gap-1 rounded-md border border-emerald-200/80 bg-white/60 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-stone-700">Verification</span>
+              <span className="inline-flex rounded-md border border-stone-200 bg-white px-2 py-0.5 font-semibold text-stone-700">
+                {verificationStatus}
+              </span>
+            </div>
+            <span>
+              Required tabs:{" "}
+              {progress.completionVerification.requiredTabsCompleted}/
+              {progress.completionVerification.requiredTabsTotal}
+            </span>
+            <span>
+              Exercises answered:{" "}
+              {progress.completionVerification.answeredExercises}/
+              {progress.completionVerification.requiredAnsweredExercises}
+            </span>
+          </div>
+
           <button
             type="button"
             className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-4 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5 disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-300 disabled:text-stone-700"
-            onClick={progress.markLessonComplete}
-            disabled={isCompleted || progress.isMarkingComplete || !progress.canMarkComplete}
+            onClick={() => progress.markLessonComplete()}
+            disabled={
+              isCompleted ||
+              progress.isMarkingComplete ||
+              !progress.canMarkComplete
+            }
           >
             {isCompleted
               ? "Completed"
@@ -107,7 +142,14 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
 
           {!isCompleted && !progress.canMarkComplete ? (
             <span className="text-xs text-stone-500">
-              Answer one exercise or visit two tabs to unlock completion.
+              Completion action is temporarily unavailable while syncing.
+            </span>
+          ) : null}
+
+          {!isCompleted ? (
+            <span className="text-xs text-stone-500">
+              You can mark complete anytime. Verified completion requires core
+              tabs and exercise threshold.
             </span>
           ) : null}
         </div>

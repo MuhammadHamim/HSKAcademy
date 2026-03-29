@@ -12,6 +12,8 @@ export interface IUser {
   passwordHash: string;
   tokenVersion: number;
   lastLoginAt?: Date;
+  passwordResetTokenHash?: string;
+  passwordResetTokenExpiresAt?: Date;
 }
 
 export interface IUserDocument extends Document, IUser {
@@ -26,3 +28,16 @@ export interface IUserSafe {
   role: UserRole;
   status: UserStatus;
 }
+
+export interface ICreateLearnerInput {
+  email: string;
+  name: string;
+  password: string;
+}
+
+export type IUpdateLearnerInput = Partial<
+  Omit<ICreateLearnerInput, "password">
+> & {
+  status?: UserStatus;
+  password?: string;
+};

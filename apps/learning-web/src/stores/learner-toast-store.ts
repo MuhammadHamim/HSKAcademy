@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { toast } from "sonner";
 
 export type LearnerToastVariant = "success" | "error" | "warning" | "info";
 
@@ -28,68 +29,71 @@ type LearnerToastStore = {
 };
 
 const DEFAULT_TOAST_DURATION_MS = 3600;
-const MAX_TOASTS = 4;
 
-function createToastId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
+function dispatchToast(input: CreateToastInput): string {
+  const title = input.title.trim() || "Notification";
+  const description = input.description?.trim();
+  const variant = input.variant ?? "info";
+
+  const options: {
+    description?: string;
+    duration?: number;
+  } = {};
+
+  if (description) {
+    options.description = description;
   }
 
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  if (typeof input.durationMs === "number") {
+    options.duration = input.durationMs > 0 ? input.durationMs : Infinity;
+  } else {
+    options.duration = DEFAULT_TOAST_DURATION_MS;
+  }
+
+  if (variant === "success") {
+    return String(toast.success(title, options));
+  }
+
+  if (variant === "error") {
+    return String(toast.error(title, options));
+  }
+
+  if (variant === "warning") {
+    return String(toast.warning(title, options));
+  }
+
+  return String(toast.info(title, options));
 }
 
-export const useLearnerToastStore = create<LearnerToastStore>((set, get) => ({
+export const useLearnerToastStore = create<LearnerToastStore>(() => ({
   toasts: [],
-  pushToast: (input) => {
-    const toastId = createToastId();
-    const toast: LearnerToast = {
-      id: toastId,
-      title: input.title,
-      description: input.description,
-      variant: input.variant ?? "info",
-      durationMs: input.durationMs ?? DEFAULT_TOAST_DURATION_MS,
-    };
-
-    set((state) => ({
-      toasts: [toast, ...state.toasts].slice(0, MAX_TOASTS),
-    }));
-
-    if (toast.durationMs > 0) {
-      setTimeout(() => {
-        get().dismissToast(toastId);
-      }, toast.durationMs);
-    }
-
-    return toastId;
-  },
+  pushToast: (input) => dispatchToast(input),
   dismissToast: (toastId) => {
-    set((state) => ({
-      toasts: state.toasts.filter((toast) => toast.id !== toastId),
-    }));
+    toast.dismiss(toastId);
   },
   success: (title, description) => {
-    return get().pushToast({
+    return dispatchToast({
       title,
       description,
       variant: "success",
     });
   },
   error: (title, description) => {
-    return get().pushToast({
+    return dispatchToast({
       title,
       description,
       variant: "error",
     });
   },
   warning: (title, description) => {
-    return get().pushToast({
+    return dispatchToast({
       title,
       description,
       variant: "warning",
     });
   },
   info: (title, description) => {
-    return get().pushToast({
+    return dispatchToast({
       title,
       description,
       variant: "info",

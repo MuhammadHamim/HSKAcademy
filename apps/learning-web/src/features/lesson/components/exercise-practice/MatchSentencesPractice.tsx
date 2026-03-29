@@ -4,6 +4,7 @@ import {
   PRACTICE_EXAMPLE_THEME,
   getPracticePairTheme,
   LocalizedTextStack,
+  PracticeResultWatermark,
   PracticeHeader,
   combineClasses,
   resolveSecondaryLines,
@@ -328,6 +329,7 @@ export function MatchSentencesPractice({
   };
 
   const showAnswer = visibility.showAnswers || submitted;
+  const hideInlineAnswerDetails = submitted && evaluation.wrongPairs.length > 0;
   const exampleOptionLabel = exampleAnswerOptionId
     ? (optionLabelById.get(exampleAnswerOptionId) ?? exampleAnswerOptionId)
     : undefined;
@@ -475,9 +477,17 @@ export function MatchSentencesPractice({
                   </span>
                 </div>
 
+                <PracticeResultWatermark
+                  visible={showAnswer}
+                  state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
+                />
+
                 <LocalizedTextStack
                   primary={displayQuestionPrimary(question)}
-                  secondaryLines={displayQuestionSecondary(question, visibility)}
+                  secondaryLines={displayQuestionSecondary(
+                    question,
+                    visibility,
+                  )}
                   primaryClassName="text-2xl font-black leading-tight text-stone-900"
                   secondaryClassName="text-xs leading-none font-semibold text-stone-700"
                 />
@@ -488,10 +498,14 @@ export function MatchSentencesPractice({
                     selectedOptionId ? "text-stone-700" : "text-stone-500",
                   )}
                 >
-                  {selectedOptionId ? `Paired: ${selectedOptionId}` : "Unpaired"}
+                  {selectedOptionId
+                    ? `Paired: ${selectedOptionId}`
+                    : "Unpaired"}
                 </p>
 
-                {showAnswer && question.correctOptionId ? (
+                {showAnswer &&
+                question.correctOptionId &&
+                !hideInlineAnswerDetails ? (
                   <div className="grid gap-0.5">
                     <span className="text-xs font-semibold text-sky-800">
                       Answer: {correctOptionLabel}

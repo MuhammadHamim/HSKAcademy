@@ -28,6 +28,8 @@ const UserSchema = new Schema<IUserDocument>(
     passwordHash: { type: String, required: true, select: false },
     tokenVersion: { type: Number, default: 0, required: true },
     lastLoginAt: { type: Date },
+    passwordResetTokenHash: { type: String, select: false },
+    passwordResetTokenExpiresAt: { type: Date, select: false },
   },
   { timestamps: true },
 );

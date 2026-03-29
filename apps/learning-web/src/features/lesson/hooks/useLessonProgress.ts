@@ -21,6 +21,22 @@ const TRACKABLE_STANDARD_TABS: StandardTab[] = [
   "exercises",
 ];
 
+const REQUIRED_COMPLETION_TABS: StandardTab[] = [
+  "vocabulary",
+  "reading",
+  "grammar",
+  "exercises",
+];
+
+const TAB_LABEL_BY_KEY: Record<StandardTab, string> = {
+  vocabulary: "Vocabulary",
+  reading: "Reading",
+  grammar: "Grammar",
+  characters: "Characters",
+  flashcards: "Flashcards",
+  exercises: "Exercises",
+};
+
 const ACCESS_TOKEN_KEYS = [
   "hsk_learner_access_token",
   "hsk_access_token",
@@ -44,12 +60,14 @@ type UseLessonProgressArgs = {
   courseId: string;
   lessonId: string;
   activeStandardTab: StandardTab;
+  exerciseCount?: number;
 };
 
 export function useLessonProgress({
   courseId,
   lessonId,
   activeStandardTab,
+  exerciseCount = 0,
 }: UseLessonProgressArgs) {
   const toastSuccess = useLearnerToastStore((state) => state.success);
   const toastError = useLearnerToastStore((state) => state.error);
@@ -100,6 +118,12 @@ export function useLessonProgress({
         },
         accessToken,
       ),
+    onError: () => {
+      toastError(
+        "Section sync delayed",
+        "Your section checkpoint is saved locally and will sync automatically.",
+      );
+    },
   });
 
   const markLessonCompleteMutation = useMutation({
@@ -159,47 +183,95 @@ export function useLessonProgress({
     return set;
   }, [localCompletedTabs, remoteCompletedTabs]);
 
-  useEffect(() => {
-    if (completedSet.has(activeStandardTab)) return;
-
-    markTabCompleted(courseId, lessonId, activeStandardTab);
-
-    if (accessToken) {
-      trackProgressMutation.mutate(activeStandardTab);
-    }
-  }, [
-    accessToken,
-    activeStandardTab,
-    completedSet,
-    courseId,
-    lessonId,
-    markTabCompleted,
-    trackProgressMutation,
-  ]);
-
   const completedCount = TRACKABLE_STANDARD_TABS.filter((tab) =>
     completedSet.has(tab),
   ).length;
   const total = TRACKABLE_STANDARD_TABS.length;
   const percent = Math.round((completedCount / total) * 100);
   const lessonCompletedAt = localCompletedAt ?? remoteCompletedAt;
-  const hasAttemptActivity = (remoteLesson?.totalAttempts ?? 0) > 0;
-  const canMarkComplete =
-    Boolean(lessonCompletedAt) || completedCount >= 2 || hasAttemptActivity;
 
-  const markLessonComplete = () => {
-    if (lessonCompletedAt || !canMarkComplete) {
+  const requiredTabsCompleted = REQUIRED_COMPLETION_TABS.filter((tab) =>
+    completedSet.has(tab),
+  ).length;
+  const requiredTabsTotal = REQUIRED_COMPLETION_TABS.length;
+  const answeredExercises = remoteLesson?.answeredExercises ?? 0;
+  const requiredAnsweredExercises =
+    exerciseCount > 0
+      ? Math.min(exerciseCount, Math.max(1, Math.ceil(exerciseCount * 0.4)))
+      : 0;
+  const exerciseRequirementMet =
+    requiredAnsweredExercises === 0 ||
+    answeredExercises >= requiredAnsweredExercises;
+  const requiredTabsMet = requiredTabsCompleted >= requiredTabsTotal;
+  const isVerifiedComplete = requiredTabsMet && exerciseRequirementMet;
+
+  const canMarkComplete = !Boolean(lessonCompletedAt);
+
+  const markTabComplete = (
+    tab: StandardTab,
+    options?: {
+      silent?: boolean;
+    },
+  ) => {
+    if (completedSet.has(tab)) {
+      return;
+    }
+
+    markTabCompleted(courseId, lessonId, tab);
+
+    if (!options?.silent) {
+      toastSuccess(
+        "Section checkpoint saved",
+        `${TAB_LABEL_BY_KEY[tab]} marked complete.`,
+      );
+    }
+
+    if (accessToken) {
+      trackProgressMutation.mutate(tab);
+    }
+  };
+
+  const markActiveTabComplete = (options?: { silent?: boolean }) => {
+    markTabComplete(activeStandardTab, options);
+  };
+
+  const markLessonComplete = (options?: {
+    source?: "manual" | "auto-next";
+  }) => {
+    if (lessonCompletedAt) {
       return;
     }
 
     const completedAt = new Date().toISOString();
     markLessonCompleted(courseId, lessonId, completedAt);
-    toastSuccess("Lesson completed", "Great effort. Keep your momentum going.");
+
+    if (options?.source === "auto-next") {
+      toastSuccess(
+        isVerifiedComplete
+          ? "Lesson verified and completed"
+          : "Lesson auto-marked complete",
+        isVerifiedComplete
+          ? "All required checkpoints were met before moving on."
+          : "Marked complete while moving to the next lesson.",
+      );
+    } else {
+      toastSuccess(
+        isVerifiedComplete
+          ? "Lesson verified complete"
+          : "Lesson marked complete",
+        isVerifiedComplete
+          ? "Required tabs and exercise threshold are complete."
+          : "Completion was recorded manually.",
+      );
+    }
 
     if (accessToken) {
       markLessonCompleteMutation.mutate();
     }
   };
+
+  const activeTabLabel = TAB_LABEL_BY_KEY[activeStandardTab];
+  const isActiveTabCompleted = completedSet.has(activeStandardTab);
 
   return {
     percent,
@@ -212,6 +284,17 @@ export function useLessonProgress({
     lessonCompletedAt,
     canMarkComplete,
     isMarkingComplete: markLessonCompleteMutation.isPending,
+    activeTabLabel,
+    isActiveTabCompleted,
+    completionVerification: {
+      requiredTabsCompleted,
+      requiredTabsTotal,
+      answeredExercises,
+      requiredAnsweredExercises,
+      isVerifiedComplete,
+    },
+    markTabComplete,
+    markActiveTabComplete,
     markLessonComplete,
   };
 }

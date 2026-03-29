@@ -30,7 +30,20 @@ export const RegisterSchema = z.object({
   body: z.object({
     email: z.string().email(),
     name: z.string().min(2),
-    password: z.string().min(6),
+    password: z.string().min(8),
     role: z.literal("learner").default("learner"),
+  }),
+});
+
+export const ForgotPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().email(),
+  }),
+});
+
+export const ResetPasswordSchema = z.object({
+  body: z.object({
+    token: z.string().trim().min(16),
+    password: z.string().min(8),
   }),
 });

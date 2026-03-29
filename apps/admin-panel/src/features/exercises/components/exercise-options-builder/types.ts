@@ -18,6 +18,19 @@ export type QuestionWithOptionsDraft = {
   options: CanonicalOptionDraft[];
 };
 
+export type QuestionWithOptionsExampleDraft = {
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+  answer: string;
+  passageZh: string;
+  passageEn: string;
+  passagePinyin: string;
+  questionPinyin: string;
+  options: CanonicalOptionDraft[];
+};
+
 export type QuestionWithAnswerDraft = {
   zh: string;
   en: string;
@@ -66,7 +79,27 @@ export type TrueFalseSentenceQuestionDraft = {
   answer: boolean;
 };
 
+export type TrueFalseSentenceExampleDraft = {
+  sentenceZh: string;
+  sentenceEn: string;
+  sentencePinyin: string;
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+  answer: boolean;
+};
+
 export type TrueFalsePictureQuestionDraft = {
+  zh: string;
+  en: string;
+  pinyin: string;
+  order: number;
+  answer: boolean;
+  picture: string;
+};
+
+export type TrueFalsePictureExampleDraft = {
   zh: string;
   en: string;
   pinyin: string;

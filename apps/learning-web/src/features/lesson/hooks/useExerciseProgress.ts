@@ -82,7 +82,12 @@ export function useExerciseProgress({
   }, [courseId, hydrateScope, lessonId]);
 
   const progressQuery = useQuery({
-    queryKey: ["exercise-progress-detail", courseId, lessonId, accessToken ?? "anonymous"],
+    queryKey: [
+      "exercise-progress-detail",
+      courseId,
+      lessonId,
+      accessToken ?? "anonymous",
+    ],
     queryFn: () => fetchLessonProgressDetail(courseId, lessonId, accessToken),
     enabled: Boolean(accessToken),
     staleTime: 30_000,
@@ -193,7 +198,9 @@ export function useExerciseProgress({
     }
 
     const nextPendingAttempts = countPendingAttempts(
-      useExerciseProgressStore.getState().getPendingAttempts(courseId, lessonId),
+      useExerciseProgressStore
+        .getState()
+        .getPendingAttempts(courseId, lessonId),
     );
 
     if (nextPendingAttempts >= 3) {

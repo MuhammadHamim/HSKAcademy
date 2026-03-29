@@ -475,6 +475,9 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
   },
   "listen-choose-options": {
     example: {
+      passageZh: "男：你叫什么名字？\n女：我叫李明。",
+      passageEn: "Man: What is your name?\nWoman: My name is Li Ming.",
+      passagePinyin: "nan: ni jiao shen me ming zi?\nnu: wo jiao li ming.",
       zh: "你叫什么名字？",
       en: "What is your name?",
       pinyin: "ni jiao shen me ming zi",
@@ -497,6 +500,9 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     },
     questions: [
       {
+        passageZh: "男：你叫什么名字？\n女：我叫李明。",
+        passageEn: "Man: What is your name?\nWoman: My name is Li Ming.",
+        passagePinyin: "nan: ni jiao shen me ming zi?\nnu: wo jiao li ming.",
         zh: "你叫什么名字？",
         en: "What is your name?",
         pinyin: "ni jiao shen me ming zi",

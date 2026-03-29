@@ -1,4 +1,5 @@
-﻿import { Link, useLoaderData } from "react-router";
+﻿import { useMemo } from "react";
+import { Link, useLoaderData, useNavigate } from "react-router";
 import {
   BookOpenText,
   Brain,
@@ -92,14 +93,45 @@ function LessonTabButton({
 
 export function LessonPage() {
   const data = useLoaderData() as LessonLoaderData;
+  const navigate = useNavigate();
   const { activeStandardTab, setActiveStandardTab } =
     useLessonPreferencesStore();
+
+  const sortedLessons = useMemo(
+    () => data.lessons.slice().sort((left, right) => left.order - right.order),
+    [data.lessons],
+  );
+  const currentLessonIndex = sortedLessons.findIndex(
+    (lesson) => lesson._id === data.lesson._id,
+  );
+  const nextLesson =
+    currentLessonIndex >= 0 ? sortedLessons[currentLessonIndex + 1] : undefined;
 
   const progress = useLessonProgress({
     courseId: data.course._id,
     lessonId: data.lesson._id,
     activeStandardTab,
+    exerciseCount: data.exercises.length,
   });
+
+  const handleTabSwitch = (nextTab: StandardTabItem["key"]) => {
+    if (activeStandardTab === nextTab) {
+      return;
+    }
+
+    progress.markActiveTabComplete({ silent: true });
+    setActiveStandardTab(nextTab);
+  };
+
+  const handleMoveToNextLesson = () => {
+    if (!nextLesson) {
+      return;
+    }
+
+    progress.markActiveTabComplete({ silent: true });
+    progress.markLessonComplete({ source: "auto-next" });
+    navigate(`/course/${data.course.slug}/lesson/${nextLesson.order}`);
+  };
 
   return (
     <div className="grid gap-5">
@@ -131,6 +163,14 @@ export function LessonPage() {
                   : "border-stone-200 bg-white text-stone-700 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
               ].join(" ")}
               to={`/course/${data.course.slug}/lesson/${lesson.order}`}
+              onClick={() => {
+                if (lesson._id === data.lesson._id) {
+                  return;
+                }
+
+                progress.markActiveTabComplete({ silent: true });
+                progress.markLessonComplete({ source: "auto-next" });
+              }}
             >
               {lesson.order}
             </Link>
@@ -144,9 +184,36 @@ export function LessonPage() {
             key={tab.key}
             tab={tab}
             active={activeStandardTab === tab.key}
-            onClick={() => setActiveStandardTab(tab.key)}
+            onClick={() => handleTabSwitch(tab.key)}
           />
         ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200/80 bg-white/90 p-3 shadow-sm">
+        <button
+          type="button"
+          className="inline-flex h-9 items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={() => progress.markActiveTabComplete()}
+          disabled={progress.isActiveTabCompleted}
+        >
+          {progress.isActiveTabCompleted
+            ? `${progress.activeTabLabel} complete`
+            : `Mark ${progress.activeTabLabel} complete`}
+        </button>
+
+        {nextLesson ? (
+          <button
+            type="button"
+            className="inline-flex h-9 items-center justify-center rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
+            onClick={handleMoveToNextLesson}
+          >
+            Next lesson: {nextLesson.order}
+          </button>
+        ) : (
+          <span className="inline-flex h-9 items-center rounded-md border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700">
+            Final lesson in this course
+          </span>
+        )}
       </div>
 
       {activeStandardTab === "vocabulary" ? (

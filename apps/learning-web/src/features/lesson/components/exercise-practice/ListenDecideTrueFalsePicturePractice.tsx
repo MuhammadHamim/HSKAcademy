@@ -3,6 +3,7 @@ import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
   PRACTICE_EXAMPLE_THEME,
   LocalizedTextStack,
+  PracticeResultWatermark,
   PracticeChoiceOptionCard,
   PracticeHeader,
   combineClasses,
@@ -12,7 +13,6 @@ import {
   DECISION_CHOICES,
   resolveDecisionChoice,
   resolveDecisionChoiceLabel,
-  resolveDecisionRowTheme,
   type DecisionChoiceId,
 } from "./trueFalseChoice.shared";
 
@@ -201,6 +201,8 @@ export function ListenDecideTrueFalsePicturePractice({
   const exampleResolvedChoiceLabel = resolveDecisionChoiceLabel(
     exampleResolvedChoiceId,
   );
+  const hideInlineAnswerDetails =
+    submitted && evaluation.wrongQuestions.length > 0;
 
   return (
     <section className="grid gap-2 rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm sm:p-4 lg:gap-1.5 lg:p-3">
@@ -281,7 +283,7 @@ export function ListenDecideTrueFalsePicturePractice({
                 exampleQuestion,
                 visibility,
               )}
-              primaryClassName="text-xl font-black leading-tight text-stone-900"
+              primaryClassName="text-2xl font-black leading-tight text-stone-900"
               secondaryClassName="text-xs leading-none text-stone-700"
             />
           ) : (
@@ -341,7 +343,7 @@ export function ListenDecideTrueFalsePicturePractice({
             key={question.id}
             className={combineClasses(
               "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
-              resolveDecisionRowTheme(selectedChoiceId),
+              "border-stone-200 bg-stone-50/60",
               isCorrect ? "ring-2 ring-emerald-300" : "",
               isWrong ? "ring-2 ring-rose-300" : "",
             )}
@@ -354,6 +356,11 @@ export function ListenDecideTrueFalsePicturePractice({
                 {selectedMarker}
               </span>
             </div>
+
+            <PracticeResultWatermark
+              visible={showAnswer}
+              state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
+            />
 
             {question.imageUrl ? (
               <div className="overflow-hidden rounded-md border border-stone-300/80 bg-stone-100/60">
@@ -376,7 +383,7 @@ export function ListenDecideTrueFalsePicturePractice({
                   question,
                   visibility,
                 )}
-                primaryClassName="text-xl font-black leading-tight text-stone-900"
+                primaryClassName="text-2xl font-black leading-tight text-stone-900"
                 secondaryClassName="text-xs leading-none text-stone-700"
               />
             ) : (
@@ -414,18 +421,34 @@ export function ListenDecideTrueFalsePicturePractice({
               })}
             </div>
 
-            <p
-              className={combineClasses(
-                "text-[11px] font-semibold",
-                selectedChoiceId ? "text-stone-700" : "text-stone-500",
-              )}
-            >
-              {selectedChoiceId
-                ? `Selected: ${resolveDecisionChoiceLabel(selectedChoiceId)}`
-                : "Not selected"}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p
+                className={combineClasses(
+                  "text-[11px] font-semibold",
+                  selectedChoiceId ? "text-stone-700" : "text-stone-500",
+                )}
+              >
+                {selectedChoiceId
+                  ? `Selected: ${resolveDecisionChoiceLabel(selectedChoiceId)}`
+                  : "Not selected"}
+              </p>
+              <button
+                type="button"
+                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!selectedChoiceId}
+                onClick={() => {
+                  if (submitted) {
+                    setSubmitted(exerciseId, false);
+                  }
 
-            {showAnswer ? (
+                  selectChoice(exerciseId, question.id, "");
+                }}
+              >
+                Reset
+              </button>
+            </div>
+
+            {showAnswer && !hideInlineAnswerDetails ? (
               <div className="grid gap-0.5">
                 <p className="text-xs font-semibold text-sky-800">
                   Answer:{" "}

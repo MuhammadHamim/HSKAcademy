@@ -47,7 +47,9 @@ function sortByChoiceId(
   return leftValue.localeCompare(rightValue);
 }
 
-function resolveOptionsFromUnknown(value: unknown): ListenChooseOptionsOption[] {
+function resolveOptionsFromUnknown(
+  value: unknown,
+): ListenChooseOptionsOption[] {
   if (!Array.isArray(value)) {
     return [];
   }
@@ -147,6 +149,17 @@ function resolveQuestions(exercise: IExercise): ListenChooseOptionsQuestion[] {
       mapped.push({
         id: `${exercise._id}-listen-options-q-${index + 1}`,
         order: toPositiveOrder(question.order, index + 1),
+        passageZh: toText(
+          question.passageZh ?? question.passage ?? question.contextZh,
+        ),
+        passagePinyin: toText(
+          question.passagePinyin ??
+            question.passageZhPinyin ??
+            question.contextPinyin,
+        ),
+        passageEnglish: toText(
+          question.passageEn ?? question.passageEnglish ?? question.contextEn,
+        ),
         promptZh: toText(
           question.zh ??
             question.question ??
@@ -154,9 +167,7 @@ function resolveQuestions(exercise: IExercise): ListenChooseOptionsQuestion[] {
             question.statement,
         ),
         promptPinyin: toText(
-          question.pinyin ??
-            question.questionPinyin ??
-            question.sentencePinyin,
+          question.questionPinyin ?? question.pinyin ?? question.sentencePinyin,
         ),
         promptEnglish: toText(
           question.en ??
@@ -177,9 +188,9 @@ function resolveQuestions(exercise: IExercise): ListenChooseOptionsQuestion[] {
     }
   }
 
-  const fallbackPromptZh = toText(payload.question);
-  const fallbackPromptPinyin = toText(payload.questionPinyin);
-  const fallbackPromptEnglish = toText(payload.questionEn);
+  const fallbackPromptZh = toText(payload.question ?? payload.zh);
+  const fallbackPromptPinyin = toText(payload.questionPinyin ?? payload.pinyin);
+  const fallbackPromptEnglish = toText(payload.questionEn ?? payload.en);
   if (!fallbackPromptZh && !fallbackPromptEnglish && rootOptions.length === 0) {
     return [];
   }
@@ -188,6 +199,9 @@ function resolveQuestions(exercise: IExercise): ListenChooseOptionsQuestion[] {
     {
       id: `${exercise._id}-listen-options-q-1`,
       order: 1,
+      passageZh: toText(payload.passageZh),
+      passagePinyin: toText(payload.passagePinyin),
+      passageEnglish: toText(payload.passageEn),
       promptZh: fallbackPromptZh,
       promptPinyin: fallbackPromptPinyin,
       promptEnglish: fallbackPromptEnglish,
@@ -224,11 +238,25 @@ function resolveExample(
     exampleQuestion: {
       id: `${exercise._id}-listen-options-example`,
       order: 0,
+      passageZh: toText(
+        example.passageZh ?? example.passage ?? example.contextZh,
+      ),
+      passagePinyin: toText(
+        example.passagePinyin ??
+          example.passageZhPinyin ??
+          example.contextPinyin,
+      ),
+      passageEnglish: toText(
+        example.passageEn ?? example.passageEnglish ?? example.contextEn,
+      ),
       promptZh: toText(
-        example.zh ?? example.question ?? example.questionZh ?? example.statement,
+        example.zh ??
+          example.question ??
+          example.questionZh ??
+          example.statement,
       ),
       promptPinyin: toText(
-        example.pinyin ?? example.questionPinyin ?? example.sentencePinyin,
+        example.questionPinyin ?? example.pinyin ?? example.sentencePinyin,
       ),
       promptEnglish: toText(
         example.en ??

@@ -50,6 +50,10 @@ const TrueFalseSentenceWithContextQuestionSchema =
 const ChooseOptionsQuestionSchema = QuestionBaseSchema.extend({
   options: z.array(OptionItemSchema).min(2).max(3),
   answer: z.enum(["A", "B", "C"]),
+  passageZh: z.string().min(1).optional(),
+  passageEn: z.string().min(1).optional(),
+  passagePinyin: z.string().min(1).optional(),
+  questionPinyin: z.string().min(1).optional(),
 });
 
 const FillTheBlankQuestionSchema = QuestionBaseSchema.extend({

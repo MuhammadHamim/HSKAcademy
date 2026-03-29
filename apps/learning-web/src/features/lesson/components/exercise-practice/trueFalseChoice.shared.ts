@@ -12,7 +12,7 @@ export type DecisionChoiceConfig = {
 export const DECISION_CHOICES: DecisionChoiceConfig[] = [
   {
     id: "TRUE",
-    marker: "M",
+    marker: "✓",
     primary: "True",
     pinyin: "dui",
     english: "Mark",

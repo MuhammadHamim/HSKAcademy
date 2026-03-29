@@ -14,6 +14,11 @@ import {
   CoursesPage,
   CoursePage,
   LessonPage,
+  ProfilePage,
+  LoginPage,
+  RegisterPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
 } from "@/Route/lazy-pages";
 
 function SuspenseWrapper({
@@ -31,6 +36,42 @@ function SuspenseWrapper({
 }
 
 export const routes: RouteObject[] = [
+  {
+    path: "/login",
+    element: (
+      <SuspenseWrapper variant="home">
+        <LoginPage />
+      </SuspenseWrapper>
+    ),
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/register",
+    element: (
+      <SuspenseWrapper variant="home">
+        <RegisterPage />
+      </SuspenseWrapper>
+    ),
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/forgot-password",
+    element: (
+      <SuspenseWrapper variant="home">
+        <ForgotPasswordPage />
+      </SuspenseWrapper>
+    ),
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/reset-password",
+    element: (
+      <SuspenseWrapper variant="home">
+        <ResetPasswordPage />
+      </SuspenseWrapper>
+    ),
+    errorElement: <RouteErrorBoundary />,
+  },
   {
     path: "/",
     element: <RootLayout />,
@@ -51,6 +92,14 @@ export const routes: RouteObject[] = [
         element: (
           <SuspenseWrapper variant="courses">
             <CoursesPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "profile",
+        element: (
+          <SuspenseWrapper variant="home">
+            <ProfilePage />
           </SuspenseWrapper>
         ),
       },

@@ -3,6 +3,7 @@ import {
   PRACTICE_EXAMPLE_THEME,
   PracticeHeader,
   LocalizedTextStack,
+  PracticeResultWatermark,
   combineClasses,
   getPracticePairTheme,
   resolveSecondaryLines,
@@ -76,7 +77,9 @@ function areOrdersEqual(left: string[], right: string[]): boolean {
   return true;
 }
 
-function buildTokenTextById(tokens: RearrangeWordsToken[]): Map<string, string> {
+function buildTokenTextById(
+  tokens: RearrangeWordsToken[],
+): Map<string, string> {
   const mapped = new Map<string, string>();
 
   tokens.forEach((token) => {
@@ -109,10 +112,7 @@ function buildTokenOrderLabel(
 }
 
 function resolveSentenceSecondaryLines(
-  question: Pick<
-    RearrangeWordsQuestion,
-    "sentencePinyin" | "sentenceEnglish"
-  >,
+  question: Pick<RearrangeWordsQuestion, "sentencePinyin" | "sentenceEnglish">,
   visibility: RearrangeWordsVisibility,
 ): string[] {
   return resolveSecondaryLines({
@@ -161,9 +161,15 @@ function evaluateArrangements(args: {
 
     wrongQuestions.push({
       questionOrder: question.order,
-      expectedSentence: buildSentenceFromIds(tokenTextById, question.correctTokenIds),
+      expectedSentence: buildSentenceFromIds(
+        tokenTextById,
+        question.correctTokenIds,
+      ),
       yourSentence: buildSentenceFromIds(tokenTextById, arranged),
-      expectedTokenOrder: buildTokenOrderLabel(tokenTextById, question.correctTokenIds),
+      expectedTokenOrder: buildTokenOrderLabel(
+        tokenTextById,
+        question.correctTokenIds,
+      ),
       yourTokenOrder: buildTokenOrderLabel(tokenTextById, arranged),
     });
   });
@@ -211,9 +217,8 @@ export function RearrangeWordsPractice({
     return mapped;
   }, [sortedQuestions]);
 
-  const [arrangedByQuestion, setArrangedByQuestion] = useState<
-    Record<string, string[]>
-  >(EMPTY_ARRANGEMENTS);
+  const [arrangedByQuestion, setArrangedByQuestion] =
+    useState<Record<string, string[]>>(EMPTY_ARRANGEMENTS);
   const [bankOrderByQuestion, setBankOrderByQuestion] = useState<
     Record<string, string[]>
   >({});
@@ -243,7 +248,8 @@ export function RearrangeWordsPractice({
   const showAnswer = visibility.showAnswers || submitted;
 
   const exampleTokenById = useMemo(
-    () => (exampleQuestion ? buildTokenTextById(exampleQuestion.tokens) : new Map()),
+    () =>
+      exampleQuestion ? buildTokenTextById(exampleQuestion.tokens) : new Map(),
     [exampleQuestion],
   );
 
@@ -251,6 +257,8 @@ export function RearrangeWordsPractice({
     exampleQuestion && exampleQuestion.correctTokenIds.length > 0
       ? buildTokenOrderLabel(exampleTokenById, exampleQuestion.correctTokenIds)
       : undefined;
+  const hideInlineAnswerDetails =
+    submitted && evaluation.wrongQuestions.length > 0;
 
   return (
     <section className="grid gap-2 rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm sm:p-4 lg:gap-1.5 lg:p-3">
@@ -312,17 +320,21 @@ export function RearrangeWordsPractice({
 
           {visibility.showSentence ? (
             <LocalizedTextStack
-              primary={exampleQuestion.sentenceZh ?? "Arrange the words to form a sentence."}
+              primary={
+                exampleQuestion.sentenceZh ??
+                "Arrange the words to form a sentence."
+              }
               secondaryLines={resolveSentenceSecondaryLines(
                 exampleQuestion,
                 visibility,
               )}
-              primaryClassName="text-base font-black leading-tight text-stone-900"
+              primaryClassName="text-2xl font-black leading-tight text-stone-900"
               secondaryClassName="text-xs leading-none text-stone-700"
             />
           ) : (
             <p className="text-[11px] font-semibold text-fuchsia-700">
-              Sentence hidden by default. Enable Sentence toggle to show target sentence.
+              Sentence hidden by default. Enable Sentence toggle to show target
+              sentence.
             </p>
           )}
 
@@ -330,7 +342,7 @@ export function RearrangeWordsPractice({
             {exampleQuestion.tokens.map((token) => (
               <span
                 key={`example-token-${token.id}`}
-                className="inline-flex rounded-md border border-fuchsia-300 bg-white/80 px-2 py-1 text-xs font-semibold text-fuchsia-900"
+                className="inline-flex rounded-md border border-fuchsia-300 bg-white/80 px-2 py-1 text-lg font-semibold text-fuchsia-900"
               >
                 {token.textZh}
               </span>
@@ -374,13 +386,19 @@ export function RearrangeWordsPractice({
           .filter((token): token is RearrangeWordsToken => Boolean(token));
 
         const tokenTextById = buildTokenTextById(question.tokens);
-        const arrangedSentence = buildSentenceFromIds(tokenTextById, arrangedTokenIds);
+        const arrangedSentence = buildSentenceFromIds(
+          tokenTextById,
+          arrangedTokenIds,
+        );
         const expectedSentence = buildSentenceFromIds(
           tokenTextById,
           question.correctTokenIds,
         );
 
-        const isCorrect = areOrdersEqual(arrangedTokenIds, question.correctTokenIds);
+        const isCorrect = areOrdersEqual(
+          arrangedTokenIds,
+          question.correctTokenIds,
+        );
 
         return (
           <article
@@ -403,11 +421,21 @@ export function RearrangeWordsPractice({
               </span>
             </div>
 
+            <PracticeResultWatermark
+              visible={showAnswer}
+              state={isCorrect ? "correct" : "wrong"}
+            />
+
             {visibility.showSentence ? (
               <LocalizedTextStack
-                primary={question.sentenceZh ?? "Arrange the words to form a sentence."}
-                secondaryLines={resolveSentenceSecondaryLines(question, visibility)}
-                primaryClassName="text-base font-black leading-tight text-stone-900"
+                primary={
+                  question.sentenceZh ?? "Arrange the words to form a sentence."
+                }
+                secondaryLines={resolveSentenceSecondaryLines(
+                  question,
+                  visibility,
+                )}
+                primaryClassName="text-2xl font-black leading-tight text-stone-900"
                 secondaryClassName="text-xs leading-none text-stone-700"
               />
             ) : (
@@ -424,7 +452,10 @@ export function RearrangeWordsPractice({
               {arrangedTokens.length > 0 ? (
                 <div className="mt-1 flex flex-wrap gap-1">
                   {arrangedTokens.map((token) => {
-                    const secondaryLines = resolveTokenSecondaryLines(token, visibility);
+                    const secondaryLines = resolveTokenSecondaryLines(
+                      token,
+                      visibility,
+                    );
 
                     return (
                       <button
@@ -438,8 +469,11 @@ export function RearrangeWordsPractice({
                           setSubmitted(false);
 
                           setArrangedByQuestion((current) => {
-                            const arranged = current[question.id] ?? EMPTY_ORDER;
-                            const next = arranged.filter((tokenId) => tokenId !== token.id);
+                            const arranged =
+                              current[question.id] ?? EMPTY_ORDER;
+                            const next = arranged.filter(
+                              (tokenId) => tokenId !== token.id,
+                            );
 
                             if (next.length === 0) {
                               const clone = { ...current };
@@ -455,7 +489,9 @@ export function RearrangeWordsPractice({
                         }}
                         title="Remove token"
                       >
-                        <span className="text-xs font-black text-stone-900">{token.textZh}</span>
+                        <span className="text-lg font-black text-stone-900">
+                          {token.textZh}
+                        </span>
                         {secondaryLines.length > 0 ? (
                           <span className="text-[10px] leading-none text-stone-700">
                             {secondaryLines.join(" | ")}
@@ -474,7 +510,10 @@ export function RearrangeWordsPractice({
 
             <div className="flex flex-wrap gap-1">
               {availableTokens.map((token) => {
-                const secondaryLines = resolveTokenSecondaryLines(token, visibility);
+                const secondaryLines = resolveTokenSecondaryLines(
+                  token,
+                  visibility,
+                );
 
                 return (
                   <button
@@ -500,7 +539,9 @@ export function RearrangeWordsPractice({
                       });
                     }}
                   >
-                    <span className="text-xs font-black text-stone-900">{token.textZh}</span>
+                    <span className="text-lg font-black text-stone-900">
+                      {token.textZh}
+                    </span>
                     {secondaryLines.length > 0 ? (
                       <span className="text-[10px] leading-none text-stone-700">
                         {secondaryLines.join(" | ")}
@@ -569,7 +610,8 @@ export function RearrangeWordsPractice({
 
                   setBankOrderByQuestion((current) => {
                     const existing =
-                      current[question.id] ?? question.tokens.map((token) => token.id);
+                      current[question.id] ??
+                      question.tokens.map((token) => token.id);
 
                     return {
                       ...current,
@@ -582,7 +624,7 @@ export function RearrangeWordsPractice({
               </button>
             </div>
 
-            {showAnswer ? (
+            {showAnswer && !hideInlineAnswerDetails ? (
               <div className="grid gap-0.5">
                 <p className="text-xs font-semibold text-sky-800">
                   Expected: {expectedSentence || "-"}
@@ -596,7 +638,11 @@ export function RearrangeWordsPractice({
                   Yours: {arrangedSentence || "Not answered"}
                 </p>
                 <p className="text-[11px] text-stone-600">
-                  Correct token order: {buildTokenOrderLabel(tokenTextById, question.correctTokenIds)}
+                  Correct token order:{" "}
+                  {buildTokenOrderLabel(
+                    tokenTextById,
+                    question.correctTokenIds,
+                  )}
                 </p>
               </div>
             ) : null}
@@ -626,7 +672,8 @@ export function RearrangeWordsPractice({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="text-sm font-bold text-stone-900">Result</strong>
             <span className="rounded-md border border-red-300 bg-red-100 px-2 py-1 text-xs font-semibold text-red-800">
-              Score: {evaluation.correctCount}/{evaluation.total} ({evaluation.scorePercent}%)
+              Score: {evaluation.correctCount}/{evaluation.total} (
+              {evaluation.scorePercent}%)
             </span>
           </div>
 
@@ -644,8 +691,12 @@ export function RearrangeWordsPractice({
                   <p className="text-xs font-semibold text-rose-800">
                     Q{wrong.questionOrder}
                   </p>
-                  <p className="text-[11px] text-rose-700">Your order: {wrong.yourTokenOrder}</p>
-                  <p className="text-[11px] text-rose-700">Your sentence: {wrong.yourSentence || "Not answered"}</p>
+                  <p className="text-[11px] text-rose-700">
+                    Your order: {wrong.yourTokenOrder}
+                  </p>
+                  <p className="text-[11px] text-rose-700">
+                    Your sentence: {wrong.yourSentence || "Not answered"}
+                  </p>
                   <p className="text-[11px] font-semibold text-emerald-700">
                     Correct order: {wrong.expectedTokenOrder}
                   </p>

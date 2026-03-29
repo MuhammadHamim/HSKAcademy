@@ -320,12 +320,16 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
       update.$set = { lastVisitedLesson: lessonId };
     }
 
-    return ProgressModel.findOneAndUpdate({ user: userId, course: courseId }, update, {
-      upsert: true,
-      new: true,
-      setDefaultsOnInsert: true,
-      runValidators: true,
-    }).exec();
+    return ProgressModel.findOneAndUpdate(
+      { user: userId, course: courseId },
+      update,
+      {
+        upsert: true,
+        new: true,
+        setDefaultsOnInsert: true,
+        runValidators: true,
+      },
+    ).exec();
   }
 
   private ensureLessonProgressEntry(
@@ -598,7 +602,9 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
     };
   }
 
-  private snapshotToLessonSummary(snapshot: LessonSnapshot): IProgressLessonSummary {
+  private snapshotToLessonSummary(
+    snapshot: LessonSnapshot,
+  ): IProgressLessonSummary {
     const completedTabs = maskToTabs(snapshot.tabMask);
     const completedCount = completedTabs.length;
     const totalTabs = TRACKABLE_LESSON_TABS.length;

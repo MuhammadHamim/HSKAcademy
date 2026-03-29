@@ -8,11 +8,19 @@ import sendResponse from "@/lib/utils/sendResponse.js";
 import { AuthService } from "./auth.service.js";
 import {
   AdminLoginSchema,
+  ForgotPasswordSchema,
   LearnerLoginSchema,
   LoginSchema,
+  RegisterSchema,
+  ResetPasswordSchema,
 } from "./auth.validation.js";
 import { requireAuth, AuthRequest } from "@/lib/middlewares/auth.middleware.js";
-import { ILoginInput } from "./auth.interface.js";
+import {
+  IForgotPasswordInput,
+  ILoginInput,
+  IRegisterLearnerInput,
+  IResetPasswordInput,
+} from "./auth.interface.js";
 
 @singleton()
 @Controller("/api/v1/auth")
@@ -77,6 +85,52 @@ export class AuthController {
     });
   }
 
+  @Post("/register", [authLimiter, validateRequest(RegisterSchema)])
+  async register(req: Request, res: Response) {
+    const payload = req.body as IRegisterLearnerInput;
+    const result = await this.authService.registerLearner(payload);
+
+    res.cookie("refreshToken", result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    sendResponse(res, {
+      statusCode: 201,
+      message: "Registration successful",
+      data: { accessToken: result.accessToken, user: result.user },
+    });
+  }
+
+  @Post("/forgot-password", [
+    authLimiter,
+    validateRequest(ForgotPasswordSchema),
+  ])
+  async forgotPassword(req: Request, res: Response) {
+    const payload = req.body as IForgotPasswordInput;
+    const data = await this.authService.forgotPassword(payload);
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "If the email exists, a reset link has been issued",
+      data,
+    });
+  }
+
+  @Post("/reset-password", [authLimiter, validateRequest(ResetPasswordSchema)])
+  async resetPassword(req: Request, res: Response) {
+    const payload = req.body as IResetPasswordInput;
+    await this.authService.resetPassword(payload);
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Password reset successful",
+      data: null,
+    });
+  }
+
   @Post("/refresh")
   async refresh(req: Request, res: Response) {
     const refreshToken = req.cookies?.refreshToken as string | undefined;
@@ -98,6 +152,17 @@ export class AuthController {
 
   @Get("/me", [requireAuth])
   async me(req: AuthRequest, res: Response) {
-    sendResponse(res, { statusCode: 200, data: req.user });
+    const account = req.user!;
+
+    sendResponse(res, {
+      statusCode: 200,
+      data: {
+        _id: account._id,
+        email: account.email,
+        name: account.name,
+        role: account.role,
+        status: account.status,
+      },
+    });
   }
 }

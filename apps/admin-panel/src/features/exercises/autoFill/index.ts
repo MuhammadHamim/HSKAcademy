@@ -35,7 +35,7 @@ const AUTO_FILL_HINTS: Partial<Record<ExerciseType, string>> = {
   "listen-choose-picture":
     "Paste title, example, question blocks, and answer key. Chinese/English content supports single-line and multi-line text. The form auto-fills title, questions, and example. Audio and picture URLs stay manual.",
   "listen-choose-options":
-    "Paste title, example/question blocks with Chinese+English dialogue, options A-C, and answer key. The form auto-fills title, question prompts, options, answers, and example.",
+    "Paste title, example/question blocks with Chinese+English dialogue, options A-C, and answer key. The form auto-fills title, passage fields, question prompts, options, answers, and example.",
   "read-choose-picture":
     "Paste title, example/question blocks with Chinese and English sentence lines plus answer key letters A-F. The form auto-fills title, questions, picture orders, and example.",
   "listen-decide-true-false-picture":
@@ -117,7 +117,9 @@ A ... - ...
 B ... - ...
 C ... - ...
 Answer Key:
-Questions 11-15: A C B B C`,
+Questions 11-15: A C B B C
+
+Note: The parser stores dialogue lines as passageZh/passageEn/passagePinyin and the 问:/Question line as zh/en/pinyin.`,
   "read-choose-picture": `第16-20 题:看图片,选择与句子内容一致的图片
 Questions 16-20: Choose the right picture for each sentence.
 Example:

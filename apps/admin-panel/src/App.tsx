@@ -10,6 +10,7 @@ import ReadingsPage from "@/pages/ReadingsPage";
 import GrammarPage from "@/pages/GrammarPage";
 import VocabularyPage from "@/pages/VocabularyPage";
 import ExercisesPage from "@/pages/ExercisesPage";
+import UsersPage from "@/pages/UsersPage";
 import { AdminToastViewport } from "@/components/ui/AdminToastViewport";
 
 const router = createBrowserRouter([
@@ -56,6 +57,10 @@ const router = createBrowserRouter([
           {
             path: "/exercises",
             element: <ExercisesPage />,
+          },
+          {
+            path: "/users",
+            element: <UsersPage />,
           },
         ],
       },

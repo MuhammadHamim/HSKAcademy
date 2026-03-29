@@ -25,6 +25,8 @@ const ANSWER_LINE_REGEX = /^answer\s*[:：]\s*(.+)$/i;
 const OPTION_LINE_REGEX = /^([A-C])(?:[\s.、:：-]+)(.+)$/i;
 const CHINESE_QUESTION_LINE_REGEX = /^(?:问|问题)\s*[:：]\s*(.+)$/;
 const ENGLISH_QUESTION_LINE_REGEX = /^question\s*[:：]\s*(.+)$/i;
+const CHINESE_BARE_QUESTION_LINE_REGEX = /^(?:问|问题)\s*[:：]?$/;
+const ENGLISH_BARE_QUESTION_LINE_REGEX = /^question\s*[:：]?$/i;
 
 function normalizeLineBreaks(input: string) {
   return input.replace(/\r\n?/g, "\n");
@@ -192,6 +194,104 @@ function extractEnglishQuestion(englishText: string) {
   }
 
   return lines[lines.length - 1] ?? "";
+}
+
+function splitChinesePassageAndQuestion(chineseText: string) {
+  const lines = chineseText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const passageLines: string[] = [];
+  let question = "";
+  let expectQuestionOnNextLine = false;
+
+  for (const line of lines) {
+    if (expectQuestionOnNextLine) {
+      question = line;
+      expectQuestionOnNextLine = false;
+      continue;
+    }
+
+    const inlineQuestion = line.match(CHINESE_QUESTION_LINE_REGEX);
+    if (inlineQuestion) {
+      question = inlineQuestion[1]?.trim() ?? "";
+      if (!question) {
+        expectQuestionOnNextLine = true;
+      }
+      continue;
+    }
+
+    if (CHINESE_BARE_QUESTION_LINE_REGEX.test(line)) {
+      expectQuestionOnNextLine = true;
+      continue;
+    }
+
+    passageLines.push(line);
+  }
+
+  if (!question) {
+    question = extractChineseQuestion(chineseText);
+    if (passageLines.length > 1) {
+      passageLines.pop();
+    } else {
+      passageLines.length = 0;
+    }
+  }
+
+  return {
+    passage: normalizeMultilineText(passageLines.join("\n")),
+    question: question.trim(),
+  };
+}
+
+function splitEnglishPassageAndQuestion(englishText: string) {
+  const lines = englishText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const passageLines: string[] = [];
+  let question = "";
+  let expectQuestionOnNextLine = false;
+
+  for (const line of lines) {
+    if (expectQuestionOnNextLine) {
+      question = line;
+      expectQuestionOnNextLine = false;
+      continue;
+    }
+
+    const inlineQuestion = line.match(ENGLISH_QUESTION_LINE_REGEX);
+    if (inlineQuestion) {
+      question = inlineQuestion[1]?.trim() ?? "";
+      if (!question) {
+        expectQuestionOnNextLine = true;
+      }
+      continue;
+    }
+
+    if (ENGLISH_BARE_QUESTION_LINE_REGEX.test(line)) {
+      expectQuestionOnNextLine = true;
+      continue;
+    }
+
+    passageLines.push(line);
+  }
+
+  if (!question) {
+    question = extractEnglishQuestion(englishText);
+    if (passageLines.length > 1) {
+      passageLines.pop();
+    } else {
+      passageLines.length = 0;
+    }
+  }
+
+  return {
+    passage: normalizeMultilineText(passageLines.join("\n")),
+    question: question.trim(),
+  };
 }
 
 function collectChooseOptionsBlock(lines: string[], startIndex: number) {
@@ -366,13 +466,29 @@ function toQuestionPayload(
   index: number,
   answer: "A" | "B" | "C",
 ) {
-  const questionZh = extractChineseQuestion(block.chineseText);
-  const questionEn = extractEnglishQuestion(block.englishText);
+  const chineseSplit = splitChinesePassageAndQuestion(block.chineseText);
+  const englishSplit = splitEnglishPassageAndQuestion(block.englishText);
+
+  const questionZh =
+    chineseSplit.question ||
+    chineseSplit.passage ||
+    englishSplit.question ||
+    englishSplit.passage;
+  const questionEn =
+    englishSplit.question ||
+    englishSplit.passage ||
+    chineseSplit.question ||
+    chineseSplit.passage;
+  const passageZh = chineseSplit.passage || chineseSplit.question;
+  const passageEn = englishSplit.passage || englishSplit.question;
 
   return {
+    passageZh,
+    passageEn,
+    passagePinyin: toPinyin(passageZh.replace(/\n+/g, " ")),
     zh: questionZh,
     en: questionEn,
-    pinyin: toPinyin(questionZh),
+    pinyin: toPinyin(questionZh.replace(/\n+/g, " ")),
     order: index + 1,
     options: block.options,
     answer,
@@ -420,6 +536,6 @@ export function parseListenChooseOptionsAutoFill(
       questions,
       example,
     },
-    summary: `Auto-filled ${questions.length} choose-options questions with options and answer key mapping.`,
+    summary: `Auto-filled ${questions.length} choose-options questions with passage/question fields, options, and answer key mapping.`,
   };
 }

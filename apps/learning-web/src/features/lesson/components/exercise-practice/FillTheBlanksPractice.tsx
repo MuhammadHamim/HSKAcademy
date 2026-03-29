@@ -4,6 +4,7 @@ import {
   PRACTICE_EXAMPLE_THEME,
   getPracticePairTheme,
   LocalizedTextStack,
+  PracticeResultWatermark,
   PracticeHeader,
   combineClasses,
   resolveSecondaryLines,
@@ -75,10 +76,7 @@ function resolveOptionSupplementaryLines(
 }
 
 function resolveQuestionSupplementaryLines(
-  question: Pick<
-    FillTheBlanksQuestion,
-    "sentencePinyin" | "sentenceEnglish"
-  >,
+  question: Pick<FillTheBlanksQuestion, "sentencePinyin" | "sentenceEnglish">,
   visibility: FillTheBlanksVisibility,
 ): string[] {
   return resolveSecondaryLines({
@@ -337,13 +335,6 @@ export function FillTheBlanksPractice({
           question,
           visibility,
         );
-        const selectedOptionIndex = selected
-          ? (optionIndexById.get(selected) ?? -1)
-          : -1;
-        const selectedTheme =
-          selectedOptionIndex >= 0
-            ? getPracticePairTheme(selectedOptionIndex)
-            : undefined;
         const selectedOptionLabel = selected
           ? optionMap.get(selected)
             ? resolveOptionLabel(optionMap.get(selected) as FillTheBlanksOption)
@@ -371,20 +362,13 @@ export function FillTheBlanksPractice({
             key={question.id}
             className={combineClasses(
               "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
-              selectedTheme
-                ? selectedTheme.row
-                : "border-stone-200 bg-stone-50/60",
+              "border-stone-200 bg-stone-50/60",
               isCorrect ? "ring-2 ring-emerald-300" : "",
               isWrong ? "ring-2 ring-rose-300" : "",
             )}
           >
             <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span
-                className={combineClasses(
-                  "text-2xl font-black tracking-tight",
-                  selectedTheme ? "text-stone-400" : "text-stone-300",
-                )}
-              >
+              <span className="text-2xl font-black tracking-tight text-stone-400">
                 Q{question.order}
               </span>
               <span
@@ -397,6 +381,11 @@ export function FillTheBlanksPractice({
               </span>
             </div>
 
+            <PracticeResultWatermark
+              visible={showAnswer}
+              state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
+            />
+
             <LocalizedTextStack
               primary={question.sentenceZh ?? "-"}
               secondaryLines={questionSupplementaryLines}
@@ -404,18 +393,37 @@ export function FillTheBlanksPractice({
               secondaryClassName="text-xs leading-none text-stone-700"
             />
 
-            <p
-              className={combineClasses(
-                "text-[11px] font-semibold",
-                selected ? "text-stone-700" : "text-stone-500",
-              )}
-            >
-              {selected ? `Paired: ${selected}` : "Unpaired"}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p
+                className={combineClasses(
+                  "text-[11px] font-semibold",
+                  selected ? "text-stone-700" : "text-stone-500",
+                )}
+              >
+                {selected ? `Paired: ${selected}` : "Unpaired"}
+              </p>
+              <button
+                type="button"
+                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!selected}
+                onClick={() => {
+                  if (submitted) {
+                    setSubmitted(exerciseId, false);
+                  }
+
+                  selectOption(exerciseId, question.id, "");
+                }}
+              >
+                Reset
+              </button>
+            </div>
 
             <div className="flex flex-wrap gap-1">
               {options.map((option) => {
                 const isSelected = selected === option.id;
+                const optionTheme = getPracticePairTheme(
+                  optionIndexById.get(option.id) ?? 0,
+                );
 
                 return (
                   <button
@@ -424,15 +432,17 @@ export function FillTheBlanksPractice({
                     className={combineClasses(
                       "inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-xs font-bold transition",
                       isSelected
-                        ? selectedTheme
-                          ? combineClasses(
-                              selectedTheme.badge,
-                              "ring-2 ring-white/70",
-                            )
-                          : "border-red-300 bg-red-100 text-red-800 ring-2 ring-red-200"
+                        ? combineClasses(
+                            optionTheme.badge,
+                            "ring-2 ring-white/70",
+                          )
                         : "border-stone-200 bg-white text-stone-700 hover:border-red-200 hover:bg-red-50",
                     )}
                     onClick={() => {
+                      if (submitted) {
+                        setSubmitted(exerciseId, false);
+                      }
+
                       selectOption(exerciseId, question.id, option.id);
                     }}
                   >

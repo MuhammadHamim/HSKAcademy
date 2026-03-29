@@ -38,6 +38,7 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/curriculum", label: "Workspace" },
       { to: "/courses", label: "Courses" },
       { to: "/lessons", label: "Lessons" },
+      { to: "/users", label: "Learners" },
     ],
   },
   {

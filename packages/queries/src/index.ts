@@ -14,13 +14,19 @@ import type {
   IExercise,
   IUser,
   IUserProgress,
+  IForgotPasswordPayload,
+  IForgotPasswordResult,
   IProgressCourseSummary,
   IProgressLessonDetail,
   IImportPayload,
   IImportResult,
+  ICreateLearnerPayload,
+  IUpdateLearnerPayload,
   ITrackLessonTabProgressPayload,
   ITrackExerciseAttemptPayload,
   ITrackExerciseAttemptBatchPayload,
+  IRegisterLearnerPayload,
+  IResetPasswordPayload,
   IMarkLessonCompletePayload,
   ImportContentType,
   ExerciseAutoFillResponse,
@@ -32,6 +38,8 @@ declare global {
     __HSK_API_URL__?: string;
   }
 }
+
+const LOCAL_DEV_API_BASE_URL = "http://localhost:5000/api/v1";
 
 function normalizeApiBaseUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, "");
@@ -58,6 +66,27 @@ function resolveViteApiUrlFromEnv(): string | undefined {
   return viteEnv?.VITE_API_URL;
 }
 
+function isLocalDevelopmentRuntime(): boolean {
+  const viteEnv = (
+    import.meta as ImportMeta & {
+      env?: { DEV?: boolean };
+    }
+  ).env;
+
+  if (viteEnv?.DEV) {
+    return true;
+  }
+
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  return (
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1"
+  );
+}
+
 export function resolveApiBaseUrl(): string {
   if (typeof window !== "undefined" && window.__HSK_API_URL__) {
     return normalizeApiBaseUrl(window.__HSK_API_URL__);
@@ -66,6 +95,10 @@ export function resolveApiBaseUrl(): string {
   const viteApiUrl = resolveViteApiUrlFromEnv();
   if (viteApiUrl) {
     return normalizeApiBaseUrl(viteApiUrl);
+  }
+
+  if (isLocalDevelopmentRuntime()) {
+    return normalizeApiBaseUrl(LOCAL_DEV_API_BASE_URL);
   }
 
   throw new Error(
@@ -295,6 +328,102 @@ export async function loginAdmin(email: string, password: string) {
     email,
     password,
   });
+  return unwrap(response);
+}
+
+export async function loginLearner(email: string, password: string) {
+  const response = await apiClient.post<
+    ApiResponse<{ accessToken: string; user: IUser }>
+  >("/auth/learner/login", {
+    email,
+    password,
+  });
+  return unwrap(response);
+}
+
+export async function registerLearner(payload: IRegisterLearnerPayload) {
+  const response = await apiClient.post<
+    ApiResponse<{ accessToken: string; user: IUser }>
+  >("/auth/register", {
+    ...payload,
+    role: "learner",
+  });
+  return unwrap(response);
+}
+
+export async function requestPasswordReset(payload: IForgotPasswordPayload) {
+  const response = await apiClient.post<ApiResponse<IForgotPasswordResult>>(
+    "/auth/forgot-password",
+    payload,
+  );
+  return unwrap(response);
+}
+
+export async function resetLearnerPassword(payload: IResetPasswordPayload) {
+  const response = await apiClient.post<ApiResponse<null>>(
+    "/auth/reset-password",
+    payload,
+  );
+  return unwrap(response);
+}
+
+export async function fetchAuthMe(accessToken?: string) {
+  const response = await apiClient.get<ApiResponse<IUser>>("/auth/me", {
+    headers: authHeaders(accessToken),
+  });
+  return unwrap(response);
+}
+
+export async function logoutAuth(accessToken?: string) {
+  const response = await apiClient.post<ApiResponse<null>>(
+    "/auth/logout",
+    {},
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+  return unwrap(response);
+}
+
+export async function fetchLearners(
+  accessToken?: string,
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  const response = await apiClient.get<ApiResponse<IUser[]>>(
+    `/users?${toQueryParams(params).toString()}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return {
+    data: response.data.data,
+    meta: response.data.meta,
+  };
+}
+
+export async function createLearner(
+  payload: ICreateLearnerPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<IUser>>("/users", payload, {
+    headers: authHeaders(accessToken),
+  });
+  return unwrap(response);
+}
+
+export async function updateLearner(
+  learnerId: string,
+  payload: IUpdateLearnerPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.patch<ApiResponse<IUser>>(
+    `/users/${learnerId}`,
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
   return unwrap(response);
 }
 

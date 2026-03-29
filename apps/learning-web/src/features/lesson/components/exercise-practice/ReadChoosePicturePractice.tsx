@@ -4,6 +4,7 @@ import {
   PRACTICE_EXAMPLE_THEME,
   ChoiceBadge,
   LocalizedTextStack,
+  PracticeResultWatermark,
   PracticeHeader,
   combineClasses,
   getPracticePairTheme,
@@ -205,14 +206,6 @@ export function ReadChoosePicturePractice({
     return mapped;
   }, [options]);
 
-  const optionIndexById = useMemo(() => {
-    const mapped = new Map<string, number>();
-    options.forEach((option, index) => {
-      mapped.set(option.id, index);
-    });
-    return mapped;
-  }, [options]);
-
   const session = useExerciseSessionStore(
     (state) => state.listenChoosePictureByExercise[exerciseId],
   );
@@ -253,6 +246,8 @@ export function ReadChoosePicturePractice({
     optionById,
     exampleAnswerOptionId ?? exampleQuestion?.correctOptionId,
   );
+  const hideInlineAnswerDetails =
+    submitted && evaluation.wrongQuestions.length > 0;
 
   return (
     <section className="grid gap-2 rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm sm:p-4 lg:gap-1.5 lg:p-3">
@@ -391,7 +386,7 @@ export function ReadChoosePicturePractice({
                 exampleQuestion,
                 visibility,
               )}
-              primaryClassName="text-base font-black leading-tight text-stone-900"
+              primaryClassName="text-2xl font-black leading-tight text-stone-900"
               secondaryClassName="text-xs leading-none text-stone-700"
             />
           ) : (
@@ -414,11 +409,6 @@ export function ReadChoosePicturePractice({
 
       {sortedQuestions.map((question) => {
         const selectedOptionId = selectionsByQuestion[question.id] ?? "";
-        const selectedIndex = selectedOptionId
-          ? (optionIndexById.get(selectedOptionId) ?? -1)
-          : -1;
-        const selectedTheme =
-          selectedIndex >= 0 ? getPracticePairTheme(selectedIndex) : undefined;
 
         const isCorrect =
           showAnswer &&
@@ -435,9 +425,7 @@ export function ReadChoosePicturePractice({
             key={question.id}
             className={combineClasses(
               "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
-              selectedTheme
-                ? selectedTheme.row
-                : "border-stone-200 bg-stone-50/60",
+              "border-stone-200 bg-stone-50/60",
               isCorrect ? "ring-2 ring-emerald-300" : "",
               isWrong ? "ring-2 ring-rose-300" : "",
             )}
@@ -451,6 +439,11 @@ export function ReadChoosePicturePractice({
               </span>
             </div>
 
+            <PracticeResultWatermark
+              visible={showAnswer}
+              state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
+            />
+
             {visibility.showQuestion ? (
               <LocalizedTextStack
                 primary={resolveQuestionPrimary(question)}
@@ -458,7 +451,7 @@ export function ReadChoosePicturePractice({
                   question,
                   visibility,
                 )}
-                primaryClassName="text-base font-black leading-tight text-stone-900"
+                primaryClassName="text-2xl font-black leading-tight text-stone-900"
                 secondaryClassName="text-xs leading-none text-stone-700"
               />
             ) : (
@@ -496,18 +489,34 @@ export function ReadChoosePicturePractice({
               })}
             </div>
 
-            <p
-              className={combineClasses(
-                "text-[11px] font-semibold",
-                selectedOptionId ? "text-stone-700" : "text-stone-500",
-              )}
-            >
-              {selectedOptionId
-                ? `Selected: ${resolveChoiceLabel(optionById, selectedOptionId)}`
-                : "Not answered"}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p
+                className={combineClasses(
+                  "text-[11px] font-semibold",
+                  selectedOptionId ? "text-stone-700" : "text-stone-500",
+                )}
+              >
+                {selectedOptionId
+                  ? `Selected: ${resolveChoiceLabel(optionById, selectedOptionId)}`
+                  : "Not answered"}
+              </p>
+              <button
+                type="button"
+                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!selectedOptionId}
+                onClick={() => {
+                  if (submitted) {
+                    setSubmitted(exerciseId, false);
+                  }
 
-            {showAnswer ? (
+                  selectOption(exerciseId, question.id, "");
+                }}
+              >
+                Reset
+              </button>
+            </div>
+
+            {showAnswer && !hideInlineAnswerDetails ? (
               <div className="grid gap-0.5">
                 <p className="text-xs font-semibold text-sky-800">
                   Answer:{" "}

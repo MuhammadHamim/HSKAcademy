@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CheckCircle2, CircleX } from "lucide-react";
 
 type ClassValue = string | false | null | undefined;
 
@@ -29,9 +30,11 @@ type PracticeHeaderProps = {
 const DEFAULT_HEADER_ROOT_CLASS =
   "flex flex-wrap items-start justify-between gap-2";
 const DEFAULT_INFO_CLASS = "grid gap-1";
-const DEFAULT_TITLE_CLASS = "text-base font-black tracking-tight text-stone-900";
+const DEFAULT_TITLE_CLASS =
+  "text-base font-black tracking-tight text-stone-900";
 const DEFAULT_SUBTITLE_CLASS = "text-xs text-stone-600";
-const DEFAULT_TOGGLES_CLASS = "flex flex-wrap items-center gap-2 text-xs font-semibold";
+const DEFAULT_TOGGLES_CLASS =
+  "flex flex-wrap items-center gap-2 text-xs font-semibold";
 const DEFAULT_TOGGLE_LABEL_CLASS =
   "inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-2 py-1 text-stone-700";
 const DEFAULT_TOGGLE_INPUT_CLASS = "cursor-pointer accent-red-600";
@@ -52,7 +55,9 @@ export function PracticeHeader({
   return (
     <div className={joinClasses(DEFAULT_HEADER_ROOT_CLASS, rootClassName)}>
       <div className={joinClasses(DEFAULT_INFO_CLASS, infoClassName)}>
-        <h4 className={joinClasses(DEFAULT_TITLE_CLASS, titleClassName)}>{title}</h4>
+        <h4 className={joinClasses(DEFAULT_TITLE_CLASS, titleClassName)}>
+          {title}
+        </h4>
         {subtitle ? (
           <p className={joinClasses(DEFAULT_SUBTITLE_CLASS, subtitleClassName)}>
             {subtitle}
@@ -109,8 +114,12 @@ export function LocalizedTextStack({
   const lines = secondaryLines ?? [];
 
   return (
-    <div className={joinClasses(DEFAULT_LOCALIZED_STACK_CLASS, containerClassName)}>
-      {primary ? <PrimaryTag className={primaryClassName}>{primary}</PrimaryTag> : null}
+    <div
+      className={joinClasses(DEFAULT_LOCALIZED_STACK_CLASS, containerClassName)}
+    >
+      {primary ? (
+        <PrimaryTag className={primaryClassName}>{primary}</PrimaryTag>
+      ) : null}
       {beforeSecondary}
       {lines.map((line, index) => (
         <p key={`${index}:${line}`} className={secondaryClassName}>
@@ -148,9 +157,13 @@ export function PracticeChoiceOptionCard({
 }: PracticeChoiceOptionCardProps) {
   const resolvedCardClassName = joinClasses(
     "relative grid gap-0 rounded-md border p-2.5 pr-14 text-left transition",
-    themeClass,
+    selected ? themeClass : "border-stone-200 bg-white",
     selected ? "ring-2 ring-white/80" : "",
-    onSelect ? "hover:brightness-95" : "",
+    onSelect
+      ? selected
+        ? "hover:brightness-95"
+        : "hover:border-red-200 hover:bg-red-50"
+      : "",
     cardClassName,
   );
 
@@ -186,7 +199,11 @@ export function PracticeChoiceOptionCard({
 
   if (onSelect) {
     return (
-      <button type="button" className={resolvedCardClassName} onClick={onSelect}>
+      <button
+        type="button"
+        className={resolvedCardClassName}
+        onClick={onSelect}
+      >
         {content}
       </button>
     );
@@ -204,7 +221,57 @@ const DEFAULT_CHOICE_BADGE_CLASS =
   "inline-flex rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700";
 
 export function ChoiceBadge({ id, className }: ChoiceBadgeProps) {
-  return <span className={joinClasses(DEFAULT_CHOICE_BADGE_CLASS, className)}>{id}</span>;
+  return (
+    <span className={joinClasses(DEFAULT_CHOICE_BADGE_CLASS, className)}>
+      {id}
+    </span>
+  );
+}
+
+export type PracticeResultWatermarkState = "correct" | "wrong" | "neutral";
+
+type PracticeResultWatermarkProps = {
+  visible: boolean;
+  state: PracticeResultWatermarkState;
+  className?: string;
+};
+
+export function PracticeResultWatermark({
+  visible,
+  state,
+  className,
+}: PracticeResultWatermarkProps) {
+  if (!visible || state === "neutral") {
+    return null;
+  }
+
+  const isCorrect = state === "correct";
+
+  return (
+    <div
+      className={joinClasses(
+        "pointer-events-none absolute inset-y-0 right-2 z-20 flex items-center justify-end",
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={joinClasses(
+          "inline-flex h-12 w-12 items-center justify-center rounded-full border shadow-sm",
+          isCorrect
+            ? "border-emerald-300 bg-emerald-100/85 text-emerald-700"
+            : "border-rose-300 bg-rose-100/85 text-rose-700",
+        )}
+      >
+        {isCorrect ? (
+          <CheckCircle2 size={34} strokeWidth={2.75} />
+        ) : (
+          <CircleX size={34} strokeWidth={2.75} />
+        )}
+      </span>
+      <span className="sr-only">{isCorrect ? "Correct" : "Wrong"}</span>
+    </div>
+  );
 }
 
 export function combineClasses(...values: ClassValue[]): string {

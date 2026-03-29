@@ -34,6 +34,10 @@ export interface IExerciseQuestionWithAnswer extends IExerciseQuestionBase {
   sentenceZh?: string;
   sentenceEn?: string;
   sentencePinyin?: string;
+  passageZh?: string;
+  passageEn?: string;
+  passagePinyin?: string;
+  questionPinyin?: string;
   options?: IExerciseOption[];
 }
 

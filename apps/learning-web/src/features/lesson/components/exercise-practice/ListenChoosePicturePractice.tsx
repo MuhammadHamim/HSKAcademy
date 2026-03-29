@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
-  ChoiceBadge,
   LocalizedTextStack,
+  PracticeResultWatermark,
   PracticeHeader,
   combineClasses,
   resolveSecondaryLines,
@@ -54,6 +54,15 @@ const EMPTY_SELECTIONS: Record<string, string> = {};
 
 function resolveOptionLabel(option: ListenChoosePictureOption): string {
   return option.label.trim() || option.textEnglish?.trim() || option.id;
+}
+
+function resolveQuestionPrimary(question: ListenChoosePictureQuestion): string {
+  return (
+    question.promptZh?.trim() ||
+    question.promptEnglish?.trim() ||
+    question.promptPinyin?.trim() ||
+    "-"
+  );
 }
 
 function resolveQuestionSupplementaryLines(
@@ -119,6 +128,30 @@ export function ListenChoosePicturePractice({
   const selectionsByQuestion =
     session?.selectionsByQuestion ?? EMPTY_SELECTIONS;
   const submitted = session?.submitted ?? false;
+  const [activeQuestionId, setActiveQuestionId] = useState("");
+
+  useEffect(() => {
+    if (sortedQuestions.length === 0) {
+      setActiveQuestionId("");
+      return;
+    }
+
+    setActiveQuestionId((current) => {
+      if (
+        current &&
+        sortedQuestions.some((question) => question.id === current)
+      ) {
+        return current;
+      }
+
+      return sortedQuestions[0]?.id ?? "";
+    });
+  }, [sortedQuestions]);
+
+  const activeQuestion = sortedQuestions.find(
+    (question) => question.id === activeQuestionId,
+  );
+  const showAnswers = visibility.showAnswers || submitted;
 
   const answeredCount = sortedQuestions.reduce((sum, question) => {
     return selectionsByQuestion[question.id] ? sum + 1 : sum;
@@ -144,12 +177,28 @@ export function ListenChoosePicturePractice({
     };
   };
 
+  function assignSelection(questionId: string, optionId: string) {
+    if (submitted) {
+      setSubmitted(exerciseId, false);
+    }
+
+    selectOption(exerciseId, questionId, optionId);
+  }
+
+  function assignToActiveQuestion(optionId: string) {
+    if (!activeQuestion) {
+      return;
+    }
+
+    assignSelection(activeQuestion.id, optionId);
+  }
+
   return (
-    <section className="grid gap-3 rounded-md border border-stone-200 bg-white/90 p-4 shadow-sm sm:p-5">
+    <section className="grid gap-3 rounded-md border border-stone-200 bg-white/95 p-3 shadow-sm sm:p-4">
       <PracticeHeader
         title={title}
         subtitle={subtitle}
-        rootClassName="gap-3"
+        rootClassName="gap-2"
         toggleInputClassName="accent-red-600"
         toggleLabelClassName="cursor-pointer"
         toggles={[
@@ -180,93 +229,235 @@ export function ListenChoosePicturePractice({
         ]}
       />
 
-      {sortedQuestions.map((question) => {
-        const selected = selectionsByQuestion[question.id] ?? "";
-        const showAnswers = visibility.showAnswers || submitted;
-        const questionSecondaryLines = resolveQuestionSupplementaryLines(
-          question,
-          visibility,
-        );
-        const questionPrimary = visibility.showQuestion
-          ? question.promptZh ?? "-"
-          : undefined;
+      <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3">
+        <h4 className="text-lg font-black tracking-tight text-stone-900 sm:text-xl">
+          第 1-{sortedQuestions.length} 题: 听对话，选择与对话内容一致的图片
+        </h4>
+        <p className="text-xs font-semibold text-stone-700">
+          Questions 1-{sortedQuestions.length}: Choose the right picture for
+          each dialogue you hear.
+        </p>
+      </section>
 
-        return (
-          <article
-            key={question.id}
-            className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/60 p-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <strong className="text-xs uppercase tracking-wider text-stone-500">
-                Question {question.order}
-              </strong>
-              {showAnswers && question.correctOptionId ? (
-                <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                  Correct: {question.correctOptionId}
+      <section className="grid gap-2 rounded-md border border-stone-300 bg-stone-50/70 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong className="text-xs uppercase tracking-wider text-stone-700">
+            Picture Bank
+          </strong>
+          <span className="text-[11px] font-semibold text-stone-600">
+            Select a question row, then click a picture.
+          </span>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          {options.map((option) => {
+            const isActivePick = activeQuestion
+              ? selectionsByQuestion[activeQuestion.id] === option.id
+              : false;
+
+            return (
+              <button
+                key={`bank:${option.id}`}
+                type="button"
+                className={combineClasses(
+                  "relative grid gap-1 rounded-md border bg-white p-2 text-left transition hover:border-red-300 hover:bg-red-50/60",
+                  isActivePick
+                    ? "border-red-400 ring-2 ring-red-200"
+                    : "border-stone-300",
+                )}
+                onClick={() => assignToActiveQuestion(option.id)}
+              >
+                <span className="absolute left-2 top-2 inline-flex h-6 min-w-6 items-center justify-center rounded border border-stone-300 bg-white px-1 text-xs font-black text-stone-800">
+                  {option.id}
                 </span>
+
+                {option.imageUrl ? (
+                  <img
+                    src={option.imageUrl}
+                    alt={resolveOptionLabel(option)}
+                    className="h-48 w-full rounded-md border border-stone-200 bg-stone-100 object-contain p-1 sm:h-52"
+                  />
+                ) : (
+                  <div className="grid h-48 place-items-center rounded-md border border-dashed border-stone-300 bg-stone-100 text-xs font-semibold text-stone-500 sm:h-52">
+                    Picture not configured.
+                  </div>
+                )}
+
+                {visibility.showQuestion ? (
+                  <p className="text-sm font-semibold text-stone-700">
+                    {resolveOptionLabel(option)}
+                  </p>
+                ) : null}
+
+                <LocalizedTextStack
+                  secondaryLines={resolveOptionSupplementaryLines(
+                    option,
+                    visibility,
+                  )}
+                  secondaryClassName="text-[11px] text-stone-600"
+                />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3">
+        <div className="flex items-center justify-between gap-2">
+          <strong className="text-xs uppercase tracking-wider text-stone-700">
+            Example
+          </strong>
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-stone-400 bg-stone-50 text-sm font-black text-stone-700">
+            D
+          </span>
+        </div>
+        <p className="text-xs font-semibold text-stone-700">
+          例如: 先点击题号，再从上面的图片中选择字母。
+        </p>
+        <p className="text-[11px] text-stone-600">
+          Example: Select a question number first, then click a picture letter.
+        </p>
+      </section>
+
+      <section className="grid gap-2 rounded-md border border-stone-300 bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong className="text-xs uppercase tracking-wider text-stone-700">
+            Answer Sheet
+          </strong>
+          <span className="text-[11px] font-semibold text-stone-600">
+            {answeredCount}/{sortedQuestions.length} answered
+          </span>
+        </div>
+
+        {sortedQuestions.map((question) => {
+          const selected = selectionsByQuestion[question.id] ?? "";
+          const isActive = question.id === activeQuestionId;
+          const isCorrect =
+            showAnswers &&
+            Boolean(question.correctOptionId) &&
+            selected === question.correctOptionId;
+          const isWrong =
+            showAnswers &&
+            Boolean(question.correctOptionId) &&
+            Boolean(selected) &&
+            selected !== question.correctOptionId;
+
+          return (
+            <article
+              key={question.id}
+              className={combineClasses(
+                "relative cursor-pointer rounded-md border border-stone-200 bg-stone-50/50 p-2 pr-16 transition",
+                isActive ? "ring-2 ring-red-200" : "",
+              )}
+              onClick={() => setActiveQuestionId(question.id)}
+            >
+              <PracticeResultWatermark
+                visible={showAnswers}
+                state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
+              />
+
+              <div className="grid gap-1 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+                <button
+                  type="button"
+                  className={combineClasses(
+                    "inline-flex h-8 min-w-8 items-center justify-center rounded border px-1 text-sm font-black",
+                    isActive
+                      ? "border-red-500 bg-red-100 text-red-800"
+                      : "border-stone-300 bg-white text-stone-700",
+                  )}
+                  onClick={() => setActiveQuestionId(question.id)}
+                >
+                  {question.order}
+                </button>
+
+                <LocalizedTextStack
+                  primary={
+                    visibility.showQuestion
+                      ? resolveQuestionPrimary(question)
+                      : undefined
+                  }
+                  secondaryLines={resolveQuestionSupplementaryLines(
+                    question,
+                    visibility,
+                  )}
+                  primaryClassName="text-2xl font-black leading-tight text-stone-900"
+                  secondaryClassName="text-xs text-stone-600"
+                />
+
+                <button
+                  type="button"
+                  className={combineClasses(
+                    "inline-flex h-10 w-10 items-center justify-center rounded border text-base font-black",
+                    selected
+                      ? "border-red-500 bg-red-100 text-red-800"
+                      : "border-stone-300 bg-white text-stone-400",
+                  )}
+                  onClick={() => setActiveQuestionId(question.id)}
+                  aria-label={`Selected answer for question ${question.order}`}
+                >
+                  {selected || " "}
+                </button>
+              </div>
+
+              {showAnswers && question.correctOptionId ? (
+                <p className="mt-1 text-xs font-semibold text-emerald-700">
+                  Correct answer: {question.correctOptionId}
+                </p>
               ) : null}
-            </div>
+            </article>
+          );
+        })}
+      </section>
 
-            <LocalizedTextStack
-              primary={questionPrimary}
-              secondaryLines={questionSecondaryLines}
-              primaryClassName="text-sm font-semibold text-stone-900"
-              secondaryClassName="text-xs text-stone-600"
-            />
+      <section className="grid gap-2 rounded-md border border-stone-300 bg-stone-50/70 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-stone-700">
+            Active question: {activeQuestion ? activeQuestion.order : "-"}
+          </span>
+          <button
+            type="button"
+            className="inline-flex h-8 items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={
+              !activeQuestion || !selectionsByQuestion[activeQuestion.id]
+            }
+            onClick={() => {
+              if (!activeQuestion) {
+                return;
+              }
+              assignSelection(activeQuestion.id, "");
+            }}
+          >
+            Clear answer
+          </button>
+        </div>
 
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {options.map((option) => {
-                const isSelected = selected === option.id;
-                const isCorrect = option.id === question.correctOptionId;
+        <div className="flex flex-wrap gap-1.5">
+          {options.map((option) => {
+            const isActiveSelection = activeQuestion
+              ? selectionsByQuestion[activeQuestion.id] === option.id
+              : false;
 
-                return (
-                  <button
-                    key={`${question.id}:${option.id}`}
-                    type="button"
-                    className={combineClasses(
-                      "grid gap-1 rounded-md border p-2 text-left transition",
-                      isSelected
-                        ? "border-red-300 bg-red-100"
-                        : "border-stone-200 bg-white hover:border-red-200 hover:bg-red-50",
-                      showAnswers && isCorrect ? "ring-2 ring-emerald-200" : "",
-                    )}
-                    onClick={() => {
-                      selectOption(exerciseId, question.id, option.id);
-                    }}
-                  >
-                    {option.imageUrl ? (
-                      <img
-                        src={option.imageUrl}
-                        alt={resolveOptionLabel(option)}
-                        className="h-24 w-full rounded object-cover"
-                      />
-                    ) : null}
-                    <div className="flex items-center gap-2">
-                      <ChoiceBadge id={option.id} className="rounded" />
-                      <span className="text-xs font-semibold text-stone-800">
-                        {resolveOptionLabel(option)}
-                      </span>
-                    </div>
-                    <LocalizedTextStack
-                      secondaryLines={resolveOptionSupplementaryLines(
-                        option,
-                        visibility,
-                      )}
-                      secondaryClassName="text-[11px] text-stone-600"
-                    />
-                  </button>
-                );
-              })}
-            </div>
+            return (
+              <button
+                key={`picker:${option.id}`}
+                type="button"
+                className={combineClasses(
+                  "inline-flex h-8 min-w-8 items-center justify-center rounded border px-2 text-sm font-black transition",
+                  isActiveSelection
+                    ? "border-red-500 bg-red-100 text-red-800"
+                    : "border-stone-300 bg-white text-stone-700 hover:border-red-300 hover:bg-red-50",
+                )}
+                onClick={() => assignToActiveQuestion(option.id)}
+                disabled={!activeQuestion}
+              >
+                {option.id}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-            {selected ? (
-              <p className="text-xs text-stone-600">Selected: {selected}</p>
-            ) : null}
-          </article>
-        );
-      })}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-stone-200 bg-white p-3">
         <span className="text-xs font-semibold text-stone-600">
           {answeredCount}/{sortedQuestions.length} answered
         </span>

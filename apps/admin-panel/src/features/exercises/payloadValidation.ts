@@ -197,8 +197,18 @@ function validatePictureArray(value: unknown, path: string, errors: string[]) {
 function validateChooseOptionsPayload(
   payload: Record<string, unknown>,
   errors: string[],
-  includePassageFields: boolean,
+  options: {
+    requirePassageFields: boolean;
+    requireQuestionPinyin: boolean;
+    allowPassageFields?: boolean;
+  },
 ) {
+  const {
+    requirePassageFields,
+    requireQuestionPinyin,
+    allowPassageFields = false,
+  } = options;
+
   const questions = validateQuestionsArray(
     payload.questions,
     "questions",
@@ -212,10 +222,17 @@ function validateChooseOptionsPayload(
       questionRecord,
       questionPath,
       errors,
-      !includePassageFields,
+      !requireQuestionPinyin,
     );
 
-    if (includePassageFields) {
+    const hasAnyPassageField =
+      isNonEmptyString(questionRecord.passageZh) ||
+      isNonEmptyString(questionRecord.passageEn) ||
+      isNonEmptyString(questionRecord.passagePinyin);
+    const validatePassageFields =
+      requirePassageFields || (allowPassageFields && hasAnyPassageField);
+
+    if (validatePassageFields) {
       validateRequiredString(
         questionRecord.passageZh,
         `${questionPath}.passageZh`,
@@ -234,6 +251,9 @@ function validateChooseOptionsPayload(
         errors,
         "Passage pinyin",
       );
+    }
+
+    if (requireQuestionPinyin) {
       validateRequiredString(
         questionRecord.questionPinyin,
         `${questionPath}.questionPinyin`,
@@ -273,9 +293,21 @@ function validateChooseOptionsPayload(
     return;
   }
 
-  validateQuestionBase(exampleRecord, "example", errors, !includePassageFields);
+  const hasAnyExamplePassageField =
+    isNonEmptyString(exampleRecord.passageZh) ||
+    isNonEmptyString(exampleRecord.passageEn) ||
+    isNonEmptyString(exampleRecord.passagePinyin);
+  const validateExamplePassageFields =
+    requirePassageFields || (allowPassageFields && hasAnyExamplePassageField);
 
-  if (includePassageFields) {
+  validateQuestionBase(
+    exampleRecord,
+    "example",
+    errors,
+    !requireQuestionPinyin,
+  );
+
+  if (validateExamplePassageFields) {
     validateRequiredString(
       exampleRecord.passageZh,
       "example.passageZh",
@@ -294,6 +326,9 @@ function validateChooseOptionsPayload(
       errors,
       "Passage pinyin",
     );
+  }
+
+  if (requireQuestionPinyin) {
     validateRequiredString(
       exampleRecord.questionPinyin,
       "example.questionPinyin",
@@ -749,10 +784,18 @@ export function validateExercisePayload(
   switch (type) {
     case "listen-choose-options":
     case "read-choose-options":
-      validateChooseOptionsPayload(payload, errors, false);
+      validateChooseOptionsPayload(payload, errors, {
+        requirePassageFields: false,
+        requireQuestionPinyin: false,
+        allowPassageFields: true,
+      });
       break;
     case "choose-right-answers":
-      validateChooseOptionsPayload(payload, errors, true);
+      validateChooseOptionsPayload(payload, errors, {
+        requirePassageFields: true,
+        requireQuestionPinyin: true,
+        allowPassageFields: true,
+      });
       break;
     case "listen-choose-picture":
     case "read-choose-picture":

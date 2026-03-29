@@ -4,6 +4,7 @@ import {
   PRACTICE_EXAMPLE_THEME,
   getPracticePairTheme,
   LocalizedTextStack,
+  PracticeResultWatermark,
   PracticeChoiceOptionCard,
   PracticeHeader,
   combineClasses,
@@ -20,6 +21,9 @@ export type ListenChooseOptionsOption = {
 export type ListenChooseOptionsQuestion = {
   id: string;
   order: number;
+  passageZh?: string;
+  passagePinyin?: string;
+  passageEnglish?: string;
   promptZh?: string;
   promptPinyin?: string;
   promptEnglish?: string;
@@ -81,6 +85,15 @@ function resolveQuestionPrimary(question: ListenChooseOptionsQuestion): string {
   );
 }
 
+function resolvePassagePrimary(question: ListenChooseOptionsQuestion): string {
+  return (
+    question.passageZh?.trim() ||
+    question.passageEnglish?.trim() ||
+    question.passagePinyin?.trim() ||
+    ""
+  );
+}
+
 function resolveOptionSecondaryLines(
   option: ListenChooseOptionsOption,
   visibility: ListenChooseOptionsVisibility,
@@ -102,6 +115,21 @@ function resolveQuestionSecondaryLines(
     showEnglish: visibility.showEnglish,
     pinyin: question.promptPinyin,
     english: question.promptEnglish,
+  });
+}
+
+function resolvePassageSecondaryLines(
+  question: Pick<
+    ListenChooseOptionsQuestion,
+    "passagePinyin" | "passageEnglish"
+  >,
+  visibility: ListenChooseOptionsVisibility,
+): string[] {
+  return resolveSecondaryLines({
+    showPinyin: visibility.showPinyin,
+    showEnglish: visibility.showEnglish,
+    pinyin: question.passagePinyin,
+    english: question.passageEnglish,
   });
 }
 
@@ -232,6 +260,8 @@ export function ListenChooseOptionsPractice({
     exampleAnswerOptionId ?? exampleQuestion?.correctOptionId ?? "-";
   const exampleResolvedAnswerLabel =
     exampleOptionById.get(exampleResolvedAnswerId) ?? exampleResolvedAnswerId;
+  const hideInlineAnswerDetails =
+    submitted && evaluation.wrongQuestions.length > 0;
 
   return (
     <section className="grid gap-2 rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm sm:p-4 lg:gap-1.5 lg:p-3">
@@ -292,15 +322,29 @@ export function ListenChooseOptionsPractice({
           </span>
 
           {visibility.showQuestion ? (
-            <LocalizedTextStack
-              primary={`★ ${resolveQuestionPrimary(exampleQuestion)}`}
-              secondaryLines={resolveQuestionSecondaryLines(
-                exampleQuestion,
-                visibility,
-              )}
-              primaryClassName="text-xl font-black leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-none text-stone-700"
-            />
+            <>
+              {resolvePassagePrimary(exampleQuestion) ? (
+                <LocalizedTextStack
+                  primary={resolvePassagePrimary(exampleQuestion)}
+                  secondaryLines={resolvePassageSecondaryLines(
+                    exampleQuestion,
+                    visibility,
+                  )}
+                  primaryClassName="text-lg font-black leading-tight text-stone-900"
+                  secondaryClassName="text-xs leading-none text-stone-700"
+                />
+              ) : null}
+
+              <LocalizedTextStack
+                primary={`★ ${resolveQuestionPrimary(exampleQuestion)}`}
+                secondaryLines={resolveQuestionSecondaryLines(
+                  exampleQuestion,
+                  visibility,
+                )}
+                primaryClassName="text-2xl font-black leading-tight text-stone-900"
+                secondaryClassName="text-xs leading-none text-stone-700"
+              />
+            </>
           ) : (
             <p className="text-[11px] font-semibold text-fuchsia-700">
               Question hidden by default. Enable Question toggle to show text.
@@ -317,7 +361,10 @@ export function ListenChooseOptionsPractice({
                   key={`example:${option.id}`}
                   id={option.id}
                   primary={resolveOptionPrimary(option)}
-                  secondaryLines={resolveOptionSecondaryLines(option, visibility)}
+                  secondaryLines={resolveOptionSecondaryLines(
+                    option,
+                    visibility,
+                  )}
                   themeClass={theme.option}
                   selected={isAnswer}
                 />
@@ -339,13 +386,6 @@ export function ListenChooseOptionsPractice({
 
       {sortedQuestions.map((question) => {
         const selected = selectionsByQuestion[question.id] ?? "";
-        const selectedOptionIndex = selected
-          ? question.options.findIndex((option) => option.id === selected)
-          : -1;
-        const selectedTheme =
-          selectedOptionIndex >= 0
-            ? getPracticePairTheme(selectedOptionIndex)
-            : undefined;
 
         const optionLabelById = buildOptionLabelById(question.options);
         const correctOptionLabel = question.correctOptionId
@@ -371,20 +411,13 @@ export function ListenChooseOptionsPractice({
             key={question.id}
             className={combineClasses(
               "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
-              selectedTheme
-                ? selectedTheme.row
-                : "border-stone-200 bg-stone-50/60",
+              "border-stone-200 bg-stone-50/60",
               isCorrect ? "ring-2 ring-emerald-300" : "",
               isWrong ? "ring-2 ring-rose-300" : "",
             )}
           >
             <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span
-                className={combineClasses(
-                  "text-2xl font-black tracking-tight",
-                  selectedTheme ? "text-stone-400" : "text-stone-300",
-                )}
-              >
+              <span className="text-2xl font-black tracking-tight text-stone-400">
                 Q{question.order}
               </span>
               <span
@@ -397,13 +430,35 @@ export function ListenChooseOptionsPractice({
               </span>
             </div>
 
+            <PracticeResultWatermark
+              visible={showAnswer}
+              state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
+            />
+
             {visibility.showQuestion ? (
-              <LocalizedTextStack
-                primary={`★ ${resolveQuestionPrimary(question)}`}
-                secondaryLines={resolveQuestionSecondaryLines(question, visibility)}
-                primaryClassName="text-xl font-black leading-tight text-stone-900"
-                secondaryClassName="text-xs leading-none text-stone-700"
-              />
+              <>
+                {resolvePassagePrimary(question) ? (
+                  <LocalizedTextStack
+                    primary={resolvePassagePrimary(question)}
+                    secondaryLines={resolvePassageSecondaryLines(
+                      question,
+                      visibility,
+                    )}
+                    primaryClassName="text-lg font-black leading-tight text-stone-900"
+                    secondaryClassName="text-xs leading-none text-stone-700"
+                  />
+                ) : null}
+
+                <LocalizedTextStack
+                  primary={`★ ${resolveQuestionPrimary(question)}`}
+                  secondaryLines={resolveQuestionSecondaryLines(
+                    question,
+                    visibility,
+                  )}
+                  primaryClassName="text-2xl font-black leading-tight text-stone-900"
+                  secondaryClassName="text-xs leading-none text-stone-700"
+                />
+              </>
             ) : (
               <p className="text-[11px] font-semibold text-stone-500">
                 Question hidden by default.
@@ -437,16 +492,32 @@ export function ListenChooseOptionsPractice({
               })}
             </div>
 
-            <p
-              className={combineClasses(
-                "text-[11px] font-semibold",
-                selected ? "text-stone-700" : "text-stone-500",
-              )}
-            >
-              {selected ? `Paired: ${selected}` : "Unpaired"}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p
+                className={combineClasses(
+                  "text-[11px] font-semibold",
+                  selected ? "text-stone-700" : "text-stone-500",
+                )}
+              >
+                {selected ? `Paired: ${selected}` : "Unpaired"}
+              </p>
+              <button
+                type="button"
+                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!selected}
+                onClick={() => {
+                  if (submitted) {
+                    setSubmitted(exerciseId, false);
+                  }
 
-            {showAnswer ? (
+                  selectOption(exerciseId, question.id, "");
+                }}
+              >
+                Reset
+              </button>
+            </div>
+
+            {showAnswer && !hideInlineAnswerDetails ? (
               <div className="grid gap-0.5">
                 <p className="text-xs font-semibold text-sky-800">
                   Answer: {question.correctOptionId ?? "-"}

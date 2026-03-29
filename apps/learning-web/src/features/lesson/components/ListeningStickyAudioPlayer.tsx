@@ -7,7 +7,7 @@ import {
   SkipForward,
   Square,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 type ListeningStickyAudioPlayerProps = {
   audioUrl?: string;
@@ -115,20 +115,59 @@ export function ListeningStickyAudioPlayer({
     setCurrentTime(0);
   };
 
+  const seekToTime = (targetTime: number) => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    const upperBound = Number.isFinite(audio.duration)
+      ? audio.duration
+      : duration;
+
+    if (!Number.isFinite(upperBound) || upperBound <= 0) {
+      audio.currentTime = 0;
+      setCurrentTime(0);
+      return;
+    }
+
+    const nextTime = Math.min(upperBound, Math.max(0, targetTime));
+    audio.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  };
+
   const seekBy = (offsetSeconds: number) => {
     const audio = audioRef.current;
     if (!audio) {
       return;
     }
 
-    const upperBound = Number.isFinite(audio.duration) ? audio.duration : 0;
-    const nextTime = Math.min(
-      upperBound,
-      Math.max(0, audio.currentTime + offsetSeconds),
-    );
+    seekToTime(audio.currentTime + offsetSeconds);
+  };
 
-    audio.currentTime = nextTime;
-    setCurrentTime(nextTime);
+  const seekFromTimelineClick = (event: MouseEvent<HTMLButtonElement>) => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    const upperBound = Number.isFinite(audio.duration)
+      ? audio.duration
+      : duration;
+    if (!Number.isFinite(upperBound) || upperBound <= 0) {
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) {
+      return;
+    }
+
+    const ratio = Math.min(
+      1,
+      Math.max(0, (event.clientX - rect.left) / rect.width),
+    );
+    seekToTime(ratio * upperBound);
   };
 
   const increaseSpeed = () => {
@@ -183,12 +222,25 @@ export function ListeningStickyAudioPlayer({
             <span>{formatClock(duration)}</span>
           </div>
 
-          <div className="h-1.5 overflow-hidden rounded-full bg-amber-200/70">
+          <button
+            type="button"
+            className="relative block h-2.5 w-full cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/70 disabled:cursor-not-allowed"
+            title="Click to seek"
+            aria-label="Audio timeline"
+            disabled={!hasAudio || duration <= 0}
+            onClick={seekFromTimelineClick}
+          >
+            <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-amber-200/70">
+              <span
+                className="block h-full bg-amber-600 transition-[width] duration-150"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </span>
             <span
-              className="block h-full bg-amber-600 transition-[width] duration-150"
-              style={{ width: `${progressPercent}%` }}
+              className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-amber-700 bg-white shadow-sm"
+              style={{ left: `${progressPercent}%` }}
             />
-          </div>
+          </button>
 
           <div className="grid grid-cols-4 gap-2">
             <button

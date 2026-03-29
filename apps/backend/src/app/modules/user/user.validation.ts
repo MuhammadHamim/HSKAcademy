@@ -13,5 +13,6 @@ export const UpdateLearnerSchema = z.object({
     email: z.string().email().optional(),
     name: z.string().min(2).optional(),
     status: z.enum(["active", "inactive"]).optional(),
+    password: z.string().min(8).optional(),
   }),
 });

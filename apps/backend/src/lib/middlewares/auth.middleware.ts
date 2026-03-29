@@ -10,6 +10,8 @@ export interface AuthRequest extends Request {
   user?: {
     _id: string;
     email: string;
+    name: string;
+    status: "active" | "inactive";
     role: TAuthRole;
     tokenVersion: number;
   };
@@ -57,6 +59,8 @@ export const requireAuth = async (
     req.user = {
       _id: String(account._id),
       email: account.email,
+      name: account.name,
+      status: account.status,
       role: decoded.role,
       tokenVersion: account.tokenVersion,
     };

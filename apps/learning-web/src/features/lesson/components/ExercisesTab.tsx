@@ -267,9 +267,9 @@ export function ExercisesTab({
                   const nextAttemptNumber = (previous?.attempts ?? 0) + 1;
                   const recoveredFromMistake = Boolean(
                     correct &&
-                      previous &&
-                      previous.attempts > 0 &&
-                      !previous.lastResult,
+                    previous &&
+                    previous.attempts > 0 &&
+                    !previous.lastResult,
                   );
 
                   pushToast(
@@ -283,7 +283,9 @@ export function ExercisesTab({
                   );
 
                   const wasAnswered = (previous?.attempts ?? 0) > 0;
-                  const nextAnsweredCount = wasAnswered ? answered : answered + 1;
+                  const nextAnsweredCount = wasAnswered
+                    ? answered
+                    : answered + 1;
                   const shouldShowMilestone =
                     !wasAnswered &&
                     (nextAnsweredCount === currentSectionExercises.length ||

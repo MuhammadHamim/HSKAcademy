@@ -164,7 +164,9 @@ export function buildSectionMilestoneMessage(
   context: SectionMilestoneContext,
 ): FeedbackTemplate {
   const percent =
-    context.total > 0 ? Math.round((context.answered / context.total) * 100) : 0;
+    context.total > 0
+      ? Math.round((context.answered / context.total) * 100)
+      : 0;
 
   if (context.answered >= context.total && context.total > 0) {
     return {
@@ -187,4 +189,4 @@ export function buildSectionMilestoneMessage(
     description: `${context.answered}/${context.total} exercises answered in ${context.section}.`,
     variant: "info",
   };
- }
+}

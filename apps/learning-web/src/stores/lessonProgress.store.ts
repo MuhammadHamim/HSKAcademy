@@ -94,7 +94,9 @@ function readLocalCompletedAt(
 ): string | undefined {
   if (typeof window === "undefined") return undefined;
 
-  const raw = window.localStorage.getItem(getCompleteStorageKey(courseId, lessonId));
+  const raw = window.localStorage.getItem(
+    getCompleteStorageKey(courseId, lessonId),
+  );
   if (!raw) return undefined;
 
   const parsed = new Date(raw);
@@ -202,8 +204,7 @@ export const useLessonProgressStore = create<LessonProgressStore>(
     },
     markLessonCompleted: (courseId, lessonId, completedAt) => {
       const scopeKey = getScopeKey(courseId, lessonId);
-      const nextCompletedAt =
-        completedAt ?? new Date().toISOString();
+      const nextCompletedAt = completedAt ?? new Date().toISOString();
 
       writeLocalCompletedAt(courseId, lessonId, nextCompletedAt);
 
