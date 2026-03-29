@@ -11,12 +11,20 @@ type LessonHeaderProps = {
     completedCount: number;
     total: number;
     isSyncing: boolean;
+    lessonCompletedAt?: string;
+    canMarkComplete: boolean;
+    isMarkingComplete: boolean;
+    markLessonComplete: () => void;
   };
 };
 
 export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
   const { showPinyin, setShowPinyin, showEnglish, setShowEnglish } =
     useLessonPreferencesStore();
+  const isCompleted = Boolean(progress.lessonCompletedAt);
+  const completedAtLabel = progress.lessonCompletedAt
+    ? new Date(progress.lessonCompletedAt).toLocaleString()
+    : undefined;
   const showLessonZh = shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn);
   const showLessonPinyin = shouldShowLocalizedLine(
     lesson.titlePinyin,
@@ -80,10 +88,28 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
 
           <button
             type="button"
-            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-4 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5"
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-4 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5 disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-300 disabled:text-stone-700"
+            onClick={progress.markLessonComplete}
+            disabled={isCompleted || progress.isMarkingComplete || !progress.canMarkComplete}
           >
-            Mark Complete
+            {isCompleted
+              ? "Completed"
+              : progress.isMarkingComplete
+                ? "Saving..."
+                : "Mark Complete"}
           </button>
+
+          {isCompleted ? (
+            <span className="text-xs text-emerald-700">
+              Completed on {completedAtLabel}
+            </span>
+          ) : null}
+
+          {!isCompleted && !progress.canMarkComplete ? (
+            <span className="text-xs text-stone-500">
+              Answer one exercise or visit two tabs to unlock completion.
+            </span>
+          ) : null}
         </div>
       </div>
 

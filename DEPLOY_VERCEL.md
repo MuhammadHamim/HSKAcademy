@@ -8,6 +8,12 @@ This repo is a monorepo with 3 deployable apps:
 
 Each app already has its own `vercel.json` checked in.
 
+Important runtime note:
+
+1. Vercel Serverless does not use `docker-compose.local.yml` or your Docker network.
+2. Vercel runs from source + `vercel.json` commands, then serves `api/server.ts`.
+3. Docker setup is still valuable for Railway, Render, and VPS deployments.
+
 ## 1) Prerequisites
 
 1. Push your latest branch to GitHub/GitLab/Bitbucket.
@@ -126,6 +132,19 @@ Alias rewrite not applied in build output.
 Fix:
 
 `apps/backend` already uses `tsc-alias` in build. Reinstall dependencies and redeploy.
+
+### Backend shows FUNCTION_INVOCATION_FAILED
+
+Cause:
+
+Serverless bootstrap failed at runtime (usually environment variables).
+
+Fix:
+
+1. Open backend health endpoint: `https://<backend-domain>/api/v1/ping/health`.
+2. Check `data.config` and `data.configIssues` in the response.
+3. Add/fix missing backend env variables in Vercel Project Settings.
+4. Redeploy backend.
 
 ## 8) Files That Control Vercel Behavior
 

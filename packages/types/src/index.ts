@@ -371,6 +371,50 @@ export interface IUserProgress {
   updatedAt: string;
 }
 
+export type ProgressTabKey =
+  | "vocabulary"
+  | "reading"
+  | "grammar"
+  | "characters"
+  | "flashcards"
+  | "exercises";
+
+export interface IProgressLessonSummary {
+  lesson: ID;
+  tabMask: number;
+  completedTabs: ProgressTabKey[];
+  completedCount: number;
+  totalTabs: number;
+  percent: number;
+  totalAttempts: number;
+  totalCorrectAttempts: number;
+  answeredExercises: number;
+  lastAttemptAt?: string;
+  markedCompleteAt?: string;
+  updatedAt: string;
+}
+
+export interface IProgressCourseSummary {
+  course: ID;
+  lastVisitedLesson?: ID;
+  lessons: IProgressLessonSummary[];
+  updatedAt: string;
+}
+
+export interface IProgressLessonExerciseStats {
+  exercise: ID;
+  section: string;
+  attempts: number;
+  correctAttempts: number;
+  lastResult: boolean;
+  lastSubmittedAt: string;
+}
+
+export interface IProgressLessonDetail extends IProgressLessonSummary {
+  course: ID;
+  exercises: IProgressLessonExerciseStats[];
+}
+
 export interface ITrackLessonTabProgressPayload {
   course: ID;
   lesson: ID;
@@ -384,6 +428,27 @@ export interface ITrackExerciseAttemptPayload {
   exercise: ID;
   section: string;
   correct: boolean;
+}
+
+export interface ITrackExerciseAttemptBatchItemPayload {
+  exercise: ID;
+  section: string;
+  attempts: number;
+  correctAttempts: number;
+  lastResult: boolean;
+  lastSubmittedAt?: string;
+}
+
+export interface ITrackExerciseAttemptBatchPayload {
+  course: ID;
+  lesson: ID;
+  attempts: ITrackExerciseAttemptBatchItemPayload[];
+}
+
+export interface IMarkLessonCompletePayload {
+  course: ID;
+  lesson: ID;
+  completed?: boolean;
 }
 
 // ─── Auth ─────────────────────────────────────────────────────

@@ -3,6 +3,11 @@ import type { IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
 import { ListeningStickyAudioPlayer } from "./ListeningStickyAudioPlayer";
 import { useExerciseProgress } from "../hooks/useExerciseProgress";
+import { useLearnerToastStore } from "@/stores/learner-toast-store";
+import {
+  buildAttemptFeedbackMessage,
+  buildSectionMilestoneMessage,
+} from "@/lib/progressMessageEngine";
 
 const EXERCISE_SECTIONS = ["Listening", "Reading", "Writing"] as const;
 
@@ -50,6 +55,18 @@ function normalizeSection(section: string): ExerciseSectionTab | null {
   return null;
 }
 
+function crossedSeventyPercent(
+  previousAnswered: number,
+  nextAnswered: number,
+  total: number,
+): boolean {
+  if (total <= 0) {
+    return false;
+  }
+
+  return previousAnswered / total < 0.7 && nextAnswered / total >= 0.7;
+}
+
 type ExercisesTabProps = {
   exercises: IExercise[];
   courseId: string;
@@ -65,10 +82,12 @@ export function ExercisesTab({
   lessonListeningAudioUrl,
   lessonTitleZh,
 }: ExercisesTabProps) {
-  const { attemptsByExercise, recordAttempt, isSyncing } = useExerciseProgress({
-    courseId,
-    lessonId,
-  });
+  const { attemptsByExercise, recordAttempt, isSyncing, pendingAttemptCount } =
+    useExerciseProgress({
+      courseId,
+      lessonId,
+    });
+  const pushToast = useLearnerToastStore((state) => state.pushToast);
   const [retryVersion, setRetryVersion] = useState<Record<string, number>>({});
 
   const sectionExercises = useMemo<
@@ -208,6 +227,11 @@ export function ExercisesTab({
                   Syncing
                 </span>
               ) : null}
+              {pendingAttemptCount > 0 ? (
+                <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                  {pendingAttemptCount} queued
+                </span>
+              ) : null}
               <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
                 {answered}/{currentSectionExercises.length} answered
               </span>
@@ -239,6 +263,46 @@ export function ExercisesTab({
               <ExerciseRenderer
                 exercise={exercise}
                 onAnswered={(exerciseId, correct) => {
+                  const previous = attemptsByExercise[exerciseId];
+                  const nextAttemptNumber = (previous?.attempts ?? 0) + 1;
+                  const recoveredFromMistake = Boolean(
+                    correct &&
+                      previous &&
+                      previous.attempts > 0 &&
+                      !previous.lastResult,
+                  );
+
+                  pushToast(
+                    buildAttemptFeedbackMessage({
+                      correct,
+                      exerciseId,
+                      section: activeSection,
+                      attemptNumber: nextAttemptNumber,
+                      recoveredFromMistake,
+                    }),
+                  );
+
+                  const wasAnswered = (previous?.attempts ?? 0) > 0;
+                  const nextAnsweredCount = wasAnswered ? answered : answered + 1;
+                  const shouldShowMilestone =
+                    !wasAnswered &&
+                    (nextAnsweredCount === currentSectionExercises.length ||
+                      crossedSeventyPercent(
+                        answered,
+                        nextAnsweredCount,
+                        currentSectionExercises.length,
+                      ));
+
+                  if (shouldShowMilestone) {
+                    pushToast(
+                      buildSectionMilestoneMessage({
+                        section: activeSection,
+                        answered: nextAnsweredCount,
+                        total: currentSectionExercises.length,
+                      }),
+                    );
+                  }
+
                   recordAttempt(exerciseId, activeSection, correct);
                 }}
               />

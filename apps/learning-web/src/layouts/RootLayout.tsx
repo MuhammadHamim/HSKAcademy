@@ -12,6 +12,7 @@ import {
   PageSkeleton,
   type SkeletonVariant,
 } from "../components/loading/PageSkeleton";
+import { LearnerToastViewport } from "../components/ui/LearnerToastViewport";
 
 const RAIL_LINKS = [
   {
@@ -174,6 +175,7 @@ export function RootLayout() {
             )}
           </div>
         </main>
+        <LearnerToastViewport />
       </div>
     </div>
   );

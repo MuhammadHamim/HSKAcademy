@@ -4,6 +4,7 @@ import { Controller } from "@/lib/decorator/controller.decorator.js";
 import { Get } from "@/lib/decorator/router.decorator.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { isDbConnected } from "@/lib/db.js";
+import { configValidation } from "@/app/config/index.js";
 import { IHealthStatus } from "./ping.interface.js";
 
 @singleton()
@@ -14,6 +15,8 @@ export class PingController {
     const data: IHealthStatus = {
       uptime: process.uptime(),
       db: isDbConnected() ? "connected" : "disconnected",
+      config: configValidation.isValid ? "valid" : "invalid",
+      configIssues: configValidation.issues.map((issue) => issue.path),
       timestamp: new Date().toISOString(),
     };
 

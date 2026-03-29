@@ -1,7 +1,12 @@
 import { useEffect, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { fetchMyProgress, trackLessonTabProgress } from "@repo/queries";
+import {
+  fetchCourseProgressSummary,
+  markLessonCompleteProgress,
+  trackLessonTabProgress,
+} from "@repo/queries";
 import type { StandardTab } from "@/stores/lessonPreferences.store";
+import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import {
   getLessonProgressScopeKey,
   useLessonProgressStore,
@@ -46,6 +51,8 @@ export function useLessonProgress({
   lessonId,
   activeStandardTab,
 }: UseLessonProgressArgs) {
+  const toastSuccess = useLearnerToastStore((state) => state.success);
+  const toastError = useLearnerToastStore((state) => state.error);
   const accessToken = getAccessTokenFromStorage();
   const scopeKey = useMemo(
     () => getLessonProgressScopeKey(courseId, lessonId),
@@ -61,14 +68,23 @@ export function useLessonProgress({
   const mergeCompletedTabs = useLessonProgressStore(
     (state) => state.mergeCompletedTabs,
   );
+  const localCompletedAt = useLessonProgressStore(
+    (state) => state.completedAtByScope[scopeKey],
+  );
+  const markLessonCompleted = useLessonProgressStore(
+    (state) => state.markLessonCompleted,
+  );
+  const mergeLessonCompletion = useLessonProgressStore(
+    (state) => state.mergeLessonCompletion,
+  );
 
   useEffect(() => {
     hydrateScope(courseId, lessonId);
   }, [courseId, hydrateScope, lessonId]);
 
   const progressQuery = useQuery({
-    queryKey: ["lesson-progress", courseId, accessToken ?? "anonymous"],
-    queryFn: () => fetchMyProgress(courseId, accessToken),
+    queryKey: ["lesson-progress-summary", courseId, accessToken ?? "anonymous"],
+    queryFn: () => fetchCourseProgressSummary(courseId, accessToken),
     enabled: Boolean(accessToken),
     staleTime: 30_000,
   });
@@ -86,26 +102,52 @@ export function useLessonProgress({
       ),
   });
 
+  const markLessonCompleteMutation = useMutation({
+    mutationFn: () =>
+      markLessonCompleteProgress(
+        {
+          course: courseId,
+          lesson: lessonId,
+          completed: true,
+        },
+        accessToken,
+      ),
+    onError: () => {
+      toastError(
+        "Could not sync completion",
+        "Your lesson is marked locally. It will sync when connection is stable.",
+      );
+    },
+  });
+
+  const remoteLesson = useMemo(
+    () =>
+      progressQuery.data?.lessons?.find((lesson) => lesson.lesson === lessonId),
+    [lessonId, progressQuery.data],
+  );
+
   const remoteCompletedTabs = useMemo(() => {
-    const remoteTabs = progressQuery.data?.completedTabs ?? [];
-    const tabs: string[] = [];
+    return remoteLesson?.completedTabs ?? [];
+  }, [remoteLesson]);
 
-    for (const entry of remoteTabs) {
-      if (String(entry.lesson) === lessonId) {
-        tabs.push(entry.tab);
-      }
-    }
-
-    return tabs;
-  }, [lessonId, progressQuery.data]);
+  const remoteCompletedAt = remoteLesson?.markedCompleteAt;
 
   useEffect(() => {
     if (remoteCompletedTabs.length === 0) {
+      mergeLessonCompletion(courseId, lessonId, remoteCompletedAt);
       return;
     }
 
     mergeCompletedTabs(courseId, lessonId, remoteCompletedTabs);
-  }, [courseId, lessonId, mergeCompletedTabs, remoteCompletedTabs]);
+    mergeLessonCompletion(courseId, lessonId, remoteCompletedAt);
+  }, [
+    courseId,
+    lessonId,
+    mergeCompletedTabs,
+    mergeLessonCompletion,
+    remoteCompletedAt,
+    remoteCompletedTabs,
+  ]);
 
   const completedSet = useMemo(() => {
     const set = new Set<string>(localCompletedTabs);
@@ -140,11 +182,36 @@ export function useLessonProgress({
   ).length;
   const total = TRACKABLE_STANDARD_TABS.length;
   const percent = Math.round((completedCount / total) * 100);
+  const lessonCompletedAt = localCompletedAt ?? remoteCompletedAt;
+  const hasAttemptActivity = (remoteLesson?.totalAttempts ?? 0) > 0;
+  const canMarkComplete =
+    Boolean(lessonCompletedAt) || completedCount >= 2 || hasAttemptActivity;
+
+  const markLessonComplete = () => {
+    if (lessonCompletedAt || !canMarkComplete) {
+      return;
+    }
+
+    const completedAt = new Date().toISOString();
+    markLessonCompleted(courseId, lessonId, completedAt);
+    toastSuccess("Lesson completed", "Great effort. Keep your momentum going.");
+
+    if (accessToken) {
+      markLessonCompleteMutation.mutate();
+    }
+  };
 
   return {
     percent,
     completedCount,
     total,
-    isSyncing: progressQuery.isFetching || trackProgressMutation.isPending,
+    isSyncing:
+      progressQuery.isFetching ||
+      trackProgressMutation.isPending ||
+      markLessonCompleteMutation.isPending,
+    lessonCompletedAt,
+    canMarkComplete,
+    isMarkingComplete: markLessonCompleteMutation.isPending,
+    markLessonComplete,
   };
 }

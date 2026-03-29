@@ -1,5 +1,9 @@
 version: "3.9"
 
+# Local Docker stack.
+# Vercel does not use this file.
+# If MongoDB Atlas only whitelists your host VPN IP, run backend on host instead of container.
+
 services:
   mongodb:
     image: mongo:7
@@ -14,16 +18,29 @@ services:
 
   backend:
     build:
-      context: ./apps/backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: runtime
     container_name: hsk-backend
     restart: unless-stopped
     ports:
       - "4000:4000"
+    environment:
+      - NODE_ENV=production
     env_file:
       - ./apps/backend/.env
     depends_on:
       - mongodb
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:4000/api/v1/ping/health || exit 1",
+        ]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
 
   learning-web:
     image: node:20-alpine

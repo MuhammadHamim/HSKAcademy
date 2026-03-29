@@ -5,7 +5,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import "reflect-metadata";
-import config from "@/app/config/index.js";
+import config, { configValidation } from "@/app/config/index.js";
 import globalErrorHandler from "@/lib/errors/error.middleware.js";
 import notFound from "@/lib/middlewares/notFound.js";
 import { globalLimiter } from "@/lib/middlewares/rateLimiter.js";
@@ -74,8 +74,41 @@ app.get("/", (_req: Request, res: Response) => {
   });
 });
 
+// If required environment is invalid, return explicit 503 instead of crashing the function.
+if (!configValidation.isValid) {
+  app.use((req: Request, res: Response, next) => {
+    const path = req.path || "";
+    const isDiagnosticsPath =
+      path === "/" ||
+      path === "/api/v1/ping/health" ||
+      path === "/api/v1/ping/health/";
+
+    if (isDiagnosticsPath) {
+      next();
+      return;
+    }
+
+    res.status(503).json({
+      success: false,
+      message: "Service configuration is incomplete",
+      errorSources: configValidation.issues.map((issue) => ({
+        path: issue.path,
+        message: issue.message,
+      })),
+    });
+  });
+}
+
 // Lazy DB connection
-app.use((_req, _res, next) => {
+app.use((req, _res, next) => {
+  if (
+    req.path === "/api/v1/ping/health" ||
+    req.path === "/api/v1/ping/health/"
+  ) {
+    next();
+    return;
+  }
+
   connectDB()
     .then(() => next())
     .catch(next);

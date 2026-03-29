@@ -2,8 +2,11 @@ import { create } from "zustand";
 
 type CompletedTabsByScope = Record<string, string[]>;
 
+type CompletedAtByScope = Record<string, string | undefined>;
+
 type LessonProgressStore = {
   completedTabsByScope: CompletedTabsByScope;
+  completedAtByScope: CompletedAtByScope;
   hydratedScopes: Record<string, boolean>;
   hydrateScope: (courseId: string, lessonId: string) => void;
   markTabCompleted: (courseId: string, lessonId: string, tab: string) => void;
@@ -11,6 +14,16 @@ type LessonProgressStore = {
     courseId: string,
     lessonId: string,
     tabs: string[],
+  ) => void;
+  markLessonCompleted: (
+    courseId: string,
+    lessonId: string,
+    completedAt?: string,
+  ) => void;
+  mergeLessonCompletion: (
+    courseId: string,
+    lessonId: string,
+    completedAt?: string,
   ) => void;
 };
 
@@ -20,6 +33,10 @@ function getScopeKey(courseId: string, lessonId: string): string {
 
 function getStorageKey(courseId: string, lessonId: string): string {
   return `hsk.lesson.progress.${courseId}.${lessonId}`;
+}
+
+function getCompleteStorageKey(courseId: string, lessonId: string): string {
+  return `hsk.lesson.completed.${courseId}.${lessonId}`;
 }
 
 function uniqTabs(tabs: string[]): string[] {
@@ -71,9 +88,49 @@ function writeLocalCompletedTabs(
   );
 }
 
+function readLocalCompletedAt(
+  courseId: string,
+  lessonId: string,
+): string | undefined {
+  if (typeof window === "undefined") return undefined;
+
+  const raw = window.localStorage.getItem(getCompleteStorageKey(courseId, lessonId));
+  if (!raw) return undefined;
+
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+}
+
+function writeLocalCompletedAt(
+  courseId: string,
+  lessonId: string,
+  completedAt?: string,
+): void {
+  if (typeof window === "undefined") return;
+
+  const key = getCompleteStorageKey(courseId, lessonId);
+  if (!completedAt) {
+    window.localStorage.removeItem(key);
+    return;
+  }
+
+  window.localStorage.setItem(key, completedAt);
+}
+
+function chooseLaterIsoDate(
+  left: string | undefined,
+  right: string | undefined,
+): string | undefined {
+  if (!left) return right;
+  if (!right) return left;
+
+  return new Date(right).getTime() >= new Date(left).getTime() ? right : left;
+}
+
 export const useLessonProgressStore = create<LessonProgressStore>(
   (set, get) => ({
     completedTabsByScope: {},
+    completedAtByScope: {},
     hydratedScopes: {},
     hydrateScope: (courseId, lessonId) => {
       const scopeKey = getScopeKey(courseId, lessonId);
@@ -82,11 +139,16 @@ export const useLessonProgressStore = create<LessonProgressStore>(
       }
 
       const completedTabs = readLocalCompletedTabs(courseId, lessonId);
+      const completedAt = readLocalCompletedAt(courseId, lessonId);
 
       set((state) => ({
         completedTabsByScope: {
           ...state.completedTabsByScope,
           [scopeKey]: completedTabs,
+        },
+        completedAtByScope: {
+          ...state.completedAtByScope,
+          [scopeKey]: completedAt,
         },
         hydratedScopes: {
           ...state.hydratedScopes,
@@ -130,6 +192,46 @@ export const useLessonProgressStore = create<LessonProgressStore>(
       set((state) => ({
         completedTabsByScope: {
           ...state.completedTabsByScope,
+          [scopeKey]: next,
+        },
+        hydratedScopes: {
+          ...state.hydratedScopes,
+          [scopeKey]: true,
+        },
+      }));
+    },
+    markLessonCompleted: (courseId, lessonId, completedAt) => {
+      const scopeKey = getScopeKey(courseId, lessonId);
+      const nextCompletedAt =
+        completedAt ?? new Date().toISOString();
+
+      writeLocalCompletedAt(courseId, lessonId, nextCompletedAt);
+
+      set((state) => ({
+        completedAtByScope: {
+          ...state.completedAtByScope,
+          [scopeKey]: nextCompletedAt,
+        },
+        hydratedScopes: {
+          ...state.hydratedScopes,
+          [scopeKey]: true,
+        },
+      }));
+    },
+    mergeLessonCompletion: (courseId, lessonId, completedAt) => {
+      const scopeKey = getScopeKey(courseId, lessonId);
+      const current = get().completedAtByScope[scopeKey];
+      const next = chooseLaterIsoDate(current, completedAt);
+
+      if (current === next) {
+        return;
+      }
+
+      writeLocalCompletedAt(courseId, lessonId, next);
+
+      set((state) => ({
+        completedAtByScope: {
+          ...state.completedAtByScope,
           [scopeKey]: next,
         },
         hydratedScopes: {

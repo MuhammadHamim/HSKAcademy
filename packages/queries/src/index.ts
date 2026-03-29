@@ -14,10 +14,14 @@ import type {
   IExercise,
   IUser,
   IUserProgress,
+  IProgressCourseSummary,
+  IProgressLessonDetail,
   IImportPayload,
   IImportResult,
   ITrackLessonTabProgressPayload,
   ITrackExerciseAttemptPayload,
+  ITrackExerciseAttemptBatchPayload,
+  IMarkLessonCompletePayload,
   ImportContentType,
   ExerciseAutoFillResponse,
 } from "@repo/types";
@@ -547,6 +551,35 @@ export async function fetchMyProgress(courseId: string, accessToken?: string) {
   return unwrap(response);
 }
 
+export async function fetchCourseProgressSummary(
+  courseId: string,
+  accessToken?: string,
+) {
+  const response = await apiClient.get<ApiResponse<IProgressCourseSummary | null>>(
+    `/progress/summary?course=${courseId}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function fetchLessonProgressDetail(
+  courseId: string,
+  lessonId: string,
+  accessToken?: string,
+) {
+  const response = await apiClient.get<ApiResponse<IProgressLessonDetail | null>>(
+    `/progress/lesson?course=${courseId}&lesson=${lessonId}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
 export async function trackLessonTabProgress(
   payload: ITrackLessonTabProgressPayload,
   accessToken?: string,
@@ -568,6 +601,36 @@ export async function trackExerciseAttemptProgress(
 ) {
   const response = await apiClient.post<ApiResponse<IUserProgress>>(
     "/progress/exercise-attempt",
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function trackExerciseAttemptBatchProgress(
+  payload: ITrackExerciseAttemptBatchPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<IUserProgress>>(
+    "/progress/exercise-attempts/batch",
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function markLessonCompleteProgress(
+  payload: IMarkLessonCompletePayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<IUserProgress>>(
+    "/progress/lesson-complete",
     payload,
     {
       headers: authHeaders(accessToken),

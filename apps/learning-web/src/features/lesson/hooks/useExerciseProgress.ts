@@ -1,12 +1,17 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { fetchMyProgress, trackExerciseAttemptProgress } from "@repo/queries";
+import {
+  fetchLessonProgressDetail,
+  trackExerciseAttemptBatchProgress,
+} from "@repo/queries";
 import {
   type AttemptMap,
+  type PendingAttemptDelta,
   getExerciseProgressScopeKey,
   mergeAttemptMaps,
   useExerciseProgressStore,
 } from "@/stores/exerciseProgress.store";
+import { useLearnerToastStore } from "@/stores/learner-toast-store";
 
 type UseExerciseProgressArgs = {
   courseId: string;
@@ -20,6 +25,11 @@ const ACCESS_TOKEN_KEYS = [
 ];
 
 const EMPTY_ATTEMPT_MAP: AttemptMap = {};
+const EMPTY_PENDING_MAP: Record<string, PendingAttemptDelta> = {};
+
+function countPendingAttempts(attempts: PendingAttemptDelta[]): number {
+  return attempts.reduce((sum, item) => sum + item.attempts, 0);
+}
 
 function getAccessTokenFromStorage(): string | undefined {
   if (typeof window === "undefined") return undefined;
@@ -36,6 +46,10 @@ export function useExerciseProgress({
   courseId,
   lessonId,
 }: UseExerciseProgressArgs) {
+  const toastInfo = useLearnerToastStore((state) => state.info);
+  const toastWarning = useLearnerToastStore((state) => state.warning);
+  const lastSyncErrorAtRef = useRef(0);
+
   const accessToken = getAccessTokenFromStorage();
   const scopeKey = useMemo(
     () => getExerciseProgressScopeKey(courseId, lessonId),
@@ -51,40 +65,86 @@ export function useExerciseProgress({
   const recordLocalAttempt = useExerciseProgressStore(
     (state) => state.recordAttempt,
   );
+  const pendingByExercise = useExerciseProgressStore(
+    (state) => state.pendingByScope[scopeKey] ?? EMPTY_PENDING_MAP,
+  );
+  const acknowledgePendingAttempts = useExerciseProgressStore(
+    (state) => state.acknowledgePendingAttempts,
+  );
+
+  const pendingAttemptCount = useMemo(
+    () => countPendingAttempts(Object.values(pendingByExercise)),
+    [pendingByExercise],
+  );
 
   useEffect(() => {
     hydrateScope(courseId, lessonId);
   }, [courseId, hydrateScope, lessonId]);
 
   const progressQuery = useQuery({
-    queryKey: [
-      "exercise-progress",
-      courseId,
-      lessonId,
-      accessToken ?? "anonymous",
-    ],
-    queryFn: () => fetchMyProgress(courseId, accessToken),
+    queryKey: ["exercise-progress-detail", courseId, lessonId, accessToken ?? "anonymous"],
+    queryFn: () => fetchLessonProgressDetail(courseId, lessonId, accessToken),
     enabled: Boolean(accessToken),
     staleTime: 30_000,
   });
 
-  const trackMutation = useMutation({
-    mutationFn: (payload: {
-      exerciseId: string;
-      section: string;
-      correct: boolean;
-    }) =>
-      trackExerciseAttemptProgress(
+  const trackBatchMutation = useMutation({
+    mutationFn: (attempts: PendingAttemptDelta[]) =>
+      trackExerciseAttemptBatchProgress(
         {
           course: courseId,
           lesson: lessonId,
-          exercise: payload.exerciseId,
-          section: payload.section,
-          correct: payload.correct,
+          attempts: attempts.map((attempt) => ({
+            exercise: attempt.exerciseId,
+            section: attempt.section,
+            attempts: attempt.attempts,
+            correctAttempts: attempt.correctAttempts,
+            lastResult: attempt.lastResult,
+            lastSubmittedAt: attempt.lastSubmittedAt,
+          })),
         },
         accessToken,
       ),
+    onSuccess: (_progress, attempts) => {
+      acknowledgePendingAttempts(courseId, lessonId, attempts);
+      void progressQuery.refetch();
+
+      const syncedAttempts = countPendingAttempts(attempts);
+      if (syncedAttempts >= 4) {
+        toastInfo("Progress synced", `${syncedAttempts} updates saved.`);
+      }
+    },
+    onError: () => {
+      const now = Date.now();
+      if (now - lastSyncErrorAtRef.current > 15_000) {
+        toastWarning(
+          "Sync delayed",
+          "Your progress is safe locally and will retry automatically.",
+        );
+        lastSyncErrorAtRef.current = now;
+      }
+    },
   });
+
+  const flushPendingAttempts = useCallback(async () => {
+    if (!accessToken || trackBatchMutation.isPending) {
+      return;
+    }
+
+    const pendingAttempts = useExerciseProgressStore
+      .getState()
+      .getPendingAttempts(courseId, lessonId);
+
+    if (pendingAttempts.length === 0) {
+      return;
+    }
+
+    try {
+      await trackBatchMutation.mutateAsync(pendingAttempts);
+    } catch {
+      // Keep pending attempts in local store for next automatic retry.
+    }
+  }, [accessToken, courseId, lessonId, trackBatchMutation]);
 
   const remoteAttemptMap = useMemo<AttemptMap>(() => {
     const data = progressQuery.data;
@@ -92,8 +152,7 @@ export function useExerciseProgress({
 
     const mapped: AttemptMap = {};
 
-    for (const attempt of data.exerciseAttempts ?? []) {
-      if (String(attempt.lesson) !== lessonId) continue;
+    for (const attempt of data.exercises ?? []) {
       mapped[String(attempt.exercise)] = {
         exerciseId: String(attempt.exercise),
         section: attempt.section,
@@ -105,7 +164,7 @@ export function useExerciseProgress({
     }
 
     return mapped;
-  }, [lessonId, progressQuery.data]);
+  }, [progressQuery.data]);
 
   const mergedAttemptMap = useMemo(
     () => mergeAttemptMaps(attemptMap, remoteAttemptMap),
@@ -129,14 +188,53 @@ export function useExerciseProgress({
       correct,
     });
 
-    if (accessToken) {
-      trackMutation.mutate({ exerciseId, section, correct });
+    if (!accessToken) {
+      return;
+    }
+
+    const nextPendingAttempts = countPendingAttempts(
+      useExerciseProgressStore.getState().getPendingAttempts(courseId, lessonId),
+    );
+
+    if (nextPendingAttempts >= 3) {
+      void flushPendingAttempts();
     }
   };
+
+  useEffect(() => {
+    if (!accessToken) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      void flushPendingAttempts();
+    }, 10_000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        void flushPendingAttempts();
+      }
+    };
+
+    const handleBeforeUnload = () => {
+      void flushPendingAttempts();
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      void flushPendingAttempts();
+    };
+  }, [accessToken, flushPendingAttempts]);
 
   return {
     attemptsByExercise: mergedAttemptMap,
     recordAttempt,
-    isSyncing: progressQuery.isFetching || trackMutation.isPending,
+    isSyncing: progressQuery.isFetching || trackBatchMutation.isPending,
+    pendingAttemptCount,
   };
 }

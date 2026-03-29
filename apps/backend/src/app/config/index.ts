@@ -34,29 +34,126 @@ const envSchema = z.object({
   CLOUDINARY_API_SECRET: z.string().optional(),
 });
 
+type ConfigIssue = {
+  path: string;
+  message: string;
+};
+
+const FALLBACKS = {
+  MONGODB_URI: "mongodb://127.0.0.1:27017/hsk-academy",
+  JWT_ACCESS_SECRET:
+    "insecure-fallback-access-secret-change-in-production-0000000001",
+  JWT_REFRESH_SECRET:
+    "insecure-fallback-refresh-secret-change-in-production-0000000001",
+};
+
 const parsed = envSchema.safeParse(process.env);
 
-if (!parsed.success) {
-  console.error("❌ Invalid environment variables:\n", parsed.error.format());
-  process.exit(1);
+const configIssues: ConfigIssue[] = parsed.success
+  ? []
+  : parsed.error.issues.map((issue) => ({
+      path: issue.path.join("."),
+      message: issue.message,
+    }));
+
+if (configIssues.length > 0) {
+  console.error("⚠️ Invalid environment variables detected.");
+  console.error(
+    configIssues.map((issue) => `- ${issue.path}: ${issue.message}`).join("\n"),
+  );
+  console.error("⚠️ Boot continues with safe fallbacks for diagnostics.");
 }
 
+function toNonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function sanitizeNodeEnv(
+  value: unknown,
+): "development" | "production" | "test" {
+  if (value === "development" || value === "production" || value === "test") {
+    return value;
+  }
+
+  return "development";
+}
+
+function ensureMinSecret(value: unknown, fallback: string): string {
+  const text = toNonEmptyString(value);
+  if (text && text.length >= 32) {
+    return text;
+  }
+
+  return fallback;
+}
+
+function sanitizeNumericString(value: unknown, fallback: string): string {
+  const text = toNonEmptyString(value);
+  if (!text) {
+    return fallback;
+  }
+
+  const parsed = Number(text);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+
+  return text;
+}
+
+const sanitizedEnv = {
+  NODE_ENV: sanitizeNodeEnv(process.env.NODE_ENV),
+  PORT: sanitizeNumericString(process.env.PORT, "5000"),
+  MONGODB_URI:
+    toNonEmptyString(process.env.MONGODB_URI) ?? FALLBACKS.MONGODB_URI,
+  CORS_ORIGIN: process.env.CORS_ORIGIN,
+  JWT_ACCESS_SECRET: ensureMinSecret(
+    process.env.JWT_ACCESS_SECRET,
+    FALLBACKS.JWT_ACCESS_SECRET,
+  ),
+  JWT_REFRESH_SECRET: ensureMinSecret(
+    process.env.JWT_REFRESH_SECRET,
+    FALLBACKS.JWT_REFRESH_SECRET,
+  ),
+  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN,
+  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN,
+  BCRYPT_SALT_ROUNDS: sanitizeNumericString(
+    process.env.BCRYPT_SALT_ROUNDS,
+    "10",
+  ),
+  CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+  CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+};
+
+const resolved = envSchema.parse(sanitizedEnv);
+
+export const configValidation = {
+  isValid: configIssues.length === 0,
+  issues: configIssues,
+};
+
 const config = {
-  NODE_ENV: parsed.data.NODE_ENV,
-  port: parsed.data.PORT,
-  database_url: parsed.data.MONGODB_URI,
-  corsOrigin: parsed.data.CORS_ORIGIN,
+  NODE_ENV: resolved.NODE_ENV,
+  port: resolved.PORT,
+  database_url: resolved.MONGODB_URI,
+  corsOrigin: resolved.CORS_ORIGIN,
   jwt: {
-    accessSecret: parsed.data.JWT_ACCESS_SECRET,
-    refreshSecret: parsed.data.JWT_REFRESH_SECRET,
-    accessExpiresIn: parsed.data.JWT_ACCESS_EXPIRES_IN,
-    refreshExpiresIn: parsed.data.JWT_REFRESH_EXPIRES_IN,
+    accessSecret: resolved.JWT_ACCESS_SECRET,
+    refreshSecret: resolved.JWT_REFRESH_SECRET,
+    accessExpiresIn: resolved.JWT_ACCESS_EXPIRES_IN,
+    refreshExpiresIn: resolved.JWT_REFRESH_EXPIRES_IN,
   },
-  bcryptSaltRounds: parsed.data.BCRYPT_SALT_ROUNDS,
+  bcryptSaltRounds: resolved.BCRYPT_SALT_ROUNDS,
   cloudinary: {
-    cloudName: parsed.data.CLOUDINARY_CLOUD_NAME,
-    apiKey: parsed.data.CLOUDINARY_API_KEY,
-    apiSecret: parsed.data.CLOUDINARY_API_SECRET,
+    cloudName: resolved.CLOUDINARY_CLOUD_NAME,
+    apiKey: resolved.CLOUDINARY_API_KEY,
+    apiSecret: resolved.CLOUDINARY_API_SECRET,
   },
 };
 
