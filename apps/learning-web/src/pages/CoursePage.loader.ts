@@ -1,5 +1,9 @@
-import { fetchCourseBySlug, fetchCourseLessons } from "@repo/queries";
+import {
+  courseBySlugQueryOptions,
+  courseLessonsQueryOptions,
+} from "@repo/queries";
 import type { LoaderFunctionArgs } from "react-router";
+import { queryClient } from "@/lib/query-client";
 
 export async function courseLoader({ params }: LoaderFunctionArgs) {
   const courseSlug = params.courseSlug;
@@ -8,8 +12,8 @@ export async function courseLoader({ params }: LoaderFunctionArgs) {
   }
 
   const [course, lessons] = await Promise.all([
-    fetchCourseBySlug(courseSlug),
-    fetchCourseLessons(courseSlug),
+    queryClient.ensureQueryData(courseBySlugQueryOptions(courseSlug)),
+    queryClient.ensureQueryData(courseLessonsQueryOptions(courseSlug)),
   ]);
 
   return { course, lessons };

@@ -75,7 +75,7 @@ function LessonTabButton({
     <button
       type="button"
       className={[
-        "group relative inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer",
+        "group relative inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer",
         active
           ? "border-red-300 bg-linear-to-r from-red-100 to-orange-100 text-red-800 ring-2 ring-red-200 shadow-sm"
           : `border-stone-200 bg-linear-to-r ${tab.tone} text-stone-700 hover:-translate-y-0.5 hover:border-red-200 hover:text-red-700`,
@@ -94,8 +94,12 @@ function LessonTabButton({
 export function LessonPage() {
   const data = useLoaderData() as LessonLoaderData;
   const navigate = useNavigate();
-  const { activeStandardTab, setActiveStandardTab } =
-    useLessonPreferencesStore();
+  const activeStandardTab = useLessonPreferencesStore(
+    (state) => state.activeStandardTab,
+  );
+  const setActiveStandardTab = useLessonPreferencesStore(
+    (state) => state.setActiveStandardTab,
+  );
 
   const sortedLessons = useMemo(
     () => data.lessons.slice().sort((left, right) => left.order - right.order),
@@ -151,13 +155,15 @@ export function LessonPage() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-stone-600">Jump to lesson:</span>
+        <div className="custom-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="shrink-0 text-sm text-stone-600">
+            Jump to lesson:
+          </span>
           {data.lessons.map((lesson) => (
             <Link
               key={lesson._id}
               className={[
-                "inline-flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5",
+                "inline-flex h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5",
                 lesson._id === data.lesson._id
                   ? "border-red-300 bg-red-100 text-red-800 ring-2 ring-red-200"
                   : "border-stone-200 bg-white text-stone-700 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
@@ -178,7 +184,7 @@ export function LessonPage() {
         </div>
       </section>
 
-      <div className="flex flex-wrap gap-2 rounded-md border border-stone-200/80 bg-linear-to-r from-white via-amber-50/50 to-rose-50/50 p-3 shadow-sm">
+      <div className="custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-amber-50/50 to-rose-50/50 p-3 shadow-sm sm:flex-wrap sm:overflow-visible">
         {STANDARD_TABS.map((tab) => (
           <LessonTabButton
             key={tab.key}

@@ -26,8 +26,14 @@ type LessonHeaderProps = {
 };
 
 export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
-  const { showPinyin, setShowPinyin, showEnglish, setShowEnglish } =
-    useLessonPreferencesStore();
+  const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
+  const setShowPinyin = useLessonPreferencesStore(
+    (state) => state.setShowPinyin,
+  );
+  const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
+  const setShowEnglish = useLessonPreferencesStore(
+    (state) => state.setShowEnglish,
+  );
   const isCompleted = Boolean(progress.lessonCompletedAt);
   const completedAtLabel = progress.lessonCompletedAt
     ? new Date(progress.lessonCompletedAt).toLocaleString()

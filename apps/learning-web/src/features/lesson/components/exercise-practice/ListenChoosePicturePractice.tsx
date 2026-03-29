@@ -45,6 +45,8 @@ type ListenChoosePicturePracticeProps = {
   subtitle?: string;
   options: ListenChoosePictureOption[];
   questions: ListenChoosePictureQuestion[];
+  activityLabelZh?: string;
+  activityLabelEn?: string;
   visibility: ListenChoosePictureVisibility;
   onVisibilityChange: (patch: Partial<ListenChoosePictureVisibility>) => void;
   onSubmitResult?: (result: ListenChoosePictureSubmitResult) => void;
@@ -95,6 +97,8 @@ export function ListenChoosePicturePractice({
   subtitle,
   options,
   questions,
+  activityLabelZh,
+  activityLabelEn,
   visibility,
   onVisibilityChange,
   onSubmitResult,
@@ -152,6 +156,10 @@ export function ListenChoosePicturePractice({
     (question) => question.id === activeQuestionId,
   );
   const showAnswers = visibility.showAnswers || submitted;
+  const resolvedActivityLabelZh =
+    activityLabelZh ?? "听对话，选择与对话内容一致的图片";
+  const resolvedActivityLabelEn =
+    activityLabelEn ?? "Choose the right picture for each dialogue you hear.";
 
   const answeredCount = sortedQuestions.reduce((sum, question) => {
     return selectionsByQuestion[question.id] ? sum + 1 : sum;
@@ -231,11 +239,10 @@ export function ListenChoosePicturePractice({
 
       <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3">
         <h4 className="text-lg font-black tracking-tight text-stone-900 sm:text-xl">
-          第 1-{sortedQuestions.length} 题: 听对话，选择与对话内容一致的图片
+          第 1-{sortedQuestions.length} 题: {resolvedActivityLabelZh}
         </h4>
         <p className="text-xs font-semibold text-stone-700">
-          Questions 1-{sortedQuestions.length}: Choose the right picture for
-          each dialogue you hear.
+          Questions 1-{sortedQuestions.length}: {resolvedActivityLabelEn}
         </p>
       </section>
 

@@ -11,6 +11,7 @@ import {
   mergeAttemptMaps,
   useExerciseProgressStore,
 } from "@/stores/exerciseProgress.store";
+import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 
 type UseExerciseProgressArgs = {
@@ -18,28 +19,11 @@ type UseExerciseProgressArgs = {
   lessonId: string;
 };
 
-const ACCESS_TOKEN_KEYS = [
-  "hsk_learner_access_token",
-  "hsk_access_token",
-  "accessToken",
-];
-
 const EMPTY_ATTEMPT_MAP: AttemptMap = {};
 const EMPTY_PENDING_MAP: Record<string, PendingAttemptDelta> = {};
 
 function countPendingAttempts(attempts: PendingAttemptDelta[]): number {
   return attempts.reduce((sum, item) => sum + item.attempts, 0);
-}
-
-function getAccessTokenFromStorage(): string | undefined {
-  if (typeof window === "undefined") return undefined;
-
-  for (const key of ACCESS_TOKEN_KEYS) {
-    const value = window.localStorage.getItem(key);
-    if (value && value.trim()) return value;
-  }
-
-  return undefined;
 }
 
 export function useExerciseProgress({
@@ -50,7 +34,8 @@ export function useExerciseProgress({
   const toastWarning = useLearnerToastStore((state) => state.warning);
   const lastSyncErrorAtRef = useRef(0);
 
-  const accessToken = getAccessTokenFromStorage();
+  const rawAccessToken = useLearnerAuthStore((state) => state.accessToken);
+  const accessToken = rawAccessToken.trim() ? rawAccessToken : undefined;
   const scopeKey = useMemo(
     () => getExerciseProgressScopeKey(courseId, lessonId),
     [courseId, lessonId],
@@ -59,9 +44,6 @@ export function useExerciseProgress({
     (state) => state.attemptsByScope[scopeKey] ?? EMPTY_ATTEMPT_MAP,
   );
   const hydrateScope = useExerciseProgressStore((state) => state.hydrateScope);
-  const mergeRemoteAttempts = useExerciseProgressStore(
-    (state) => state.mergeRemoteAttempts,
-  );
   const recordLocalAttempt = useExerciseProgressStore(
     (state) => state.recordAttempt,
   );
@@ -175,12 +157,6 @@ export function useExerciseProgress({
     () => mergeAttemptMaps(attemptMap, remoteAttemptMap),
     [attemptMap, remoteAttemptMap],
   );
-
-  useEffect(() => {
-    if (!Object.keys(remoteAttemptMap).length) return;
-
-    mergeRemoteAttempts(courseId, lessonId, remoteAttemptMap);
-  }, [courseId, lessonId, mergeRemoteAttempts, remoteAttemptMap]);
 
   const recordAttempt = (
     exerciseId: string,

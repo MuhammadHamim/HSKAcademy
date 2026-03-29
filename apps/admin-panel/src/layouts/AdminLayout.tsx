@@ -84,6 +84,17 @@ const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
+const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
+  { to: "/curriculum", label: "Curriculum" },
+  { to: "/courses", label: "Courses" },
+  { to: "/lessons", label: "Lessons" },
+  { to: "/readings", label: "Readings" },
+  { to: "/vocabulary", label: "Vocabulary" },
+  { to: "/grammar", label: "Grammar" },
+  { to: "/exercises", label: "Exercises" },
+  { to: "/users", label: "Learners" },
+];
+
 function isPathActive(pathname: string, itemPath: string) {
   return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
 }
@@ -386,16 +397,57 @@ export function AdminLayout() {
       </aside>
 
       <div className="flex min-h-screen flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/60 bg-card/80 px-4 backdrop-blur-sm md:px-8">
-          <div className="flex items-center gap-2">
-            <BookOpen size={18} className="text-primary" />
-            <h1 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
-              HSK Content Management
-            </h1>
+        <header className="sticky top-0 z-20 border-b border-border/60 bg-card/80 backdrop-blur-sm">
+          <div className="flex h-16 items-center justify-between gap-3 px-4 md:px-8">
+            <div className="flex min-w-0 items-center gap-2">
+              <BookOpen size={18} className="shrink-0 text-primary" />
+              <h1 className="truncate text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground sm:text-sm sm:tracking-widest">
+                HSK Content Management
+              </h1>
+            </div>
+
+            <button
+              type="button"
+              onClick={clear}
+              className="admin-button h-9 shrink-0 gap-2 border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive lg:hidden"
+            >
+              <LogOut size={13} />
+              Sign Out
+            </button>
           </div>
+
+          <nav
+            className="custom-scrollbar border-t border-border/60 lg:hidden"
+            aria-label="Admin Navigation"
+          >
+            <div className="flex items-center gap-2 overflow-x-auto px-3 py-2 md:px-8">
+              {MOBILE_NAV_LINKS.map((item) => {
+                const isActive = isNavRouteActive(
+                  location.pathname,
+                  location.search,
+                  item.to,
+                );
+
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={[
+                      "shrink-0 rounded-md border px-3 py-1.5 text-xs font-semibold transition-all",
+                      isActive
+                        ? "border-primary/30 bg-primary/10 text-primary"
+                        : "border-border/60 bg-white text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
+                    ].join(" ")}
+                  >
+                    {item.label}
+                  </NavLink>
+                );
+              })}
+            </div>
+          </nav>
         </header>
 
-        <main className="custom-scrollbar flex-1 overflow-y-auto p-4 md:p-8">
+        <main className="custom-scrollbar flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto w-full">
             <Outlet />
           </div>

@@ -41,6 +41,8 @@ Thumbs.db
 # Project-specific local data
 RoyalAquatic/
 exercisedata/
+.github/references/State-Management-Demystified/
+.github/references/react-design-patterns/
 
 # Vercel local metadata
 .vercel/

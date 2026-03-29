@@ -8,6 +8,10 @@ const ACCESS_TOKEN_KEYS = [
 ] as const;
 const USER_STORAGE_KEY = "hsk_learner_user";
 
+function normalizeAccessToken(token: string | null | undefined): string {
+  return (token ?? "").trim();
+}
+
 type LearnerAuthStore = {
   accessToken: string;
   user: IUser | null;
@@ -22,8 +26,8 @@ function readInitialAccessToken(): string {
   }
 
   for (const key of ACCESS_TOKEN_KEYS) {
-    const token = window.localStorage.getItem(key);
-    if (token && token.trim()) {
+    const token = normalizeAccessToken(window.localStorage.getItem(key));
+    if (token) {
       return token;
     }
   }
@@ -56,9 +60,11 @@ function persistAccessToken(accessToken: string): void {
     return;
   }
 
+  const normalizedToken = normalizeAccessToken(accessToken);
+
   for (const key of ACCESS_TOKEN_KEYS) {
-    if (accessToken) {
-      window.localStorage.setItem(key, accessToken);
+    if (normalizedToken) {
+      window.localStorage.setItem(key, normalizedToken);
     } else {
       window.localStorage.removeItem(key);
     }
@@ -82,9 +88,10 @@ export const useLearnerAuthStore = create<LearnerAuthStore>((set) => ({
   accessToken: readInitialAccessToken(),
   user: readInitialUser(),
   setSession: (accessToken, user) => {
-    persistAccessToken(accessToken);
+    const normalizedToken = normalizeAccessToken(accessToken);
+    persistAccessToken(normalizedToken);
     persistUser(user);
-    set({ accessToken, user });
+    set({ accessToken: normalizedToken, user });
   },
   clearSession: () => {
     persistAccessToken("");

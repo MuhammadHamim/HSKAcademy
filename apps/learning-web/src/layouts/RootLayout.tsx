@@ -98,6 +98,30 @@ function RailLink({ item }: { item: RailItem }) {
   );
 }
 
+function MobileRailLink({ item }: { item: RailItem }) {
+  const Icon = item.icon;
+
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === "/"}
+      className={({ isActive }) =>
+        [
+          "flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-2 py-1 text-center transition-all duration-200",
+          isActive
+            ? "border-red-300/70 bg-red-50 text-red-700 shadow-sm"
+            : "border-stone-200 bg-white text-stone-600 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
+        ].join(" ")
+      }
+    >
+      <Icon size={15} aria-hidden />
+      <span className="text-[11px] font-semibold leading-none">
+        {item.label}
+      </span>
+    </NavLink>
+  );
+}
+
 export function RootLayout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -151,7 +175,7 @@ export function RootLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-orange-50 via-amber-50 to-rose-50 text-stone-900 lg:grid lg:grid-cols-[17rem_1fr]">
+    <div className="min-h-screen bg-linear-to-b from-orange-50 via-amber-50 to-rose-50 text-stone-900 lg:grid lg:grid-cols-[17rem_1fr]">
       <aside
         className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-stone-200/80 bg-white/80 p-4 backdrop-blur lg:flex"
         aria-label="Primary"
@@ -210,16 +234,16 @@ export function RootLayout() {
             aria-hidden
           />
           <header className="mx-auto flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3">
-              <p className="text-sm font-extrabold">HSK Academy</p>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+            <div className="flex min-w-0 items-center gap-3">
+              <p className="truncate text-sm font-extrabold">HSK Academy</p>
+              <p className="hidden text-xs font-semibold uppercase tracking-[0.14em] text-stone-500 sm:block">
                 Learning Workspace
               </p>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <div
-                className="inline-flex items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600"
+                className="hidden items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600 sm:inline-flex"
                 role="status"
                 aria-live="polite"
               >
@@ -231,10 +255,12 @@ export function RootLayout() {
                 <>
                   <Link
                     to="/profile"
-                    className="inline-flex h-9 items-center gap-2 rounded-md border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700"
+                    className="inline-flex h-9 max-w-42 items-center gap-2 rounded-md border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700"
                   >
                     <UserRound size={14} aria-hidden />
-                    {learner?.name ?? "Profile"}
+                    <span className="truncate">
+                      {learner?.name ?? "Profile"}
+                    </span>
                   </Link>
                   <button
                     type="button"
@@ -267,7 +293,7 @@ export function RootLayout() {
           </header>
         </div>
 
-        <main className="mx-auto w-full px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <main className="mx-auto w-full px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:pb-8">
           <div
             key={isLoading ? `loading:${loadingTargetPath}` : location.pathname}
             className="animate-page-enter"
@@ -279,6 +305,17 @@ export function RootLayout() {
             )}
           </div>
         </main>
+
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
+          aria-label="Primary Navigation"
+        >
+          <div className="mx-auto grid w-full max-w-xl grid-cols-3 gap-1">
+            {RAIL_LINKS.map((item) => (
+              <MobileRailLink key={item.to} item={item} />
+            ))}
+          </div>
+        </nav>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
@@ -12,7 +12,6 @@ import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 export default function ProfilePage() {
   const accessToken = useLearnerAuthStore((state) => state.accessToken);
   const storedUser = useLearnerAuthStore((state) => state.user);
-  const setUser = useLearnerAuthStore((state) => state.setUser);
 
   const meQuery = useQuery({
     queryKey: ["learner-me", accessToken],
@@ -20,12 +19,6 @@ export default function ProfilePage() {
     enabled: Boolean(accessToken),
     staleTime: 60_000,
   });
-
-  useEffect(() => {
-    if (meQuery.data) {
-      setUser(meQuery.data);
-    }
-  }, [meQuery.data, setUser]);
 
   const coursesQuery = useQuery({
     queryKey: ["profile-courses"],

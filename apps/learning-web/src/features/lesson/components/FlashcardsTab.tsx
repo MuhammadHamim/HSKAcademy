@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary } from "@repo/types";
 import { playAudioOrTts } from "@/lib/audio";
+import {
+  type FlashcardReview,
+  getFlashcardReviewScopeKey,
+  useFlashcardReviewStore,
+} from "@/stores/flashcardReview.store";
 
 type FlashcardsTabProps = {
   vocabulary: IVocabulary[];
@@ -11,49 +16,8 @@ type FlashcardsTabProps = {
 
 type Difficulty = "again" | "hard" | "good" | "easy";
 
-type FlashcardReview = {
-  repetitions: number;
-  intervalDays: number;
-  easeFactor: number;
-  dueAt: string;
-  lastReviewedAt: string;
-};
-
 function shuffle<T>(items: T[]): T[] {
   return [...items].sort(() => Math.random() - 0.5);
-}
-
-function getStorageKey(courseId: string, lessonId: string): string {
-  return `hsk.lesson.flashcards.sr.${courseId}.${lessonId}`;
-}
-
-function readStoredReviews(
-  courseId: string,
-  lessonId: string,
-): Record<string, FlashcardReview> {
-  if (typeof window === "undefined") return {};
-
-  try {
-    const raw = window.localStorage.getItem(getStorageKey(courseId, lessonId));
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object") return {};
-    return parsed as Record<string, FlashcardReview>;
-  } catch {
-    return {};
-  }
-}
-
-function writeStoredReviews(
-  courseId: string,
-  lessonId: string,
-  reviews: Record<string, FlashcardReview>,
-) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(
-    getStorageKey(courseId, lessonId),
-    JSON.stringify(reviews),
-  );
 }
 
 function computeNextReview(
@@ -115,6 +79,8 @@ function computeNextReview(
   };
 }
 
+const EMPTY_REVIEWS: Record<string, FlashcardReview> = {};
+
 export function FlashcardsTab({
   vocabulary,
   courseId,
@@ -124,15 +90,21 @@ export function FlashcardsTab({
   const [flipped, setFlipped] = useState(false);
   const [deckSeed, setDeckSeed] = useState(0);
   const [dueOnly, setDueOnly] = useState(true);
-  const [reviews, setReviews] = useState<Record<string, FlashcardReview>>(() =>
-    readStoredReviews(courseId, lessonId),
+  const scopeKey = useMemo(
+    () => getFlashcardReviewScopeKey(courseId, lessonId),
+    [courseId, lessonId],
   );
+  const reviews = useFlashcardReviewStore(
+    (state) => state.reviewsByScope[scopeKey] ?? EMPTY_REVIEWS,
+  );
+  const hydrateScope = useFlashcardReviewStore((state) => state.hydrateScope);
+  const setReview = useFlashcardReviewStore((state) => state.setReview);
 
   useEffect(() => {
-    setReviews(readStoredReviews(courseId, lessonId));
+    hydrateScope(courseId, lessonId);
     setIndex(0);
     setFlipped(false);
-  }, [courseId, lessonId]);
+  }, [courseId, hydrateScope, lessonId]);
 
   const dueCardIds = useMemo(() => {
     const now = Date.now();
@@ -174,14 +146,8 @@ export function FlashcardsTab({
   const applyReview = (difficulty: Difficulty) => {
     if (!current) return;
 
-    setReviews((prev) => {
-      const next = {
-        ...prev,
-        [current._id]: computeNextReview(prev[current._id], difficulty),
-      };
-      writeStoredReviews(courseId, lessonId, next);
-      return next;
-    });
+    const nextReview = computeNextReview(reviews[current._id], difficulty);
+    setReview(courseId, lessonId, current._id, nextReview);
 
     setFlipped(false);
     setIndex((value) => (value + 1) % Math.max(deck.length, 1));
@@ -196,7 +162,7 @@ export function FlashcardsTab({
   }
 
   return (
-    <div className="grid gap-3 rounded-md border border-stone-200 bg-gradient-to-br from-white via-amber-50/60 to-rose-50/50 p-4 shadow-sm sm:p-5">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white via-amber-50/60 to-rose-50/50 p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
           <Sparkles size={13} aria-hidden />
@@ -238,7 +204,7 @@ export function FlashcardsTab({
         <div className="flex justify-center">
           <button
             type="button"
-            className="group relative grid min-h-[250px] w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-orange-200 bg-gradient-to-br from-orange-100 via-amber-100 to-rose-100 p-5 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-lg active:translate-y-0.5"
+            className="group relative grid min-h-56 w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-orange-200 bg-linear-to-br from-orange-100 via-amber-100 to-rose-100 p-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-lg active:translate-y-0.5 sm:min-h-64 sm:p-5"
             onClick={() => {
               setFlipped((value) => !value);
               void playAudioOrTts(current.audioUrl, current.titleZh);
@@ -250,7 +216,7 @@ export function FlashcardsTab({
 
             {!flipped ? (
               <div className="grid justify-items-center gap-2">
-                <div className="text-7xl font-black leading-none tracking-tight text-red-700 sm:text-8xl">
+                <div className="px-1 text-5xl font-black leading-tight tracking-tight text-red-700 sm:text-7xl lg:text-8xl">
                   {current.titleZh}
                 </div>
                 <div className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-700">
@@ -259,10 +225,10 @@ export function FlashcardsTab({
               </div>
             ) : (
               <div className="grid justify-items-center gap-2">
-                <div className="text-2xl font-bold uppercase tracking-[0.08em] text-amber-700">
+                <div className="text-xl font-bold uppercase tracking-[0.08em] text-amber-700 sm:text-2xl">
                   {current.pinyin}
                 </div>
-                <div className="text-xl font-bold text-stone-900">
+                <div className="text-lg font-bold text-stone-900 sm:text-xl">
                   {current.titleEn}
                 </div>
                 <span className="inline-flex rounded-md border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700">

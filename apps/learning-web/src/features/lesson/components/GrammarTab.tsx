@@ -9,7 +9,8 @@ type GrammarTabProps = {
 };
 
 export function GrammarTab({ grammar }: GrammarTabProps) {
-  const { showEnglish, showPinyin } = useLessonPreferencesStore();
+  const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
+  const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
 
   return (
     <div className="grid gap-3">

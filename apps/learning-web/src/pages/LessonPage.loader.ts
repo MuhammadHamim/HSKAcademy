@@ -1,13 +1,14 @@
 import {
-  fetchCourseBySlug,
-  fetchCourseLessons,
-  fetchLessonCharacters,
-  fetchLessonExercises,
-  fetchLessonGrammar,
-  fetchLessonReadings,
-  fetchLessonVocabulary,
+  courseBySlugQueryOptions,
+  courseLessonsQueryOptions,
+  lessonCharactersQueryOptions,
+  lessonExercisesQueryOptions,
+  lessonGrammarQueryOptions,
+  lessonReadingsQueryOptions,
+  lessonVocabularyQueryOptions,
 } from "@repo/queries";
 import type { LoaderFunctionArgs } from "react-router";
+import { queryClient } from "@/lib/query-client";
 
 export async function lessonLoader({ params }: LoaderFunctionArgs) {
   const courseSlug = params.courseSlug;
@@ -23,8 +24,8 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
   }
 
   const [course, lessons] = await Promise.all([
-    fetchCourseBySlug(courseSlug),
-    fetchCourseLessons(courseSlug),
+    queryClient.ensureQueryData(courseBySlugQueryOptions(courseSlug)),
+    queryClient.ensureQueryData(courseLessonsQueryOptions(courseSlug)),
   ]);
 
   const lesson = lessons.find((item) => item.order === lessonOrder);
@@ -34,11 +35,11 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
 
   const [vocabulary, readings, grammar, exercises, characters] =
     await Promise.all([
-      fetchLessonVocabulary(lesson._id),
-      fetchLessonReadings(lesson._id),
-      fetchLessonGrammar(lesson._id),
-      fetchLessonExercises(lesson._id),
-      fetchLessonCharacters(lesson._id),
+      queryClient.ensureQueryData(lessonVocabularyQueryOptions(lesson._id)),
+      queryClient.ensureQueryData(lessonReadingsQueryOptions(lesson._id)),
+      queryClient.ensureQueryData(lessonGrammarQueryOptions(lesson._id)),
+      queryClient.ensureQueryData(lessonExercisesQueryOptions(lesson._id)),
+      queryClient.ensureQueryData(lessonCharactersQueryOptions(lesson._id)),
     ]);
 
   return {

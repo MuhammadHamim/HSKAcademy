@@ -10,6 +10,7 @@ import globalErrorHandler from "@/lib/errors/error.middleware.js";
 import notFound from "@/lib/middlewares/notFound.js";
 import { globalLimiter } from "@/lib/middlewares/rateLimiter.js";
 import { dbAvailable } from "@/lib/middlewares/dbAvailable.js";
+import { publicReadCacheControl } from "@/lib/middlewares/publicReadCacheControl.js";
 import { registerControllers } from "@/lib/core/registerControllers.js";
 import { connectDB } from "@/lib/db.js";
 
@@ -39,7 +40,6 @@ app.use(
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
-    
   }),
 );
 
@@ -117,6 +117,9 @@ app.use((req, _res, next) => {
 
 // DB circuit breaker (after health endpoint)
 app.use("/api", dbAvailable);
+
+// Cache policy for public learner read endpoints.
+app.use("/api/v1", publicReadCacheControl);
 
 // ─── Controllers ─────────────────────────────────────────────
 registerControllers(app, [

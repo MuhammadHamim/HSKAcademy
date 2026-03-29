@@ -108,12 +108,22 @@ export function resolveApiBaseUrl(): string {
 
 export const apiClient = createApiClient(resolveApiBaseUrl());
 
-const authHeaders = (token?: string) =>
-  token
+function normalizeAccessToken(token?: string): string | undefined {
+  if (!token) return undefined;
+
+  const trimmed = token.trim();
+  return trimmed || undefined;
+}
+
+const authHeaders = (token?: string) => {
+  const normalizedToken = normalizeAccessToken(token);
+
+  return normalizedToken
     ? {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${normalizedToken}`,
       }
     : undefined;
+};
 
 const unwrap = <T>(response: { data: ApiResponse<T> }) => response.data.data;
 
@@ -148,12 +158,49 @@ export const hskQueryKeys = {
     ["admin", resource, query ?? ""] as const,
 };
 
+const DEFAULT_QUERY_STALE_TIME_MS = 60_000;
+const DEFAULT_QUERY_GC_TIME_MS = 15 * 60_000;
+const PUBLIC_CONTENT_STALE_TIME_MS = 5 * 60_000;
+
+function getStatusCodeFromError(error: unknown): number | undefined {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "response" in error &&
+    typeof (error as { response?: unknown }).response === "object" &&
+    (error as { response?: unknown }).response !== null &&
+    "status" in
+      ((error as { response?: { status?: unknown } }).response as {
+        status?: unknown;
+      })
+  ) {
+    const status = (
+      (error as { response?: { status?: unknown } }).response as {
+        status?: unknown;
+      }
+    ).status;
+    return typeof status === "number" ? status : undefined;
+  }
+
+  return undefined;
+}
+
 export function createHskQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 30_000,
+        staleTime: DEFAULT_QUERY_STALE_TIME_MS,
+        gcTime: DEFAULT_QUERY_GC_TIME_MS,
+        retry: (failureCount, error) => {
+          const status = getStatusCodeFromError(error);
+          if (status !== undefined && status >= 400 && status < 500) {
+            return false;
+          }
+
+          return failureCount < 2;
+        },
         refetchOnWindowFocus: false,
+        refetchOnReconnect: true,
       },
     },
   });
@@ -229,19 +276,89 @@ export async function fetchLessonCharacters(lessonId: string) {
   return unwrap(response);
 }
 
+export function coursesQueryOptions(
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  return {
+    queryKey: [...hskQueryKeys.courses, params ?? {}],
+    queryFn: () => fetchCourses(params),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
+export function courseBySlugQueryOptions(courseSlug: string) {
+  return {
+    queryKey: hskQueryKeys.courseBySlug(courseSlug),
+    queryFn: () => fetchCourseBySlug(courseSlug),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
+export function courseLessonsQueryOptions(courseSlug: string) {
+  return {
+    queryKey: hskQueryKeys.courseLessons(courseSlug),
+    queryFn: () => fetchCourseLessons(courseSlug),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
+export function lessonByIdQueryOptions(lessonId: string) {
+  return {
+    queryKey: hskQueryKeys.lessonById(lessonId),
+    queryFn: () => fetchLessonById(lessonId),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
+export function lessonVocabularyQueryOptions(lessonId: string) {
+  return {
+    queryKey: hskQueryKeys.lessonVocabulary(lessonId),
+    queryFn: () => fetchLessonVocabulary(lessonId),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
+export function lessonReadingsQueryOptions(lessonId: string) {
+  return {
+    queryKey: hskQueryKeys.lessonReadings(lessonId),
+    queryFn: () => fetchLessonReadings(lessonId),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
+export function lessonGrammarQueryOptions(lessonId: string) {
+  return {
+    queryKey: hskQueryKeys.lessonGrammar(lessonId),
+    queryFn: () => fetchLessonGrammar(lessonId),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
+export function lessonExercisesQueryOptions(lessonId: string) {
+  return {
+    queryKey: hskQueryKeys.lessonExercises(lessonId),
+    queryFn: () => fetchLessonExercises(lessonId),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
+export function lessonCharactersQueryOptions(lessonId: string) {
+  return {
+    queryKey: hskQueryKeys.lessonCharacters(lessonId),
+    queryFn: () => fetchLessonCharacters(lessonId),
+    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+  } as const;
+}
+
 export function useCoursesQuery(
   params?: Record<string, string | number | boolean | undefined>,
 ) {
-  return useQuery({
-    queryKey: [...hskQueryKeys.courses, params ?? {}],
-    queryFn: () => fetchCourses(params),
-  });
+  return useQuery(coursesQueryOptions(params));
 }
 
 export function useCourseBySlugQuery(courseSlug: string) {
   return useQuery({
-    queryKey: hskQueryKeys.courseBySlug(courseSlug),
-    queryFn: () => fetchCourseBySlug(courseSlug),
+    ...courseBySlugQueryOptions(courseSlug),
     enabled: Boolean(courseSlug),
   });
 }
@@ -252,6 +369,7 @@ export function useAdminListQuery<T>(
   params?: Record<string, string | number | boolean | undefined>,
 ) {
   const query = toQueryParams(params).toString();
+  const normalizedToken = normalizeAccessToken(accessToken);
 
   return useQuery({
     queryKey: hskQueryKeys.adminList(resourcePath, query),
@@ -264,7 +382,7 @@ export function useAdminListQuery<T>(
       );
       return unwrap(response);
     },
-    enabled: Boolean(accessToken),
+    enabled: Boolean(normalizedToken),
   });
 }
 

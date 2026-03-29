@@ -6,6 +6,7 @@ import {
   trackLessonTabProgress,
 } from "@repo/queries";
 import type { StandardTab } from "@/stores/lessonPreferences.store";
+import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import {
   getLessonProgressScopeKey,
@@ -37,24 +38,7 @@ const TAB_LABEL_BY_KEY: Record<StandardTab, string> = {
   exercises: "Exercises",
 };
 
-const ACCESS_TOKEN_KEYS = [
-  "hsk_learner_access_token",
-  "hsk_access_token",
-  "accessToken",
-];
-
 const EMPTY_COMPLETED_TABS: string[] = [];
-
-function getAccessTokenFromStorage(): string | undefined {
-  if (typeof window === "undefined") return undefined;
-
-  for (const key of ACCESS_TOKEN_KEYS) {
-    const value = window.localStorage.getItem(key);
-    if (value && value.trim()) return value;
-  }
-
-  return undefined;
-}
 
 type UseLessonProgressArgs = {
   courseId: string;
@@ -71,7 +55,8 @@ export function useLessonProgress({
 }: UseLessonProgressArgs) {
   const toastSuccess = useLearnerToastStore((state) => state.success);
   const toastError = useLearnerToastStore((state) => state.error);
-  const accessToken = getAccessTokenFromStorage();
+  const rawAccessToken = useLearnerAuthStore((state) => state.accessToken);
+  const accessToken = rawAccessToken.trim() ? rawAccessToken : undefined;
   const scopeKey = useMemo(
     () => getLessonProgressScopeKey(courseId, lessonId),
     [courseId, lessonId],
@@ -83,17 +68,11 @@ export function useLessonProgress({
   const markTabCompleted = useLessonProgressStore(
     (state) => state.markTabCompleted,
   );
-  const mergeCompletedTabs = useLessonProgressStore(
-    (state) => state.mergeCompletedTabs,
-  );
   const localCompletedAt = useLessonProgressStore(
     (state) => state.completedAtByScope[scopeKey],
   );
   const markLessonCompleted = useLessonProgressStore(
     (state) => state.markLessonCompleted,
-  );
-  const mergeLessonCompletion = useLessonProgressStore(
-    (state) => state.mergeLessonCompletion,
   );
 
   useEffect(() => {
@@ -155,23 +134,6 @@ export function useLessonProgress({
   }, [remoteLesson]);
 
   const remoteCompletedAt = remoteLesson?.markedCompleteAt;
-
-  useEffect(() => {
-    if (remoteCompletedTabs.length === 0) {
-      mergeLessonCompletion(courseId, lessonId, remoteCompletedAt);
-      return;
-    }
-
-    mergeCompletedTabs(courseId, lessonId, remoteCompletedTabs);
-    mergeLessonCompletion(courseId, lessonId, remoteCompletedAt);
-  }, [
-    courseId,
-    lessonId,
-    mergeCompletedTabs,
-    mergeLessonCompletion,
-    remoteCompletedAt,
-    remoteCompletedTabs,
-  ]);
 
   const completedSet = useMemo(() => {
     const set = new Set<string>(localCompletedTabs);

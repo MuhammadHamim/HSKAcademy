@@ -252,27 +252,29 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             key={lesson._id}
             className="admin-subtle-card flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
           >
-            <div>
-              <div className="flex items-center gap-2">
-                <strong className="text-base font-bold text-foreground">
+            <div className="min-w-0">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <strong className="truncate text-base font-bold text-foreground">
                   #{lesson.order} {lesson.titleEn}
                 </strong>
-                <span className="admin-pill">{lesson.type}</span>
+                <span className="admin-pill self-start">{lesson.type}</span>
               </div>
-              <div className="text-sm text-muted-foreground">{lesson.slug}</div>
+              <div className="truncate text-sm text-muted-foreground">
+                {lesson.slug}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
               <button
                 type="button"
-                className="admin-button"
+                className="admin-button w-full justify-center sm:w-auto"
                 onClick={() => setEditingLesson(lesson)}
               >
                 Edit
               </button>
               <button
                 type="button"
-                className="admin-button"
+                className="admin-button w-full justify-center sm:w-auto"
                 onClick={async () => {
                   try {
                     await toggleLessonPublish(lesson._id, accessToken);
@@ -291,7 +293,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
               </button>
               <button
                 type="button"
-                className="admin-button"
+                className="admin-button w-full justify-center sm:w-auto"
                 onClick={async () => {
                   try {
                     await deleteLesson(lesson._id, accessToken);

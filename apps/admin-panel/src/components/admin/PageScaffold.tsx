@@ -18,12 +18,16 @@ export function PageScaffold({
     <section className="space-y-6">
       <header className="admin-card flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="space-y-1">
-          <h2 className="text-2xl font-black tracking-tight text-foreground">
+          <h2 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">
             {title}
           </h2>
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
-        {actions ? <div className="flex items-center gap-3">{actions}</div> : null}
+        {actions ? (
+          <div className="flex w-full flex-wrap items-center justify-start gap-3 md:w-auto md:justify-end">
+            {actions}
+          </div>
+        ) : null}
       </header>
       {children}
     </section>

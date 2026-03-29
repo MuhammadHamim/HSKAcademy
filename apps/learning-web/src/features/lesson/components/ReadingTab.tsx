@@ -49,7 +49,8 @@ function splitNarrator(rawNarrator?: string): { name: string; pinyin: string } {
 }
 
 export function ReadingTab({ readings }: ReadingTabProps) {
-  const { showEnglish, showPinyin } = useLessonPreferencesStore();
+  const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
+  const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
 
   if (readings.length === 0) {
     return (

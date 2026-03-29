@@ -142,19 +142,23 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             key={course._id}
             className="admin-subtle-card flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
           >
-            <div>
-              <div className="flex items-center gap-2">
-                <strong className="text-base font-bold text-foreground">
+            <div className="min-w-0">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <strong className="truncate text-base font-bold text-foreground">
                   {course.titleEn}
                 </strong>
-                <span className="admin-pill">HSK {course.level}</span>
+                <span className="admin-pill self-start">
+                  HSK {course.level}
+                </span>
               </div>
-              <div className="text-sm text-muted-foreground">{course.slug}</div>
+              <div className="truncate text-sm text-muted-foreground">
+                {course.slug}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
               <button
-                className="admin-button"
+                className="admin-button w-full justify-center sm:w-auto"
                 type="button"
                 onClick={async () => {
                   await toggleCoursePublish(course._id, accessToken);
@@ -170,14 +174,14 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
               </button>
               <button
                 type="button"
-                className="admin-button"
+                className="admin-button w-full justify-center sm:w-auto"
                 onClick={() => setEditingCourse(course)}
               >
                 Edit
               </button>
               <button
                 type="button"
-                className="admin-button"
+                className="admin-button w-full justify-center sm:w-auto"
                 onClick={async () => {
                   await deleteCourse(course._id, accessToken);
                   setStatusMessage("Course deleted successfully");

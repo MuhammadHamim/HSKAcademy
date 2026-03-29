@@ -281,28 +281,30 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
               <div key={user._id} className="admin-subtle-card space-y-3">
                 {!isEditing ? (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
                         <strong className="text-base font-bold text-foreground">
                           {user.name}
                         </strong>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="truncate text-sm text-muted-foreground">
                           {user.email}
                         </p>
                       </div>
-                      <span className="admin-pill">{user.status}</span>
+                      <span className="admin-pill self-start sm:self-auto">
+                        {user.status}
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
                       <button
-                        className="admin-button"
+                        className="admin-button w-full justify-center sm:w-auto"
                         type="button"
                         onClick={() => beginEdit(user)}
                       >
                         Edit
                       </button>
                       <button
-                        className="admin-button"
+                        className="admin-button w-full justify-center sm:w-auto"
                         type="button"
                         onClick={async () => {
                           try {
@@ -411,7 +413,7 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
                     </div>
                     <div className="xl:col-span-12 mt-1 flex gap-2">
                       <button
-                        className="admin-button admin-button-primary"
+                        className="admin-button admin-button-primary w-full justify-center sm:w-auto"
                         type="button"
                         onClick={() => {
                           void onSaveEdit();
@@ -421,7 +423,7 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
                         {savingEdit ? "Saving..." : "Save"}
                       </button>
                       <button
-                        className="admin-button"
+                        className="admin-button w-full justify-center sm:w-auto"
                         type="button"
                         onClick={cancelEdit}
                       >

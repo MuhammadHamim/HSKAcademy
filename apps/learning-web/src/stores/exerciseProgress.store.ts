@@ -27,11 +27,6 @@ type ExerciseProgressStore = {
   pendingByScope: Record<string, PendingAttemptMap>;
   hydratedScopes: Record<string, boolean>;
   hydrateScope: (courseId: string, lessonId: string) => void;
-  mergeRemoteAttempts: (
-    courseId: string,
-    lessonId: string,
-    incoming: AttemptMap,
-  ) => void;
   recordAttempt: (
     courseId: string,
     lessonId: string,
@@ -187,40 +182,6 @@ function writeLocalPendingAttempts(
   );
 }
 
-function isAttemptStatsEqual(left: AttemptStats, right: AttemptStats): boolean {
-  return (
-    left.exerciseId === right.exerciseId &&
-    left.section === right.section &&
-    left.attempts === right.attempts &&
-    left.correctAttempts === right.correctAttempts &&
-    left.lastResult === right.lastResult &&
-    left.lastSubmittedAt === right.lastSubmittedAt
-  );
-}
-
-function isAttemptMapEqual(left: AttemptMap, right: AttemptMap): boolean {
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-
-  if (leftKeys.length !== rightKeys.length) {
-    return false;
-  }
-
-  for (const key of leftKeys) {
-    const leftAttempt = left[key];
-    const rightAttempt = right[key];
-    if (!leftAttempt || !rightAttempt) {
-      return false;
-    }
-
-    if (!isAttemptStatsEqual(leftAttempt, rightAttempt)) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
 export function mergeAttemptMaps(
   base: AttemptMap,
   incoming: AttemptMap,
@@ -275,29 +236,6 @@ export const useExerciseProgressStore = create<ExerciseProgressStore>(
         pendingByScope: {
           ...state.pendingByScope,
           [scopeKey]: pending,
-        },
-        hydratedScopes: {
-          ...state.hydratedScopes,
-          [scopeKey]: true,
-        },
-      }));
-    },
-    mergeRemoteAttempts: (courseId, lessonId, incoming) => {
-      const scopeKey = getScopeKey(courseId, lessonId);
-      const current = get().attemptsByScope[scopeKey] ?? {};
-      const merged = mergeAttemptMaps(current, incoming);
-      const alreadyHydrated = get().hydratedScopes[scopeKey] ?? false;
-
-      if (alreadyHydrated && isAttemptMapEqual(current, merged)) {
-        return;
-      }
-
-      writeLocalAttempts(courseId, lessonId, merged);
-
-      set((state) => ({
-        attemptsByScope: {
-          ...state.attemptsByScope,
-          [scopeKey]: merged,
         },
         hydratedScopes: {
           ...state.hydratedScopes,

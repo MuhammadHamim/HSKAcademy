@@ -1,22 +1,34 @@
+import { Suspense, lazy, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AdminLayout } from "@/layouts/AdminLayout";
-import LoginPage from "@/pages/LoginPage";
-import CurriculumPage from "@/pages/CurriculumPage";
-import CoursesPage from "@/pages/CoursesPage";
-import LessonsPage from "@/pages/LessonsPage";
-import ReadingsPage from "@/pages/ReadingsPage";
-import GrammarPage from "@/pages/GrammarPage";
-import VocabularyPage from "@/pages/VocabularyPage";
-import ExercisesPage from "@/pages/ExercisesPage";
-import UsersPage from "@/pages/UsersPage";
 import { AdminToastViewport } from "@/components/ui/AdminToastViewport";
+
+const LoginPage = lazy(() => import("@/pages/LoginPage"));
+const CurriculumPage = lazy(() => import("@/pages/CurriculumPage"));
+const CoursesPage = lazy(() => import("@/pages/CoursesPage"));
+const LessonsPage = lazy(() => import("@/pages/LessonsPage"));
+const ReadingsPage = lazy(() => import("@/pages/ReadingsPage"));
+const GrammarPage = lazy(() => import("@/pages/GrammarPage"));
+const VocabularyPage = lazy(() => import("@/pages/VocabularyPage"));
+const ExercisesPage = lazy(() => import("@/pages/ExercisesPage"));
+const UsersPage = lazy(() => import("@/pages/UsersPage"));
+
+function RouteLoadingFallback() {
+  return (
+    <div className="p-6 text-sm font-medium text-gray-500">Loading page...</div>
+  );
+}
+
+function withSuspense(page: ReactNode) {
+  return <Suspense fallback={<RouteLoadingFallback />}>{page}</Suspense>;
+}
 
 const router = createBrowserRouter([
   {
     path: "/login",
-    element: <LoginPage />,
+    element: withSuspense(<LoginPage />),
     errorElement: <RouteErrorBoundary />,
   },
   {
@@ -32,35 +44,35 @@ const router = createBrowserRouter([
           },
           {
             path: "/curriculum",
-            element: <CurriculumPage />,
+            element: withSuspense(<CurriculumPage />),
           },
           {
             path: "/courses",
-            element: <CoursesPage />,
+            element: withSuspense(<CoursesPage />),
           },
           {
             path: "/lessons",
-            element: <LessonsPage />,
+            element: withSuspense(<LessonsPage />),
           },
           {
             path: "/readings",
-            element: <ReadingsPage />,
+            element: withSuspense(<ReadingsPage />),
           },
           {
             path: "/grammar",
-            element: <GrammarPage />,
+            element: withSuspense(<GrammarPage />),
           },
           {
             path: "/vocabulary",
-            element: <VocabularyPage />,
+            element: withSuspense(<VocabularyPage />),
           },
           {
             path: "/exercises",
-            element: <ExercisesPage />,
+            element: withSuspense(<ExercisesPage />),
           },
           {
             path: "/users",
-            element: <UsersPage />,
+            element: withSuspense(<UsersPage />),
           },
         ],
       },

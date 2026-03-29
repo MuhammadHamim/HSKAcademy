@@ -10,17 +10,7 @@ type LessonProgressStore = {
   hydratedScopes: Record<string, boolean>;
   hydrateScope: (courseId: string, lessonId: string) => void;
   markTabCompleted: (courseId: string, lessonId: string, tab: string) => void;
-  mergeCompletedTabs: (
-    courseId: string,
-    lessonId: string,
-    tabs: string[],
-  ) => void;
   markLessonCompleted: (
-    courseId: string,
-    lessonId: string,
-    completedAt?: string,
-  ) => void;
-  mergeLessonCompletion: (
     courseId: string,
     lessonId: string,
     completedAt?: string,
@@ -43,18 +33,6 @@ function uniqTabs(tabs: string[]): string[] {
   return Array.from(
     new Set(tabs.map((tab) => tab.trim()).filter((tab) => tab.length > 0)),
   );
-}
-
-function isSameTabs(left: string[], right: string[]): boolean {
-  if (left.length !== right.length) return false;
-
-  for (let index = 0; index < left.length; index += 1) {
-    if (left[index] !== right[index]) {
-      return false;
-    }
-  }
-
-  return true;
 }
 
 function readLocalCompletedTabs(courseId: string, lessonId: string): string[] {
@@ -119,16 +97,6 @@ function writeLocalCompletedAt(
   window.localStorage.setItem(key, completedAt);
 }
 
-function chooseLaterIsoDate(
-  left: string | undefined,
-  right: string | undefined,
-): string | undefined {
-  if (!left) return right;
-  if (!right) return left;
-
-  return new Date(right).getTime() >= new Date(left).getTime() ? right : left;
-}
-
 export const useLessonProgressStore = create<LessonProgressStore>(
   (set, get) => ({
     completedTabsByScope: {},
@@ -179,29 +147,6 @@ export const useLessonProgressStore = create<LessonProgressStore>(
         },
       }));
     },
-    mergeCompletedTabs: (courseId, lessonId, tabs) => {
-      const scopeKey = getScopeKey(courseId, lessonId);
-      const current = get().completedTabsByScope[scopeKey] ?? [];
-      const next = uniqTabs([...current, ...tabs]);
-      const alreadyHydrated = get().hydratedScopes[scopeKey] ?? false;
-
-      if (alreadyHydrated && isSameTabs(current, next)) {
-        return;
-      }
-
-      writeLocalCompletedTabs(courseId, lessonId, next);
-
-      set((state) => ({
-        completedTabsByScope: {
-          ...state.completedTabsByScope,
-          [scopeKey]: next,
-        },
-        hydratedScopes: {
-          ...state.hydratedScopes,
-          [scopeKey]: true,
-        },
-      }));
-    },
     markLessonCompleted: (courseId, lessonId, completedAt) => {
       const scopeKey = getScopeKey(courseId, lessonId);
       const nextCompletedAt = completedAt ?? new Date().toISOString();
@@ -212,28 +157,6 @@ export const useLessonProgressStore = create<LessonProgressStore>(
         completedAtByScope: {
           ...state.completedAtByScope,
           [scopeKey]: nextCompletedAt,
-        },
-        hydratedScopes: {
-          ...state.hydratedScopes,
-          [scopeKey]: true,
-        },
-      }));
-    },
-    mergeLessonCompletion: (courseId, lessonId, completedAt) => {
-      const scopeKey = getScopeKey(courseId, lessonId);
-      const current = get().completedAtByScope[scopeKey];
-      const next = chooseLaterIsoDate(current, completedAt);
-
-      if (current === next) {
-        return;
-      }
-
-      writeLocalCompletedAt(courseId, lessonId, next);
-
-      set((state) => ({
-        completedAtByScope: {
-          ...state.completedAtByScope,
-          [scopeKey]: next,
         },
         hydratedScopes: {
           ...state.hydratedScopes,
