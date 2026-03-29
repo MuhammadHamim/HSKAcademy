@@ -7,7 +7,14 @@ import {
   SkipForward,
   Square,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 
 type ListeningStickyAudioPlayerProps = {
   audioUrl?: string;
@@ -47,6 +54,12 @@ export function ListeningStickyAudioPlayer({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [timelinePreview, setTimelinePreview] = useState<{
+    percent: number;
+    time: number;
+  } | null>(null);
+  const timelineRef = useRef<HTMLButtonElement | null>(null);
 
   const hasAudio = Boolean(audioUrl);
 
@@ -136,6 +149,31 @@ export function ListeningStickyAudioPlayer({
     setCurrentTime(nextTime);
   };
 
+  const resolveTimelinePoint = (clientX: number) => {
+    const timeline = timelineRef.current;
+    if (!timeline) {
+      return null;
+    }
+
+    const upperBound = Number.isFinite(duration) ? duration : 0;
+    if (upperBound <= 0) {
+      return null;
+    }
+
+    const rect = timeline.getBoundingClientRect();
+    if (rect.width <= 0) {
+      return null;
+    }
+
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const time = ratio * upperBound;
+
+    return {
+      percent: ratio * 100,
+      time,
+    };
+  };
+
   const seekBy = (offsetSeconds: number) => {
     const audio = audioRef.current;
     if (!audio) {
@@ -145,29 +183,67 @@ export function ListeningStickyAudioPlayer({
     seekToTime(audio.currentTime + offsetSeconds);
   };
 
+  const updateTimelinePreview = (clientX: number) => {
+    const point = resolveTimelinePoint(clientX);
+    setTimelinePreview(point);
+  };
+
+  const seekFromClientX = (clientX: number) => {
+    const point = resolveTimelinePoint(clientX);
+    if (!point) {
+      return;
+    }
+
+    seekToTime(point.time);
+    setTimelinePreview(point);
+  };
+
   const seekFromTimelineClick = (event: MouseEvent<HTMLButtonElement>) => {
-    const audio = audioRef.current;
-    if (!audio) {
+    if (event.detail === 0) {
       return;
     }
 
-    const upperBound = Number.isFinite(audio.duration)
-      ? audio.duration
-      : duration;
-    if (!Number.isFinite(upperBound) || upperBound <= 0) {
+    seekFromClientX(event.clientX);
+  };
+
+  const startScrub = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 && event.pointerType !== "touch") {
       return;
     }
 
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setIsScrubbing(true);
+    seekFromClientX(event.clientX);
+  };
+
+  const continueScrub = (event: PointerEvent<HTMLButtonElement>) => {
+    if (isScrubbing) {
+      seekFromClientX(event.clientX);
       return;
     }
 
-    const ratio = Math.min(
-      1,
-      Math.max(0, (event.clientX - rect.left) / rect.width),
-    );
-    seekToTime(ratio * upperBound);
+    updateTimelinePreview(event.clientX);
+  };
+
+  const endScrub = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    if (isScrubbing) {
+      seekFromClientX(event.clientX);
+      setIsScrubbing(false);
+    }
+
+    if (event.pointerType !== "mouse") {
+      setTimelinePreview(null);
+    }
+  };
+
+  const cancelScrub = () => {
+    setIsScrubbing(false);
+    setTimelinePreview(null);
   };
 
   const increaseSpeed = () => {
@@ -223,13 +299,36 @@ export function ListeningStickyAudioPlayer({
           </div>
 
           <button
+            ref={timelineRef}
             type="button"
-            className="relative block h-2.5 w-full cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/70 disabled:cursor-not-allowed"
-            title="Click to seek"
+            className="relative block h-2.5 w-full cursor-pointer touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/70 disabled:cursor-not-allowed"
+            title="Click or drag to seek"
             aria-label="Audio timeline"
             disabled={!hasAudio || duration <= 0}
             onClick={seekFromTimelineClick}
+            onPointerDown={startScrub}
+            onPointerMove={continueScrub}
+            onPointerUp={endScrub}
+            onPointerCancel={cancelScrub}
+            onMouseLeave={() => {
+              if (!isScrubbing) {
+                setTimelinePreview(null);
+              }
+            }}
+            onBlur={() => {
+              if (!isScrubbing) {
+                setTimelinePreview(null);
+              }
+            }}
           >
+            {timelinePreview ? (
+              <span
+                className="pointer-events-none absolute -top-7 z-10 -translate-x-1/2 rounded-md border border-amber-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 shadow-sm"
+                style={{ left: `${timelinePreview.percent}%` }}
+              >
+                {formatClock(timelinePreview.time)}
+              </span>
+            ) : null}
             <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-amber-200/70">
               <span
                 className="block h-full bg-amber-600 transition-[width] duration-150"
