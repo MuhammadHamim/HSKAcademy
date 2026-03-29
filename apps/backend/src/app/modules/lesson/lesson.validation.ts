@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+const OptionalListeningAudioUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .or(z.literal(""))
+  .optional();
+
 const LessonBody = z.object({
   course: z.string().min(1),
   slug: z.string().min(1),
@@ -7,6 +14,7 @@ const LessonBody = z.object({
   titleZh: z.string().min(1),
   titleEn: z.string().min(1),
   titlePinyin: z.string().min(1),
+  listeningAudioUrl: OptionalListeningAudioUrlSchema,
   order: z.number().int().min(1),
   isPublished: z.boolean().default(false),
 });

@@ -1,0 +1,269 @@
+import {
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  SkipBack,
+  SkipForward,
+  Square,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+type ListeningStickyAudioPlayerProps = {
+  audioUrl?: string;
+  fallbackText: string;
+};
+
+const SEEK_SECONDS = 5;
+const PLAYBACK_RATE_STEP = 0.25;
+const MIN_PLAYBACK_RATE = 0.5;
+const MAX_PLAYBACK_RATE = 2;
+
+function clampPlaybackRate(rate: number): number {
+  return Math.min(MAX_PLAYBACK_RATE, Math.max(MIN_PLAYBACK_RATE, rate));
+}
+
+function formatClock(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return "00:00";
+  }
+
+  const rounded = Math.floor(seconds);
+  const minutes = Math.floor(rounded / 60)
+    .toString()
+    .padStart(2, "0");
+  const remainSeconds = (rounded % 60).toString().padStart(2, "0");
+
+  return `${minutes}:${remainSeconds}`;
+}
+
+export function ListeningStickyAudioPlayer({
+  audioUrl,
+  fallbackText,
+}: ListeningStickyAudioPlayerProps) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  const hasAudio = Boolean(audioUrl);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    audio.playbackRate = playbackRate;
+  }, [playbackRate]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    audio.pause();
+    audio.currentTime = 0;
+    audio.playbackRate = 1;
+
+    setIsPlaying(false);
+    setPlaybackRate(1);
+    setCurrentTime(0);
+    setDuration(0);
+  }, [audioUrl]);
+
+  const progressPercent = useMemo(() => {
+    if (!duration) {
+      return 0;
+    }
+
+    return Math.min(100, Math.max(0, (currentTime / duration) * 100));
+  }, [currentTime, duration]);
+
+  const handlePlayPause = async () => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    if (audio.paused) {
+      try {
+        await audio.play();
+        setIsPlaying(true);
+      } catch {
+        setIsPlaying(false);
+      }
+      return;
+    }
+
+    audio.pause();
+    setIsPlaying(false);
+  };
+
+  const stopPlayback = () => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    audio.pause();
+    audio.currentTime = 0;
+    setIsPlaying(false);
+    setCurrentTime(0);
+  };
+
+  const seekBy = (offsetSeconds: number) => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    const upperBound = Number.isFinite(audio.duration) ? audio.duration : 0;
+    const nextTime = Math.min(
+      upperBound,
+      Math.max(0, audio.currentTime + offsetSeconds),
+    );
+
+    audio.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  };
+
+  const increaseSpeed = () => {
+    setPlaybackRate((prev) =>
+      clampPlaybackRate(Number((prev + PLAYBACK_RATE_STEP).toFixed(2))),
+    );
+  };
+
+  const decreaseSpeed = () => {
+    setPlaybackRate((prev) =>
+      clampPlaybackRate(Number((prev - PLAYBACK_RATE_STEP).toFixed(2))),
+    );
+  };
+
+  return (
+    <aside className="grid gap-3 rounded-md border border-amber-200 bg-linear-to-br from-amber-50/85 to-orange-50/85 p-4 shadow-sm">
+      <div className="grid gap-1">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-800">
+          Lesson Listening Audio
+        </p>
+        <p className="text-sm font-bold text-amber-950">{fallbackText}</p>
+        <p className="text-xs text-amber-700">
+          Keep practicing while solving listening exercises.
+        </p>
+      </div>
+
+      <audio
+        ref={audioRef}
+        src={audioUrl ?? undefined}
+        preload="metadata"
+        onEnded={() => {
+          setIsPlaying(false);
+          setCurrentTime(0);
+        }}
+        onLoadedMetadata={(event) => {
+          const nextDuration = Number.isFinite(event.currentTarget.duration)
+            ? event.currentTarget.duration
+            : 0;
+          setDuration(nextDuration);
+        }}
+        onPause={() => setIsPlaying(false)}
+        onPlay={() => setIsPlaying(true)}
+        onTimeUpdate={(event) => {
+          setCurrentTime(event.currentTarget.currentTime || 0);
+        }}
+      />
+
+      {hasAudio ? (
+        <>
+          <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
+            <span>{formatClock(currentTime)}</span>
+            <span>{formatClock(duration)}</span>
+          </div>
+
+          <div className="h-1.5 overflow-hidden rounded-full bg-amber-200/70">
+            <span
+              className="block h-full bg-amber-600 transition-[width] duration-150"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          <div className="grid grid-cols-4 gap-2">
+            <button
+              type="button"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Backward 5 seconds"
+              disabled={!hasAudio}
+              onClick={() => seekBy(-SEEK_SECONDS)}
+            >
+              <SkipBack size={14} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              title={isPlaying ? "Pause" : "Play"}
+              disabled={!hasAudio}
+              onClick={() => {
+                void handlePlayPause();
+              }}
+            >
+              {isPlaying ? (
+                <Pause size={14} aria-hidden />
+              ) : (
+                <Play size={14} aria-hidden />
+              )}
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Stop"
+              disabled={!hasAudio}
+              onClick={stopPlayback}
+            >
+              <Square size={14} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Forward 5 seconds"
+              disabled={!hasAudio}
+              onClick={() => seekBy(SEEK_SECONDS)}
+            >
+              <SkipForward size={14} aria-hidden />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-[2.6rem_1fr_2.6rem] items-center gap-2">
+            <button
+              type="button"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Decrease speed"
+              disabled={!hasAudio || playbackRate <= MIN_PLAYBACK_RATE}
+              onClick={decreaseSpeed}
+            >
+              <Minus size={14} aria-hidden />
+            </button>
+            <div className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-amber-100/80 px-2 text-xs font-bold text-amber-900">
+              {playbackRate.toFixed(2)}x
+            </div>
+            <button
+              type="button"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Increase speed"
+              disabled={!hasAudio || playbackRate >= MAX_PLAYBACK_RATE}
+              onClick={increaseSpeed}
+            >
+              <Plus size={14} aria-hidden />
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="rounded-md border border-dashed border-amber-300 bg-white/70 px-3 py-2 text-xs font-semibold text-amber-800">
+          No lesson listening audio uploaded yet.
+        </p>
+      )}
+    </aside>
+  );
+}

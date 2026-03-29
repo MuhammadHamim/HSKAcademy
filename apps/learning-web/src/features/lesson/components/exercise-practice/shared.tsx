@@ -1,0 +1,302 @@
+import type { ReactNode } from "react";
+
+type ClassValue = string | false | null | undefined;
+
+function joinClasses(...values: ClassValue[]): string {
+  return values.filter(Boolean).join(" ");
+}
+
+export type VisibilityToggleItem = {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (nextChecked: boolean) => void;
+};
+
+type PracticeHeaderProps = {
+  title: string;
+  subtitle?: string;
+  toggles: VisibilityToggleItem[];
+  rootClassName?: string;
+  infoClassName?: string;
+  titleClassName?: string;
+  subtitleClassName?: string;
+  togglesClassName?: string;
+  toggleLabelClassName?: string;
+  toggleInputClassName?: string;
+};
+
+const DEFAULT_HEADER_ROOT_CLASS =
+  "flex flex-wrap items-start justify-between gap-2";
+const DEFAULT_INFO_CLASS = "grid gap-1";
+const DEFAULT_TITLE_CLASS = "text-base font-black tracking-tight text-stone-900";
+const DEFAULT_SUBTITLE_CLASS = "text-xs text-stone-600";
+const DEFAULT_TOGGLES_CLASS = "flex flex-wrap items-center gap-2 text-xs font-semibold";
+const DEFAULT_TOGGLE_LABEL_CLASS =
+  "inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-2 py-1 text-stone-700";
+const DEFAULT_TOGGLE_INPUT_CLASS = "cursor-pointer accent-red-600";
+const DEFAULT_LOCALIZED_STACK_CLASS = "space-y-0.5";
+
+export function PracticeHeader({
+  title,
+  subtitle,
+  toggles,
+  rootClassName,
+  infoClassName,
+  titleClassName,
+  subtitleClassName,
+  togglesClassName,
+  toggleLabelClassName,
+  toggleInputClassName,
+}: PracticeHeaderProps) {
+  return (
+    <div className={joinClasses(DEFAULT_HEADER_ROOT_CLASS, rootClassName)}>
+      <div className={joinClasses(DEFAULT_INFO_CLASS, infoClassName)}>
+        <h4 className={joinClasses(DEFAULT_TITLE_CLASS, titleClassName)}>{title}</h4>
+        {subtitle ? (
+          <p className={joinClasses(DEFAULT_SUBTITLE_CLASS, subtitleClassName)}>
+            {subtitle}
+          </p>
+        ) : null}
+      </div>
+
+      <div className={joinClasses(DEFAULT_TOGGLES_CLASS, togglesClassName)}>
+        {toggles.map((toggle) => (
+          <label
+            key={toggle.id}
+            className={joinClasses(
+              DEFAULT_TOGGLE_LABEL_CLASS,
+              toggleLabelClassName,
+            )}
+          >
+            <input
+              className={joinClasses(
+                DEFAULT_TOGGLE_INPUT_CLASS,
+                toggleInputClassName,
+              )}
+              type="checkbox"
+              checked={toggle.checked}
+              onChange={(event) => toggle.onChange(event.target.checked)}
+            />
+            {toggle.label}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type LocalizedTextStackProps = {
+  primary?: string;
+  secondaryLines?: string[];
+  primaryAs?: "p" | "div";
+  primaryClassName?: string;
+  secondaryClassName?: string;
+  containerClassName?: string;
+  beforeSecondary?: ReactNode;
+};
+
+export function LocalizedTextStack({
+  primary,
+  secondaryLines,
+  primaryAs = "p",
+  primaryClassName,
+  secondaryClassName,
+  containerClassName,
+  beforeSecondary,
+}: LocalizedTextStackProps) {
+  const PrimaryTag = primaryAs;
+  const lines = secondaryLines ?? [];
+
+  return (
+    <div className={joinClasses(DEFAULT_LOCALIZED_STACK_CLASS, containerClassName)}>
+      {primary ? <PrimaryTag className={primaryClassName}>{primary}</PrimaryTag> : null}
+      {beforeSecondary}
+      {lines.map((line, index) => (
+        <p key={`${index}:${line}`} className={secondaryClassName}>
+          {line}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+type PracticeChoiceOptionCardProps = {
+  id: string;
+  primary: string;
+  secondaryLines?: string[];
+  themeClass: string;
+  selected?: boolean;
+  onSelect?: () => void;
+  cardClassName?: string;
+  primaryClassName?: string;
+  secondaryClassName?: string;
+  watermarkClassName?: string;
+};
+
+export function PracticeChoiceOptionCard({
+  id,
+  primary,
+  secondaryLines,
+  themeClass,
+  selected = false,
+  onSelect,
+  cardClassName,
+  primaryClassName,
+  secondaryClassName,
+  watermarkClassName,
+}: PracticeChoiceOptionCardProps) {
+  const resolvedCardClassName = joinClasses(
+    "relative grid gap-0 rounded-md border p-2.5 pr-14 text-left transition",
+    themeClass,
+    selected ? "ring-2 ring-white/80" : "",
+    onSelect ? "hover:brightness-95" : "",
+    cardClassName,
+  );
+
+  const content = (
+    <>
+      <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+        <span
+          className={joinClasses(
+            "text-2xl font-black tracking-tight",
+            selected ? "text-stone-500" : "text-stone-400",
+            watermarkClassName,
+          )}
+        >
+          {id}
+        </span>
+      </div>
+
+      <LocalizedTextStack
+        primary={primary}
+        secondaryLines={secondaryLines}
+        containerClassName="space-y-0.5"
+        primaryClassName={joinClasses(
+          "text-base font-black leading-tight text-stone-900",
+          primaryClassName,
+        )}
+        secondaryClassName={joinClasses(
+          "text-[11px] leading-none text-stone-700",
+          secondaryClassName,
+        )}
+      />
+    </>
+  );
+
+  if (onSelect) {
+    return (
+      <button type="button" className={resolvedCardClassName} onClick={onSelect}>
+        {content}
+      </button>
+    );
+  }
+
+  return <article className={resolvedCardClassName}>{content}</article>;
+}
+
+type ChoiceBadgeProps = {
+  id: string;
+  className?: string;
+};
+
+const DEFAULT_CHOICE_BADGE_CLASS =
+  "inline-flex rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700";
+
+export function ChoiceBadge({ id, className }: ChoiceBadgeProps) {
+  return <span className={joinClasses(DEFAULT_CHOICE_BADGE_CLASS, className)}>{id}</span>;
+}
+
+export function combineClasses(...values: ClassValue[]): string {
+  return joinClasses(...values);
+}
+
+export type PracticePairTheme = {
+  row: string;
+  badge: string;
+  option: string;
+  optionBadge: string;
+};
+
+const PRACTICE_PAIR_THEMES: PracticePairTheme[] = [
+  {
+    row: "bg-emerald-100/80 border-emerald-400",
+    badge: "bg-emerald-200 border-emerald-500 text-emerald-900",
+    option: "bg-emerald-100/80 border-emerald-400",
+    optionBadge: "bg-emerald-200 border-emerald-500 text-emerald-900",
+  },
+  {
+    row: "bg-blue-100/80 border-blue-400",
+    badge: "bg-blue-200 border-blue-500 text-blue-900",
+    option: "bg-blue-100/80 border-blue-400",
+    optionBadge: "bg-blue-200 border-blue-500 text-blue-900",
+  },
+  {
+    row: "bg-amber-100/80 border-amber-400",
+    badge: "bg-amber-200 border-amber-500 text-amber-900",
+    option: "bg-amber-100/80 border-amber-400",
+    optionBadge: "bg-amber-200 border-amber-500 text-amber-900",
+  },
+  {
+    row: "bg-indigo-100/80 border-indigo-400",
+    badge: "bg-indigo-200 border-indigo-500 text-indigo-900",
+    option: "bg-indigo-100/80 border-indigo-400",
+    optionBadge: "bg-indigo-200 border-indigo-500 text-indigo-900",
+  },
+  {
+    row: "bg-rose-100/80 border-rose-400",
+    badge: "bg-rose-200 border-rose-500 text-rose-900",
+    option: "bg-rose-100/80 border-rose-400",
+    optionBadge: "bg-rose-200 border-rose-500 text-rose-900",
+  },
+  {
+    row: "bg-cyan-100/80 border-cyan-400",
+    badge: "bg-cyan-200 border-cyan-500 text-cyan-900",
+    option: "bg-cyan-100/80 border-cyan-400",
+    optionBadge: "bg-cyan-200 border-cyan-500 text-cyan-900",
+  },
+];
+
+export const PRACTICE_EXAMPLE_THEME: PracticePairTheme = {
+  row: "bg-fuchsia-100/80 border-fuchsia-400",
+  badge: "bg-fuchsia-200 border-fuchsia-500 text-fuchsia-900",
+  option: "bg-fuchsia-100/80 border-fuchsia-400",
+  optionBadge: "bg-fuchsia-200 border-fuchsia-500 text-fuchsia-900",
+};
+
+export function getPracticePairTheme(index: number): PracticePairTheme {
+  const resolved = PRACTICE_PAIR_THEMES[index % PRACTICE_PAIR_THEMES.length];
+  if (resolved) {
+    return resolved;
+  }
+
+  return PRACTICE_EXAMPLE_THEME;
+}
+
+type SecondaryLineArgs = {
+  showPinyin: boolean;
+  showEnglish: boolean;
+  pinyin?: string;
+  english?: string;
+};
+
+export function resolveSecondaryLines({
+  showPinyin,
+  showEnglish,
+  pinyin,
+  english,
+}: SecondaryLineArgs): string[] {
+  const lines: string[] = [];
+
+  const trimmedPinyin = pinyin?.trim();
+  if (showPinyin && trimmedPinyin) {
+    lines.push(trimmedPinyin);
+  }
+
+  const trimmedEnglish = english?.trim();
+  if (showEnglish && trimmedEnglish) {
+    lines.push(trimmedEnglish);
+  }
+
+  return lines;
+}

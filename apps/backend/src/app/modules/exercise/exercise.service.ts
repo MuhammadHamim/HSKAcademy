@@ -1065,38 +1065,39 @@ export class ExerciseService extends BaseService<
       }
 
       if (type === "fill-the-blanks") {
-        result.sentence = String(firstQuestion.zh ?? "");
+        result.sentence = String(firstQuestion.zh ?? firstQuestion.en ?? "");
         const optionTextByOrder = new Map<string, string>();
         if (Array.isArray(result.options)) {
-          result.options = (
-            result.options as Array<Record<string, unknown> | string>
-          ).map((option, optionIndex) => {
-            if (typeof option === "string") {
-              const normalized = option.trim();
-              if (normalized) {
-                const inferredOrder = String.fromCharCode(65 + optionIndex);
-                optionTextByOrder.set(inferredOrder, normalized);
+          (result.options as Array<Record<string, unknown> | string>).forEach(
+            (option, optionIndex) => {
+              if (typeof option === "string") {
+                const normalized = option.trim();
+                if (normalized) {
+                  const inferredOrder = String.fromCharCode(65 + optionIndex);
+                  optionTextByOrder.set(inferredOrder, normalized);
+                }
+                return;
               }
-              return option;
-            }
 
-            const order = String(option.order ?? option.id ?? "")
-              .trim()
-              .toUpperCase();
-            const label = String(
-              option.zh ?? option.en ?? option.text ?? "",
-            ).trim();
-            if (order && label) {
-              optionTextByOrder.set(order, label);
-            }
-            return label;
-          });
+              const order = String(option.order ?? option.id ?? "")
+                .trim()
+                .toUpperCase();
+              const label = String(
+                option.zh ?? option.en ?? option.text ?? "",
+              ).trim();
+              if (order && label) {
+                optionTextByOrder.set(order, label);
+              }
+            },
+          );
         }
 
         const rawAnswer = String(firstQuestion.answer ?? "").trim();
         const normalizedAnswer = rawAnswer.toUpperCase();
-        result.correctAnswer =
-          optionTextByOrder.get(normalizedAnswer) ?? rawAnswer;
+        if (rawAnswer) {
+          result.correctAnswer =
+            optionTextByOrder.get(normalizedAnswer) ?? rawAnswer;
+        }
       }
 
       if (type === "match-sentences" && Array.isArray(result.options)) {
@@ -1200,29 +1201,28 @@ export class ExerciseService extends BaseService<
     if (type === "fill-the-blanks") {
       const optionTextByOrder = new Map<string, string>();
       if (Array.isArray(result.options)) {
-        result.options = (
-          result.options as Array<Record<string, unknown> | string>
-        ).map((option, optionIndex) => {
-          if (typeof option === "string") {
-            const normalized = option.trim();
-            if (normalized) {
-              const inferredOrder = String.fromCharCode(65 + optionIndex);
-              optionTextByOrder.set(inferredOrder, normalized);
+        (result.options as Array<Record<string, unknown> | string>).forEach(
+          (option, optionIndex) => {
+            if (typeof option === "string") {
+              const normalized = option.trim();
+              if (normalized) {
+                const inferredOrder = String.fromCharCode(65 + optionIndex);
+                optionTextByOrder.set(inferredOrder, normalized);
+              }
+              return;
             }
-            return option;
-          }
 
-          const order = String(option.order ?? option.id ?? "")
-            .trim()
-            .toUpperCase();
-          const label = String(
-            option.zh ?? option.en ?? option.text ?? "",
-          ).trim();
-          if (order && label) {
-            optionTextByOrder.set(order, label);
-          }
-          return label;
-        });
+            const order = String(option.order ?? option.id ?? "")
+              .trim()
+              .toUpperCase();
+            const label = String(
+              option.zh ?? option.en ?? option.text ?? "",
+            ).trim();
+            if (order && label) {
+              optionTextByOrder.set(order, label);
+            }
+          },
+        );
       }
 
       const rawAnswer = String(result.correctAnswer ?? "").trim();
@@ -1240,10 +1240,6 @@ export class ExerciseService extends BaseService<
         const exampleRecord = result.example as Record<string, unknown>;
         result.sentence = String(exampleRecord.zh ?? exampleRecord.en ?? "");
       }
-    }
-
-    if (Array.isArray(result.questions)) {
-      result.questions = undefined;
     }
 
     return result;

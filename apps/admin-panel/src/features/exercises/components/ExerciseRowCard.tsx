@@ -33,6 +33,7 @@ import { ExerciseOptionsBuilder } from "./ExerciseOptionsBuilder";
 type ExerciseRowCardProps = {
   index: number;
   editorMode: "guided" | "json";
+  isEditing: boolean;
   canRemove: boolean;
   accessToken: string;
   onRemove: () => void;
@@ -42,6 +43,7 @@ type ExerciseRowCardProps = {
 export function ExerciseRowCard({
   index,
   editorMode,
+  isEditing,
   canRemove,
   accessToken,
   onRemove,
@@ -215,6 +217,10 @@ export function ExerciseRowCard({
             value: type,
             label: type,
           }))}
+          disabled={isEditing}
+          description={
+            isEditing ? "Exercise type is locked during update." : undefined
+          }
           className="xl:col-span-4"
         />
         <SelectField<CreateExercisesValues>

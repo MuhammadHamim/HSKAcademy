@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldPath, FieldValues } from "react-hook-form";
 import { useFormContext, useWatch } from "react-hook-form";
 import { toErrorMessage, toPinyin } from "@/features/content/shared/helpers";
+import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import type { CreateReadingsValues } from "./schemas";
 import {
   buildReadingItemsFromPaste,
@@ -75,34 +76,22 @@ export function ReadingAutoFillPanel({
 
   return (
     <div className="space-y-3 rounded-md border border-border/50 bg-muted/20 p-4">
-      <div>
-        <h4 className="text-sm font-semibold text-foreground">
-          Paste Dialog Content
-        </h4>
-        <p className="text-xs text-muted-foreground">
-          Paste plain text with headings like 课文 1 中文标题, then an English
-          title line, and dialogue lines using : or ：. English dialogue lines
-          under each Chinese line map into EN fields automatically.
-        </p>
-      </div>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h4 className="text-sm font-semibold text-foreground">
+            Paste Dialog Content
+          </h4>
+          <p className="text-xs text-muted-foreground">
+            Paste plain text with headings like 课文 1 中文标题, then an English
+            title line, and dialogue lines using : or ：. English dialogue lines
+            under each Chinese line map into EN fields automatically.
+          </p>
+        </div>
 
-      <textarea
-        value={pasteText}
-        onChange={(event) => setPasteText(event.target.value)}
-        rows={12}
-        placeholder={
-          "课文 1 谈周末的打算\nTalking about the plan for the weekend\n小丽：周末你有什么打算?\nXiaoli: What are your plans for the weekend?\n小刚：我早就想好了,请你吃饭、看电影、喝咖啡。\nXiaogang: I've already thought it through - I'll treat you to dinner, a movie, and coffee.\n\n课文 2 在家\nAt home\n妈妈：你一直玩儿电脑游戏,作业写完了吗?\nMom: You've been playing computer games all this time, have you finished your homework?"
-        }
-        className="h-72 w-full rounded-md border border-border/60 bg-white/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
-        disabled={disabled}
-      />
-
-      <div className="rounded-md border border-border/50 bg-background/70 p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Supported Format
-        </p>
-        <pre className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
-          {`课文 1 中文标题
+        <PasteFormatModal
+          title="Reading Paste Format"
+          description="Use this structure for fast reading auto-fill."
+          formatExample={`课文 1 中文标题
 English title
 说话人A：中文句子...
 Speaker A: English translation...
@@ -115,8 +104,19 @@ English title
 Speaker A: English translation...
 说话人B：中文句子...
 Speaker B: English translation...`}
-        </pre>
+        />
       </div>
+
+      <textarea
+        value={pasteText}
+        onChange={(event) => setPasteText(event.target.value)}
+        rows={12}
+        placeholder={
+          "课文 1 谈周末的打算\nTalking about the plan for the weekend\n小丽：周末你有什么打算?\nXiaoli: What are your plans for the weekend?\n小刚：我早就想好了,请你吃饭、看电影、喝咖啡。\nXiaogang: I've already thought it through - I'll treat you to dinner, a movie, and coffee.\n\n课文 2 在家\nAt home\n妈妈：你一直玩儿电脑游戏,作业写完了吗?\nMom: You've been playing computer games all this time, have you finished your homework?"
+        }
+        className="h-72 w-full rounded-md border border-border/60 bg-white/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+        disabled={disabled}
+      />
 
       <div className="rounded-md border border-border/50 bg-background/70 p-3 text-xs text-muted-foreground">
         <p>

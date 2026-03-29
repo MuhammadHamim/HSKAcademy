@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { uploadMedia } from "@repo/queries";
 import { UploadCloud } from "lucide-react";
-import { toErrorMessage } from "@/features/content/shared/helpers";
+import { formatFileSize, toErrorMessage } from "@/features/content/shared/helpers";
+import { useAdminToastStore } from "@/stores/admin-toast-store";
 
 type ImageUrlUploadFieldProps = {
   label: string;
@@ -20,6 +21,9 @@ export function ImageUrlUploadField({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
+  const successToast = useAdminToastStore((state) => state.success);
+  const errorToast = useAdminToastStore((state) => state.error);
+  const infoToast = useAdminToastStore((state) => state.info);
 
   return (
     <div className="space-y-1 text-xs text-muted-foreground">
@@ -49,18 +53,31 @@ export function ImageUrlUploadField({
           onClick={async () => {
             try {
               if (!(selectedFile instanceof File)) {
-                setUploadError("Select an image file before uploading.");
+                const message = "Select an image file before uploading.";
+                setUploadError(message);
+                errorToast("Upload blocked", message);
                 return;
               }
 
               setIsUploading(true);
               setUploadError("");
-              const response = await uploadMedia(selectedFile, accessToken);
+              infoToast("Uploading image", "Resizing and compressing image for storage efficiency.");
+              const response = await uploadMedia(selectedFile, accessToken, {
+                mediaType: "image",
+                source: "admin-panel",
+                purpose: label,
+              });
               onChange(response.url);
               setSelectedFile(null);
               setFileInputKey((seed) => seed + 1);
+              successToast(
+                "Image uploaded",
+                `Stored in ${response.folder} (${formatFileSize(response.bytes)}).`,
+              );
             } catch (error) {
-              setUploadError(toErrorMessage(error));
+              const message = toErrorMessage(error);
+              setUploadError(message);
+              errorToast("Image upload failed", message);
             } finally {
               setIsUploading(false);
             }

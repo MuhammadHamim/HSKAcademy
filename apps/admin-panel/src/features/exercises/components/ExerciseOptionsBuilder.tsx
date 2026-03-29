@@ -54,6 +54,7 @@ import type {
   TrueFalseSentenceQuestionDraft,
 } from "./exercise-options-builder/types";
 import { BankOptionsSection } from "./exercise-options-builder/BankOptionsSection";
+import { MatchSentencesPreviewSection } from "./exercise-options-builder/MatchSentencesPreviewSection";
 import { PictureChoiceSection } from "./exercise-options-builder/PictureChoiceSection";
 import { QuestionOptionsSection } from "./exercise-options-builder/QuestionOptionsSection";
 import { RearrangeSection } from "./exercise-options-builder/RearrangeSection";
@@ -80,6 +81,7 @@ export function ExerciseOptionsBuilder({
   onStatus,
 }: ExerciseOptionsBuilderProps) {
   const hydratedTypeRef = useRef<ExerciseType | null>(null);
+  const lastAutoSyncedPayloadRef = useRef("");
 
   const [questionsWithOptions, setQuestionsWithOptions] = useState<
     QuestionWithOptionsDraft[]
@@ -118,6 +120,7 @@ export function ExerciseOptionsBuilder({
   const supportsTrueFalsePicture = TRUE_FALSE_PICTURE_TYPES.has(type);
   const supportsTrueFalseSentence = TRUE_FALSE_SENTENCE_TYPES.has(type);
   const supportsRearrange = REARRANGE_TYPES.has(type);
+  const showMatchSentencesPreview = type === "match-sentences";
   const supportsBuilder =
     supportsQuestionOptions ||
     supportsBankOptions ||
@@ -186,6 +189,7 @@ export function ExerciseOptionsBuilder({
 
         const normalizedQuestionsWithAnswers = readQuestionsWithAnswers(
           payload,
+          optionBankDraft,
         ).map((question) => {
           const rawAnswer = question.answer.trim();
           const parsedOrder = rawAnswer
@@ -287,6 +291,295 @@ export function ExerciseOptionsBuilder({
     }
   };
 
+  const buildPayloadFromDraft = (basePayload: Record<string, unknown>) => {
+    const payload: Record<string, unknown> = {
+      ...basePayload,
+    };
+
+    if (supportsQuestionOptions) {
+      const normalizedQuestions = questionsWithOptions.map(
+        (question, questionIndex) => {
+          const normalizedOptions = question.options.map(
+            (option, optionIndex) => ({
+              zh: option.zh.trim(),
+              en: option.en.trim(),
+              pinyin: option.pinyin.trim(),
+              order:
+                option.order.trim().toUpperCase() || toOrderLetter(optionIndex),
+            }),
+          );
+
+          const nextQuestion: Record<string, unknown> = {
+            zh: question.zh.trim(),
+            en: question.en.trim(),
+            order: toNumberValue(question.order, questionIndex + 1),
+            options: normalizedOptions,
+            answer:
+              question.answer.trim().toUpperCase() ||
+              normalizedOptions[0]?.order ||
+              "A",
+          };
+
+          if (includePassageFields) {
+            nextQuestion.passageZh = question.passageZh.trim();
+            nextQuestion.passageEn = question.passageEn.trim();
+            nextQuestion.passagePinyin = question.passagePinyin.trim();
+            nextQuestion.questionPinyin = question.questionPinyin.trim();
+          } else {
+            nextQuestion.pinyin = question.pinyin.trim();
+          }
+
+          return nextQuestion;
+        },
+      );
+
+      payload.questions = normalizedQuestions;
+
+      if (normalizedQuestions[0]) {
+        payload.example = {
+          ...normalizedQuestions[0],
+          order: 0,
+        };
+      }
+    }
+
+    if (supportsBankOptions) {
+      const normalizedOptionBank = optionBank.map((option, optionIndex) => ({
+        zh: option.zh.trim(),
+        en: option.en.trim(),
+        pinyin: option.pinyin.trim(),
+        order: option.order.trim().toUpperCase() || toOrderLetter(optionIndex),
+      }));
+      payload.options = normalizedOptionBank;
+
+      const defaultBankAnswer =
+        normalizedOptionBank
+          .map((option) => option.order.trim().toUpperCase())
+          .find((order) => ANSWER_ORDER_VALUES.has(order)) ?? "A";
+
+      const normalizedQuestions = questionsWithAnswers.map(
+        (question, questionIndex) => ({
+          zh: question.zh.trim(),
+          en: question.en.trim(),
+          pinyin: question.pinyin.trim(),
+          order: toNumberValue(question.order, questionIndex + 1),
+          answer: question.answer.trim().toUpperCase() || defaultBankAnswer,
+        }),
+      );
+
+      payload.questions = normalizedQuestions;
+
+      const configuredExample = {
+        zh: bankOptionsExample.zh.trim(),
+        en: bankOptionsExample.en.trim(),
+        pinyin: bankOptionsExample.pinyin.trim(),
+        order: toNumberValue(bankOptionsExample.order, 0),
+        answer:
+          bankOptionsExample.answer.trim().toUpperCase() || defaultBankAnswer,
+      };
+
+      const hasConfiguredExample = Boolean(
+        configuredExample.zh &&
+        configuredExample.en &&
+        configuredExample.pinyin,
+      );
+
+      const fallbackExample = normalizedQuestions[0]
+        ? {
+            ...normalizedQuestions[0],
+            order: 0,
+          }
+        : null;
+
+      if (hasConfiguredExample || fallbackExample) {
+        const resolvedExample = hasConfiguredExample
+          ? configuredExample
+          : fallbackExample;
+
+        if (resolvedExample) {
+          payload.example =
+            type === "match-sentences"
+              ? {
+                  ...resolvedExample,
+                  options: normalizedOptionBank,
+                }
+              : resolvedExample;
+        }
+      }
+    }
+
+    if (supportsPictureChoice) {
+      payload.pictures = pictures.map((picture, pictureIndex) => ({
+        url: picture.url.trim(),
+        order:
+          picture.order.trim().toUpperCase() || toOrderLetter(pictureIndex),
+      }));
+
+      const normalizedQuestions = pictureChoiceQuestions.map(
+        (question, questionIndex) => ({
+          zh: question.zh.trim(),
+          en: question.en.trim(),
+          pinyin: question.pinyin.trim(),
+          order: toNumberValue(question.order, questionIndex + 1),
+          answer: question.answer.trim().toUpperCase(),
+        }),
+      );
+
+      payload.questions = normalizedQuestions;
+
+      const configuredExample = {
+        zh: pictureChoiceExample.zh.trim(),
+        en: pictureChoiceExample.en.trim(),
+        pinyin: pictureChoiceExample.pinyin.trim(),
+        order: toNumberValue(pictureChoiceExample.order, 0),
+        answer: pictureChoiceExample.answer.trim().toUpperCase() || "A",
+      };
+
+      const hasConfiguredExample = Boolean(
+        configuredExample.zh &&
+        configuredExample.en &&
+        configuredExample.pinyin,
+      );
+
+      const fallbackExample = normalizedQuestions[0]
+        ? {
+            ...normalizedQuestions[0],
+            order: 0,
+          }
+        : null;
+
+      if (hasConfiguredExample) {
+        payload.example = configuredExample;
+      } else if (fallbackExample) {
+        payload.example = fallbackExample;
+      }
+    }
+
+    if (supportsTrueFalsePicture) {
+      const normalizedQuestions = trueFalsePictureQuestions.map(
+        (question, questionIndex) => ({
+          zh: question.zh.trim(),
+          en: question.en.trim(),
+          pinyin: question.pinyin.trim(),
+          order: toNumberValue(question.order, questionIndex + 1),
+          picture: question.picture.trim(),
+          answer: Boolean(question.answer),
+        }),
+      );
+
+      payload.questions = normalizedQuestions;
+
+      if (normalizedQuestions[0]) {
+        payload.example = {
+          ...normalizedQuestions[0],
+          order: 0,
+        };
+      }
+    }
+
+    if (supportsTrueFalseSentence) {
+      const normalizedQuestions = trueFalseSentenceQuestions.map(
+        (question, questionIndex) => {
+          const nextQuestion: Record<string, unknown> = {
+            sentenceZh: question.sentenceZh.trim(),
+            sentenceEn: question.sentenceEn.trim(),
+            sentencePinyin: question.sentencePinyin.trim(),
+            zh: question.zh.trim(),
+            en: question.en.trim(),
+            pinyin: question.pinyin.trim(),
+            order: toNumberValue(question.order, questionIndex + 1),
+            answer: Boolean(question.answer),
+          };
+
+          return nextQuestion;
+        },
+      );
+
+      payload.questions = normalizedQuestions;
+
+      if (normalizedQuestions[0]) {
+        payload.example = {
+          ...normalizedQuestions[0],
+          order: 0,
+        };
+      }
+    }
+
+    if (supportsRearrange) {
+      const normalizedQuestions = rearrangeQuestions.map(
+        (question, questionIndex) => ({
+          order: toNumberValue(question.order, questionIndex + 1),
+          sentenceZh: question.sentenceZh.trim(),
+          sentenceEn: question.sentenceEn.trim(),
+          sentencePinyin: question.sentencePinyin.trim(),
+          words: question.words.map((word, wordIndex) => ({
+            zh: word.zh.trim(),
+            en: word.en.trim(),
+            pinyin: word.pinyin.trim(),
+            order: toNumberValue(word.order, wordIndex + 1),
+          })),
+        }),
+      );
+
+      payload.questions = normalizedQuestions;
+
+      if (normalizedQuestions[0]) {
+        payload.example = {
+          ...normalizedQuestions[0],
+          order: 0,
+        };
+      }
+    }
+
+    return payload;
+  };
+
+  useEffect(() => {
+    if (!supportsBuilder) {
+      return;
+    }
+
+    try {
+      const basePayload = parseJsonObject(payloadText || "{}");
+      const nextPayload = buildPayloadFromDraft(basePayload);
+      const nextPayloadText = stringifyPrettyJson(nextPayload);
+
+      if (
+        nextPayloadText === payloadText ||
+        nextPayloadText === lastAutoSyncedPayloadRef.current
+      ) {
+        return;
+      }
+
+      lastAutoSyncedPayloadRef.current = nextPayloadText;
+      onPayloadChange(nextPayloadText);
+    } catch {
+      // Keep guided inputs interactive even if payload JSON is temporarily invalid.
+    }
+  }, [
+    bankOptionsExample,
+    includePassageFields,
+    onPayloadChange,
+    optionBank,
+    payloadText,
+    pictureChoiceExample,
+    pictureChoiceQuestions,
+    pictures,
+    questionsWithAnswers,
+    questionsWithOptions,
+    rearrangeQuestions,
+    supportsBankOptions,
+    supportsBuilder,
+    supportsPictureChoice,
+    supportsQuestionOptions,
+    supportsRearrange,
+    supportsTrueFalsePicture,
+    supportsTrueFalseSentence,
+    trueFalsePictureQuestions,
+    trueFalseSentenceQuestions,
+    type,
+  ]);
+
   useEffect(() => {
     if (!supportsBuilder) {
       hydratedTypeRef.current = null;
@@ -307,244 +600,9 @@ export function ExerciseOptionsBuilder({
 
   const applyToPayload = () => {
     try {
-      const payload = parseJsonObject(payloadText || "{}");
-
-      if (supportsQuestionOptions) {
-        const normalizedQuestions = questionsWithOptions.map(
-          (question, questionIndex) => {
-            const normalizedOptions = question.options.map(
-              (option, optionIndex) => ({
-                zh: option.zh.trim(),
-                en: option.en.trim(),
-                pinyin: option.pinyin.trim(),
-                order:
-                  option.order.trim().toUpperCase() ||
-                  toOrderLetter(optionIndex),
-              }),
-            );
-
-            const nextQuestion: Record<string, unknown> = {
-              zh: question.zh.trim(),
-              en: question.en.trim(),
-              order: toNumberValue(question.order, questionIndex + 1),
-              options: normalizedOptions,
-              answer:
-                question.answer.trim().toUpperCase() ||
-                normalizedOptions[0]?.order ||
-                "A",
-            };
-
-            if (includePassageFields) {
-              nextQuestion.passageZh = question.passageZh.trim();
-              nextQuestion.passageEn = question.passageEn.trim();
-              nextQuestion.passagePinyin = question.passagePinyin.trim();
-              nextQuestion.questionPinyin = question.questionPinyin.trim();
-            } else {
-              nextQuestion.pinyin = question.pinyin.trim();
-            }
-
-            return nextQuestion;
-          },
-        );
-
-        payload.questions = normalizedQuestions;
-
-        if (normalizedQuestions[0]) {
-          payload.example = {
-            ...normalizedQuestions[0],
-            order: 0,
-          };
-        }
-      }
-
-      if (supportsBankOptions) {
-        const normalizedOptionBank = optionBank.map((option, optionIndex) => ({
-          zh: option.zh.trim(),
-          en: option.en.trim(),
-          pinyin: option.pinyin.trim(),
-          order:
-            option.order.trim().toUpperCase() || toOrderLetter(optionIndex),
-        }));
-        payload.options = normalizedOptionBank;
-
-        const defaultBankAnswer =
-          normalizedOptionBank
-            .map((option) => option.order.trim().toUpperCase())
-            .find((order) => ANSWER_ORDER_VALUES.has(order)) ?? "A";
-
-        const normalizedQuestions = questionsWithAnswers.map(
-          (question, questionIndex) => ({
-            zh: question.zh.trim(),
-            en: question.en.trim(),
-            pinyin: question.pinyin.trim(),
-            order: toNumberValue(question.order, questionIndex + 1),
-            answer: question.answer.trim().toUpperCase() || defaultBankAnswer,
-          }),
-        );
-
-        payload.questions = normalizedQuestions;
-
-        const configuredExample = {
-          zh: bankOptionsExample.zh.trim(),
-          en: bankOptionsExample.en.trim(),
-          pinyin: bankOptionsExample.pinyin.trim(),
-          order: toNumberValue(bankOptionsExample.order, 0),
-          answer:
-            bankOptionsExample.answer.trim().toUpperCase() || defaultBankAnswer,
-        };
-
-        const hasConfiguredExample = Boolean(
-          configuredExample.zh &&
-          configuredExample.en &&
-          configuredExample.pinyin,
-        );
-
-        const fallbackExample = normalizedQuestions[0]
-          ? {
-              ...normalizedQuestions[0],
-              order: 0,
-            }
-          : null;
-
-        if (hasConfiguredExample || fallbackExample) {
-          const resolvedExample = hasConfiguredExample
-            ? configuredExample
-            : fallbackExample;
-
-          if (resolvedExample) {
-            payload.example =
-              type === "match-sentences"
-                ? {
-                    ...resolvedExample,
-                    options: normalizedOptionBank,
-                  }
-                : resolvedExample;
-          }
-        }
-      }
-
-      if (supportsPictureChoice) {
-        payload.pictures = pictures.map((picture, pictureIndex) => ({
-          url: picture.url.trim(),
-          order:
-            picture.order.trim().toUpperCase() || toOrderLetter(pictureIndex),
-        }));
-
-        const normalizedQuestions = pictureChoiceQuestions.map(
-          (question, questionIndex) => ({
-            zh: question.zh.trim(),
-            en: question.en.trim(),
-            pinyin: question.pinyin.trim(),
-            order: toNumberValue(question.order, questionIndex + 1),
-            answer: question.answer.trim().toUpperCase(),
-          }),
-        );
-
-        payload.questions = normalizedQuestions;
-
-        const configuredExample = {
-          zh: pictureChoiceExample.zh.trim(),
-          en: pictureChoiceExample.en.trim(),
-          pinyin: pictureChoiceExample.pinyin.trim(),
-          order: toNumberValue(pictureChoiceExample.order, 0),
-          answer: pictureChoiceExample.answer.trim().toUpperCase() || "A",
-        };
-
-        const hasConfiguredExample = Boolean(
-          configuredExample.zh &&
-          configuredExample.en &&
-          configuredExample.pinyin,
-        );
-
-        const fallbackExample = normalizedQuestions[0]
-          ? {
-              ...normalizedQuestions[0],
-              order: 0,
-            }
-          : null;
-
-        if (hasConfiguredExample) {
-          payload.example = configuredExample;
-        } else if (fallbackExample) {
-          payload.example = fallbackExample;
-        }
-      }
-
-      if (supportsTrueFalsePicture) {
-        const normalizedQuestions = trueFalsePictureQuestions.map(
-          (question, questionIndex) => ({
-            zh: question.zh.trim(),
-            en: question.en.trim(),
-            pinyin: question.pinyin.trim(),
-            order: toNumberValue(question.order, questionIndex + 1),
-            picture: question.picture.trim(),
-            answer: Boolean(question.answer),
-          }),
-        );
-
-        payload.questions = normalizedQuestions;
-
-        if (normalizedQuestions[0]) {
-          payload.example = {
-            ...normalizedQuestions[0],
-            order: 0,
-          };
-        }
-      }
-
-      if (supportsTrueFalseSentence) {
-        const normalizedQuestions = trueFalseSentenceQuestions.map(
-          (question, questionIndex) => {
-            const nextQuestion: Record<string, unknown> = {
-              sentenceZh: question.sentenceZh.trim(),
-              sentenceEn: question.sentenceEn.trim(),
-              sentencePinyin: question.sentencePinyin.trim(),
-              zh: question.zh.trim(),
-              en: question.en.trim(),
-              pinyin: question.pinyin.trim(),
-              order: toNumberValue(question.order, questionIndex + 1),
-              answer: Boolean(question.answer),
-            };
-
-            return nextQuestion;
-          },
-        );
-
-        payload.questions = normalizedQuestions;
-
-        if (normalizedQuestions[0]) {
-          payload.example = {
-            ...normalizedQuestions[0],
-            order: 0,
-          };
-        }
-      }
-
-      if (supportsRearrange) {
-        const normalizedQuestions = rearrangeQuestions.map(
-          (question, questionIndex) => ({
-            order: toNumberValue(question.order, questionIndex + 1),
-            sentenceZh: question.sentenceZh.trim(),
-            sentenceEn: question.sentenceEn.trim(),
-            sentencePinyin: question.sentencePinyin.trim(),
-            words: question.words.map((word, wordIndex) => ({
-              zh: word.zh.trim(),
-              en: word.en.trim(),
-              pinyin: word.pinyin.trim(),
-              order: toNumberValue(word.order, wordIndex + 1),
-            })),
-          }),
-        );
-
-        payload.questions = normalizedQuestions;
-
-        if (normalizedQuestions[0]) {
-          payload.example = {
-            ...normalizedQuestions[0],
-            order: 0,
-          };
-        }
-      }
+      const payload = buildPayloadFromDraft(
+        parseJsonObject(payloadText || "{}"),
+      );
 
       const validation = validateExercisePayload(type, payload);
       if (validation.errors.length > 0) {
@@ -645,6 +703,14 @@ export function ExerciseOptionsBuilder({
           setQuestionsWithAnswers={setQuestionsWithAnswers}
           bankOptionsExample={bankOptionsExample}
           setBankOptionsExample={setBankOptionsExample}
+        />
+      ) : null}
+
+      {showMatchSentencesPreview ? (
+        <MatchSentencesPreviewSection
+          optionBank={optionBank}
+          questionsWithAnswers={questionsWithAnswers}
+          bankOptionsExample={bankOptionsExample}
         />
       ) : null}
     </div>

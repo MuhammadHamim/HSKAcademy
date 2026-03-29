@@ -42,7 +42,6 @@ import {
   emptyExerciseItem,
   EXERCISE_REQUIRED_PAYLOAD_KEYS,
   normalizeExerciseSection,
-  requiresExerciseAudio,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
@@ -248,50 +247,11 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   return (
     <PageScaffold
       title="Exercise Studio"
-      description="Create mixed exercise types for one lesson with dynamic payload guidance, per-row audio upload, and backend-compatible JSON imports."
+      description="Create mixed exercise types for one lesson with dynamic payload guidance and backend-compatible JSON imports."
       actions={
         <span className="admin-pill">{exercises.length} exercises loaded</span>
       }
     >
-      <AdminCard className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-lg font-bold text-foreground">
-            Exercise Workflow
-          </h3>
-          <span className="admin-pill">Submenu View</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={`admin-button ${activeView === "form" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("form")}
-          >
-            {editingExercise ? "Update Form" : "Create Form"}
-          </button>
-          <button
-            type="button"
-            className={`admin-button ${activeView === "json" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("json")}
-          >
-            {editingExercise ? "Update JSON" : "Create JSON"}
-          </button>
-          <button
-            type="button"
-            className={`admin-button ${activeView === "manage" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("manage")}
-          >
-            Manage Content
-          </button>
-          <button
-            type="button"
-            className={`admin-button ${activeView === "import" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("import")}
-          >
-            Import JSON
-          </button>
-        </div>
-      </AdminCard>
-
       {activeView !== "manage" ? (
         <ScopeSelectorCard
           title="Scope Selection"
@@ -365,7 +325,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
           ) : null}
 
           <GenericForm<CreateExercisesValues>
-            key={`exercise-form-${activeView}-${manualFormSeed}-${editingExercise?._id ?? "create"}`}
+            key={`exercise-form-${activeView}-${scopeCourseId || "no-course"}-${scopeLessonId || "no-lesson"}-${manualFormSeed}-${editingExercise?._id ?? "create"}`}
             schema={createExercisesSchema}
             initialValues={{
               items: [
@@ -388,30 +348,27 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                   : values.items;
 
                 for (const [index, item] of rows.entries()) {
+                  const effectiveType = editingExercise
+                    ? editingExercise.type
+                    : item.type;
                   const parsedPayload = parseJsonObject(item.payloadJson);
 
-                  if (requiresExerciseAudio(item.type)) {
-                    const audioFromField = item.audioUrl.trim();
-                    const audioFromPayload =
-                      typeof parsedPayload.audio === "string"
-                        ? parsedPayload.audio.trim()
-                        : typeof parsedPayload.audioUrl === "string"
-                          ? parsedPayload.audioUrl.trim()
-                          : "";
+                  const audioFromField = item.audioUrl.trim();
+                  const audioFromPayload =
+                    typeof parsedPayload.audio === "string"
+                      ? parsedPayload.audio.trim()
+                      : typeof parsedPayload.audioUrl === "string"
+                        ? parsedPayload.audioUrl.trim()
+                        : "";
 
-                    const resolvedAudio = audioFromField || audioFromPayload;
-                    if (!resolvedAudio) {
-                      throw new Error(
-                        `Exercise #${index + 1} (${item.type}) requires audio. Upload audio or include audio in payload.`,
-                      );
-                    }
-
+                  const resolvedAudio = audioFromField || audioFromPayload;
+                  if (resolvedAudio) {
                     parsedPayload.audio = resolvedAudio;
                     delete parsedPayload.audioUrl;
                   }
 
                   const missingKeys = EXERCISE_REQUIRED_PAYLOAD_KEYS[
-                    item.type
+                    effectiveType
                   ].filter((key) => {
                     const value = parsedPayload[key];
                     if (value == null) return true;
@@ -426,12 +383,12 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                   }
 
                   const validation = validateExercisePayload(
-                    item.type,
+                    effectiveType,
                     parsedPayload,
                   );
                   if (validation.errors.length > 0) {
                     throw new Error(
-                      `Exercise #${index + 1} (${item.type}) ${formatPayloadValidationErrors(validation.errors)}`,
+                      `Exercise #${index + 1} (${effectiveType}) ${formatPayloadValidationErrors(validation.errors)}`,
                     );
                   }
 
@@ -439,7 +396,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                     ...parsedPayload,
                     course: selectedCourse._id,
                     lesson: selectedLesson._id,
-                    type: item.type,
+                    type: effectiveType,
                     section: item.section,
                     title: {
                       zh: item.titleZh,
@@ -486,6 +443,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                       key={field.id}
                       index={index}
                       editorMode={activeView === "json" ? "json" : "guided"}
+                      isEditing={editingExercise !== null}
                       canRemove={
                         editingExercise === null &&
                         exerciseArray.fields.length > 1

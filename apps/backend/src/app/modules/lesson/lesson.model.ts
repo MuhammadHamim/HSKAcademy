@@ -9,6 +9,7 @@ const LessonSchema = new Schema<ILessonDocument>(
     titleZh: { type: String, required: true },
     titleEn: { type: String, required: true },
     titlePinyin: { type: String, required: true },
+    listeningAudioUrl: { type: String, trim: true },
     order: { type: Number, required: true },
     isPublished: { type: Boolean, default: false },
   },

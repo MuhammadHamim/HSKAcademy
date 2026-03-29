@@ -13,6 +13,7 @@ import {
 import type { ICourse, ILesson } from "@repo/types";
 import { z } from "zod";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   getStatusBannerClass,
@@ -32,6 +33,7 @@ const lessonSchema = z.object({
   titleZh: z.string().min(1),
   titleEn: z.string().min(1),
   titlePinyin: z.string().min(1),
+  listeningAudioUrl: z.string().trim().url().or(z.literal("")).default(""),
   order: z.coerce.number().int().min(1),
 });
 
@@ -143,16 +145,26 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             titleZh: editingLesson?.titleZh ?? "",
             titleEn: editingLesson?.titleEn ?? "",
             titlePinyin: editingLesson?.titlePinyin ?? "",
+            listeningAudioUrl: editingLesson?.listeningAudioUrl ?? "",
             order: editingLesson?.order ?? 1,
           }}
           onSubmit={async (values) => {
             try {
+              const listeningAudioUrl = values.listeningAudioUrl.trim();
+              const payload: Partial<LessonValues> = {
+                ...values,
+                listeningAudioUrl,
+              };
+              if (!editingLesson && !listeningAudioUrl) {
+                delete payload.listeningAudioUrl;
+              }
+
               if (editingLesson) {
-                await updateLesson(editingLesson._id, values, accessToken);
+                await updateLesson(editingLesson._id, payload, accessToken);
                 setStatusMessage("Lesson updated successfully");
                 setEditingLesson(null);
               } else {
-                await createLesson(values, accessToken);
+                await createLesson(payload, accessToken);
                 setStatusMessage("Lesson created successfully");
               }
 
@@ -210,6 +222,13 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
               name="titlePinyin"
               label="Pinyin"
               className="xl:col-span-4"
+            />
+            <AudioUrlField<LessonValues>
+              name="listeningAudioUrl"
+              label="Listening Audio (Lesson-wide)"
+              accessToken={accessToken}
+              className="xl:col-span-12"
+              description="Upload once and reuse in learner Listening exercises for this lesson."
             />
           </div>
 

@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { EXERCISE_SECTIONS, EXERCISE_TYPES } from "@repo/types";
+import { EXERCISE_SECTIONS, EXERCISE_TYPES } from "./exercise.constant.js";
 import { IExerciseDocument } from "./exercise.interface.js";
 
 // ─── Base fields shared by all exercise types ─────────────────

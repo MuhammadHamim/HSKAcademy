@@ -486,18 +486,52 @@ export async function parseRearrangeWordsAutoFill(
   return unwrap(response);
 }
 
-export async function uploadMedia(file: File, accessToken?: string) {
+export type UploadMediaType = "image" | "audio";
+
+export type UploadMediaOptions = {
+  mediaType?: UploadMediaType;
+  source?: string;
+  purpose?: string;
+};
+
+export type UploadMediaResponse = {
+  publicId: string;
+  url: string;
+  mediaType: UploadMediaType;
+  folder: string;
+  format?: string;
+  bytes: number;
+};
+
+function inferMediaType(file: File): UploadMediaType | undefined {
+  if (file.type.startsWith("image/")) return "image";
+  if (file.type.startsWith("audio/")) return "audio";
+  return undefined;
+}
+
+export async function uploadMedia(
+  file: File,
+  accessToken?: string,
+  options?: UploadMediaOptions,
+) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await apiClient.post<
-    ApiResponse<{ publicId: string; url: string }>
-  >("/media/upload", formData, {
-    headers: {
-      ...authHeaders(accessToken),
-      "Content-Type": "multipart/form-data",
+  const mediaType = options?.mediaType ?? inferMediaType(file);
+  if (mediaType) formData.append("mediaType", mediaType);
+  if (options?.source) formData.append("source", options.source);
+  if (options?.purpose) formData.append("purpose", options.purpose);
+
+  const response = await apiClient.post<ApiResponse<UploadMediaResponse>>(
+    "/media/upload",
+    formData,
+    {
+      headers: {
+        ...authHeaders(accessToken),
+        "Content-Type": "multipart/form-data",
+      },
     },
-  });
+  );
 
   return unwrap(response);
 }

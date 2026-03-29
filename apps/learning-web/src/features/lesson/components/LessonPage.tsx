@@ -173,6 +173,8 @@ export function LessonPage() {
           exercises={data.exercises}
           courseId={data.course._id}
           lessonId={data.lesson._id}
+          lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
+          lessonTitleZh={data.lesson.titleZh}
         />
       ) : null}
     </div>

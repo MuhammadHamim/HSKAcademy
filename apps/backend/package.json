@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "migrate:cloudinary": "tsx scripts/migrate-cloudinary-media.ts"
   },
   "dependencies": {
     "@repo/types": "*",

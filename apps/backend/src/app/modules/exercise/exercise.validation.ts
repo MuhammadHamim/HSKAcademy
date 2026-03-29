@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EXERCISE_SECTIONS } from "@repo/types";
+import { EXERCISE_SECTIONS } from "./exercise.constant.js";
 
 const objectIdSchema = z
   .string()
@@ -132,7 +132,7 @@ const ExerciseBaseBodySchema = z.object({
 const ListenChoosePictureV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("listen-choose-picture"),
   example: PictureChoiceQuestionSchema.optional(),
-  audio: z.string().min(1),
+  audio: z.string().min(1).optional(),
   pictures: z.array(PictureItemSchema).min(2),
   questions: z.array(PictureChoiceQuestionSchema).min(1),
 });
@@ -140,14 +140,14 @@ const ListenChoosePictureV2 = ExerciseBaseBodySchema.extend({
 const ListenTrueFalsePictureV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("listen-decide-true-false-picture"),
   example: TrueFalsePictureQuestionSchema.optional(),
-  audio: z.string().min(1),
+  audio: z.string().min(1).optional(),
   questions: z.array(TrueFalsePictureQuestionSchema).min(1),
 });
 
 const ListenTrueFalseSentenceV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("listen-decide-true-false-sentence"),
   example: TrueFalseSentenceWithContextQuestionSchema.optional(),
-  audio: z.string().min(1),
+  audio: z.string().min(1).optional(),
   questions: z.array(TrueFalseSentenceWithContextQuestionSchema).min(1),
 });
 
@@ -160,7 +160,7 @@ const ReadTrueFalseSentenceV2 = ExerciseBaseBodySchema.extend({
 const ListenChooseOptionsV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("listen-choose-options"),
   example: ChooseOptionsQuestionSchema.optional(),
-  audio: z.string().min(1),
+  audio: z.string().min(1).optional(),
   questions: z.array(ChooseOptionsQuestionSchema).min(1),
 });
 

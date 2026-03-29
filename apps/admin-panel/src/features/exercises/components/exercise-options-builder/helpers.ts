@@ -14,6 +14,8 @@ import type {
 
 const ORDER_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
+const ANSWER_ORDER_PATTERN = /\b([A-F])\b/i;
+
 export function toOrderLetter(index: number) {
   return ORDER_LETTERS[index] ?? `X${index + 1}`;
 }
@@ -51,6 +53,98 @@ export function toRecord(value: unknown): Record<string, unknown> {
   }
 
   return value as Record<string, unknown>;
+}
+
+function normalizeOrderValue(value: unknown, fallbackIndex: number) {
+  const raw = toStringValue(value).trim().toUpperCase();
+  return raw || toOrderLetter(fallbackIndex);
+}
+
+function normalizeOptionDraft(
+  value: unknown,
+  index: number,
+): CanonicalOptionDraft | null {
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!text) {
+      return null;
+    }
+
+    return {
+      zh: text,
+      en: text,
+      pinyin: "",
+      order: toOrderLetter(index),
+    };
+  }
+
+  const source = toRecord(value);
+  if (Object.keys(source).length === 0) {
+    return null;
+  }
+
+  const zh = toStringValue(source.zh || source.text || source.en).trim();
+  const en = toStringValue(source.en || source.text || source.zh).trim();
+  const pinyin = toStringValue(source.pinyin).trim();
+
+  return {
+    zh,
+    en,
+    pinyin,
+    order: normalizeOrderValue(source.order || source.id, index),
+  };
+}
+
+function resolveLegacyAnswerOrder(
+  rawAnswer: string,
+  options: CanonicalOptionDraft[],
+  fallbackOrder: string,
+) {
+  const trimmedAnswer = rawAnswer.trim();
+  if (!trimmedAnswer) {
+    return fallbackOrder;
+  }
+
+  const parsedOrder = trimmedAnswer.match(ANSWER_ORDER_PATTERN)?.[1];
+  if (parsedOrder) {
+    return parsedOrder.toUpperCase();
+  }
+
+  const matchedOption = options.find((option) => {
+    const zh = option.zh.trim();
+    const en = option.en.trim();
+    return trimmedAnswer === zh || trimmedAnswer === en;
+  });
+
+  return matchedOption?.order.trim().toUpperCase() || fallbackOrder;
+}
+
+function createOptionsFromPairs(
+  pairs: Array<Record<string, unknown>>,
+): CanonicalOptionDraft[] {
+  const options: CanonicalOptionDraft[] = [];
+  const seen = new Set<string>();
+
+  pairs.forEach((pair) => {
+    const right = toStringValue(pair.right).trim();
+    if (!right) {
+      return;
+    }
+
+    if (seen.has(right)) {
+      return;
+    }
+
+    seen.add(right);
+    options.push({
+      zh: right,
+      en: right,
+      pinyin: "",
+      order: toOrderLetter(options.length),
+    });
+  });
+
+  return options;
 }
 
 export function createDefaultCanonicalOption(
@@ -188,16 +282,18 @@ export function createDefaultRearrangeQuestion(
 
 export function normalizeOptions(value: unknown): CanonicalOptionDraft[] {
   const optionRecords = Array.isArray(value) ? value : [];
-  const mapped = optionRecords.map((option, index) => {
-    const source = toRecord(option);
-
-    return {
-      zh: toStringValue(source.zh),
-      en: toStringValue(source.en),
-      pinyin: toStringValue(source.pinyin),
-      order: toStringValue(source.order) || toOrderLetter(index),
-    };
-  });
+  const mapped = optionRecords
+    .map((option, index) => normalizeOptionDraft(option, index))
+    .filter(
+      (
+        option,
+      ): option is {
+        zh: string;
+        en: string;
+        pinyin: string;
+        order: string;
+      } => option !== null,
+    );
 
   return mapped.length > 0
     ? mapped
@@ -239,28 +335,108 @@ export function readQuestionsWithOptions(
 export function readOptionBank(
   payload: Record<string, unknown>,
 ): CanonicalOptionDraft[] {
-  return normalizeOptions(payload.options);
+  const normalized = normalizeOptions(payload.options);
+  const hasMeaningfulOptions = normalized.some(
+    (option) => option.zh.trim() || option.en.trim() || option.pinyin.trim(),
+  );
+
+  if (hasMeaningfulOptions) {
+    return normalized;
+  }
+
+  const pairs = Array.isArray(payload.pairs)
+    ? payload.pairs.map((pair) => toRecord(pair))
+    : [];
+  const derivedFromPairs = createOptionsFromPairs(pairs);
+
+  return derivedFromPairs.length > 0 ? derivedFromPairs : normalized;
 }
 
 export function readQuestionsWithAnswers(
   payload: Record<string, unknown>,
+  optionBank: CanonicalOptionDraft[],
 ): QuestionWithAnswerDraft[] {
+  const defaultAnswer =
+    optionBank
+      .map((option) => option.order.trim().toUpperCase())
+      .find((order) => Boolean(order)) ?? "A";
+
   const questionRecords = Array.isArray(payload.questions)
     ? payload.questions
     : [];
   const mapped = questionRecords.map((question, index) => {
     const source = toRecord(question);
+    const rawAnswer = toStringValue(source.answer);
 
     return {
       zh: toStringValue(source.zh),
       en: toStringValue(source.en),
       pinyin: toStringValue(source.pinyin),
       order: toNumberValue(source.order, index + 1),
-      answer: toStringValue(source.answer).trim().toUpperCase(),
+      answer: resolveLegacyAnswerOrder(rawAnswer, optionBank, defaultAnswer),
     };
   });
 
-  return mapped.length > 0 ? mapped : [createDefaultQuestionWithAnswer(0)];
+  if (mapped.length > 0) {
+    return mapped;
+  }
+
+  const sentence = toStringValue(payload.sentence).trim();
+  const correctAnswer = toStringValue(payload.correctAnswer).trim();
+  if (sentence || correctAnswer) {
+    return [
+      {
+        zh: sentence,
+        en: sentence,
+        pinyin: "",
+        order: 1,
+        answer: resolveLegacyAnswerOrder(
+          correctAnswer,
+          optionBank,
+          defaultAnswer,
+        ),
+      },
+    ];
+  }
+
+  const pairs = Array.isArray(payload.pairs)
+    ? payload.pairs.map((pair) => toRecord(pair))
+    : [];
+  if (pairs.length > 0) {
+    const pairQuestions = pairs
+      .map((pair, index) => {
+        const left = toStringValue(pair.left).trim();
+        const right = toStringValue(pair.right).trim();
+        if (!left && !right) {
+          return null;
+        }
+
+        return {
+          zh: left,
+          en: left,
+          pinyin: "",
+          order: index + 1,
+          answer: resolveLegacyAnswerOrder(right, optionBank, defaultAnswer),
+        };
+      })
+      .filter(
+        (
+          question,
+        ): question is {
+          zh: string;
+          en: string;
+          pinyin: string;
+          order: number;
+          answer: string;
+        } => question !== null,
+      );
+
+    if (pairQuestions.length > 0) {
+      return pairQuestions;
+    }
+  }
+
+  return [createDefaultQuestionWithAnswer(0)];
 }
 
 export function readBankOptionsExample(

@@ -1,6 +1,6 @@
 import { Document, Types } from "mongoose";
-import type { ExerciseSection, ExerciseType } from "@repo/types";
 import { EXERCISE_ORDER_CHOICES } from "./exercise.constant.js";
+import type { ExerciseSection, ExerciseType } from "./exercise.constant.js";
 
 export type ExerciseOrderChoice = (typeof EXERCISE_ORDER_CHOICES)[number];
 

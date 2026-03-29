@@ -14,7 +14,6 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
-import { ContentWorkflowGuide } from "@/features/content/shared/ContentWorkflowGuide";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -217,31 +216,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
         </span>
       }
     >
-      <AdminCard className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-lg font-bold text-foreground">
-            Vocabulary Workflow
-          </h3>
-          <span className="admin-pill">Submenu View</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={`admin-button ${activeView === "form" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("form")}
-          >
-            {editingVocabulary ? "Update Form" : "Create Form"}
-          </button>
-          <button
-            type="button"
-            className={`admin-button ${activeView === "manage" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("manage")}
-          >
-            Manage Content
-          </button>
-        </div>
-      </AdminCard>
-
       {activeView !== "manage" ? (
         <ScopeSelectorCard
           title="Scope Selection"
@@ -308,16 +282,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
-
-          {editingVocabulary ? null : (
-            <ContentWorkflowGuide
-              steps={[
-                "Paste vocabulary lines in bulk, then use preview warnings to fix malformed lines.",
-                "Enable append mode when adding extra rows after an initial autofill.",
-                "Use Manage Content with search + scope filters to keep vocabulary clean and ordered.",
-              ]}
-            />
-          )}
 
           <GenericForm<CreateVocabularyValues>
             key={`vocabulary-form-${manualFormSeed}-${editingVocabulary?._id ?? "create"}`}

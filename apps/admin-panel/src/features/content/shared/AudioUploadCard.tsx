@@ -5,9 +5,11 @@ import { UploadCloud } from "lucide-react";
 import { z } from "zod";
 import {
   copyText,
+  formatFileSize,
   stringifyPrettyJson,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import { useAdminToastStore } from "@/stores/admin-toast-store";
 
 type AudioUploadCardProps = {
   accessToken: string;
@@ -34,6 +36,10 @@ export function AudioUploadCard({
 }: AudioUploadCardProps) {
   const [result, setResult] = useState<string>("");
   const [uploadedUrl, setUploadedUrl] = useState<string>("");
+  const [isUploading, setIsUploading] = useState(false);
+  const successToast = useAdminToastStore((state) => state.success);
+  const errorToast = useAdminToastStore((state) => state.error);
+  const infoToast = useAdminToastStore((state) => state.info);
 
   return (
     <div className="admin-subtle-card space-y-4">
@@ -50,16 +56,32 @@ export function AudioUploadCard({
         onSubmit={async (values) => {
           try {
             if (!(values.file instanceof File)) {
-              setResult("Please select an audio file");
+              const message = "Please select an audio file";
+              setResult(message);
+              errorToast("Upload blocked", message);
               return;
             }
 
-            const response = await uploadMedia(values.file, accessToken);
+            setIsUploading(true);
+            infoToast("Uploading audio", "Compression and Cloudinary optimization in progress.");
+            const response = await uploadMedia(values.file, accessToken, {
+              mediaType: "audio",
+              source: "admin-panel",
+              purpose: title,
+            });
             setUploadedUrl(response.url);
             setResult(stringifyPrettyJson(response));
             onUploaded?.(response.url);
+            successToast(
+              "Audio uploaded",
+              `Stored in ${response.folder} (${formatFileSize(response.bytes)}).`,
+            );
           } catch (error) {
-            setResult(toErrorMessage(error));
+            const message = toErrorMessage(error);
+            setResult(message);
+            errorToast("Audio upload failed", message);
+          } finally {
+            setIsUploading(false);
           }
         }}
       >
@@ -72,9 +94,10 @@ export function AudioUploadCard({
           <button
             type="submit"
             className="admin-button admin-button-primary h-10 w-full gap-2 md:w-auto"
+            disabled={isUploading}
           >
             <UploadCloud size={14} />
-            Upload
+            {isUploading ? "Uploading..." : "Upload"}
           </button>
         </div>
       </GenericForm>
@@ -91,7 +114,12 @@ export function AudioUploadCard({
             type="button"
             className="admin-button mt-2"
             onClick={async () => {
-              await copyText(uploadedUrl);
+              try {
+                await copyText(uploadedUrl);
+                successToast("Copied", "Uploaded URL copied to clipboard.");
+              } catch {
+                errorToast("Copy failed", "Clipboard copy is not available in this browser.");
+              }
             }}
           >
             Copy URL

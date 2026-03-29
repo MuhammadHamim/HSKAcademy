@@ -75,10 +75,10 @@ export const EXERCISE_REQUIRED_PAYLOAD_KEYS: Record<
   ExerciseType,
   readonly string[]
 > = {
-  "listen-choose-picture": ["audio", "pictures", "questions"],
-  "listen-decide-true-false-picture": ["audio", "questions"],
-  "listen-decide-true-false-sentence": ["audio", "questions"],
-  "listen-choose-options": ["audio", "questions"],
+  "listen-choose-picture": ["pictures", "questions"],
+  "listen-decide-true-false-picture": ["questions"],
+  "listen-decide-true-false-sentence": ["questions"],
+  "listen-choose-options": ["questions"],
   "read-choose-picture": ["pictures", "questions"],
   "read-decide-true-false-sentence": ["questions"],
   "read-choose-options": ["questions"],
@@ -90,13 +90,13 @@ export const EXERCISE_REQUIRED_PAYLOAD_KEYS: Record<
 
 export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
   "listen-choose-picture":
-    "Requires audio, pictures (2-6), and questions with answer A-F.",
+    "Uses lesson Listening audio; requires pictures (2-6) and questions with answer A-F.",
   "listen-decide-true-false-picture":
-    "Requires audio and questions with picture URL + boolean answer.",
+    "Uses lesson Listening audio; requires questions with picture URL + boolean answer.",
   "listen-decide-true-false-sentence":
-    "Requires audio and questions with sentenceZh/sentenceEn/sentencePinyin plus question zh/en/pinyin and boolean answer.",
+    "Uses lesson Listening audio; requires questions with sentenceZh/sentenceEn/sentencePinyin plus question zh/en/pinyin and boolean answer.",
   "listen-choose-options":
-    "Requires audio and questions with 2-3 options and answer A-C.",
+    "Uses lesson Listening audio; requires questions with 2-3 options and answer A-C.",
   "read-choose-picture":
     "Requires pictures (2-6) and questions with answer A-F.",
   "read-decide-true-false-sentence":
@@ -112,8 +112,8 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
     "Requires passage fields and questions with 2-3 options and answer A-C.",
 };
 
-export function requiresExerciseAudio(type: ExerciseType) {
-  return LISTEN_EXERCISE_TYPES.includes(type);
+export function requiresExerciseAudio(_type: ExerciseType) {
+  return false;
 }
 
 export const emptyExerciseItem: CreateExercisesValues["items"][number] = {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -9,8 +9,15 @@ import {
 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAdminAuthStore } from "@/stores/auth-store";
+import { useAdminNavigationStore } from "@/stores/admin-navigation-store";
 
 type NavItem = {
+  to: string;
+  label: string;
+  children?: NavSubItem[];
+};
+
+type NavSubItem = {
   to: string;
   label: string;
 };
@@ -38,10 +45,40 @@ const NAV_SECTIONS: NavSection[] = [
     label: "Lesson Content",
     icon: BookOpen,
     items: [
-      { to: "/readings", label: "Readings" },
-      { to: "/vocabulary", label: "Vocabulary" },
-      { to: "/grammar", label: "Grammar" },
-      { to: "/exercises", label: "Exercises" },
+      {
+        to: "/readings",
+        label: "Readings",
+        children: [
+          { to: "/readings?mode=form", label: "Create" },
+          { to: "/readings?mode=manage", label: "Manage / Update" },
+        ],
+      },
+      {
+        to: "/vocabulary",
+        label: "Vocabulary",
+        children: [
+          { to: "/vocabulary?mode=form", label: "Create" },
+          { to: "/vocabulary?mode=manage", label: "Manage / Update" },
+        ],
+      },
+      {
+        to: "/grammar",
+        label: "Grammar",
+        children: [
+          { to: "/grammar?mode=form", label: "Create" },
+          { to: "/grammar?mode=manage", label: "Manage / Update" },
+        ],
+      },
+      {
+        to: "/exercises",
+        label: "Exercises",
+        children: [
+          { to: "/exercises?mode=form", label: "Create" },
+          { to: "/exercises?mode=json", label: "Create JSON" },
+          { to: "/exercises?mode=manage", label: "Manage / Update" },
+          { to: "/exercises?mode=import", label: "Import JSON" },
+        ],
+      },
     ],
   },
 ];
@@ -50,42 +87,121 @@ function isPathActive(pathname: string, itemPath: string) {
   return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
 }
 
+function isNavRouteActive(pathname: string, search: string, to: string) {
+  const [targetPathRaw, targetQuery = ""] = to.split("?");
+  const targetPath = targetPathRaw ?? "";
+
+  if (!targetPath) {
+    return false;
+  }
+
+  if (!isPathActive(pathname, targetPath)) {
+    return false;
+  }
+
+  if (!targetQuery) {
+    return true;
+  }
+
+  const expectedParams = new URLSearchParams(targetQuery);
+  const currentParams = new URLSearchParams(search);
+
+  for (const [key, value] of expectedParams.entries()) {
+    if (currentParams.get(key) !== value) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export function AdminLayout() {
   const location = useLocation();
   const clear = useAdminAuthStore((state) => state.clear);
+  const expandedSections = useAdminNavigationStore(
+    (state) => state.expandedSections,
+  );
+  const expandedItems = useAdminNavigationStore((state) => state.expandedItems);
+  const ensureDefaults = useAdminNavigationStore(
+    (state) => state.ensureDefaults,
+  );
+  const toggleSection = useAdminNavigationStore((state) => state.toggleSection);
+  const toggleItem = useAdminNavigationStore((state) => state.toggleItem);
+  const expandSections = useAdminNavigationStore(
+    (state) => state.expandSections,
+  );
+  const expandItems = useAdminNavigationStore((state) => state.expandItems);
   const activeSectionIds = useMemo(
     () =>
       NAV_SECTIONS.filter((section) =>
-        section.items.some((item) => isPathActive(location.pathname, item.to)),
+        section.items.some((item) => {
+          if (isNavRouteActive(location.pathname, location.search, item.to)) {
+            return true;
+          }
+
+          return (
+            item.children?.some((child) =>
+              isNavRouteActive(location.pathname, location.search, child.to),
+            ) ?? false
+          );
+        }),
       ).map((section) => section.id),
-    [location.pathname],
+    [location.pathname, location.search],
   );
 
-  const [expandedSections, setExpandedSections] = useState<
-    Record<string, boolean>
-  >(() => {
+  const activeItemKeys = useMemo(
+    () =>
+      NAV_SECTIONS.flatMap((section) =>
+        section.items
+          .filter((item) => {
+            if (isNavRouteActive(location.pathname, location.search, item.to)) {
+              return true;
+            }
+
+            return (
+              item.children?.some((child) =>
+                isNavRouteActive(location.pathname, location.search, child.to),
+              ) ?? false
+            );
+          })
+          .map((item) => `${section.id}:${item.to}`),
+      ),
+    [location.pathname, location.search],
+  );
+
+  const defaultExpandedSections = useMemo(() => {
     const initial: Record<string, boolean> = {};
     for (const section of NAV_SECTIONS) {
       initial[section.id] = section.id === "curriculum";
     }
     return initial;
-  });
+  }, []);
 
-  useEffect(() => {
-    setExpandedSections((prev) => {
-      let changed = false;
-      const next = { ...prev };
+  const defaultExpandedItems = useMemo(() => {
+    const initial: Record<string, boolean> = {};
 
-      for (const sectionId of activeSectionIds) {
-        if (!next[sectionId]) {
-          next[sectionId] = true;
-          changed = true;
+    for (const section of NAV_SECTIONS) {
+      for (const item of section.items) {
+        if (item.children?.length) {
+          initial[`${section.id}:${item.to}`] = section.id === "lesson-content";
         }
       }
+    }
 
-      return changed ? next : prev;
-    });
-  }, [activeSectionIds]);
+    return initial;
+  }, []);
+
+  useEffect(() => {
+    ensureDefaults(defaultExpandedSections, defaultExpandedItems);
+  }, [defaultExpandedItems, defaultExpandedSections, ensureDefaults]);
+
+  useEffect(() => {
+    expandSections(activeSectionIds);
+  }, [activeSectionIds, expandSections]);
+
+  useEffect(() => {
+    expandItems(activeItemKeys);
+  }, [activeItemKeys, expandItems]);
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -104,9 +220,23 @@ export function AdminLayout() {
 
         <nav className="space-y-3">
           {NAV_SECTIONS.map((section) => {
-            const sectionIsActive = section.items.some((item) =>
-              isPathActive(location.pathname, item.to),
-            );
+            const sectionIsActive = section.items.some((item) => {
+              if (
+                isNavRouteActive(location.pathname, location.search, item.to)
+              ) {
+                return true;
+              }
+
+              return (
+                item.children?.some((child) =>
+                  isNavRouteActive(
+                    location.pathname,
+                    location.search,
+                    child.to,
+                  ),
+                ) ?? false
+              );
+            });
             const isExpanded = expandedSections[section.id] ?? false;
             const Icon = section.icon;
 
@@ -124,10 +254,7 @@ export function AdminLayout() {
                       : "text-foreground hover:bg-accent",
                   ].join(" ")}
                   onClick={() => {
-                    setExpandedSections((prev) => ({
-                      ...prev,
-                      [section.id]: !isExpanded,
-                    }));
+                    toggleSection(section.id);
                   }}
                 >
                   <span className="flex items-center gap-2">
@@ -145,23 +272,101 @@ export function AdminLayout() {
 
                 {isExpanded ? (
                   <div className="mt-2 space-y-1 border-l border-border/60 pl-3">
-                    {section.items.map((item) => (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        className={({ isActive }) =>
-                          [
-                            "flex items-center justify-between rounded-md border px-3 py-2 text-sm font-medium transition-all",
-                            isActive
-                              ? "border-primary/30 bg-primary/10 text-primary"
-                              : "border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
-                          ].join(" ")
-                        }
-                      >
-                        <span>{item.label}</span>
-                        <FileJson size={14} className="opacity-50" />
-                      </NavLink>
-                    ))}
+                    {section.items.map((item) => {
+                      const itemKey = `${section.id}:${item.to}`;
+                      const itemHasChildren = Boolean(item.children?.length);
+                      const itemIsActive =
+                        isNavRouteActive(
+                          location.pathname,
+                          location.search,
+                          item.to,
+                        ) ||
+                        (item.children?.some((child) =>
+                          isNavRouteActive(
+                            location.pathname,
+                            location.search,
+                            child.to,
+                          ),
+                        ) ??
+                          false);
+
+                      if (!itemHasChildren) {
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            className={[
+                              "flex items-center justify-between rounded-md border px-3 py-2 text-sm font-medium transition-all",
+                              itemIsActive
+                                ? "border-primary/30 bg-primary/10 text-primary"
+                                : "border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
+                            ].join(" ")}
+                          >
+                            <span>{item.label}</span>
+                            <FileJson size={14} className="opacity-50" />
+                          </NavLink>
+                        );
+                      }
+
+                      const itemExpanded = expandedItems[itemKey] ?? false;
+
+                      return (
+                        <div key={itemKey} className="space-y-1">
+                          <button
+                            type="button"
+                            className={[
+                              "flex w-full items-center justify-between rounded-md border px-3 py-2 text-sm font-medium transition-all",
+                              itemIsActive
+                                ? "border-primary/30 bg-primary/10 text-primary"
+                                : "border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
+                            ].join(" ")}
+                            onClick={() => {
+                              toggleItem(itemKey);
+                            }}
+                          >
+                            <span>{item.label}</span>
+                            <ChevronDown
+                              size={14}
+                              className={[
+                                "transition-transform",
+                                itemExpanded ? "rotate-180" : "rotate-0",
+                              ].join(" ")}
+                            />
+                          </button>
+
+                          {itemExpanded ? (
+                            <div className="space-y-1 border-l border-border/50 pl-3">
+                              {item.children?.map((child) => {
+                                const childIsActive = isNavRouteActive(
+                                  location.pathname,
+                                  location.search,
+                                  child.to,
+                                );
+
+                                return (
+                                  <NavLink
+                                    key={`${itemKey}:${child.to}`}
+                                    to={child.to}
+                                    className={[
+                                      "flex items-center justify-between rounded-md border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-all",
+                                      childIsActive
+                                        ? "border-primary/30 bg-primary/10 text-primary"
+                                        : "border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
+                                    ].join(" ")}
+                                  >
+                                    <span>{child.label}</span>
+                                    <FileJson
+                                      size={12}
+                                      className="opacity-50"
+                                    />
+                                  </NavLink>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : null}
               </div>

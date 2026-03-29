@@ -14,7 +14,6 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
-import { ContentWorkflowGuide } from "@/features/content/shared/ContentWorkflowGuide";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -186,31 +185,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
         <span className="admin-pill">{readings.length} readings loaded</span>
       }
     >
-      <AdminCard className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-lg font-bold text-foreground">
-            Reading Workflow
-          </h3>
-          <span className="admin-pill">Submenu View</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={`admin-button ${activeView === "form" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("form")}
-          >
-            {editingReading ? "Update Form" : "Create Form"}
-          </button>
-          <button
-            type="button"
-            className={`admin-button ${activeView === "manage" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("manage")}
-          >
-            Manage Content
-          </button>
-        </div>
-      </AdminCard>
-
       {activeView !== "manage" ? (
         <ScopeSelectorCard
           title="Scope Selection"
@@ -270,16 +244,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
-
-          {editingReading ? null : (
-            <ContentWorkflowGuide
-              steps={[
-                "Set course and lesson scope, then paste all reading sections in one batch.",
-                "Use Auto Fill with append mode when adding more sections later.",
-                "After saving, switch to Manage Content and use search + filters for quick edits.",
-              ]}
-            />
-          )}
 
           <GenericForm<CreateReadingsValues>
             key={`reading-form-${manualFormSeed}-${editingReading?._id ?? "create"}`}

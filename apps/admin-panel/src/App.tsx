@@ -10,6 +10,7 @@ import ReadingsPage from "@/pages/ReadingsPage";
 import GrammarPage from "@/pages/GrammarPage";
 import VocabularyPage from "@/pages/VocabularyPage";
 import ExercisesPage from "@/pages/ExercisesPage";
+import { AdminToastViewport } from "@/components/ui/AdminToastViewport";
 
 const router = createBrowserRouter([
   {
@@ -63,5 +64,10 @@ const router = createBrowserRouter([
 ]);
 
 export function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <>
+      <RouterProvider router={router} />
+      <AdminToastViewport />
+    </>
+  );
 }

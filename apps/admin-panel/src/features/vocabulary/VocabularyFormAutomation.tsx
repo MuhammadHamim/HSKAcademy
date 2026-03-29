@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { toErrorMessage } from "@/features/content/shared/helpers";
+import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import type { CreateVocabularyValues } from "./schemas";
 import {
   analyzeVocabularyPasteText,
@@ -65,14 +66,23 @@ export function VocabularyAutoFillPanel({
 
   return (
     <div className="space-y-3 rounded-md border border-border/50 bg-muted/20 p-4">
-      <div>
-        <h4 className="text-sm font-semibold text-foreground">
-          Paste Vocabulary Lines
-        </h4>
-        <p className="text-xs text-muted-foreground">
-          One entry per line using: Chinese word - English meaning - part of
-          speech.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h4 className="text-sm font-semibold text-foreground">
+            Paste Vocabulary Lines
+          </h4>
+          <p className="text-xs text-muted-foreground">
+            One entry per line using: Chinese word - English meaning - part of
+            speech.
+          </p>
+        </div>
+
+        <PasteFormatModal
+          title="Vocabulary Paste Format"
+          description="Use this structure for fast vocabulary auto-fill."
+          formatExample={`中文词 - English meaning - part of speech
+中文词 - English meaning - verb phrase`}
+        />
       </div>
 
       <textarea
@@ -85,15 +95,6 @@ export function VocabularyAutoFillPanel({
         className="h-80 w-full rounded-md border border-border/60 bg-white/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
         disabled={disabled}
       />
-
-      <div className="rounded-md border border-border/50 bg-background/70 p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Supported Format
-        </p>
-        <pre className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
-          {`中文词 - English meaning - part of speech\n中文词 - English meaning - verb phrase`}
-        </pre>
-      </div>
 
       <div className="rounded-md border border-border/50 bg-background/70 p-3 text-xs text-muted-foreground">
         <p>
@@ -109,7 +110,7 @@ export function VocabularyAutoFillPanel({
               {preview.invalidLines.map((issue) => (
                 <p
                   key={`${issue.lineNumber}-${issue.line}`}
-                  className="break-words"
+                  className="wrap-break-word"
                 >
                   Line {issue.lineNumber}: {issue.reason}
                 </p>

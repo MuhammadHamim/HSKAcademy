@@ -11,7 +11,8 @@ import { cn } from "@repo/utils";
 import type { FieldValues, Path } from "react-hook-form";
 import { useFormContext } from "react-hook-form";
 import { UploadCloud } from "lucide-react";
-import { toErrorMessage } from "@/features/content/shared/helpers";
+import { formatFileSize, toErrorMessage } from "@/features/content/shared/helpers";
+import { useAdminToastStore } from "@/stores/admin-toast-store";
 
 type AudioInputMode = "upload" | "url";
 
@@ -43,6 +44,9 @@ export function AudioUrlField<TValues extends FieldValues>({
   const [uploadError, setUploadError] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
   const fieldError = errors[name];
+  const successToast = useAdminToastStore((state) => state.success);
+  const errorToast = useAdminToastStore((state) => state.error);
+  const infoToast = useAdminToastStore((state) => state.info);
 
   const fileInputId = useMemo(
     () => `${String(name).replace(/\./g, "-")}-audio-file`,
@@ -123,21 +127,34 @@ export function AudioUrlField<TValues extends FieldValues>({
             onClick={async () => {
               try {
                 if (!(selectedFile instanceof File)) {
-                  setUploadError("Select an audio file before uploading");
+                  const message = "Select an audio file before uploading";
+                  setUploadError(message);
+                  errorToast("Upload blocked", message);
                   return;
                 }
 
                 setIsUploading(true);
                 setUploadError("");
-                const response = await uploadMedia(selectedFile, accessToken);
+                infoToast("Uploading audio", "Processing and optimizing audio file.");
+                const response = await uploadMedia(selectedFile, accessToken, {
+                  mediaType: "audio",
+                  source: "admin-panel",
+                  purpose: label,
+                });
                 setValue(name, response.url as TValues[Path<TValues>], {
                   shouldDirty: true,
                   shouldValidate: true,
                 });
                 setSelectedFile(null);
                 setFileInputKey((seed) => seed + 1);
+                successToast(
+                  "Audio uploaded",
+                  `Bound to field from ${response.folder} (${formatFileSize(response.bytes)}).`,
+                );
               } catch (error) {
-                setUploadError(toErrorMessage(error));
+                const message = toErrorMessage(error);
+                setUploadError(message);
+                errorToast("Audio upload failed", message);
               } finally {
                 setIsUploading(false);
               }

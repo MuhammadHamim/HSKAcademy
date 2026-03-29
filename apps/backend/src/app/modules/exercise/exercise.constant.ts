@@ -1,4 +1,22 @@
-import type { ExerciseType } from "@repo/types";
+export const EXERCISE_TYPES = [
+  "listen-choose-picture",
+  "listen-decide-true-false-picture",
+  "listen-decide-true-false-sentence",
+  "listen-choose-options",
+  "read-choose-picture",
+  "read-decide-true-false-sentence",
+  "read-choose-options",
+  "fill-the-blanks",
+  "match-sentences",
+  "rearrange-words",
+  "choose-right-answers",
+] as const;
+
+export type ExerciseType = (typeof EXERCISE_TYPES)[number];
+
+export const EXERCISE_SECTIONS = ["Listening", "Reading", "Writing"] as const;
+
+export type ExerciseSection = (typeof EXERCISE_SECTIONS)[number];
 
 export const EXERCISE_ORDER_CHOICES = ["A", "B", "C", "D", "E", "F"] as const;
 
@@ -17,8 +35,5 @@ export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
 };
 
 export const EXERCISE_AUDIO_REQUIRED: ExerciseType[] = [
-  "listen-choose-picture",
-  "listen-decide-true-false-picture",
-  "listen-decide-true-false-sentence",
-  "listen-choose-options",
+  // Listening now supports lesson-level shared audio instead of per-exercise required audio.
 ];

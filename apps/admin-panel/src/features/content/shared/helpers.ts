@@ -142,6 +142,27 @@ export async function copyText(text: string): Promise<void> {
   }
 }
 
+export function formatFileSize(bytes: number | undefined): string {
+  if (typeof bytes !== "number" || Number.isNaN(bytes) || bytes < 0) {
+    return "Unknown size";
+  }
+
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unitIndex = 0;
+
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+
+  return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[unitIndex]}`;
+}
+
 export function stringifyPrettyJson(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
@@ -186,7 +207,61 @@ export function createBaseImportPayload(
   };
 }
 
+function extractServerErrorMessage(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+
+  const data = payload as Record<string, unknown>;
+
+  if (typeof data.message === "string" && data.message.trim().length > 0) {
+    return data.message;
+  }
+
+  if (Array.isArray(data.errorSources)) {
+    for (const source of data.errorSources) {
+      if (!source || typeof source !== "object") {
+        continue;
+      }
+
+      const message = (source as Record<string, unknown>).message;
+      if (typeof message === "string" && message.trim().length > 0) {
+        return message;
+      }
+    }
+  }
+
+  return null;
+}
+
 export function toErrorMessage(error: unknown): string {
+  if (typeof error === "string" && error.trim().length > 0) {
+    return error;
+  }
+
+  if (error && typeof error === "object") {
+    const axiosLikeError = error as {
+      message?: unknown;
+      response?: { data?: unknown };
+      data?: unknown;
+    };
+
+    const serverMessage =
+      extractServerErrorMessage(axiosLikeError.response?.data) ??
+      extractServerErrorMessage(axiosLikeError.data);
+
+    if (serverMessage) {
+      return serverMessage;
+    }
+
+    if (
+      typeof axiosLikeError.message === "string" &&
+      axiosLikeError.message.trim().length > 0
+    ) {
+      return axiosLikeError.message;
+    }
+  }
+
   if (error instanceof Error) return error.message;
   return "Something went wrong";
 }
@@ -289,7 +364,6 @@ export const exerciseImportExample = {
       section: "Listening",
       title: { zh: "听力选择", en: "Listening Choice" },
       order: 1,
-      audio: "https://res.cloudinary.com/demo.mp3",
       questions: [
         {
           zh: "你好吗？",
@@ -334,7 +408,6 @@ export function getExerciseSectionByType(type: ExerciseType): ExerciseSection {
 
 const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
   "listen-choose-picture": {
-    audio: "https://res.cloudinary.com/demo.mp3",
     pictures: [
       { url: "https://example.com/pic-a.jpg", order: "A" },
       { url: "https://example.com/pic-b.jpg", order: "B" },
@@ -357,7 +430,6 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     ],
   },
   "listen-decide-true-false-picture": {
-    audio: "https://res.cloudinary.com/demo.mp3",
     example: {
       zh: "图片里有一只猫。",
       en: "There is a cat in the picture.",
@@ -378,7 +450,6 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     ],
   },
   "listen-decide-true-false-sentence": {
-    audio: "https://res.cloudinary.com/demo.mp3",
     example: {
       sentenceZh: "明天我们八点出发。",
       sentenceEn: "We will leave at eight tomorrow.",
@@ -403,7 +474,6 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     ],
   },
   "listen-choose-options": {
-    audio: "https://res.cloudinary.com/demo.mp3",
     example: {
       zh: "你叫什么名字？",
       en: "What is your name?",

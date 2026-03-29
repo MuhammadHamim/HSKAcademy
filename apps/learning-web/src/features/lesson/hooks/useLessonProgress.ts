@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { fetchMyProgress, trackLessonTabProgress } from "@repo/queries";
 import type { StandardTab } from "@/stores/lessonPreferences.store";
+import {
+  getLessonProgressScopeKey,
+  useLessonProgressStore,
+} from "@/stores/lessonProgress.store";
 
 const TRACKABLE_STANDARD_TABS: StandardTab[] = [
   "vocabulary",
@@ -18,6 +22,8 @@ const ACCESS_TOKEN_KEYS = [
   "accessToken",
 ];
 
+const EMPTY_COMPLETED_TABS: string[] = [];
+
 function getAccessTokenFromStorage(): string | undefined {
   if (typeof window === "undefined") return undefined;
 
@@ -27,36 +33,6 @@ function getAccessTokenFromStorage(): string | undefined {
   }
 
   return undefined;
-}
-
-function getLocalKey(courseId: string, lessonId: string): string {
-  return `hsk.lesson.progress.${courseId}.${lessonId}`;
-}
-
-function readLocalCompletedTabs(courseId: string, lessonId: string): string[] {
-  if (typeof window === "undefined") return [];
-
-  try {
-    const raw = window.localStorage.getItem(getLocalKey(courseId, lessonId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === "string");
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalCompletedTabs(
-  courseId: string,
-  lessonId: string,
-  tabs: string[],
-): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(
-    getLocalKey(courseId, lessonId),
-    JSON.stringify(tabs),
-  );
 }
 
 type UseLessonProgressArgs = {
@@ -71,11 +47,24 @@ export function useLessonProgress({
   activeStandardTab,
 }: UseLessonProgressArgs) {
   const accessToken = getAccessTokenFromStorage();
-  const [localCompletedTabs, setLocalCompletedTabs] = useState<string[]>([]);
+  const scopeKey = useMemo(
+    () => getLessonProgressScopeKey(courseId, lessonId),
+    [courseId, lessonId],
+  );
+  const localCompletedTabs = useLessonProgressStore(
+    (state) => state.completedTabsByScope[scopeKey] ?? EMPTY_COMPLETED_TABS,
+  );
+  const hydrateScope = useLessonProgressStore((state) => state.hydrateScope);
+  const markTabCompleted = useLessonProgressStore(
+    (state) => state.markTabCompleted,
+  );
+  const mergeCompletedTabs = useLessonProgressStore(
+    (state) => state.mergeCompletedTabs,
+  );
 
   useEffect(() => {
-    setLocalCompletedTabs(readLocalCompletedTabs(courseId, lessonId));
-  }, [courseId, lessonId]);
+    hydrateScope(courseId, lessonId);
+  }, [courseId, hydrateScope, lessonId]);
 
   const progressQuery = useQuery({
     queryKey: ["lesson-progress", courseId, accessToken ?? "anonymous"],
@@ -97,28 +86,41 @@ export function useLessonProgress({
       ),
   });
 
-  const completedSet = useMemo(() => {
-    const set = new Set<string>(localCompletedTabs);
-
+  const remoteCompletedTabs = useMemo(() => {
     const remoteTabs = progressQuery.data?.completedTabs ?? [];
+    const tabs: string[] = [];
+
     for (const entry of remoteTabs) {
       if (String(entry.lesson) === lessonId) {
-        set.add(entry.tab);
+        tabs.push(entry.tab);
       }
     }
 
+    return tabs;
+  }, [lessonId, progressQuery.data]);
+
+  useEffect(() => {
+    if (remoteCompletedTabs.length === 0) {
+      return;
+    }
+
+    mergeCompletedTabs(courseId, lessonId, remoteCompletedTabs);
+  }, [courseId, lessonId, mergeCompletedTabs, remoteCompletedTabs]);
+
+  const completedSet = useMemo(() => {
+    const set = new Set<string>(localCompletedTabs);
+
+    for (const tab of remoteCompletedTabs) {
+      set.add(tab);
+    }
+
     return set;
-  }, [lessonId, localCompletedTabs, progressQuery.data]);
+  }, [localCompletedTabs, remoteCompletedTabs]);
 
   useEffect(() => {
     if (completedSet.has(activeStandardTab)) return;
 
-    setLocalCompletedTabs((prev) => {
-      if (prev.includes(activeStandardTab)) return prev;
-      const next = [...prev, activeStandardTab];
-      writeLocalCompletedTabs(courseId, lessonId, next);
-      return next;
-    });
+    markTabCompleted(courseId, lessonId, activeStandardTab);
 
     if (accessToken) {
       trackProgressMutation.mutate(activeStandardTab);
@@ -129,6 +131,7 @@ export function useLessonProgress({
     completedSet,
     courseId,
     lessonId,
+    markTabCompleted,
     trackProgressMutation,
   ]);
 

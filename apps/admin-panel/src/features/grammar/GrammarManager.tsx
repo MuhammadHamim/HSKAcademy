@@ -20,7 +20,6 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
-import { ContentWorkflowGuide } from "@/features/content/shared/ContentWorkflowGuide";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -215,31 +214,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
         </span>
       }
     >
-      <AdminCard className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-lg font-bold text-foreground">
-            Grammar Workflow
-          </h3>
-          <span className="admin-pill">Submenu View</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={`admin-button ${activeView === "form" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("form")}
-          >
-            {editingGrammar ? "Update Form" : "Create Form"}
-          </button>
-          <button
-            type="button"
-            className={`admin-button ${activeView === "manage" ? "admin-button-primary" : ""}`}
-            onClick={() => setActiveView("manage")}
-          >
-            Manage Content
-          </button>
-        </div>
-      </AdminCard>
-
       {activeView !== "manage" ? (
         <ScopeSelectorCard
           title="Scope Selection"
@@ -299,16 +273,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
-
-          {editingGrammar ? null : (
-            <ContentWorkflowGuide
-              steps={[
-                "Paste grammar blocks with Title, Explanation, Structure, and Examples.",
-                "Use append mode to add additional grammar points without overwriting existing form rows.",
-                "Use Manage Content filters to quickly update specific grammar points by scope.",
-              ]}
-            />
-          )}
 
           <GenericForm<CreateGrammarValues>
             key={`grammar-form-${manualFormSeed}-${editingGrammar?._id ?? "create"}`}
