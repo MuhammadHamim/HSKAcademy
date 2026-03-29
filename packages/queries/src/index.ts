@@ -54,7 +54,7 @@ export function resolveApiBaseUrl(): string {
   }
 
   throw new Error(
-    "API base URL is not configured. Please ensure VITE_API_URL environment variable is set.",
+    "API base URL is not configured. Please ensure VITE_API_URL environment variable is set in your build environment.",
   );
 }
 

@@ -11,13 +11,27 @@ declare global {
   }
 }
 
-const envApiBase = import.meta.env.VITE_API_URL;
-if (!envApiBase) {
-  throw new Error(
-    "VITE_API_URL environment variable is required but not set. Please set it in your .env file.",
-  );
+// Try to get API URL from environment variables (set at build time)
+const envApiBase = import.meta.env.VITE_API_URL as string | undefined;
+
+// If not set, check if it's already configured on window (can be set by external config or script)
+// Otherwise use development default
+if (!window.__HSK_API_URL__) {
+  if (envApiBase) {
+    window.__HSK_API_URL__ = envApiBase;
+  } else if (import.meta.env.DEV) {
+    // Development: use localhost default
+    window.__HSK_API_URL__ = "http://localhost:5000/api/v1";
+  } else {
+    // Production: require it to be configured
+    console.error(
+      "VITE_API_URL is not configured. Please set it in your Vercel environment variables.",
+    );
+    throw new Error(
+      "API base URL is not configured. Set VITE_API_URL in your build environment.",
+    );
+  }
 }
-window.__HSK_API_URL__ = envApiBase;
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
