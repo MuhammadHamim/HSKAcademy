@@ -6,6 +6,7 @@ import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AudioButton } from "./AudioButton";
 import { LessonFlowAction } from "./LessonFlowAction";
+import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 
 type ReadingTabProps = {
   readings: IReading[];
@@ -171,8 +172,8 @@ export function ReadingTab({
 
               return (
                 <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-orange-50/60 p-4 shadow-sm sm:p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5">
                       <h3 className="text-xl font-black tracking-tight text-stone-900 sm:text-2xl">
                         {reading.titleEn}
                       </h3>
@@ -183,11 +184,15 @@ export function ReadingTab({
                         {reading.titlePinyin}
                       </div>
                     </div>
-                    <AudioButton
-                      audioUrl={reading.listeningUrl}
-                      fallbackText={reading.titleZh}
-                      label="Play lesson audio"
-                    />
+
+                    <div className="grid justify-items-end gap-2">
+                      <ContentVisibilityToggles compact />
+                      <AudioButton
+                        audioUrl={reading.listeningUrl}
+                        fallbackText={reading.titleZh}
+                        label="Play lesson audio"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid gap-2.5">
@@ -205,7 +210,7 @@ export function ReadingTab({
                             key={`${reading._id}-${block.order}`}
                             role="button"
                             tabIndex={0}
-                            className="group grid gap-1.5 rounded-md border border-stone-200 bg-stone-50/70 p-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/80 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
+                            className="group grid gap-0 rounded-md border border-stone-200 bg-stone-50/70 p-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/80 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
                             onClick={() => {
                               void playAudioOrTts(
                                 block.textAudio,
@@ -223,10 +228,10 @@ export function ReadingTab({
                             }}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <div className="grid gap-0.5">
+                              <div className="grid gap-0">
                                 <div
                                   className={[
-                                    "inline-flex w-fit rounded-md border px-2 py-1 text-sm font-bold",
+                                    "inline-flex w-fit rounded-md border px-2 py-0.5 text-sm font-bold",
                                     narratorToneClass,
                                   ].join(" ")}
                                 >
@@ -238,17 +243,17 @@ export function ReadingTab({
                                   </div>
                                 ) : null}
                               </div>
-                              <span className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-500 transition-colors group-hover:border-amber-300 group-hover:bg-amber-100 group-hover:text-amber-700">
+                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-500 transition-colors group-hover:border-amber-300 group-hover:bg-amber-100 group-hover:text-amber-700">
                                 <Volume2 size={14} aria-hidden />
                               </span>
                             </div>
 
-                            <div className="text-3xl font-black leading-tight text-stone-900">
+                            <div className="text-3xl font-black text-stone-900">
                               {block.textZh}
                             </div>
 
                             {showPinyin ? (
-                              <div className="text-base font-semibold text-amber-700">
+                              <div className="text-base font-semibold text-amber-700 leading-0">
                                 {block.textPinyin}
                               </div>
                             ) : null}

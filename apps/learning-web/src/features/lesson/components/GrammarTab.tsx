@@ -3,6 +3,7 @@ import type { IGrammar } from "@repo/types";
 import { playAudioOrTts } from "@/lib/audio";
 import { RichTextContent } from "@/components/RichTextContent";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 
 type GrammarTabProps = {
   grammar: IGrammar[];
@@ -19,13 +20,17 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
           key={point._id}
           className="grid gap-3 rounded-md border border-stone-200 bg-gradient-to-br from-white to-orange-50/40 p-4 shadow-sm sm:p-5"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             <h3 className="text-xl font-black tracking-tight text-stone-900">
               {point.title}
             </h3>
-            <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700">
-              {point.order}
-            </span>
+
+            <div className="grid justify-items-end gap-2">
+              <ContentVisibilityToggles compact />
+              <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700">
+                {point.order}
+              </span>
+            </div>
           </div>
           <div className="grid gap-1 rounded-md border border-red-200 bg-linear-to-r from-red-50 to-orange-50 p-3 shadow-sm">
             <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-red-600">
@@ -65,7 +70,7 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
                   </span>
                 </div>
                 {showPinyin ? (
-                  <div className="text-base font-semibold text-amber-700">
+                  <div className="text-base font-semibold leading-0 text-amber-700">
                     {example.textPinyin}
                   </div>
                 ) : null}

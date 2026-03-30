@@ -32,6 +32,9 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+
+  REDIS_URL: z.string().url().optional(),
+  REDIS_CACHE_TTL_SECONDS: z.coerce.number().int().min(30).default(900),
 });
 
 type ConfigIssue = {
@@ -129,6 +132,11 @@ const sanitizedEnv = {
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+  REDIS_URL: toNonEmptyString(process.env.REDIS_URL),
+  REDIS_CACHE_TTL_SECONDS: sanitizeNumericString(
+    process.env.REDIS_CACHE_TTL_SECONDS,
+    "900",
+  ),
 };
 
 const resolved = envSchema.parse(sanitizedEnv);
@@ -154,6 +162,10 @@ const config = {
     cloudName: resolved.CLOUDINARY_CLOUD_NAME,
     apiKey: resolved.CLOUDINARY_API_KEY,
     apiSecret: resolved.CLOUDINARY_API_SECRET,
+  },
+  redis: {
+    url: resolved.REDIS_URL,
+    cacheTtlSeconds: resolved.REDIS_CACHE_TTL_SECONDS,
   },
 };
 

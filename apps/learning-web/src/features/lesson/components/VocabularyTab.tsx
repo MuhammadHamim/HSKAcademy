@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import type { IVocabulary } from "@repo/types";
 import { AudioButton } from "./AudioButton";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 
 type VocabularyTabProps = {
   vocabulary: IVocabulary[];
@@ -34,9 +35,9 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
 
   return (
     <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-amber-50/40 p-4 shadow-sm sm:p-5">
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,24rem)_11rem_1fr] lg:items-center">
         <input
-          className="h-10 flex-1 rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-800 outline-none ring-red-200 transition focus:border-red-300 focus:ring-2"
+          className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-800 outline-none ring-red-200 transition focus:border-red-300 focus:ring-2"
           placeholder="Search by hanzi, pinyin, or English"
           value={query}
           onChange={(event) => {
@@ -46,7 +47,7 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
           }}
         />
         <select
-          className="h-10 cursor-pointer rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-700 outline-none ring-red-200 transition focus:border-red-300 focus:ring-2"
+          className="h-10 w-full cursor-pointer rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-700 outline-none ring-red-200 transition focus:border-red-300 focus:ring-2"
           value={pos}
           onChange={(event) => {
             const next = new URLSearchParams(searchParams);
@@ -60,6 +61,8 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
             </option>
           ))}
         </select>
+
+        <ContentVisibilityToggles className="lg:justify-end" />
       </div>
 
       <p className="text-xs text-stone-500">

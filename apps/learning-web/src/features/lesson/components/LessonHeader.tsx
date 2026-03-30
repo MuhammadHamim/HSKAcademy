@@ -1,6 +1,5 @@
 import { Link } from "react-router";
 import type { ICourse, ILesson } from "@repo/types";
-import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
 
 type LessonHeaderProps = {
@@ -26,14 +25,6 @@ type LessonHeaderProps = {
 };
 
 export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
-  const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
-  const setShowPinyin = useLessonPreferencesStore(
-    (state) => state.setShowPinyin,
-  );
-  const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
-  const setShowEnglish = useLessonPreferencesStore(
-    (state) => state.setShowEnglish,
-  );
   const isCompleted = Boolean(progress.lessonCompletedAt);
   const completedAtLabel = progress.lessonCompletedAt
     ? new Date(progress.lessonCompletedAt).toLocaleString()
@@ -148,28 +139,6 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
             </span>
           ) : null}
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-red-200 hover:bg-red-50/60 hover:text-red-700">
-          <input
-            className="accent-red-600"
-            type="checkbox"
-            checked={showPinyin}
-            onChange={(event) => setShowPinyin(event.target.checked)}
-          />
-          Show pinyin
-        </label>
-
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-red-200 hover:bg-red-50/60 hover:text-red-700">
-          <input
-            className="accent-red-600"
-            type="checkbox"
-            checked={showEnglish}
-            onChange={(event) => setShowEnglish(event.target.checked)}
-          />
-          Show English
-        </label>
       </div>
 
       <div className="flex items-center justify-end gap-2">

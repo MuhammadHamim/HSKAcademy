@@ -1,5 +1,6 @@
 ﻿import { useEffect } from "react";
 import {
+  BookText,
   BookOpen,
   ChevronRight,
   Compass,
@@ -25,6 +26,10 @@ import {
   type SkeletonVariant,
 } from "../components/loading/PageSkeleton";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
+import {
+  FloatingDictionarySearch,
+  openDictionaryModal,
+} from "@/features/dictionary/components/FloatingDictionarySearch";
 
 const RAIL_LINKS = [
   {
@@ -251,6 +256,22 @@ export function RootLayout() {
                 Structured lesson flow
               </div>
 
+              <button
+                type="button"
+                className="group relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
+                onClick={() => {
+                  openDictionaryModal();
+                }}
+                aria-label="Open Chinese dictionary"
+                title="Open Chinese dictionary"
+              >
+                <span
+                  className="pointer-events-none absolute inset-0 rounded-md bg-linear-to-br from-amber-300/40 to-red-500/35 opacity-80 blur-[1px]"
+                  aria-hidden
+                />
+                <BookText size={15} className="relative" aria-hidden />
+              </button>
+
               {accessToken ? (
                 <>
                   <Link
@@ -316,6 +337,8 @@ export function RootLayout() {
             ))}
           </div>
         </nav>
+
+        <FloatingDictionarySearch />
       </div>
     </div>
   );

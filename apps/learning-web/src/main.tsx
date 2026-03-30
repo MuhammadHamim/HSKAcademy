@@ -16,6 +16,14 @@ if (envApiBase) {
   window.__HSK_API_URL__ = envApiBase;
 }
 
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/dictionary-sw.js").catch(() => {
+      // Service worker is optional for offline dictionary caching.
+    });
+  });
+}
+
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

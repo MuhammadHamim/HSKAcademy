@@ -1,5 +1,5 @@
 import { cn } from "@repo/utils";
-import type { HTMLAttributes, ReactNode } from "react";
+import type { HTMLAttributes, KeyboardEventHandler, ReactNode } from "react";
 import type { FieldValues, Path } from "react-hook-form";
 import { useFormContext } from "react-hook-form";
 import {
@@ -25,6 +25,7 @@ type TextFieldProps<T extends FieldValues> = {
   inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
   autoFocus?: boolean;
   maxLength?: number;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
   size?: FormInputSize;
 };
 
@@ -42,6 +43,7 @@ export function TextField<T extends FieldValues>({
   inputMode,
   autoFocus,
   maxLength,
+  onKeyDown,
   size = "md",
 }: TextFieldProps<T>) {
   const {
@@ -68,6 +70,7 @@ export function TextField<T extends FieldValues>({
         inputMode={inputMode}
         autoFocus={autoFocus}
         maxLength={maxLength}
+        onKeyDown={onKeyDown}
         className={cn(
           FORM_INPUT_BASE_STYLES,
           FORM_INPUT_SIZE_STYLES[size],

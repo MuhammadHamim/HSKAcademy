@@ -30,6 +30,8 @@ import type {
   IMarkLessonCompletePayload,
   ImportContentType,
   ExerciseAutoFillResponse,
+  IDictionarySearchParams,
+  IDictionarySearchResponse,
 } from "@repo/types";
 import { createApiClient } from "@repo/utils";
 
@@ -154,6 +156,8 @@ export const hskQueryKeys = {
     ["lesson-exercises", lessonId] as const,
   lessonCharacters: (lessonId: string) =>
     ["lesson-characters", lessonId] as const,
+  dictionarySearch: (query: string, limit: number, hskLevel?: number) =>
+    ["dictionary-search", query, limit, hskLevel ?? "all"] as const,
   adminList: (resource: string, query?: string) =>
     ["admin", resource, query ?? ""] as const,
 };
@@ -162,6 +166,81 @@ const DEFAULT_QUERY_STALE_TIME_MS = 60_000;
 const DEFAULT_QUERY_GC_TIME_MS = 15 * 60_000;
 const PUBLIC_CATALOG_STALE_TIME_MS = 60_000;
 const LESSON_CONTENT_STALE_TIME_MS = 0;
+const DICTIONARY_OFFLINE_CACHE_PREFIX = "hsk:dictionary:search:";
+const DICTIONARY_OFFLINE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+type DictionaryOfflineCacheRecord = {
+  savedAt: number;
+  payload: IDictionarySearchResponse;
+};
+
+function hasUsableOfflineDictionaryPayload(
+  payload: IDictionarySearchResponse,
+): boolean {
+  return payload.items.length > 0 || payload.totalIndexedEntries > 0;
+}
+
+function buildDictionaryOfflineCacheKey(
+  params: Required<Pick<IDictionarySearchParams, "query">> & {
+    limit: number;
+    hskLevel?: number;
+  },
+): string {
+  const normalizedQuery = params.query.trim().toLowerCase();
+  return `${DICTIONARY_OFFLINE_CACHE_PREFIX}${normalizedQuery}:${params.limit}:${params.hskLevel ?? "all"}`;
+}
+
+function writeDictionaryOfflineCache(
+  key: string,
+  payload: IDictionarySearchResponse,
+): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    const record: DictionaryOfflineCacheRecord = {
+      savedAt: Date.now(),
+      payload,
+    };
+    window.localStorage.setItem(key, JSON.stringify(record));
+  } catch {
+    // Ignore quota and storage permission failures.
+  }
+}
+
+function readDictionaryOfflineCache(
+  key: string,
+): IDictionarySearchResponse | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) {
+      return null;
+    }
+
+    const record = JSON.parse(raw) as DictionaryOfflineCacheRecord;
+    if (!record || !record.savedAt || !record.payload) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+
+    if (Date.now() - record.savedAt > DICTIONARY_OFFLINE_CACHE_TTL_MS) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+
+    return {
+      ...record.payload,
+      source: "offline-cache",
+    };
+  } catch {
+    return null;
+  }
+}
 
 function getStatusCodeFromError(error: unknown): number | undefined {
   if (
@@ -277,6 +356,63 @@ export async function fetchLessonCharacters(lessonId: string) {
   return unwrap(response);
 }
 
+export async function fetchDictionarySearch(
+  params: IDictionarySearchParams,
+): Promise<IDictionarySearchResponse> {
+  const query = params.query.trim();
+  if (!query) {
+    return {
+      query: "",
+      limit: params.limit ?? 12,
+      source: "database",
+      durationMs: 0,
+      totalCandidates: 0,
+      totalIndexedEntries: 0,
+      items: [],
+    };
+  }
+
+  const normalized = {
+    query,
+    limit: params.limit ?? 12,
+    hskLevel: params.hskLevel,
+  };
+
+  const cacheKey = buildDictionaryOfflineCacheKey(normalized);
+  const search = toQueryParams(normalized).toString();
+
+  try {
+    const response = await apiClient.get<
+      ApiResponse<IDictionarySearchResponse>
+    >(`/dictionary/search?${search}`);
+    const payload = unwrap(response);
+
+    if (payload.source !== "offline-cache") {
+      writeDictionaryOfflineCache(cacheKey, payload);
+      return payload;
+    }
+
+    const offlinePayload = readDictionaryOfflineCache(cacheKey);
+    if (offlinePayload && hasUsableOfflineDictionaryPayload(offlinePayload)) {
+      return offlinePayload;
+    }
+
+    if (typeof navigator !== "undefined" && navigator.onLine) {
+      throw new Error(
+        "Dictionary API is currently unreachable. Start backend API to search live entries.",
+      );
+    }
+
+    return payload;
+  } catch (error) {
+    const offlinePayload = readDictionaryOfflineCache(cacheKey);
+    if (offlinePayload && hasUsableOfflineDictionaryPayload(offlinePayload)) {
+      return offlinePayload;
+    }
+    throw error;
+  }
+}
+
 export function coursesQueryOptions(
   params?: Record<string, string | number | boolean | undefined>,
 ) {
@@ -351,6 +487,22 @@ export function lessonCharactersQueryOptions(lessonId: string) {
   } as const;
 }
 
+export function dictionarySearchQueryOptions(params: IDictionarySearchParams) {
+  const query = params.query.trim();
+  const limit = params.limit ?? 12;
+
+  return {
+    queryKey: hskQueryKeys.dictionarySearch(query, limit, params.hskLevel),
+    queryFn: () =>
+      fetchDictionarySearch({
+        ...params,
+        query,
+        limit,
+      }),
+    staleTime: 20_000,
+  } as const;
+}
+
 export function useCoursesQuery(
   params?: Record<string, string | number | boolean | undefined>,
 ) {
@@ -361,6 +513,15 @@ export function useCourseBySlugQuery(courseSlug: string) {
   return useQuery({
     ...courseBySlugQueryOptions(courseSlug),
     enabled: Boolean(courseSlug),
+  });
+}
+
+export function useDictionarySearchQuery(params: IDictionarySearchParams) {
+  const query = params.query.trim();
+
+  return useQuery({
+    ...dictionarySearchQueryOptions(params),
+    enabled: query.length > 0,
   });
 }
 

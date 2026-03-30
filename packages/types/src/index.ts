@@ -519,3 +519,43 @@ export interface IImportResult {
   skipped: number;
   errors: Array<{ index: number; message: string }>;
 }
+
+// ─── Dictionary Search ───────────────────────────────────────
+export type DictionaryMatchType =
+  | "exact-hanzi"
+  | "exact-pinyin"
+  | "tone-agnostic"
+  | "pinyin-initials"
+  | "partial-pinyin"
+  | "english-exact"
+  | "english-prefix"
+  | "fuzzy";
+
+export interface IDictionarySearchItem {
+  id: ID;
+  traditional: string;
+  simplified: string;
+  pinyinNumbered: string;
+  pinyinToneAgnostic: string;
+  englishDefinitions: string[];
+  hskLevel?: number | null;
+  score: number;
+  matchType: DictionaryMatchType;
+}
+
+export interface IDictionarySearchResponse {
+  query: string;
+  limit: number;
+  hskLevel?: number;
+  source: "database" | "redis-cache" | "memory-cache" | "offline-cache";
+  durationMs: number;
+  totalCandidates: number;
+  totalIndexedEntries: number;
+  items: IDictionarySearchItem[];
+}
+
+export interface IDictionarySearchParams {
+  query: string;
+  limit?: number;
+  hskLevel?: number;
+}
