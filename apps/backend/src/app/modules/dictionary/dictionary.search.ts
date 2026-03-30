@@ -528,9 +528,12 @@ export function scoreDictionaryEntry(
   const exactSet = new Set(entry.searchTokens.exact);
   const toneAgnosticSet = new Set(entry.searchTokens.toneAgnostic);
   const initialsSet = new Set(entry.searchTokens.initials);
-  const partialSet = new Set(entry.searchTokens.partial);
   const englishSet = new Set(entry.searchTokens.english);
   const englishDefinitions = entry.englishNormalized;
+  const entryPinyinCompact =
+    Array.from(toneAgnosticSet)
+      .map((token) => token.replace(/\s+/g, ""))
+      .sort((left, right) => right.length - left.length)[0] ?? "";
   const englishIntentBoost = normalizedQuery.isLikelyEnglish ? 220 : 0;
   const englishPhraseBoost =
     Math.min(normalizedQuery.englishWords.length, 4) * 35;
@@ -588,19 +591,19 @@ export function scoreDictionaryEntry(
       setMatchType("pinyin-initials", 5, 820);
     }
 
-    const hasPartialExact = pinyinExactCandidates.some((token) =>
-      partialSet.has(token),
-    );
+    const hasPartialExact = pinyinExactCandidates
+      .map((token) => token.replace(/\s+/g, ""))
+      .some(
+        (token) => token.length > 0 && entryPinyinCompact.startsWith(token),
+      );
 
     if (hasPartialExact) {
-      setMatchType("partial-pinyin", 4, 700);
+      setMatchType("partial-pinyin", 4, 640);
     } else if (
       normalizedQuery.pinyinCompact &&
-      Array.from(partialSet).some((token) =>
-        token.startsWith(normalizedQuery.pinyinCompact),
-      )
+      entryPinyinCompact.includes(normalizedQuery.pinyinCompact)
     ) {
-      setMatchType("partial-pinyin", 4, 520);
+      setMatchType("partial-pinyin", 4, 480);
     }
   }
 

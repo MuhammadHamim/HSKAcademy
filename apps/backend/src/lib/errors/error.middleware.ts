@@ -14,7 +14,9 @@ export type TErrorSource = {
 const globalErrorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   let statusCode = 500;
   let message = "Something went wrong";
-  let errorSources: TErrorSource[] = [{ path: "", message: "Something went wrong" }];
+  let errorSources: TErrorSource[] = [
+    { path: "", message: "Something went wrong" },
+  ];
 
   // ─── Zod Validation Error ──────────────────────────────────────
   if (err instanceof ZodError) {
@@ -86,13 +88,18 @@ const globalErrorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   // ─── Generic Error ─────────────────────────────────────────────
   else if (err instanceof Error) {
     const safeMessage =
-      process.env.NODE_ENV === "production" ? "Something went wrong" : err.message;
+      process.env.NODE_ENV === "production"
+        ? "Something went wrong"
+        : err.message;
     message = safeMessage;
     errorSources = [{ path: "", message: safeMessage }];
   }
 
   if (statusCode >= 500) {
-    logger.error({ err, statusCode, url: _req.url, method: _req.method }, message);
+    logger.error(
+      { err, statusCode, url: _req.url, method: _req.method },
+      message,
+    );
   }
 
   res.status(statusCode).json({

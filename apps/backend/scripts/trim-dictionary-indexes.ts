@@ -54,7 +54,10 @@ async function main() {
     const db = client.db(dbName);
     const dictionaryCollection = db.collection(DICTIONARY_COLLECTION_NAME);
 
-    const beforeStats = await getCollectionStats(db, DICTIONARY_COLLECTION_NAME);
+    const beforeStats = await getCollectionStats(
+      db,
+      DICTIONARY_COLLECTION_NAME,
+    );
     console.info(
       `[before] indexSize=${toMb(beforeStats.totalIndexSize)} storageSize=${toMb(
         beforeStats.storageSize,

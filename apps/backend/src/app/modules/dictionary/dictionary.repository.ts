@@ -1,7 +1,10 @@
 import { injectable } from "tsyringe";
 import { BaseRepository } from "@/lib/core/BaseRepository.js";
 import { DictionaryModel } from "./dictionary.model.js";
-import type { IDictionaryDocument, IDictionaryEntry } from "./dictionary.interface.js";
+import type {
+  IDictionaryDocument,
+  IDictionaryEntry,
+} from "./dictionary.interface.js";
 
 @injectable()
 export class DictionaryRepository extends BaseRepository<IDictionaryDocument> {
@@ -39,7 +42,10 @@ export class DictionaryRepository extends BaseRepository<IDictionaryDocument> {
         englishDefinitions: 1,
         englishNormalized: 1,
         hskLevel: 1,
-        searchTokens: 1,
+        "searchTokens.exact": 1,
+        "searchTokens.toneAgnostic": 1,
+        "searchTokens.initials": 1,
+        "searchTokens.english": 1,
       })
       .limit(limit)
       .lean()

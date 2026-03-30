@@ -32,6 +32,7 @@ type CedictRow = [
 ];
 
 type DictionaryCandidate = IDictionaryEntry & { _id: unknown };
+type DictionaryLookupTokens = ReturnType<typeof buildQueryLookupTokens>;
 
 @injectable()
 export class DictionaryService {
@@ -77,49 +78,57 @@ export class DictionaryService {
       params.hskLevel != null ? { hskLevel: params.hskLevel } : {};
 
     const exactFilters = this.buildExactFilters(lookupTokens, normalizedQuery);
-    const fuzzyFilters = this.buildFuzzyFilters(lookupTokens, normalizedQuery);
+    const indexedFuzzyFilters = this.buildIndexedFuzzyFilters(
+      lookupTokens,
+      normalizedQuery,
+    );
+    const broadFallbackFilters = this.buildBroadFallbackFilters(
+      lookupTokens,
+      normalizedQuery,
+    );
 
     const targetCandidateCount = Math.max(
-      params.limit * 24,
-      normalizedQuery.isLikelyEnglish ? 180 : 120,
+      params.limit * 10,
+      normalizedQuery.isLikelyEnglish ? 90 : 70,
     );
     const exactCandidateLimit = Math.min(
       targetCandidateCount,
-      normalizedQuery.isLikelyEnglish ? 260 : 180,
+      normalizedQuery.isLikelyEnglish ? 120 : 90,
     );
+    const indexedFuzzyLimit = Math.max(
+      targetCandidateCount,
+      normalizedQuery.isLikelyEnglish ? 120 : 90,
+    );
+    const broadFallbackLimit = Math.min(72, Math.max(params.limit * 5, 36));
 
     const candidateMap = new Map<string, DictionaryCandidate>();
 
-    if (exactFilters.length > 0) {
-      const exactCandidates = await this.repository.findCandidates(
-        {
-          ...hskFilter,
-          $or: exactFilters,
-        },
-        exactCandidateLimit,
-      );
+    await this.mergeCandidatesForFilters({
+      candidateMap,
+      hskFilter,
+      filters: exactFilters,
+      limit: exactCandidateLimit,
+    });
 
-      this.addCandidates(candidateMap, exactCandidates);
+    if (
+      candidateMap.size < targetCandidateCount &&
+      indexedFuzzyFilters.length > 0
+    ) {
+      await this.mergeCandidatesForFilters({
+        candidateMap,
+        hskFilter,
+        filters: indexedFuzzyFilters,
+        limit: indexedFuzzyLimit,
+      });
     }
 
-    if (candidateMap.size < targetCandidateCount && fuzzyFilters.length > 0) {
-      const fuzzyLimit = Math.max(targetCandidateCount, 220);
-      const excludedIds = Array.from(candidateMap.keys());
-      const fuzzyQuery: Record<string, unknown> = {
-        ...hskFilter,
-        $or: fuzzyFilters,
-      };
-
-      if (excludedIds.length > 0) {
-        fuzzyQuery._id = { $nin: excludedIds };
-      }
-
-      const fuzzyCandidates = await this.repository.findCandidates(
-        fuzzyQuery,
-        fuzzyLimit,
-      );
-
-      this.addCandidates(candidateMap, fuzzyCandidates);
+    if (candidateMap.size < params.limit && broadFallbackFilters.length > 0) {
+      await this.mergeCandidatesForFilters({
+        candidateMap,
+        hskFilter,
+        filters: broadFallbackFilters,
+        limit: broadFallbackLimit,
+      });
     }
 
     const scoredItems = Array.from(candidateMap.values())
@@ -342,11 +351,11 @@ export class DictionaryService {
   }): string {
     const queryPart = encodeURIComponent(params.query);
     const hskPart = params.hskLevel ?? "all";
-    return `dictionary:search:v2:${params.limit}:${hskPart}:${queryPart}`;
+    return `dictionary:search:v3:${params.limit}:${hskPart}:${queryPart}`;
   }
 
   private buildExactFilters(
-    lookupTokens: ReturnType<typeof buildQueryLookupTokens>,
+    lookupTokens: DictionaryLookupTokens,
     normalizedQuery: NormalizedDictionaryQuery,
   ): Record<string, unknown>[] {
     const filters: Record<string, unknown>[] = [];
@@ -361,19 +370,23 @@ export class DictionaryService {
       (normalizedQuery.containsChinese || normalizedQuery.isLikelyPinyin)
     ) {
       filters.push({
-        "searchTokens.exact": { $in: lookupTokens.exactTokens },
+        "searchTokens.exact": { $in: lookupTokens.exactTokens.slice(0, 24) },
       });
     }
 
     if (lookupTokens.toneTokens.length > 0) {
       filters.push({
-        "searchTokens.toneAgnostic": { $in: lookupTokens.toneTokens },
+        "searchTokens.toneAgnostic": {
+          $in: lookupTokens.toneTokens.slice(0, 16),
+        },
       });
     }
 
     if (lookupTokens.initialsTokens.length > 0) {
       filters.push({
-        "searchTokens.initials": { $in: lookupTokens.initialsTokens },
+        "searchTokens.initials": {
+          $in: lookupTokens.initialsTokens.slice(0, 8),
+        },
       });
     }
 
@@ -385,62 +398,50 @@ export class DictionaryService {
       });
     }
 
-    if (
-      normalizedQuery.isLikelyEnglish &&
-      normalizedQuery.englishNormalized.length > 0
-    ) {
-      filters.push({
-        englishNormalized: {
-          $regex: `\\b${escapeRegex(normalizedQuery.englishNormalized)}`,
-          $options: "i",
-        },
-      });
-    }
-
-    if (
-      normalizedQuery.isLikelyEnglish &&
-      normalizedQuery.englishWords.length > 1
-    ) {
-      filters.push({
-        $and: normalizedQuery.englishWords.slice(0, 3).map((word) => ({
-          englishNormalized: {
-            $regex: `\\b${escapeRegex(word)}`,
-            $options: "i",
-          },
-        })),
-      });
-    }
-
     return filters;
   }
 
-  private buildFuzzyFilters(
-    lookupTokens: ReturnType<typeof buildQueryLookupTokens>,
+  private buildIndexedFuzzyFilters(
+    lookupTokens: DictionaryLookupTokens,
     normalizedQuery: NormalizedDictionaryQuery,
   ): Record<string, unknown>[] {
     const filters: Record<string, unknown>[] = [];
 
     if (normalizedQuery.containsChinese && normalizedQuery.raw) {
       const escaped = escapeRegex(normalizedQuery.raw);
-      filters.push({ simplified: { $regex: escaped, $options: "i" } });
-      filters.push({ traditional: { $regex: escaped, $options: "i" } });
+      filters.push({ simplified: { $regex: `^${escaped}` } });
+      filters.push({ traditional: { $regex: `^${escaped}` } });
     }
 
-    if (lookupTokens.partialTokens.length > 0) {
+    if (lookupTokens.englishTokens.length > 16) {
       filters.push({
-        "searchTokens.partial": {
-          $in: lookupTokens.partialTokens.slice(0, 32),
+        "searchTokens.english": {
+          $in: lookupTokens.englishTokens.slice(16, 48),
         },
       });
     }
 
-    if (lookupTokens.englishTokens.length > 0) {
+    if (
+      normalizedQuery.isLikelyPinyin &&
+      normalizedQuery.pinyinCompact.length >= 2
+    ) {
+      filters.push({
+        "searchTokens.exact": {
+          $regex: `^${escapeRegex(normalizedQuery.pinyinCompact)}`,
+        },
+      });
+    }
+
+    if (
+      lookupTokens.englishTokens.length > 0 &&
+      normalizedQuery.isLikelyEnglish
+    ) {
       const englishPrefix =
         normalizedQuery.englishWords[0] ??
         lookupTokens.englishTokens.find((token) => !token.includes(" ")) ??
         lookupTokens.englishTokens[0];
 
-      if (englishPrefix) {
+      if (englishPrefix && englishPrefix.length >= 2) {
         filters.push({
           "searchTokens.english": {
             $regex: `^${escapeRegex(englishPrefix)}`,
@@ -477,6 +478,85 @@ export class DictionaryService {
     }
 
     return filters;
+  }
+
+  private buildBroadFallbackFilters(
+    lookupTokens: DictionaryLookupTokens,
+    normalizedQuery: NormalizedDictionaryQuery,
+  ): Record<string, unknown>[] {
+    const filters: Record<string, unknown>[] = [];
+
+    if (
+      normalizedQuery.isLikelyPinyin &&
+      normalizedQuery.pinyinCompact.length >= 3 &&
+      lookupTokens.partialTokens.length > 0
+    ) {
+      filters.push({
+        "searchTokens.partial": {
+          $in: lookupTokens.partialTokens.slice(0, 16),
+        },
+      });
+    }
+
+    if (normalizedQuery.containsChinese && normalizedQuery.raw.length >= 2) {
+      const escaped = escapeRegex(normalizedQuery.raw);
+      filters.push({ simplified: { $regex: escaped, $options: "i" } });
+      filters.push({ traditional: { $regex: escaped, $options: "i" } });
+    }
+
+    if (
+      normalizedQuery.isLikelyEnglish &&
+      normalizedQuery.englishNormalized.length >= 4
+    ) {
+      filters.push({
+        englishNormalized: {
+          $regex: escapeRegex(normalizedQuery.englishNormalized),
+          $options: "i",
+        },
+      });
+    }
+
+    if (
+      normalizedQuery.isLikelyEnglish &&
+      normalizedQuery.englishWords.length > 0
+    ) {
+      for (const word of normalizedQuery.englishWords.slice(0, 2)) {
+        filters.push({
+          englishNormalized: {
+            $regex: `\\b${escapeRegex(word)}`,
+            $options: "i",
+          },
+        });
+      }
+    }
+
+    return filters;
+  }
+
+  private async mergeCandidatesForFilters(params: {
+    candidateMap: Map<string, DictionaryCandidate>;
+    hskFilter: Record<string, unknown>;
+    filters: Record<string, unknown>[];
+    limit: number;
+  }): Promise<void> {
+    const { candidateMap, hskFilter, filters, limit } = params;
+
+    if (filters.length === 0 || limit <= 0) {
+      return;
+    }
+
+    const query: Record<string, unknown> = {
+      ...hskFilter,
+      $or: filters,
+    };
+    const excludedIds = Array.from(candidateMap.keys());
+
+    if (excludedIds.length > 0) {
+      query._id = { $nin: excludedIds };
+    }
+
+    const candidates = await this.repository.findCandidates(query, limit);
+    this.addCandidates(candidateMap, candidates);
   }
 
   private addCandidates(
