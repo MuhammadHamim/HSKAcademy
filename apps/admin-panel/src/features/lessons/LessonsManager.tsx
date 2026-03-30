@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GenericForm, SelectField, TextField } from "@repo/forms";
+import { toast } from "sonner";
 import {
   createLesson,
   deleteLesson,
@@ -14,6 +15,9 @@ import type { ICourse, ILesson } from "@repo/types";
 import { z } from "zod";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
+import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
+import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   getStatusBannerClass,
@@ -52,6 +56,13 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
   const [editingLesson, setEditingLesson] = useState<ILesson | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [filterFormSeed, setFilterFormSeed] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingDeleteLesson, setPendingDeleteLesson] =
+    useState<ILesson | null>(null);
+  const [isDeletingLesson, setIsDeletingLesson] = useState(false);
+  const [pendingPublishLessonId, setPendingPublishLessonId] = useState<
+    string | null
+  >(null);
 
   const coursesQuery = useQuery({
     queryKey: hskQueryKeys.courses,
@@ -67,6 +78,8 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
   });
 
   const lessons = lessonsQuery.data ?? [];
+  const isScopeLoading = coursesQuery.isLoading;
+  const isLessonsLoading = lessonsQuery.isLoading;
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
 
   async function refresh() {
@@ -99,20 +112,24 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             setStatusMessage("");
           }}
         >
-          <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
-            <SelectField<LessonFilterValues>
-              name="course"
-              label="Course"
-              options={courseOptions}
-              placeholder="All courses"
-            />
-            <button
-              type="submit"
-              className="admin-button admin-button-primary h-10"
-            >
-              Apply Filter
-            </button>
-          </div>
+          {isScopeLoading ? (
+            <ContentLoadingSkeleton rows={1} compact />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
+              <SelectField<LessonFilterValues>
+                name="course"
+                label="Course"
+                options={courseOptions}
+                placeholder="All courses"
+              />
+              <button
+                type="submit"
+                className="admin-button admin-button-primary h-10"
+              >
+                Apply Filter
+              </button>
+            </div>
+          )}
         </GenericForm>
       </AdminCard>
 
@@ -126,6 +143,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
               type="button"
               className="admin-button"
               onClick={() => setEditingLesson(null)}
+              disabled={isSubmitting}
             >
               Cancel Edit
             </button>
@@ -150,6 +168,8 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
           }}
           onSubmit={async (values) => {
             try {
+              setIsSubmitting(true);
+
               const listeningAudioUrl = values.listeningAudioUrl.trim();
               const payload: Partial<LessonValues> = {
                 ...values,
@@ -162,16 +182,28 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
               if (editingLesson) {
                 await updateLesson(editingLesson._id, payload, accessToken);
                 setStatusMessage("Lesson updated successfully");
+                toast.success("Lesson updated", {
+                  description: "Lesson updated successfully.",
+                });
                 setEditingLesson(null);
               } else {
                 await createLesson(payload, accessToken);
                 setStatusMessage("Lesson created successfully");
+                toast.success("Lesson created", {
+                  description: "Lesson created successfully.",
+                });
               }
 
               await refresh();
               setFilterFormSeed((seed) => seed + 1);
             } catch (error) {
-              setStatusMessage(toErrorMessage(error));
+              const message = toErrorMessage(error);
+              setStatusMessage(message);
+              toast.error("Lesson save failed", {
+                description: message,
+              });
+            } finally {
+              setIsSubmitting(false);
             }
           }}
         >
@@ -233,8 +265,18 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
           </div>
 
           <div className="mt-4">
-            <button type="submit" className="admin-button admin-button-primary">
-              {editingLesson ? "Update Lesson" : "Create Lesson"}
+            <button
+              type="submit"
+              className="admin-button admin-button-primary"
+              disabled={isSubmitting}
+            >
+              {isSubmitting
+                ? editingLesson
+                  ? "Updating..."
+                  : "Creating..."
+                : editingLesson
+                  ? "Update Lesson"
+                  : "Create Lesson"}
             </button>
           </div>
         </GenericForm>
@@ -247,69 +289,132 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
       <AdminCard className="space-y-3">
         <h3 className="text-lg font-bold text-foreground">Existing Lessons</h3>
 
-        {lessons.map((lesson) => (
-          <div
-            key={lesson._id}
-            className="admin-subtle-card flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
-          >
-            <div className="min-w-0">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <strong className="truncate text-base font-bold text-foreground">
-                  #{lesson.order} {lesson.titleEn}
-                </strong>
-                <span className="admin-pill self-start">{lesson.type}</span>
+        {isLessonsLoading ? (
+          <ContentLoadingSkeleton rows={4} />
+        ) : lessons.length === 0 ? (
+          <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+            No lessons found for selected scope.
+          </p>
+        ) : (
+          lessons.map((lesson) => (
+            <div
+              key={lesson._id}
+              className="admin-subtle-card flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <strong className="truncate text-base font-bold text-foreground">
+                    #{lesson.order} {lesson.titleEn}
+                  </strong>
+                  <span className="admin-pill self-start">{lesson.type}</span>
+                </div>
+                <div className="truncate text-sm text-muted-foreground">
+                  {lesson.slug}
+                </div>
               </div>
-              <div className="truncate text-sm text-muted-foreground">
-                {lesson.slug}
-              </div>
-            </div>
 
-            <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-              <button
-                type="button"
-                className="admin-button w-full justify-center sm:w-auto"
-                onClick={() => setEditingLesson(lesson)}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                className="admin-button w-full justify-center sm:w-auto"
-                onClick={async () => {
-                  try {
-                    await toggleLessonPublish(lesson._id, accessToken);
-                    setStatusMessage(
-                      lesson.isPublished
+              <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                <button
+                  type="button"
+                  className="admin-button w-full justify-center sm:w-auto"
+                  disabled={Boolean(
+                    pendingPublishLessonId || isSubmitting || isDeletingLesson,
+                  )}
+                  onClick={() => setEditingLesson(lesson)}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="admin-button w-full justify-center sm:w-auto"
+                  disabled={Boolean(
+                    pendingPublishLessonId || isSubmitting || isDeletingLesson,
+                  )}
+                  onClick={async () => {
+                    try {
+                      setPendingPublishLessonId(lesson._id);
+                      await toggleLessonPublish(lesson._id, accessToken);
+                      const message = lesson.isPublished
                         ? "Lesson unpublished"
-                        : "Lesson published",
-                    );
-                    await refresh();
-                  } catch (error) {
-                    setStatusMessage(toErrorMessage(error));
+                        : "Lesson published";
+                      setStatusMessage(message);
+                      toast.success(message);
+                      await refresh();
+                    } catch (error) {
+                      const message = toErrorMessage(error);
+                      setStatusMessage(message);
+                      toast.error("Publish update failed", {
+                        description: message,
+                      });
+                    } finally {
+                      setPendingPublishLessonId(null);
+                    }
+                  }}
+                >
+                  {pendingPublishLessonId === lesson._id
+                    ? "Saving..."
+                    : lesson.isPublished
+                      ? "Unpublish"
+                      : "Publish"}
+                </button>
+
+                <DestructiveActionButton
+                  className="w-full justify-center sm:w-auto"
+                  onClick={() => setPendingDeleteLesson(lesson)}
+                  isPending={
+                    isDeletingLesson && pendingDeleteLesson?._id === lesson._id
                   }
-                }}
-              >
-                {lesson.isPublished ? "Unpublish" : "Publish"}
-              </button>
-              <button
-                type="button"
-                className="admin-button w-full justify-center sm:w-auto"
-                onClick={async () => {
-                  try {
-                    await deleteLesson(lesson._id, accessToken);
-                    setStatusMessage("Lesson deleted successfully");
-                    await refresh();
-                  } catch (error) {
-                    setStatusMessage(toErrorMessage(error));
-                  }
-                }}
-              >
-                Delete
-              </button>
+                  disabled={Boolean(pendingPublishLessonId || isSubmitting)}
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </AdminCard>
+
+      <ConfirmActionDialog
+        open={Boolean(pendingDeleteLesson)}
+        title="Delete lesson?"
+        description={
+          pendingDeleteLesson
+            ? `This will permanently delete lesson #${pendingDeleteLesson.order} (${pendingDeleteLesson.titleEn}).`
+            : "This action cannot be undone."
+        }
+        confirmLabel="Delete"
+        isConfirming={isDeletingLesson}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingLesson) {
+            setPendingDeleteLesson(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (!pendingDeleteLesson) {
+            return;
+          }
+
+          try {
+            setIsDeletingLesson(true);
+            await deleteLesson(pendingDeleteLesson._id, accessToken);
+            setStatusMessage("Lesson deleted successfully");
+            toast.success("Lesson deleted", {
+              description: "Lesson deleted successfully.",
+            });
+            if (editingLesson?._id === pendingDeleteLesson._id) {
+              setEditingLesson(null);
+            }
+            setPendingDeleteLesson(null);
+            await refresh();
+          } catch (error) {
+            const message = toErrorMessage(error);
+            setStatusMessage(message);
+            toast.error("Delete failed", {
+              description: message,
+            });
+          } finally {
+            setIsDeletingLesson(false);
+          }
+        }}
+      />
     </PageScaffold>
   );
 }

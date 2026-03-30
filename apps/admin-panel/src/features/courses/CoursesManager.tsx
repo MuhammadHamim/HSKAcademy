@@ -2,7 +2,11 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GenericForm, TextField, TextareaField } from "@repo/forms";
 import { z } from "zod";
+import { toast } from "sonner";
 import { PageScaffold, AdminCard } from "@/components/admin/PageScaffold";
+import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
+import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
+import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import {
   createCourse,
   deleteCourse,
@@ -13,7 +17,10 @@ import {
 } from "@repo/queries";
 import type { ICourse } from "@repo/types";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
-import { getStatusBannerClass } from "@/features/content/shared/helpers";
+import {
+  getStatusBannerClass,
+  toErrorMessage,
+} from "@/features/content/shared/helpers";
 
 type CoursesManagerProps = {
   accessToken: string;
@@ -34,6 +41,13 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
   const queryClient = useQueryClient();
   const [editingCourse, setEditingCourse] = useState<ICourse | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingDeleteCourse, setPendingDeleteCourse] =
+    useState<ICourse | null>(null);
+  const [isDeletingCourse, setIsDeletingCourse] = useState(false);
+  const [pendingPublishCourseId, setPendingPublishCourseId] = useState<
+    string | null
+  >(null);
 
   const coursesQuery = useQuery({
     queryKey: hskQueryKeys.courses,
@@ -41,6 +55,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
   });
 
   const courses = coursesQuery.data ?? [];
+  const isCoursesLoading = coursesQuery.isLoading;
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: hskQueryKeys.courses });
@@ -64,6 +79,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
               type="button"
               className="admin-button"
               onClick={() => setEditingCourse(null)}
+              disabled={isSubmitting}
             >
               Cancel edit
             </button>
@@ -84,15 +100,34 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             order: editingCourse?.order ?? 0,
           }}
           onSubmit={async (values) => {
-            if (editingCourse) {
-              await updateCourse(editingCourse._id, values, accessToken);
-              setEditingCourse(null);
-              setStatusMessage("Course updated successfully");
-            } else {
-              await createCourse(values, accessToken);
-              setStatusMessage("Course created successfully");
+            try {
+              setIsSubmitting(true);
+
+              if (editingCourse) {
+                await updateCourse(editingCourse._id, values, accessToken);
+                setEditingCourse(null);
+                setStatusMessage("Course updated successfully");
+                toast.success("Course updated", {
+                  description: "Course updated successfully.",
+                });
+              } else {
+                await createCourse(values, accessToken);
+                setStatusMessage("Course created successfully");
+                toast.success("Course created", {
+                  description: "Course created successfully.",
+                });
+              }
+
+              await refresh();
+            } catch (error) {
+              const message = toErrorMessage(error);
+              setStatusMessage(message);
+              toast.error("Course save failed", {
+                description: message,
+              });
+            } finally {
+              setIsSubmitting(false);
             }
-            await refresh();
           }}
         >
           <LivePinyinSync sourceName="titleZh" targetName="titlePinyin" />
@@ -125,8 +160,18 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button className="admin-button admin-button-primary" type="submit">
-              {editingCourse ? "Update Course" : "Create Course"}
+            <button
+              className="admin-button admin-button-primary"
+              type="submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting
+                ? editingCourse
+                  ? "Updating..."
+                  : "Creating..."
+                : editingCourse
+                  ? "Update Course"
+                  : "Create Course"}
             </button>
           </div>
         </GenericForm>
@@ -137,63 +182,134 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
         {statusMessage ? (
           <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
         ) : null}
-        {courses.map((course) => (
-          <div
-            key={course._id}
-            className="admin-subtle-card flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
-          >
-            <div className="min-w-0">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <strong className="truncate text-base font-bold text-foreground">
-                  {course.titleEn}
-                </strong>
-                <span className="admin-pill self-start">
-                  HSK {course.level}
-                </span>
+        {isCoursesLoading ? (
+          <ContentLoadingSkeleton rows={4} />
+        ) : courses.length === 0 ? (
+          <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+            No courses found.
+          </p>
+        ) : (
+          courses.map((course) => (
+            <div
+              key={course._id}
+              className="admin-subtle-card flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <strong className="truncate text-base font-bold text-foreground">
+                    {course.titleEn}
+                  </strong>
+                  <span className="admin-pill self-start">
+                    HSK {course.level}
+                  </span>
+                </div>
+                <div className="truncate text-sm text-muted-foreground">
+                  {course.slug}
+                </div>
               </div>
-              <div className="truncate text-sm text-muted-foreground">
-                {course.slug}
-              </div>
-            </div>
 
-            <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-              <button
-                className="admin-button w-full justify-center sm:w-auto"
-                type="button"
-                onClick={async () => {
-                  await toggleCoursePublish(course._id, accessToken);
-                  setStatusMessage(
-                    course.isPublished
-                      ? "Course unpublished"
-                      : "Course published",
-                  );
-                  await refresh();
-                }}
-              >
-                {course.isPublished ? "Unpublish" : "Publish"}
-              </button>
-              <button
-                type="button"
-                className="admin-button w-full justify-center sm:w-auto"
-                onClick={() => setEditingCourse(course)}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                className="admin-button w-full justify-center sm:w-auto"
-                onClick={async () => {
-                  await deleteCourse(course._id, accessToken);
-                  setStatusMessage("Course deleted successfully");
-                  await refresh();
-                }}
-              >
-                Delete
-              </button>
+              <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                <button
+                  className="admin-button w-full justify-center sm:w-auto"
+                  type="button"
+                  disabled={Boolean(
+                    pendingPublishCourseId || isSubmitting || isDeletingCourse,
+                  )}
+                  onClick={async () => {
+                    try {
+                      setPendingPublishCourseId(course._id);
+                      await toggleCoursePublish(course._id, accessToken);
+                      const message = course.isPublished
+                        ? "Course unpublished"
+                        : "Course published";
+                      setStatusMessage(message);
+                      toast.success(message);
+                      await refresh();
+                    } catch (error) {
+                      const message = toErrorMessage(error);
+                      setStatusMessage(message);
+                      toast.error("Publish update failed", {
+                        description: message,
+                      });
+                    } finally {
+                      setPendingPublishCourseId(null);
+                    }
+                  }}
+                >
+                  {pendingPublishCourseId === course._id
+                    ? "Saving..."
+                    : course.isPublished
+                      ? "Unpublish"
+                      : "Publish"}
+                </button>
+                <button
+                  type="button"
+                  className="admin-button w-full justify-center sm:w-auto"
+                  disabled={Boolean(
+                    pendingPublishCourseId || isSubmitting || isDeletingCourse,
+                  )}
+                  onClick={() => setEditingCourse(course)}
+                >
+                  Edit
+                </button>
+
+                <DestructiveActionButton
+                  className="w-full justify-center sm:w-auto"
+                  onClick={() => setPendingDeleteCourse(course)}
+                  isPending={
+                    isDeletingCourse && pendingDeleteCourse?._id === course._id
+                  }
+                  disabled={Boolean(pendingPublishCourseId || isSubmitting)}
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </AdminCard>
+
+      <ConfirmActionDialog
+        open={Boolean(pendingDeleteCourse)}
+        title="Delete course?"
+        description={
+          pendingDeleteCourse
+            ? `This will permanently delete \"${pendingDeleteCourse.titleEn}\".`
+            : "This action cannot be undone."
+        }
+        confirmLabel="Delete"
+        isConfirming={isDeletingCourse}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingCourse) {
+            setPendingDeleteCourse(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (!pendingDeleteCourse) {
+            return;
+          }
+
+          try {
+            setIsDeletingCourse(true);
+            await deleteCourse(pendingDeleteCourse._id, accessToken);
+            setStatusMessage("Course deleted successfully");
+            toast.success("Course deleted", {
+              description: "Course deleted successfully.",
+            });
+            setPendingDeleteCourse(null);
+            if (editingCourse?._id === pendingDeleteCourse._id) {
+              setEditingCourse(null);
+            }
+            await refresh();
+          } catch (error) {
+            const message = toErrorMessage(error);
+            setStatusMessage(message);
+            toast.error("Delete failed", {
+              description: message,
+            });
+          } finally {
+            setIsDeletingCourse(false);
+          }
+        }}
+      />
     </PageScaffold>
   );
 }

@@ -17,6 +17,7 @@ import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
+import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -741,17 +742,14 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                       >
                         Edit
                       </button>
-                      <button
-                        type="button"
-                        className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
+                      <DestructiveActionButton
                         disabled={isDeletingReading || isSubmitting}
                         onClick={() => setPendingDeleteReading(item)}
-                      >
-                        {isDeletingReading &&
-                        pendingDeleteReading?._id === item._id
-                          ? "Deleting..."
-                          : "Delete"}
-                      </button>
+                        isPending={
+                          isDeletingReading &&
+                          pendingDeleteReading?._id === item._id
+                        }
+                      />
                     </div>
                   </div>
                 </div>

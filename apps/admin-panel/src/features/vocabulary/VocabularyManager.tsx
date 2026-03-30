@@ -17,6 +17,7 @@ import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
+import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -658,17 +659,14 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                       >
                         Edit
                       </button>
-                      <button
-                        type="button"
-                        className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
+                      <DestructiveActionButton
                         disabled={isDeletingVocabulary || isSubmitting}
                         onClick={() => setPendingDeleteVocabulary(item)}
-                      >
-                        {isDeletingVocabulary &&
-                        pendingDeleteVocabulary?._id === item._id
-                          ? "Deleting..."
-                          : "Delete"}
-                      </button>
+                        isPending={
+                          isDeletingVocabulary &&
+                          pendingDeleteVocabulary?._id === item._id
+                        }
+                      />
                     </div>
                   </div>
                 </div>

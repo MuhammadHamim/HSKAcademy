@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
+import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import {
   ManageFilterPanel,
   ParentScopeBadges,
@@ -660,17 +661,14 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                       >
                         Edit
                       </button>
-                      <button
-                        type="button"
-                        className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
+                      <DestructiveActionButton
                         disabled={isDeletingExercise || isSubmitting}
                         onClick={() => setPendingDeleteExercise(item)}
-                      >
-                        {isDeletingExercise &&
-                        pendingDeleteExercise?._id === item._id
-                          ? "Deleting..."
-                          : "Delete"}
-                      </button>
+                        isPending={
+                          isDeletingExercise &&
+                          pendingDeleteExercise?._id === item._id
+                        }
+                      />
                     </div>
                   </div>
                 </div>

@@ -23,6 +23,7 @@ import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
+import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -761,17 +762,14 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                       >
                         Edit
                       </button>
-                      <button
-                        type="button"
-                        className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
+                      <DestructiveActionButton
                         disabled={isDeletingGrammar || isSubmitting}
                         onClick={() => setPendingDeleteGrammar(item)}
-                      >
-                        {isDeletingGrammar &&
-                        pendingDeleteGrammar?._id === item._id
-                          ? "Deleting..."
-                          : "Delete"}
-                      </button>
+                        isPending={
+                          isDeletingGrammar &&
+                          pendingDeleteGrammar?._id === item._id
+                        }
+                      />
                     </div>
                   </div>
                 </div>
