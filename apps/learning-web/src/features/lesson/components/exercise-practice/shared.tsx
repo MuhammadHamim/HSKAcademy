@@ -28,7 +28,7 @@ type PracticeHeaderProps = {
 };
 
 const DEFAULT_HEADER_ROOT_CLASS =
-  "flex flex-wrap items-start justify-between gap-2";
+  "sticky top-[4.25rem] z-10 self-start flex flex-wrap items-start justify-between gap-2 rounded-md border border-stone-200/90 bg-white/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85";
 const DEFAULT_INFO_CLASS = "grid gap-1";
 const DEFAULT_TITLE_CLASS =
   "text-base font-black tracking-tight text-stone-900";
@@ -250,7 +250,7 @@ export function PracticeResultWatermark({
   return (
     <div
       className={joinClasses(
-        "pointer-events-none absolute inset-y-0 right-2 z-20 flex items-center justify-end",
+        "pointer-events-none absolute inset-y-0 right-2 z-10 flex items-center justify-end",
         className,
       )}
     >

@@ -18,8 +18,11 @@ import {
 import type { ICourse, IGrammar, ILesson, IReading } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
+import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
+import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -65,6 +68,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingGrammar, setEditingGrammar] = useState<IGrammar | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingDeleteGrammar, setPendingDeleteGrammar] =
+    useState<IGrammar | null>(null);
+  const [isDeletingGrammar, setIsDeletingGrammar] = useState(false);
 
   const coursesQuery = useQuery({
     queryKey: hskQueryKeys.courses,
@@ -168,6 +175,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   }, [grammarItems, manageSearch]);
 
   const canSubmitGrammar = Boolean(selectedCourse && selectedLesson);
+  const isScopeLoading =
+    coursesQuery.isLoading || lessonsQuery.isLoading || readingsQuery.isLoading;
+  const isGrammarLoading = grammarQuery.isLoading;
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
@@ -215,28 +225,34 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       }
     >
       {activeView !== "manage" ? (
-        <ScopeSelectorCard
-          title="Scope Selection"
-          description="Select course and lesson first, then create grammar points for that lesson."
-          courseOptions={courseOptions}
-          lessonOptions={lessonOptions}
-          initialCourseId={scopeCourseId}
-          initialLessonId={scopeLessonId}
-          onCourseChange={(courseId) => {
-            setScopeCourseId(courseId);
-          }}
-          onLessonChange={(lessonId) => {
-            setScopeLessonId(lessonId);
-          }}
-          onApply={(scope) => {
-            applyScope({
-              courseId: scope.course,
-              lessonId: scope.lesson,
-            });
-            setManageSearch("");
-            setStatusMessage("");
-          }}
-        />
+        isScopeLoading ? (
+          <AdminCard className="space-y-3">
+            <ContentLoadingSkeleton rows={2} compact />
+          </AdminCard>
+        ) : (
+          <ScopeSelectorCard
+            title="Scope Selection"
+            description="Select course and lesson first, then create grammar points for that lesson."
+            courseOptions={courseOptions}
+            lessonOptions={lessonOptions}
+            initialCourseId={scopeCourseId}
+            initialLessonId={scopeLessonId}
+            onCourseChange={(courseId) => {
+              setScopeCourseId(courseId);
+            }}
+            onLessonChange={(lessonId) => {
+              setScopeLessonId(lessonId);
+            }}
+            onApply={(scope) => {
+              applyScope({
+                courseId: scope.course,
+                lessonId: scope.lesson,
+              });
+              setManageSearch("");
+              setStatusMessage("");
+            }}
+          />
+        )
       ) : null}
 
       {activeView === "form" ? (
@@ -261,6 +277,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                   type="button"
                   className="admin-button"
                   onClick={() => setEditingGrammar(null)}
+                  disabled={isSubmitting}
                 >
                   Cancel Update
                 </button>
@@ -301,6 +318,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
             }}
             onSubmit={async (values) => {
               try {
+                setIsSubmitting(true);
+
                 if (!selectedCourse || !selectedLesson) {
                   throw new Error("Please select course and lesson first");
                 }
@@ -334,6 +353,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                   );
 
                   setStatusMessage("Grammar item updated successfully.");
+                  toast.success("Grammar updated", {
+                    description: "Grammar item updated successfully.",
+                  });
                   setEditingGrammar(null);
                 } else {
                   for (const item of values.items) {
@@ -362,6 +384,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                   setStatusMessage(
                     `${values.items.length} grammar point(s) created successfully.`,
                   );
+                  toast.success("Grammar created", {
+                    description: `${values.items.length} grammar point(s) created successfully.`,
+                  });
                   setManualFormSeed((seed) => seed + 1);
                 }
 
@@ -369,13 +394,19 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                   queryKey: ["admin", "grammar"],
                 });
               } catch (error) {
-                setStatusMessage(toErrorMessage(error));
+                const message = toErrorMessage(error);
+                setStatusMessage(message);
+                toast.error("Grammar save failed", {
+                  description: message,
+                });
+              } finally {
+                setIsSubmitting(false);
               }
             }}
           >
             {editingGrammar ? null : (
               <GrammarAutoFillPanel
-                disabled={!canSubmitGrammar}
+                disabled={!canSubmitGrammar || isSubmitting}
                 onStatus={setStatusMessage}
               />
             )}
@@ -397,6 +428,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                           className="admin-button h-8 px-2"
                           onClick={() => grammarArray.remove(grammarIndex)}
                           disabled={
+                            isSubmitting ||
                             editingGrammar !== null ||
                             grammarArray.fields.length === 1
                           }
@@ -466,6 +498,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                           exampleArray.remove(exampleIndex)
                                         }
                                         disabled={
+                                          isSubmitting ||
                                           editingGrammar !== null ||
                                           exampleArray.fields.length === 1
                                         }
@@ -531,7 +564,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                               <button
                                 type="button"
                                 className="admin-button w-full gap-2"
-                                disabled={editingGrammar !== null}
+                                disabled={
+                                  editingGrammar !== null || isSubmitting
+                                }
                                 onClick={() => {
                                   exampleArray.append({
                                     textZh: "",
@@ -562,6 +597,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                             order: grammarArray.fields.length + 1,
                           });
                         }}
+                        disabled={isSubmitting}
                       >
                         <Plus size={14} /> Add Grammar Point
                       </button>
@@ -569,9 +605,15 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                     <button
                       type="submit"
                       className="admin-button admin-button-primary"
-                      disabled={!canSubmitGrammar}
+                      disabled={!canSubmitGrammar || isSubmitting}
                     >
-                      {editingGrammar ? "Update Grammar" : "Save Grammar"}
+                      {isSubmitting
+                        ? editingGrammar
+                          ? "Updating..."
+                          : "Saving..."
+                        : editingGrammar
+                          ? "Update Grammar"
+                          : "Save Grammar"}
                     </button>
                   </div>
                 </div>
@@ -652,7 +694,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
             lessonLabel={activeLessonLabel}
           />
 
-          {grammarItems.length === 0 ? (
+          {isGrammarLoading ? (
+            <ContentLoadingSkeleton rows={4} />
+          ) : grammarItems.length === 0 ? (
             <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
               No grammar items found for selected scope.
             </p>
@@ -700,6 +744,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                       <button
                         type="button"
                         className="admin-button"
+                        disabled={isDeletingGrammar || isSubmitting}
                         onClick={() => {
                           const { courseId, lessonId } =
                             resolveContentScopeIds(item);
@@ -719,31 +764,13 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                       <button
                         type="button"
                         className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
-                        onClick={async () => {
-                          try {
-                            await deleteAdminContent(
-                              "grammar",
-                              item._id,
-                              accessToken,
-                            );
-
-                            await queryClient.invalidateQueries({
-                              queryKey: ["admin", "grammar"],
-                            });
-
-                            if (editingGrammar?._id === item._id) {
-                              setEditingGrammar(null);
-                            }
-
-                            setStatusMessage(
-                              "Grammar item deleted successfully.",
-                            );
-                          } catch (error) {
-                            setStatusMessage(toErrorMessage(error));
-                          }
-                        }}
+                        disabled={isDeletingGrammar || isSubmitting}
+                        onClick={() => setPendingDeleteGrammar(item)}
                       >
-                        Delete
+                        {isDeletingGrammar &&
+                        pendingDeleteGrammar?._id === item._id
+                          ? "Deleting..."
+                          : "Delete"}
                       </button>
                     </div>
                   </div>
@@ -753,6 +780,59 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
           )}
         </AdminCard>
       ) : null}
+
+      <ConfirmActionDialog
+        open={Boolean(pendingDeleteGrammar)}
+        title="Delete grammar item?"
+        description={
+          pendingDeleteGrammar
+            ? `This will permanently delete \"${pendingDeleteGrammar.title}\".`
+            : "This action cannot be undone."
+        }
+        confirmLabel="Delete"
+        isConfirming={isDeletingGrammar}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingGrammar) {
+            setPendingDeleteGrammar(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (!pendingDeleteGrammar) {
+            return;
+          }
+
+          try {
+            setIsDeletingGrammar(true);
+            await deleteAdminContent(
+              "grammar",
+              pendingDeleteGrammar._id,
+              accessToken,
+            );
+
+            await queryClient.invalidateQueries({
+              queryKey: ["admin", "grammar"],
+            });
+
+            if (editingGrammar?._id === pendingDeleteGrammar._id) {
+              setEditingGrammar(null);
+            }
+
+            setStatusMessage("Grammar item deleted successfully.");
+            toast.success("Grammar deleted", {
+              description: "Grammar item deleted successfully.",
+            });
+            setPendingDeleteGrammar(null);
+          } catch (error) {
+            const message = toErrorMessage(error);
+            setStatusMessage(message);
+            toast.error("Delete failed", {
+              description: message,
+            });
+          } finally {
+            setIsDeletingGrammar(false);
+          }
+        }}
+      />
     </PageScaffold>
   );
 }

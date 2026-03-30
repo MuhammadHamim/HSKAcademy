@@ -12,7 +12,10 @@ import {
 import type { IAdminExercise, ICourse, ILesson } from "@repo/types";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
+import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
+import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import {
   ManageFilterPanel,
   ParentScopeBadges,
@@ -68,6 +71,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const [editingExercise, setEditingExercise] = useState<IAdminExercise | null>(
     null,
   );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingDeleteExercise, setPendingDeleteExercise] =
+    useState<IAdminExercise | null>(null);
+  const [isDeletingExercise, setIsDeletingExercise] = useState(false);
 
   const coursesQuery = useQuery({
     queryKey: hskQueryKeys.courses,
@@ -166,6 +173,8 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   }, [exercises, manageSearch]);
 
   const canSubmitExercises = Boolean(selectedCourse && selectedLesson);
+  const isScopeLoading = coursesQuery.isLoading || lessonsQuery.isLoading;
+  const isExercisesLoading = exercisesQuery.isLoading;
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
@@ -253,28 +262,34 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
       }
     >
       {activeView !== "manage" ? (
-        <ScopeSelectorCard
-          title="Scope Selection"
-          description="Select course and lesson before creating or importing exercises."
-          courseOptions={courseOptions}
-          lessonOptions={lessonOptions}
-          initialCourseId={scopeCourseId}
-          initialLessonId={scopeLessonId}
-          onCourseChange={(courseId) => {
-            setScopeCourseId(courseId);
-          }}
-          onLessonChange={(lessonId) => {
-            setScopeLessonId(lessonId);
-          }}
-          onApply={(scope) => {
-            applyScope({
-              courseId: scope.course,
-              lessonId: scope.lesson,
-            });
-            setManageSearch("");
-            setStatusMessage("");
-          }}
-        />
+        isScopeLoading ? (
+          <AdminCard className="space-y-3">
+            <ContentLoadingSkeleton rows={2} compact />
+          </AdminCard>
+        ) : (
+          <ScopeSelectorCard
+            title="Scope Selection"
+            description="Select course and lesson before creating or importing exercises."
+            courseOptions={courseOptions}
+            lessonOptions={lessonOptions}
+            initialCourseId={scopeCourseId}
+            initialLessonId={scopeLessonId}
+            onCourseChange={(courseId) => {
+              setScopeCourseId(courseId);
+            }}
+            onLessonChange={(lessonId) => {
+              setScopeLessonId(lessonId);
+            }}
+            onApply={(scope) => {
+              applyScope({
+                courseId: scope.course,
+                lessonId: scope.lesson,
+              });
+              setManageSearch("");
+              setStatusMessage("");
+            }}
+          />
+        )
       ) : null}
 
       {activeView === "form" || activeView === "json" ? (
@@ -311,6 +326,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                   type="button"
                   className="admin-button"
                   onClick={() => setEditingExercise(null)}
+                  disabled={isSubmitting}
                 >
                   Cancel Update
                 </button>
@@ -339,6 +355,8 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             }}
             onSubmit={async (values) => {
               try {
+                setIsSubmitting(true);
+
                 if (!selectedCourse || !selectedLesson) {
                   throw new Error("Please select course and lesson first");
                 }
@@ -423,15 +441,27 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
 
                 if (editingExercise) {
                   setStatusMessage("Exercise item updated successfully.");
+                  toast.success("Exercise updated", {
+                    description: "Exercise item updated successfully.",
+                  });
                   setEditingExercise(null);
                 } else {
                   setStatusMessage(
                     `${values.items.length} exercise item(s) created successfully.`,
                   );
+                  toast.success("Exercises created", {
+                    description: `${values.items.length} exercise item(s) created successfully.`,
+                  });
                   setManualFormSeed((seed) => seed + 1);
                 }
               } catch (error) {
-                setStatusMessage(toErrorMessage(error));
+                const message = toErrorMessage(error);
+                setStatusMessage(message);
+                toast.error("Exercise save failed", {
+                  description: message,
+                });
+              } finally {
+                setIsSubmitting(false);
               }
             }}
           >
@@ -446,7 +476,8 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                       isEditing={editingExercise !== null}
                       canRemove={
                         editingExercise === null &&
-                        exerciseArray.fields.length > 1
+                        exerciseArray.fields.length > 1 &&
+                        !isSubmitting
                       }
                       accessToken={accessToken}
                       onRemove={() => exerciseArray.remove(index)}
@@ -476,6 +507,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                             order: highestDraftOrder + 1,
                           });
                         }}
+                        disabled={isSubmitting}
                       >
                         <Plus size={14} /> Add Exercise Row
                       </button>
@@ -483,9 +515,15 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                     <button
                       type="submit"
                       className="admin-button admin-button-primary"
-                      disabled={!canSubmitExercises}
+                      disabled={!canSubmitExercises || isSubmitting}
                     >
-                      {editingExercise ? "Update Exercise" : "Create Exercises"}
+                      {isSubmitting
+                        ? editingExercise
+                          ? "Updating..."
+                          : "Creating..."
+                        : editingExercise
+                          ? "Update Exercise"
+                          : "Create Exercises"}
                     </button>
                   </div>
                 </div>
@@ -560,7 +598,9 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             lessonLabel={activeLessonLabel}
           />
 
-          {exercises.length === 0 ? (
+          {isExercisesLoading ? (
+            <ContentLoadingSkeleton rows={4} />
+          ) : exercises.length === 0 ? (
             <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
               No exercises found for selected scope.
             </p>
@@ -603,6 +643,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                       <button
                         type="button"
                         className="admin-button"
+                        disabled={isDeletingExercise || isSubmitting}
                         onClick={() => {
                           const { courseId, lessonId } =
                             resolveContentScopeIds(item);
@@ -622,31 +663,13 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                       <button
                         type="button"
                         className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
-                        onClick={async () => {
-                          try {
-                            await deleteAdminContent(
-                              "exercises",
-                              item._id,
-                              accessToken,
-                            );
-
-                            await queryClient.invalidateQueries({
-                              queryKey: ["admin", "exercises"],
-                            });
-
-                            if (editingExercise?._id === item._id) {
-                              setEditingExercise(null);
-                            }
-
-                            setStatusMessage(
-                              "Exercise item deleted successfully.",
-                            );
-                          } catch (error) {
-                            setStatusMessage(toErrorMessage(error));
-                          }
-                        }}
+                        disabled={isDeletingExercise || isSubmitting}
+                        onClick={() => setPendingDeleteExercise(item)}
                       >
-                        Delete
+                        {isDeletingExercise &&
+                        pendingDeleteExercise?._id === item._id
+                          ? "Deleting..."
+                          : "Delete"}
                       </button>
                     </div>
                   </div>
@@ -667,9 +690,66 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
               queryKey: ["admin", "exercises"],
             });
             setStatusMessage("Exercise import completed.");
+            toast.success("Exercise import completed", {
+              description:
+                "Imported exercises are now available in manage view.",
+            });
           }}
         />
       ) : null}
+
+      <ConfirmActionDialog
+        open={Boolean(pendingDeleteExercise)}
+        title="Delete exercise item?"
+        description={
+          pendingDeleteExercise
+            ? `This will permanently delete \"${pendingDeleteExercise.title.en || pendingDeleteExercise.title.zh}\".`
+            : "This action cannot be undone."
+        }
+        confirmLabel="Delete"
+        isConfirming={isDeletingExercise}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingExercise) {
+            setPendingDeleteExercise(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (!pendingDeleteExercise) {
+            return;
+          }
+
+          try {
+            setIsDeletingExercise(true);
+            await deleteAdminContent(
+              "exercises",
+              pendingDeleteExercise._id,
+              accessToken,
+            );
+
+            await queryClient.invalidateQueries({
+              queryKey: ["admin", "exercises"],
+            });
+
+            if (editingExercise?._id === pendingDeleteExercise._id) {
+              setEditingExercise(null);
+            }
+
+            setStatusMessage("Exercise item deleted successfully.");
+            toast.success("Exercise deleted", {
+              description: "Exercise item deleted successfully.",
+            });
+            setPendingDeleteExercise(null);
+          } catch (error) {
+            const message = toErrorMessage(error);
+            setStatusMessage(message);
+            toast.error("Delete failed", {
+              description: message,
+            });
+          } finally {
+            setIsDeletingExercise(false);
+          }
+        }}
+      />
 
       {statusMessage ? (
         <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>

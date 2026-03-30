@@ -1,7 +1,8 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import type { IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
 import { ListeningStickyAudioPlayer } from "./ListeningStickyAudioPlayer";
+import { LessonFlowAction } from "./LessonFlowAction";
 import { useExerciseProgress } from "../hooks/useExerciseProgress";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import {
@@ -73,6 +74,11 @@ type ExercisesTabProps = {
   lessonId: string;
   lessonListeningAudioUrl?: string;
   lessonTitleZh?: string;
+  onMarkStepComplete?: () => void;
+  onCompleteLessonAndContinue?: () => void;
+  completionActionLabel?: string;
+  completionActionDescription?: string;
+  isCompletingLesson?: boolean;
 };
 
 export function ExercisesTab({
@@ -81,6 +87,11 @@ export function ExercisesTab({
   lessonId,
   lessonListeningAudioUrl,
   lessonTitleZh,
+  onMarkStepComplete,
+  onCompleteLessonAndContinue,
+  completionActionLabel,
+  completionActionDescription,
+  isCompletingLesson = false,
 }: ExercisesTabProps) {
   const { attemptsByExercise, recordAttempt, isSyncing, pendingAttemptCount } =
     useExerciseProgress({
@@ -89,6 +100,7 @@ export function ExercisesTab({
     });
   const pushToast = useLearnerToastStore((state) => state.pushToast);
   const [retryVersion, setRetryVersion] = useState<Record<string, number>>({});
+  const sectionTopRef = useRef<HTMLDivElement | null>(null);
 
   const sectionExercises = useMemo<
     Record<ExerciseSectionTab, IExercise[]>
@@ -142,6 +154,18 @@ export function ExercisesTab({
     setRetryVersion({});
   }, [lessonId, preferredInitialSection]);
 
+  const scrollToSectionTop = () => {
+    sectionTopRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  const handleSectionChange = (nextSection: ExerciseSectionTab) => {
+    setActiveSection(nextSection);
+    scrollToSectionTop();
+  };
+
   const currentSectionExercises = sectionExercises[activeSection];
   const lessonListeningAudio = resolveLessonAudioUrl(lessonListeningAudioUrl);
   const fallbackListeningAudioUrl = sectionExercises.Listening.map((exercise) =>
@@ -173,8 +197,23 @@ export function ExercisesTab({
     return Boolean(stats && stats.attempts > 0 && !stats.lastResult);
   });
 
+  const nextExerciseSection = useMemo(() => {
+    const currentIndex = EXERCISE_SECTIONS.findIndex(
+      (section) => section === activeSection,
+    );
+
+    if (currentIndex < 0) {
+      return undefined;
+    }
+
+    return EXERCISE_SECTIONS.slice(currentIndex + 1).find(
+      (section) => sectionExercises[section].length > 0,
+    );
+  }, [activeSection, sectionExercises]);
+
   return (
     <div className="grid gap-3">
+      <div ref={sectionTopRef} />
       <div className="grid gap-2 rounded-md border border-stone-200/80 bg-white/90 p-3 shadow-sm sm:grid-cols-3 sm:p-4">
         {EXERCISE_SECTIONS.map((section) => {
           const isActive = section === activeSection;
@@ -190,7 +229,7 @@ export function ExercisesTab({
                   ? "border-red-300 bg-red-100 text-red-800 ring-2 ring-red-200"
                   : "border-stone-200 bg-white text-stone-700 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
               ].join(" ")}
-              onClick={() => setActiveSection(section)}
+              onClick={() => handleSectionChange(section)}
             >
               <span>{section}</span>
               <span
@@ -345,6 +384,33 @@ export function ExercisesTab({
               Retry Incorrect ({incorrectExercises.length})
             </button>
           </div>
+
+          {nextExerciseSection ? (
+            <LessonFlowAction
+              title={`Ready for ${nextExerciseSection} exercises?`}
+              description="This saves your Exercises section progress and opens the next exercise subsection."
+              ctaLabel={`Next exercise section: ${nextExerciseSection}`}
+              onCtaClick={() => {
+                onMarkStepComplete?.();
+                handleSectionChange(nextExerciseSection);
+              }}
+            />
+          ) : (
+            <LessonFlowAction
+              title="Ready to complete this lesson?"
+              description={
+                completionActionDescription ??
+                "This records lesson completion and continues to the next lesson if available."
+              }
+              ctaLabel={completionActionLabel ?? "Complete lesson"}
+              onCtaClick={() => {
+                onMarkStepComplete?.();
+                onCompleteLessonAndContinue?.();
+              }}
+              disabled={!onCompleteLessonAndContinue || isCompletingLesson}
+              intent="complete"
+            />
+          )}
         </div>
 
         {activeSection === "Listening" ? (

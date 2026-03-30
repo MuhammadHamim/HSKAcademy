@@ -125,19 +125,14 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
 
           <button
             type="button"
-            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-4 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5 disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-300 disabled:text-stone-700"
-            onClick={() => progress.markLessonComplete()}
-            disabled={
-              isCompleted ||
-              progress.isMarkingComplete ||
-              !progress.canMarkComplete
-            }
+            className="inline-flex h-10 cursor-not-allowed items-center justify-center rounded-md border border-stone-300 bg-stone-300 px-4 text-sm font-semibold text-stone-700"
+            disabled
           >
             {isCompleted
               ? "Completed"
               : progress.isMarkingComplete
                 ? "Saving..."
-                : "Mark Complete"}
+                : "Complete at final Exercises step"}
           </button>
 
           {isCompleted ? (
@@ -146,16 +141,10 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
             </span>
           ) : null}
 
-          {!isCompleted && !progress.canMarkComplete ? (
-            <span className="text-xs text-stone-500">
-              Completion action is temporarily unavailable while syncing.
-            </span>
-          ) : null}
-
           {!isCompleted ? (
             <span className="text-xs text-stone-500">
-              You can mark complete anytime. Verified completion requires core
-              tabs and exercise threshold.
+              Completion is handled at the end of Exercises flow. Verified
+              completion requires core tabs and exercise threshold.
             </span>
           ) : null}
         </div>

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { toast as sonnerToast } from "sonner";
 
 export type AdminToastVariant = "success" | "error" | "info";
 
@@ -52,6 +53,26 @@ export const useAdminToastStore = create<AdminToastStore>((set, get) => ({
     set((state) => ({
       toasts: [toast, ...state.toasts].slice(0, MAX_TOASTS),
     }));
+
+    if (toast.variant === "success") {
+      sonnerToast.success(toast.title, {
+        id: toast.id,
+        description: toast.description,
+        duration: toast.durationMs,
+      });
+    } else if (toast.variant === "error") {
+      sonnerToast.error(toast.title, {
+        id: toast.id,
+        description: toast.description,
+        duration: toast.durationMs,
+      });
+    } else {
+      sonnerToast.info(toast.title, {
+        id: toast.id,
+        description: toast.description,
+        duration: toast.durationMs,
+      });
+    }
 
     if (toast.durationMs > 0) {
       setTimeout(() => {

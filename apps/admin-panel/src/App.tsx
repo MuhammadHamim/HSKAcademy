@@ -1,9 +1,9 @@
 import { Suspense, lazy, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { Toaster } from "sonner";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { AdminLayout } from "@/layouts/AdminLayout";
-import { AdminToastViewport } from "@/components/ui/AdminToastViewport";
 
 const LoginPage = lazy(() => import("@/pages/LoginPage"));
 const CurriculumPage = lazy(() => import("@/pages/CurriculumPage"));
@@ -84,7 +84,7 @@ export function App() {
   return (
     <>
       <RouterProvider router={router} />
-      <AdminToastViewport />
+      <Toaster richColors closeButton position="top-right" />
     </>
   );
 }

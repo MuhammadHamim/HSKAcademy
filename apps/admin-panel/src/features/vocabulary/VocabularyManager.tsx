@@ -12,8 +12,11 @@ import {
 import type { ICourse, ILesson, IReading, IVocabulary } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
+import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
+import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -62,6 +65,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingVocabulary, setEditingVocabulary] =
     useState<IVocabulary | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingDeleteVocabulary, setPendingDeleteVocabulary] =
+    useState<IVocabulary | null>(null);
+  const [isDeletingVocabulary, setIsDeletingVocabulary] = useState(false);
 
   const coursesQuery = useQuery({
     queryKey: hskQueryKeys.courses,
@@ -170,6 +177,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   }, [manageSearch, vocabulary]);
 
   const canSubmitVocabulary = Boolean(selectedCourse && selectedLesson);
+  const isScopeLoading =
+    coursesQuery.isLoading || lessonsQuery.isLoading || readingsQuery.isLoading;
+  const isVocabularyLoading = vocabularyQuery.isLoading;
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
@@ -217,35 +227,41 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       }
     >
       {activeView !== "manage" ? (
-        <ScopeSelectorCard
-          title="Scope Selection"
-          description="Select course and lesson. Optionally select a reading to prefill linkage while creating vocabulary."
-          courseOptions={courseOptions}
-          lessonOptions={lessonOptions}
-          readingOptions={readingOptions}
-          includeReading
-          initialCourseId={scopeCourseId}
-          initialLessonId={scopeLessonId}
-          initialReadingId={scopeReadingId}
-          onCourseChange={(courseId) => {
-            setScopeCourseId(courseId);
-          }}
-          onLessonChange={(lessonId) => {
-            setScopeLessonId(lessonId);
-          }}
-          onReadingChange={(readingId) => {
-            setScopeReadingId(readingId);
-          }}
-          onApply={(scope) => {
-            applyScope({
-              courseId: scope.course,
-              lessonId: scope.lesson,
-              readingId: scope.reading ?? "",
-            });
-            setManageSearch("");
-            setStatusMessage("");
-          }}
-        />
+        isScopeLoading ? (
+          <AdminCard className="space-y-3">
+            <ContentLoadingSkeleton rows={2} compact />
+          </AdminCard>
+        ) : (
+          <ScopeSelectorCard
+            title="Scope Selection"
+            description="Select course and lesson. Optionally select a reading to prefill linkage while creating vocabulary."
+            courseOptions={courseOptions}
+            lessonOptions={lessonOptions}
+            readingOptions={readingOptions}
+            includeReading
+            initialCourseId={scopeCourseId}
+            initialLessonId={scopeLessonId}
+            initialReadingId={scopeReadingId}
+            onCourseChange={(courseId) => {
+              setScopeCourseId(courseId);
+            }}
+            onLessonChange={(lessonId) => {
+              setScopeLessonId(lessonId);
+            }}
+            onReadingChange={(readingId) => {
+              setScopeReadingId(readingId);
+            }}
+            onApply={(scope) => {
+              applyScope({
+                courseId: scope.course,
+                lessonId: scope.lesson,
+                readingId: scope.reading ?? "",
+              });
+              setManageSearch("");
+              setStatusMessage("");
+            }}
+          />
+        )
       ) : null}
 
       {activeView === "form" ? (
@@ -270,6 +286,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   type="button"
                   className="admin-button"
                   onClick={() => setEditingVocabulary(null)}
+                  disabled={isSubmitting}
                 >
                   Cancel Update
                 </button>
@@ -306,6 +323,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
             }}
             onSubmit={async (values) => {
               try {
+                setIsSubmitting(true);
+
                 if (!selectedCourse || !selectedLesson) {
                   throw new Error("Please select course and lesson first");
                 }
@@ -334,6 +353,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   );
 
                   setStatusMessage("Vocabulary item updated successfully.");
+                  toast.success("Vocabulary updated", {
+                    description: "Vocabulary item updated successfully.",
+                  });
                   setEditingVocabulary(null);
                 } else {
                   for (const item of values.items) {
@@ -357,6 +379,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   setStatusMessage(
                     `${values.items.length} vocabulary item(s) created successfully.`,
                   );
+                  toast.success("Vocabulary created", {
+                    description: `${values.items.length} vocabulary item(s) created successfully.`,
+                  });
                   setManualFormSeed((seed) => seed + 1);
                 }
 
@@ -364,13 +389,19 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   queryKey: ["admin", "vocabulary"],
                 });
               } catch (error) {
-                setStatusMessage(toErrorMessage(error));
+                const message = toErrorMessage(error);
+                setStatusMessage(message);
+                toast.error("Vocabulary save failed", {
+                  description: message,
+                });
+              } finally {
+                setIsSubmitting(false);
               }
             }}
           >
             {editingVocabulary ? null : (
               <VocabularyAutoFillPanel
-                disabled={!canSubmitVocabulary}
+                disabled={!canSubmitVocabulary || isSubmitting}
                 defaultReading={scopeReadingId}
                 onStatus={setStatusMessage}
               />
@@ -393,6 +424,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           className="admin-button h-8 px-2"
                           onClick={() => vocabularyArray.remove(index)}
                           disabled={
+                            isSubmitting ||
                             editingVocabulary !== null ||
                             vocabularyArray.fields.length === 1
                           }
@@ -462,6 +494,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                             order: vocabularyArray.fields.length + 1,
                           });
                         }}
+                        disabled={isSubmitting}
                       >
                         <Plus size={14} /> Add Vocabulary Row
                       </button>
@@ -469,11 +502,15 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     <button
                       type="submit"
                       className="admin-button admin-button-primary"
-                      disabled={!canSubmitVocabulary}
+                      disabled={!canSubmitVocabulary || isSubmitting}
                     >
-                      {editingVocabulary
-                        ? "Update Vocabulary"
-                        : "Create Vocabulary"}
+                      {isSubmitting
+                        ? editingVocabulary
+                          ? "Updating..."
+                          : "Creating..."
+                        : editingVocabulary
+                          ? "Update Vocabulary"
+                          : "Create Vocabulary"}
                     </button>
                   </div>
                 </div>
@@ -554,7 +591,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
             lessonLabel={activeLessonLabel}
           />
 
-          {vocabulary.length === 0 ? (
+          {isVocabularyLoading ? (
+            <ContentLoadingSkeleton rows={4} />
+          ) : vocabulary.length === 0 ? (
             <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
               No vocabulary found for selected scope.
             </p>
@@ -602,6 +641,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                       <button
                         type="button"
                         className="admin-button"
+                        disabled={isDeletingVocabulary || isSubmitting}
                         onClick={() => {
                           const { courseId, lessonId, readingId } =
                             resolveContentScopeIds(item);
@@ -621,31 +661,13 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                       <button
                         type="button"
                         className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
-                        onClick={async () => {
-                          try {
-                            await deleteAdminContent(
-                              "vocabulary",
-                              item._id,
-                              accessToken,
-                            );
-
-                            await queryClient.invalidateQueries({
-                              queryKey: ["admin", "vocabulary"],
-                            });
-
-                            if (editingVocabulary?._id === item._id) {
-                              setEditingVocabulary(null);
-                            }
-
-                            setStatusMessage(
-                              "Vocabulary item deleted successfully.",
-                            );
-                          } catch (error) {
-                            setStatusMessage(toErrorMessage(error));
-                          }
-                        }}
+                        disabled={isDeletingVocabulary || isSubmitting}
+                        onClick={() => setPendingDeleteVocabulary(item)}
                       >
-                        Delete
+                        {isDeletingVocabulary &&
+                        pendingDeleteVocabulary?._id === item._id
+                          ? "Deleting..."
+                          : "Delete"}
                       </button>
                     </div>
                   </div>
@@ -655,6 +677,59 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
           )}
         </AdminCard>
       ) : null}
+
+      <ConfirmActionDialog
+        open={Boolean(pendingDeleteVocabulary)}
+        title="Delete vocabulary item?"
+        description={
+          pendingDeleteVocabulary
+            ? `This will permanently delete \"${pendingDeleteVocabulary.titleEn}\" from the selected lesson.`
+            : "This action cannot be undone."
+        }
+        confirmLabel="Delete"
+        isConfirming={isDeletingVocabulary}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingVocabulary) {
+            setPendingDeleteVocabulary(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (!pendingDeleteVocabulary) {
+            return;
+          }
+
+          try {
+            setIsDeletingVocabulary(true);
+            await deleteAdminContent(
+              "vocabulary",
+              pendingDeleteVocabulary._id,
+              accessToken,
+            );
+
+            await queryClient.invalidateQueries({
+              queryKey: ["admin", "vocabulary"],
+            });
+
+            if (editingVocabulary?._id === pendingDeleteVocabulary._id) {
+              setEditingVocabulary(null);
+            }
+
+            setStatusMessage("Vocabulary item deleted successfully.");
+            toast.success("Vocabulary deleted", {
+              description: "Vocabulary item deleted successfully.",
+            });
+            setPendingDeleteVocabulary(null);
+          } catch (error) {
+            const message = toErrorMessage(error);
+            setStatusMessage(message);
+            toast.error("Delete failed", {
+              description: message,
+            });
+          } finally {
+            setIsDeletingVocabulary(false);
+          }
+        }}
+      />
     </PageScaffold>
   );
 }

@@ -66,6 +66,7 @@ export function ExerciseRowCard({
   const previousTypeRef = useRef<ExerciseType>(currentType);
   const [autoFillInput, setAutoFillInput] = useState("");
   const [builderRefreshKey, setBuilderRefreshKey] = useState(0);
+  const [isApplyingAutoFill, setIsApplyingAutoFill] = useState(false);
   const supportsAutoFill = supportsExerciseAutoFill(currentType);
 
   useEffect(() => {
@@ -138,6 +139,8 @@ export function ExerciseRowCard({
 
   const applyPasteAutoFill = async () => {
     try {
+      setIsApplyingAutoFill(true);
+
       if (!supportsAutoFill) {
         onStatus(
           `Exercise #${index + 1}: auto-fill is not available for ${currentType}.`,
@@ -190,6 +193,8 @@ export function ExerciseRowCard({
       onStatus(`Exercise #${index + 1}: ${parsedAutoFill.summary}`);
     } catch (error) {
       onStatus(`Exercise #${index + 1}: ${toErrorMessage(error)}`);
+    } finally {
+      setIsApplyingAutoFill(false);
     }
   };
 
@@ -274,6 +279,7 @@ export function ExerciseRowCard({
           value={autoFillInput}
           onValueChange={setAutoFillInput}
           onApply={applyPasteAutoFill}
+          isApplying={isApplyingAutoFill}
         />
       ) : null}
 

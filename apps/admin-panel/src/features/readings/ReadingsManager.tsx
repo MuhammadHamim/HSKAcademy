@@ -12,8 +12,11 @@ import {
 import type { ICourse, ILesson, IReading } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
+import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
+import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -61,6 +64,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingReading, setEditingReading] = useState<IReading | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingDeleteReading, setPendingDeleteReading] =
+    useState<IReading | null>(null);
+  const [isDeletingReading, setIsDeletingReading] = useState(false);
 
   const coursesQuery = useQuery({
     queryKey: hskQueryKeys.courses,
@@ -123,6 +130,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   };
 
   const canSubmitReading = Boolean(selectedCourse && selectedLesson);
+  const isScopeLoading = coursesQuery.isLoading || lessonsQuery.isLoading;
+  const isReadingsLoading = readingsQuery.isLoading;
   const filteredReadings = useMemo(() => {
     const keyword = manageSearch.trim().toLowerCase();
     if (!keyword) {
@@ -186,28 +195,34 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       }
     >
       {activeView !== "manage" ? (
-        <ScopeSelectorCard
-          title="Scope Selection"
-          description="Always select course and lesson before creating readings."
-          courseOptions={courseOptions}
-          lessonOptions={lessonOptions}
-          initialCourseId={scopeCourseId}
-          initialLessonId={scopeLessonId}
-          onCourseChange={(courseId) => {
-            setScopeCourseId(courseId);
-          }}
-          onLessonChange={(lessonId) => {
-            setScopeLessonId(lessonId);
-          }}
-          onApply={(scope) => {
-            applyScope({
-              courseId: scope.course,
-              lessonId: scope.lesson,
-            });
-            setManageSearch("");
-            setStatusMessage("");
-          }}
-        />
+        isScopeLoading ? (
+          <AdminCard className="space-y-3">
+            <ContentLoadingSkeleton rows={2} compact />
+          </AdminCard>
+        ) : (
+          <ScopeSelectorCard
+            title="Scope Selection"
+            description="Always select course and lesson before creating readings."
+            courseOptions={courseOptions}
+            lessonOptions={lessonOptions}
+            initialCourseId={scopeCourseId}
+            initialLessonId={scopeLessonId}
+            onCourseChange={(courseId) => {
+              setScopeCourseId(courseId);
+            }}
+            onLessonChange={(lessonId) => {
+              setScopeLessonId(lessonId);
+            }}
+            onApply={(scope) => {
+              applyScope({
+                courseId: scope.course,
+                lessonId: scope.lesson,
+              });
+              setManageSearch("");
+              setStatusMessage("");
+            }}
+          />
+        )
       ) : null}
 
       {activeView === "form" ? (
@@ -232,6 +247,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   type="button"
                   className="admin-button"
                   onClick={() => setEditingReading(null)}
+                  disabled={isSubmitting}
                 >
                   Cancel Update
                 </button>
@@ -271,6 +287,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             }}
             onSubmit={async (values) => {
               try {
+                setIsSubmitting(true);
+
                 if (!selectedCourse || !selectedLesson) {
                   throw new Error("Please select course and lesson first");
                 }
@@ -305,6 +323,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   );
 
                   setStatusMessage("Reading item updated successfully.");
+                  toast.success("Reading updated", {
+                    description: "Reading item updated successfully.",
+                  });
                   setEditingReading(null);
                 } else {
                   for (const item of values.items) {
@@ -334,6 +355,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   setStatusMessage(
                     `${values.items.length} reading item(s) saved successfully.`,
                   );
+                  toast.success("Readings saved", {
+                    description: `${values.items.length} reading item(s) saved successfully.`,
+                  });
                   setManualFormSeed((seed) => seed + 1);
                 }
 
@@ -341,13 +365,19 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   queryKey: ["admin", "readings"],
                 });
               } catch (error) {
-                setStatusMessage(toErrorMessage(error));
+                const message = toErrorMessage(error);
+                setStatusMessage(message);
+                toast.error("Reading save failed", {
+                  description: message,
+                });
+              } finally {
+                setIsSubmitting(false);
               }
             }}
           >
             {editingReading ? null : (
               <ReadingAutoFillPanel
-                disabled={!canSubmitReading}
+                disabled={!canSubmitReading || isSubmitting}
                 onStatus={setStatusMessage}
               />
             )}
@@ -371,6 +401,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                           className="admin-button h-8 px-2"
                           onClick={() => readingArray.remove(readingIndex)}
                           disabled={
+                            isSubmitting ||
                             editingReading !== null ||
                             readingArray.fields.length === 1
                           }
@@ -445,6 +476,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                           contentArray.remove(contentIndex)
                                         }
                                         disabled={
+                                          isSubmitting ||
                                           editingReading !== null ||
                                           contentArray.fields.length === 1
                                         }
@@ -516,7 +548,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                               <button
                                 type="button"
                                 className="admin-button w-full gap-2"
-                                disabled={editingReading !== null}
+                                disabled={
+                                  editingReading !== null || isSubmitting
+                                }
                                 onClick={() => {
                                   contentArray.append({
                                     narrator: "",
@@ -548,6 +582,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                             order: readingArray.fields.length + 1,
                           });
                         }}
+                        disabled={isSubmitting}
                       >
                         <Plus size={14} /> Add Reading Item
                       </button>
@@ -555,9 +590,15 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     <button
                       type="submit"
                       className="admin-button admin-button-primary"
-                      disabled={!canSubmitReading}
+                      disabled={!canSubmitReading || isSubmitting}
                     >
-                      {editingReading ? "Update Reading" : "Save Readings"}
+                      {isSubmitting
+                        ? editingReading
+                          ? "Updating..."
+                          : "Saving..."
+                        : editingReading
+                          ? "Update Reading"
+                          : "Save Readings"}
                     </button>
                   </div>
                 </div>
@@ -638,7 +679,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             lessonLabel={activeLessonLabel}
           />
 
-          {readings.length === 0 ? (
+          {isReadingsLoading ? (
+            <ContentLoadingSkeleton rows={4} />
+          ) : readings.length === 0 ? (
             <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
               No readings found for selected scope.
             </p>
@@ -681,6 +724,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                       <button
                         type="button"
                         className="admin-button"
+                        disabled={isDeletingReading || isSubmitting}
                         onClick={() => {
                           const { courseId, lessonId } =
                             resolveContentScopeIds(item);
@@ -700,31 +744,13 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                       <button
                         type="button"
                         className="admin-button border-destructive/30 text-destructive hover:bg-destructive/10"
-                        onClick={async () => {
-                          try {
-                            await deleteAdminContent(
-                              "reading",
-                              item._id,
-                              accessToken,
-                            );
-
-                            await queryClient.invalidateQueries({
-                              queryKey: ["admin", "readings"],
-                            });
-
-                            if (editingReading?._id === item._id) {
-                              setEditingReading(null);
-                            }
-
-                            setStatusMessage(
-                              "Reading item deleted successfully.",
-                            );
-                          } catch (error) {
-                            setStatusMessage(toErrorMessage(error));
-                          }
-                        }}
+                        disabled={isDeletingReading || isSubmitting}
+                        onClick={() => setPendingDeleteReading(item)}
                       >
-                        Delete
+                        {isDeletingReading &&
+                        pendingDeleteReading?._id === item._id
+                          ? "Deleting..."
+                          : "Delete"}
                       </button>
                     </div>
                   </div>
@@ -744,7 +770,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             Use these IDs when linking vocabulary or grammar items to a reading.
           </p>
 
-          {readings.length === 0 ? (
+          {isReadingsLoading ? (
+            <ContentLoadingSkeleton rows={3} compact />
+          ) : readings.length === 0 ? (
             <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
               No readings found for the selected lesson.
             </p>
@@ -778,6 +806,59 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           )}
         </AdminCard>
       ) : null}
+
+      <ConfirmActionDialog
+        open={Boolean(pendingDeleteReading)}
+        title="Delete reading item?"
+        description={
+          pendingDeleteReading
+            ? `This will permanently delete \"${pendingDeleteReading.titleEn || pendingDeleteReading.titleZh}\".`
+            : "This action cannot be undone."
+        }
+        confirmLabel="Delete"
+        isConfirming={isDeletingReading}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingReading) {
+            setPendingDeleteReading(null);
+          }
+        }}
+        onConfirm={async () => {
+          if (!pendingDeleteReading) {
+            return;
+          }
+
+          try {
+            setIsDeletingReading(true);
+            await deleteAdminContent(
+              "reading",
+              pendingDeleteReading._id,
+              accessToken,
+            );
+
+            await queryClient.invalidateQueries({
+              queryKey: ["admin", "readings"],
+            });
+
+            if (editingReading?._id === pendingDeleteReading._id) {
+              setEditingReading(null);
+            }
+
+            setStatusMessage("Reading item deleted successfully.");
+            toast.success("Reading deleted", {
+              description: "Reading item deleted successfully.",
+            });
+            setPendingDeleteReading(null);
+          } catch (error) {
+            const message = toErrorMessage(error);
+            setStatusMessage(message);
+            toast.error("Delete failed", {
+              description: message,
+            });
+          } finally {
+            setIsDeletingReading(false);
+          }
+        }}
+      />
     </PageScaffold>
   );
 }

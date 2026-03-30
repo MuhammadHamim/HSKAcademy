@@ -1,4 +1,5 @@
 import type { ExerciseType } from "@repo/types";
+import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import {
   getExerciseAutoFillHint,
   getExerciseAutoFillTemplate,
@@ -9,6 +10,7 @@ type ExercisePasteAutoFillPanelProps = {
   value: string;
   onValueChange: (value: string) => void;
   onApply: () => void;
+  isApplying?: boolean;
 };
 
 export function ExercisePasteAutoFillPanel({
@@ -16,6 +18,7 @@ export function ExercisePasteAutoFillPanel({
   value,
   onValueChange,
   onApply,
+  isApplying = false,
 }: ExercisePasteAutoFillPanelProps) {
   const template = getExerciseAutoFillTemplate(type);
 
@@ -30,22 +33,22 @@ export function ExercisePasteAutoFillPanel({
             {getExerciseAutoFillHint(type)}
           </p>
         </div>
+
+        <PasteFormatModal
+          title="Exercise Paste Format"
+          description="Use this format to guide AI output and exercise auto-fill parsing."
+          formatExample={template}
+          triggerLabel="View Format"
+        />
+
         <button
           type="button"
           className="admin-button admin-button-primary"
           onClick={onApply}
+          disabled={isApplying}
         >
-          Auto Fill
+          {isApplying ? "Applying..." : "Auto Fill"}
         </button>
-      </div>
-
-      <div className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Expected Paste Format
-        </p>
-        <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border/50 bg-background px-3 py-2 text-[11px] leading-5 text-muted-foreground">
-          {template}
-        </pre>
       </div>
 
       <textarea
@@ -54,6 +57,7 @@ export function ExercisePasteAutoFillPanel({
         rows={12}
         placeholder={template}
         className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+        disabled={isApplying}
       />
     </div>
   );

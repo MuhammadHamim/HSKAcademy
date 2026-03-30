@@ -18,6 +18,7 @@ import { CharactersTab } from "./CharactersTab";
 import { FlashcardsTab } from "./FlashcardsTab";
 import { ExercisesTab } from "./ExercisesTab";
 import { useLessonProgress } from "../hooks/useLessonProgress";
+import { LessonFlowAction } from "./LessonFlowAction";
 
 const STANDARD_TABS = [
   {
@@ -110,6 +111,11 @@ export function LessonPage() {
   );
   const nextLesson =
     currentLessonIndex >= 0 ? sortedLessons[currentLessonIndex + 1] : undefined;
+  const activeTabIndex = STANDARD_TABS.findIndex(
+    (tab) => tab.key === activeStandardTab,
+  );
+  const nextStandardTab =
+    activeTabIndex >= 0 ? STANDARD_TABS[activeTabIndex + 1] : undefined;
 
   const progress = useLessonProgress({
     courseId: data.course._id,
@@ -118,6 +124,17 @@ export function LessonPage() {
     exerciseCount: data.exercises.length,
   });
 
+  const scrollToTop = () => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
   const handleTabSwitch = (nextTab: StandardTabItem["key"]) => {
     if (activeStandardTab === nextTab) {
       return;
@@ -125,16 +142,30 @@ export function LessonPage() {
 
     progress.markActiveTabComplete({ silent: true });
     setActiveStandardTab(nextTab);
+    scrollToTop();
   };
 
-  const handleMoveToNextLesson = () => {
-    if (!nextLesson) {
+  const markFlowStepProgress = () => {
+    progress.markActiveTabComplete({ silent: true });
+  };
+
+  const handleAdvanceToNextTab = () => {
+    if (!nextStandardTab) {
       return;
     }
 
-    progress.markActiveTabComplete({ silent: true });
+    markFlowStepProgress();
+    setActiveStandardTab(nextStandardTab.key);
+    scrollToTop();
+  };
+
+  const handleCompleteLessonAndContinue = () => {
+    markFlowStepProgress();
     progress.markLessonComplete({ source: "auto-next" });
-    navigate(`/course/${data.course.slug}/lesson/${nextLesson.order}`);
+
+    if (nextLesson) {
+      navigate(`/course/${data.course.slug}/lesson/${nextLesson.order}`);
+    }
   };
 
   return (
@@ -169,14 +200,6 @@ export function LessonPage() {
                   : "border-stone-200 bg-white text-stone-700 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
               ].join(" ")}
               to={`/course/${data.course.slug}/lesson/${lesson.order}`}
-              onClick={() => {
-                if (lesson._id === data.lesson._id) {
-                  return;
-                }
-
-                progress.markActiveTabComplete({ silent: true });
-                progress.markLessonComplete({ source: "auto-next" });
-              }}
             >
               {lesson.order}
             </Link>
@@ -207,26 +230,21 @@ export function LessonPage() {
             : `Mark ${progress.activeTabLabel} complete`}
         </button>
 
-        {nextLesson ? (
-          <button
-            type="button"
-            className="inline-flex h-9 items-center justify-center rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
-            onClick={handleMoveToNextLesson}
-          >
-            Next lesson: {nextLesson.order}
-          </button>
-        ) : (
-          <span className="inline-flex h-9 items-center rounded-md border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700">
-            Final lesson in this course
-          </span>
-        )}
+        <span className="inline-flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-xs font-semibold text-stone-700">
+          Use the bottom flow button in each section to continue
+        </span>
       </div>
 
       {activeStandardTab === "vocabulary" ? (
         <VocabularyTab vocabulary={data.vocabulary} />
       ) : null}
       {activeStandardTab === "reading" ? (
-        <ReadingTab readings={data.readings} />
+        <ReadingTab
+          readings={data.readings}
+          nextSectionLabel={nextStandardTab?.label}
+          onMarkStepComplete={markFlowStepProgress}
+          onAdvanceToNextSection={handleAdvanceToNextTab}
+        />
       ) : null}
       {activeStandardTab === "grammar" ? (
         <GrammarTab grammar={data.grammar} />
@@ -248,6 +266,37 @@ export function LessonPage() {
           lessonId={data.lesson._id}
           lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
           lessonTitleZh={data.lesson.titleZh}
+          onMarkStepComplete={markFlowStepProgress}
+          onCompleteLessonAndContinue={handleCompleteLessonAndContinue}
+          completionActionLabel={
+            nextLesson
+              ? `Complete lesson and continue to lesson ${nextLesson.order}`
+              : "Complete lesson"
+          }
+          completionActionDescription={
+            nextLesson
+              ? "This records completion and opens the next lesson."
+              : "This records completion for the final lesson."
+          }
+          isCompletingLesson={progress.isMarkingComplete}
+        />
+      ) : null}
+
+      {activeStandardTab !== "reading" && activeStandardTab !== "exercises" ? (
+        <LessonFlowAction
+          title={`Ready for ${nextStandardTab?.label ?? "completion"}?`}
+          description={
+            nextStandardTab
+              ? `This marks ${progress.activeTabLabel} complete in your progress, then opens ${nextStandardTab.label}.`
+              : "This marks your current section as complete."
+          }
+          ctaLabel={
+            nextStandardTab
+              ? `Next section: ${nextStandardTab.label}`
+              : "Section completed"
+          }
+          onCtaClick={handleAdvanceToNextTab}
+          disabled={!nextStandardTab}
         />
       ) : null}
     </div>
