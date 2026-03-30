@@ -12,6 +12,7 @@ type ReadingTabProps = {
   nextSectionLabel?: string;
   onMarkStepComplete?: () => void;
   onAdvanceToNextSection?: () => void;
+  onRequestScrollToTop?: () => void;
 };
 
 const READING_TAB_TONES = [
@@ -58,6 +59,7 @@ export function ReadingTab({
   nextSectionLabel,
   onMarkStepComplete,
   onAdvanceToNextSection,
+  onRequestScrollToTop,
 }: ReadingTabProps) {
   const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
   const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
@@ -74,6 +76,11 @@ export function ReadingTab({
   }, [defaultReadingId]);
 
   const scrollToReadingTop = () => {
+    if (onRequestScrollToTop) {
+      onRequestScrollToTop();
+      return;
+    }
+
     rootRef.current?.scrollIntoView({
       behavior: "smooth",
       block: "start",

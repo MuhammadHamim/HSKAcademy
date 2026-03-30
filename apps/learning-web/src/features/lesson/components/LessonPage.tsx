@@ -1,4 +1,4 @@
-﻿import { useMemo } from "react";
+﻿import { useMemo, useRef } from "react";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import {
   BookOpenText,
@@ -95,6 +95,7 @@ function LessonTabButton({
 export function LessonPage() {
   const data = useLoaderData() as LessonLoaderData;
   const navigate = useNavigate();
+  const lessonContentTopRef = useRef<HTMLDivElement | null>(null);
   const activeStandardTab = useLessonPreferencesStore(
     (state) => state.activeStandardTab,
   );
@@ -124,14 +125,10 @@ export function LessonPage() {
     exerciseCount: data.exercises.length,
   });
 
-  const scrollToTop = () => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    window.scrollTo({
-      top: 0,
+  const scrollToLessonContentTop = () => {
+    lessonContentTopRef.current?.scrollIntoView({
       behavior: "smooth",
+      block: "start",
     });
   };
 
@@ -142,7 +139,7 @@ export function LessonPage() {
 
     progress.markActiveTabComplete({ silent: true });
     setActiveStandardTab(nextTab);
-    scrollToTop();
+    scrollToLessonContentTop();
   };
 
   const markFlowStepProgress = () => {
@@ -156,7 +153,7 @@ export function LessonPage() {
 
     markFlowStepProgress();
     setActiveStandardTab(nextStandardTab.key);
-    scrollToTop();
+    scrollToLessonContentTop();
   };
 
   const handleCompleteLessonAndContinue = () => {
@@ -207,7 +204,10 @@ export function LessonPage() {
         </div>
       </section>
 
-      <div className="custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-amber-50/50 to-rose-50/50 p-3 shadow-sm sm:flex-wrap sm:overflow-visible">
+      <div
+        ref={lessonContentTopRef}
+        className="scroll-mt-20 custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-amber-50/50 to-rose-50/50 p-3 shadow-sm sm:flex-wrap sm:overflow-visible"
+      >
         {STANDARD_TABS.map((tab) => (
           <LessonTabButton
             key={tab.key}
@@ -244,6 +244,7 @@ export function LessonPage() {
           nextSectionLabel={nextStandardTab?.label}
           onMarkStepComplete={markFlowStepProgress}
           onAdvanceToNextSection={handleAdvanceToNextTab}
+          onRequestScrollToTop={scrollToLessonContentTop}
         />
       ) : null}
       {activeStandardTab === "grammar" ? (
@@ -279,6 +280,7 @@ export function LessonPage() {
               : "This records completion for the final lesson."
           }
           isCompletingLesson={progress.isMarkingComplete}
+          onRequestScrollToTop={scrollToLessonContentTop}
         />
       ) : null}
 

@@ -79,6 +79,7 @@ type ExercisesTabProps = {
   completionActionLabel?: string;
   completionActionDescription?: string;
   isCompletingLesson?: boolean;
+  onRequestScrollToTop?: () => void;
 };
 
 export function ExercisesTab({
@@ -92,6 +93,7 @@ export function ExercisesTab({
   completionActionLabel,
   completionActionDescription,
   isCompletingLesson = false,
+  onRequestScrollToTop,
 }: ExercisesTabProps) {
   const { attemptsByExercise, recordAttempt, isSyncing, pendingAttemptCount } =
     useExerciseProgress({
@@ -155,6 +157,11 @@ export function ExercisesTab({
   }, [lessonId, preferredInitialSection]);
 
   const scrollToSectionTop = () => {
+    if (onRequestScrollToTop) {
+      onRequestScrollToTop();
+      return;
+    }
+
     sectionTopRef.current?.scrollIntoView({
       behavior: "smooth",
       block: "start",
