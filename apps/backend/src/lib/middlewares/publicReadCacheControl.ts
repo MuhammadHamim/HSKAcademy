@@ -1,15 +1,17 @@
 import type { RequestHandler } from "express";
 
 const PUBLIC_CACHE_CONTROL =
-  "public, max-age=120, s-maxage=300, stale-while-revalidate=600";
+  "public, max-age=30, s-maxage=60, stale-while-revalidate=120";
 const PRIVATE_NO_STORE_CACHE_CONTROL = "private, no-store, max-age=0";
+
+const LESSON_CONTENT_PATH_PATTERN =
+  /^\/lessons\/[^/]+\/(vocabulary|readings|grammar|exercises|characters)\/?$/;
 
 const PUBLIC_READ_PATH_PATTERNS: RegExp[] = [
   /^\/courses\/?$/,
   /^\/courses\/[^/]+\/?$/,
   /^\/courses\/[^/]+\/lessons\/?$/,
   /^\/lessons\/[^/]+\/?$/,
-  /^\/lessons\/[^/]+\/(vocabulary|readings|grammar|exercises|characters)\/?$/,
 ];
 
 function isCacheablePublicReadPath(path: string): boolean {
@@ -28,6 +30,12 @@ export const publicReadCacheControl: RequestHandler = (req, res, next) => {
   res.vary("Cookie");
 
   if (req.headers.authorization || req.cookies?.accessToken) {
+    res.setHeader("Cache-Control", PRIVATE_NO_STORE_CACHE_CONTROL);
+    next();
+    return;
+  }
+
+  if (LESSON_CONTENT_PATH_PATTERN.test(req.path)) {
     res.setHeader("Cache-Control", PRIVATE_NO_STORE_CACHE_CONTROL);
     next();
     return;

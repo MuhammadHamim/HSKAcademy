@@ -39,6 +39,8 @@ type ScopeValues = z.infer<typeof scopeSchema>;
 
 type ScopeAutoApplyProps = {
   includeReading: boolean;
+  lessonOptions: SelectOption[];
+  readingOptions: SelectOption[];
   onApply: ScopeSelectorCardProps["onApply"];
 };
 
@@ -49,7 +51,12 @@ type ScopeFieldGridProps = {
   readingOptions: SelectOption[];
 };
 
-function ScopeAutoApply({ includeReading, onApply }: ScopeAutoApplyProps) {
+function ScopeAutoApply({
+  includeReading,
+  lessonOptions,
+  readingOptions,
+  onApply,
+}: ScopeAutoApplyProps) {
   const course = useWatch<ScopeValues>({ name: "course" }) ?? "";
   const lesson = useWatch<ScopeValues>({ name: "lesson" }) ?? "";
   const reading = useWatch<ScopeValues>({ name: "reading" }) ?? "";
@@ -62,6 +69,18 @@ function ScopeAutoApply({ includeReading, onApply }: ScopeAutoApplyProps) {
     const nextReading = String(reading).trim();
 
     if (!nextCourse || !nextLesson) {
+      return;
+    }
+
+    if (!lessonOptions.some((option) => option.value === nextLesson)) {
+      return;
+    }
+
+    if (
+      includeReading &&
+      nextReading &&
+      !readingOptions.some((option) => option.value === nextReading)
+    ) {
       return;
     }
 
@@ -79,7 +98,15 @@ function ScopeAutoApply({ includeReading, onApply }: ScopeAutoApplyProps) {
       lesson: nextLesson,
       ...(includeReading ? { reading: nextReading || undefined } : {}),
     });
-  }, [course, includeReading, lesson, onApply, reading]);
+  }, [
+    course,
+    includeReading,
+    lesson,
+    lessonOptions,
+    onApply,
+    reading,
+    readingOptions,
+  ]);
 
   return null;
 }
@@ -263,7 +290,12 @@ export function ScopeSelectorCard({
           // Scope now auto-applies when course/lesson changes.
         }}
       >
-        <ScopeAutoApply includeReading={includeReading} onApply={onApply} />
+        <ScopeAutoApply
+          includeReading={includeReading}
+          lessonOptions={lessonOptions}
+          readingOptions={readingOptions}
+          onApply={onApply}
+        />
         <ScopeCascadingSync
           includeReading={includeReading}
           lessonOptions={lessonOptions}

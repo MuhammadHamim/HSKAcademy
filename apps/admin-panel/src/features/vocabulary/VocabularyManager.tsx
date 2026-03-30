@@ -83,6 +83,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   });
 
   const readingsQuery = useAdminListQuery<IReading[]>("readings", accessToken, {
+    course: scopeCourseId || undefined,
     lesson: scopeLessonId || undefined,
     sort: "order",
     limit: 500,
@@ -100,8 +101,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   );
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
-  const lessons = lessonsQuery.data ?? [];
-  const readings = readingsQuery.data ?? [];
+  const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
+  const readings = scopeLessonId ? (readingsQuery.data ?? []) : [];
   const vocabulary = vocabularyQuery.data ?? [];
 
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
@@ -179,7 +180,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
   const canSubmitVocabulary = Boolean(selectedCourse && selectedLesson);
   const isScopeLoading =
-    coursesQuery.isLoading || lessonsQuery.isLoading || readingsQuery.isLoading;
+    coursesQuery.isLoading ||
+    (Boolean(scopeCourseId) && lessonsQuery.isLoading) ||
+    (Boolean(scopeLessonId) && readingsQuery.isLoading);
   const isVocabularyLoading = vocabularyQuery.isLoading;
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
@@ -444,7 +447,12 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           name={`items.${index}.reading` as never}
                           label="Reading (Optional)"
                           options={readingOptions}
-                          placeholder="Use selected scope reading"
+                          placeholder={
+                            scopeLessonId
+                              ? "Use selected scope reading"
+                              : "Select lesson first"
+                          }
+                          disabled={!scopeLessonId}
                           className="xl:col-span-4"
                         />
                         <TextField<CreateVocabularyValues>
@@ -577,10 +585,13 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     setManageSearch("");
                     setEditingVocabulary(null);
                   }}
+                  disabled={!scopeCourseId}
                   className={manageFilterSelectClass}
                 >
-                  <option value="">All lessons</option>
-                  {lessonOptions.map((option) => (
+                  <option value="">
+                    {scopeCourseId ? "All lessons" : "Select course first"}
+                  </option>
+                  {(scopeCourseId ? lessonOptions : []).map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>

@@ -72,72 +72,45 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:hidden">
+      <div className="grid gap-3">
         {filtered.map((item) => (
           <article
-            key={`mobile-${item._id}`}
-            className="grid gap-3 rounded-md border border-stone-200 bg-stone-50/70 p-3 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50/70"
+            key={item._id}
+            className="grid gap-3 rounded-md border border-stone-200 bg-stone-50/70 p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300 hover:bg-amber-50/70 sm:grid-cols-[1.2fr_1.2fr_1.5fr_auto_auto] sm:items-center"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-4xl font-black leading-none text-red-700">
-                  {item.titleZh}
-                </div>
-              </div>
-              <span className="inline-flex shrink-0 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-600">
-                {item.partsOfSpeech}
-              </span>
+            <div className="text-4xl font-black leading-none text-red-700">
+              {item.titleZh}
             </div>
 
-            <dl className="grid gap-1 rounded-md border border-stone-200 bg-white p-2 text-xs">
-              <div className="grid grid-cols-[4.8rem_1fr] items-start gap-2">
-                <dt className="font-semibold uppercase tracking-[0.08em] text-stone-500">
-                  Pinyin
-                </dt>
-                <dd className="font-semibold uppercase tracking-[0.06em] text-amber-700">
-                  {showPinyin ? item.pinyin : "..."}
-                </dd>
+            <div className="space-y-1">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500 sm:hidden">
+                Pinyin
               </div>
-              <div className="grid grid-cols-[4.8rem_1fr] items-start gap-2">
-                <dt className="font-semibold uppercase tracking-[0.08em] text-stone-500">
-                  English
-                </dt>
-                <dd className="text-stone-700">
-                  {showEnglish ? item.titleEn : "..."}
-                </dd>
+              <div className="text-sm font-semibold uppercase tracking-[0.08em] text-amber-700">
+                {showPinyin ? item.pinyin : "..."}
               </div>
-            </dl>
+            </div>
 
-            <div className="flex justify-end">
+            <div className="space-y-1">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500 sm:hidden">
+                English
+              </div>
+              <div className="text-sm text-stone-700">
+                {showEnglish ? item.titleEn : "..."}
+              </div>
+            </div>
+
+            <span className="inline-flex rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-600">
+              {item.partsOfSpeech}
+            </span>
+
+            <div className="justify-self-end">
               <AudioButton
                 audioUrl={item.audioUrl}
                 fallbackText={item.titleZh}
               />
             </div>
           </article>
-        ))}
-      </div>
-
-      <div className="hidden gap-2 sm:grid">
-        {filtered.map((item) => (
-          <div
-            key={`desktop-${item._id}`}
-            className="grid items-center gap-2 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300 hover:bg-amber-50/70 hover:shadow-sm sm:grid-cols-[1.2fr_1.2fr_1.5fr_1fr_auto]"
-          >
-            <div className="text-4xl font-black leading-none text-red-700">
-              {item.titleZh}
-            </div>
-            <div className="text-sm font-semibold uppercase tracking-[0.08em] text-amber-700">
-              {showPinyin ? item.pinyin : "..."}
-            </div>
-            <div className="text-sm text-stone-700">
-              {showEnglish ? item.titleEn : "..."}
-            </div>
-            <span className="inline-flex rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-600">
-              {item.partsOfSpeech}
-            </span>
-            <AudioButton audioUrl={item.audioUrl} fallbackText={item.titleZh} />
-          </div>
         ))}
       </div>
     </div>

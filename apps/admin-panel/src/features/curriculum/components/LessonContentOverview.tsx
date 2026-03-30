@@ -48,6 +48,22 @@ type ContentSection = {
   }>;
 };
 
+function SectionLoadingSkeleton() {
+  return (
+    <div className="space-y-2">
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div
+          key={`section-loading-row-${index}`}
+          className="animate-pulse rounded-md border border-border/50 bg-muted/20 px-3 py-3"
+        >
+          <div className="h-3 w-1/3 rounded-md bg-muted/60" />
+          <div className="mt-2 h-3 w-2/3 rounded-md bg-muted/40" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function createContentSections({
   readings,
   vocabulary,
@@ -180,9 +196,7 @@ export function LessonContentOverview({
                 Choose a lesson to load {section.title.toLowerCase()}.
               </p>
             ) : isLoading ? (
-              <p className="text-sm text-muted-foreground">
-                Loading content...
-              </p>
+              <SectionLoadingSkeleton />
             ) : section.previewItems.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No {section.title.toLowerCase()} in this lesson yet.
@@ -193,7 +207,7 @@ export function LessonContentOverview({
                   {section.previewItems.map((item) => (
                     <li
                       key={`${section.id}-${item.id}`}
-                      className="rounded-sm border border-border/50 bg-muted/20 px-2 py-2"
+                      className="rounded-md border border-border/50 bg-muted/20 px-2 py-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 space-y-0.5">

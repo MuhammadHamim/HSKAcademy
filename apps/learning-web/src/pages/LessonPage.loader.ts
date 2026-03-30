@@ -24,8 +24,8 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
   }
 
   const [course, lessons] = await Promise.all([
-    queryClient.ensureQueryData(courseBySlugQueryOptions(courseSlug)),
-    queryClient.ensureQueryData(courseLessonsQueryOptions(courseSlug)),
+    queryClient.fetchQuery(courseBySlugQueryOptions(courseSlug)),
+    queryClient.fetchQuery(courseLessonsQueryOptions(courseSlug)),
   ]);
 
   const lesson = lessons.find((item) => item.order === lessonOrder);
@@ -35,11 +35,11 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
 
   const [vocabulary, readings, grammar, exercises, characters] =
     await Promise.all([
-      queryClient.ensureQueryData(lessonVocabularyQueryOptions(lesson._id)),
-      queryClient.ensureQueryData(lessonReadingsQueryOptions(lesson._id)),
-      queryClient.ensureQueryData(lessonGrammarQueryOptions(lesson._id)),
-      queryClient.ensureQueryData(lessonExercisesQueryOptions(lesson._id)),
-      queryClient.ensureQueryData(lessonCharactersQueryOptions(lesson._id)),
+      queryClient.fetchQuery(lessonVocabularyQueryOptions(lesson._id)),
+      queryClient.fetchQuery(lessonReadingsQueryOptions(lesson._id)),
+      queryClient.fetchQuery(lessonGrammarQueryOptions(lesson._id)),
+      queryClient.fetchQuery(lessonExercisesQueryOptions(lesson._id)),
+      queryClient.fetchQuery(lessonCharactersQueryOptions(lesson._id)),
     ]);
 
   return {

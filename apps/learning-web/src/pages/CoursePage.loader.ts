@@ -12,8 +12,8 @@ export async function courseLoader({ params }: LoaderFunctionArgs) {
   }
 
   const [course, lessons] = await Promise.all([
-    queryClient.ensureQueryData(courseBySlugQueryOptions(courseSlug)),
-    queryClient.ensureQueryData(courseLessonsQueryOptions(courseSlug)),
+    queryClient.fetchQuery(courseBySlugQueryOptions(courseSlug)),
+    queryClient.fetchQuery(courseLessonsQueryOptions(courseSlug)),
   ]);
 
   return { course, lessons };

@@ -35,11 +35,34 @@ export const useCurriculumScopeStore = create<CurriculumScopeState>()(
         set({ readingId });
       },
       applyScope: (scope) => {
-        set((state) => ({
-          courseId: scope.courseId ?? state.courseId,
-          lessonId: scope.lessonId ?? state.lessonId,
-          readingId: scope.readingId ?? "",
-        }));
+        set((state) => {
+          const nextCourseId = scope.courseId ?? state.courseId;
+          const hasCourseUpdate = scope.courseId !== undefined;
+          const hasLessonUpdate = scope.lessonId !== undefined;
+
+          const nextLessonId = hasLessonUpdate
+            ? (scope.lessonId ?? "")
+            : hasCourseUpdate && scope.courseId !== state.courseId
+              ? ""
+              : state.lessonId;
+
+          const shouldResetReading =
+            (hasCourseUpdate && scope.courseId !== state.courseId) ||
+            (hasLessonUpdate && nextLessonId !== state.lessonId);
+
+          const nextReadingId =
+            scope.readingId !== undefined
+              ? scope.readingId
+              : shouldResetReading
+                ? ""
+                : state.readingId;
+
+          return {
+            courseId: nextCourseId,
+            lessonId: nextLessonId,
+            readingId: nextReadingId,
+          };
+        });
       },
       clearScope: () => {
         set(emptyScope);

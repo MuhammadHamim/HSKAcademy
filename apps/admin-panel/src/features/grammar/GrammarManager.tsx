@@ -86,6 +86,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   });
 
   const readingsQuery = useAdminListQuery<IReading[]>("readings", accessToken, {
+    course: scopeCourseId || undefined,
     lesson: scopeLessonId || undefined,
     sort: "order",
     limit: 500,
@@ -99,8 +100,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   });
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
-  const lessons = lessonsQuery.data ?? [];
-  const readings = readingsQuery.data ?? [];
+  const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
+  const readings = scopeLessonId ? (readingsQuery.data ?? []) : [];
   const grammarItems = grammarQuery.data ?? [];
 
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
@@ -177,7 +178,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
 
   const canSubmitGrammar = Boolean(selectedCourse && selectedLesson);
   const isScopeLoading =
-    coursesQuery.isLoading || lessonsQuery.isLoading || readingsQuery.isLoading;
+    coursesQuery.isLoading ||
+    (Boolean(scopeCourseId) && lessonsQuery.isLoading) ||
+    (Boolean(scopeLessonId) && readingsQuery.isLoading);
   const isGrammarLoading = grammarQuery.isLoading;
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
@@ -443,7 +446,12 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                           name={`items.${grammarIndex}.reading` as never}
                           label="Reading (Optional)"
                           options={readingOptions}
-                          placeholder="Not linked to a reading"
+                          placeholder={
+                            scopeLessonId
+                              ? "Not linked to a reading"
+                              : "Select lesson first"
+                          }
+                          disabled={!scopeLessonId}
                           className="xl:col-span-6"
                         />
                         <TextField<CreateGrammarValues>
@@ -680,10 +688,13 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                     setManageSearch("");
                     setEditingGrammar(null);
                   }}
+                  disabled={!scopeCourseId}
                   className={manageFilterSelectClass}
                 >
-                  <option value="">All lessons</option>
-                  {lessonOptions.map((option) => (
+                  <option value="">
+                    {scopeCourseId ? "All lessons" : "Select course first"}
+                  </option>
+                  {(scopeCourseId ? lessonOptions : []).map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>

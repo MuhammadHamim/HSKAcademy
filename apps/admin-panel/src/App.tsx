@@ -17,7 +17,17 @@ const UsersPage = lazy(() => import("@/pages/UsersPage"));
 
 function RouteLoadingFallback() {
   return (
-    <div className="p-6 text-sm font-medium text-gray-500">Loading page...</div>
+    <div className="p-6">
+      <div className="flex items-center gap-3 rounded-md border border-border/60 bg-card/80 p-4 shadow-sm">
+        <span
+          aria-hidden
+          className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary"
+        />
+        <span className="text-sm font-medium text-muted-foreground">
+          Loading page...
+        </span>
+      </div>
+    </div>
   );
 }
 

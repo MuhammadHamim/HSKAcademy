@@ -160,7 +160,8 @@ export const hskQueryKeys = {
 
 const DEFAULT_QUERY_STALE_TIME_MS = 60_000;
 const DEFAULT_QUERY_GC_TIME_MS = 15 * 60_000;
-const PUBLIC_CONTENT_STALE_TIME_MS = 5 * 60_000;
+const PUBLIC_CATALOG_STALE_TIME_MS = 60_000;
+const LESSON_CONTENT_STALE_TIME_MS = 0;
 
 function getStatusCodeFromError(error: unknown): number | undefined {
   if (
@@ -282,7 +283,7 @@ export function coursesQueryOptions(
   return {
     queryKey: [...hskQueryKeys.courses, params ?? {}],
     queryFn: () => fetchCourses(params),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: PUBLIC_CATALOG_STALE_TIME_MS,
   } as const;
 }
 
@@ -290,7 +291,7 @@ export function courseBySlugQueryOptions(courseSlug: string) {
   return {
     queryKey: hskQueryKeys.courseBySlug(courseSlug),
     queryFn: () => fetchCourseBySlug(courseSlug),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: PUBLIC_CATALOG_STALE_TIME_MS,
   } as const;
 }
 
@@ -298,7 +299,7 @@ export function courseLessonsQueryOptions(courseSlug: string) {
   return {
     queryKey: hskQueryKeys.courseLessons(courseSlug),
     queryFn: () => fetchCourseLessons(courseSlug),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: PUBLIC_CATALOG_STALE_TIME_MS,
   } as const;
 }
 
@@ -306,7 +307,7 @@ export function lessonByIdQueryOptions(lessonId: string) {
   return {
     queryKey: hskQueryKeys.lessonById(lessonId),
     queryFn: () => fetchLessonById(lessonId),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: PUBLIC_CATALOG_STALE_TIME_MS,
   } as const;
 }
 
@@ -314,7 +315,7 @@ export function lessonVocabularyQueryOptions(lessonId: string) {
   return {
     queryKey: hskQueryKeys.lessonVocabulary(lessonId),
     queryFn: () => fetchLessonVocabulary(lessonId),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: LESSON_CONTENT_STALE_TIME_MS,
   } as const;
 }
 
@@ -322,7 +323,7 @@ export function lessonReadingsQueryOptions(lessonId: string) {
   return {
     queryKey: hskQueryKeys.lessonReadings(lessonId),
     queryFn: () => fetchLessonReadings(lessonId),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: LESSON_CONTENT_STALE_TIME_MS,
   } as const;
 }
 
@@ -330,7 +331,7 @@ export function lessonGrammarQueryOptions(lessonId: string) {
   return {
     queryKey: hskQueryKeys.lessonGrammar(lessonId),
     queryFn: () => fetchLessonGrammar(lessonId),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: LESSON_CONTENT_STALE_TIME_MS,
   } as const;
 }
 
@@ -338,7 +339,7 @@ export function lessonExercisesQueryOptions(lessonId: string) {
   return {
     queryKey: hskQueryKeys.lessonExercises(lessonId),
     queryFn: () => fetchLessonExercises(lessonId),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: LESSON_CONTENT_STALE_TIME_MS,
   } as const;
 }
 
@@ -346,7 +347,7 @@ export function lessonCharactersQueryOptions(lessonId: string) {
   return {
     queryKey: hskQueryKeys.lessonCharacters(lessonId),
     queryFn: () => fetchLessonCharacters(lessonId),
-    staleTime: PUBLIC_CONTENT_STALE_TIME_MS,
+    staleTime: LESSON_CONTENT_STALE_TIME_MS,
   } as const;
 }
 

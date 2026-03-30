@@ -89,7 +89,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   });
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
-  const lessons = lessonsQuery.data ?? [];
+  const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const readings = readingsQuery.data ?? [];
 
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
@@ -131,7 +131,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   };
 
   const canSubmitReading = Boolean(selectedCourse && selectedLesson);
-  const isScopeLoading = coursesQuery.isLoading || lessonsQuery.isLoading;
+  const isScopeLoading =
+    coursesQuery.isLoading ||
+    (Boolean(scopeCourseId) && lessonsQuery.isLoading);
   const isReadingsLoading = readingsQuery.isLoading;
   const filteredReadings = useMemo(() => {
     const keyword = manageSearch.trim().toLowerCase();
@@ -665,10 +667,13 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     setManageSearch("");
                     setEditingReading(null);
                   }}
+                  disabled={!scopeCourseId}
                   className={manageFilterSelectClass}
                 >
-                  <option value="">All lessons</option>
-                  {lessonOptions.map((option) => (
+                  <option value="">
+                    {scopeCourseId ? "All lessons" : "Select course first"}
+                  </option>
+                  {(scopeCourseId ? lessonOptions : []).map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>

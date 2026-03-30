@@ -100,7 +100,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   );
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
-  const lessons = lessonsQuery.data ?? [];
+  const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const exercises = exercisesQuery.data ?? [];
   const nextLessonExerciseOrder = useMemo(() => {
     const maxOrder = exercises.reduce((max, exercise) => {
@@ -174,7 +174,9 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   }, [exercises, manageSearch]);
 
   const canSubmitExercises = Boolean(selectedCourse && selectedLesson);
-  const isScopeLoading = coursesQuery.isLoading || lessonsQuery.isLoading;
+  const isScopeLoading =
+    coursesQuery.isLoading ||
+    (Boolean(scopeCourseId) && lessonsQuery.isLoading);
   const isExercisesLoading = exercisesQuery.isLoading;
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
@@ -584,10 +586,13 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                     setManageSearch("");
                     setEditingExercise(null);
                   }}
+                  disabled={!scopeCourseId}
                   className={manageFilterSelectClass}
                 >
-                  <option value="">All lessons</option>
-                  {lessonOptions.map((option) => (
+                  <option value="">
+                    {scopeCourseId ? "All lessons" : "Select course first"}
+                  </option>
+                  {(scopeCourseId ? lessonOptions : []).map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
