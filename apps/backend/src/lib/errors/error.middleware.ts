@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import logger from "@/lib/logger.js";
 import AppError from "./AppError.js";
+import { isMongoStorageQuotaError } from "./mongo.error.js";
 
 export type TErrorSource = {
   path: string | number;
@@ -64,6 +65,13 @@ const globalErrorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     const field = Object.keys(keyValue || {})[0] ?? "field";
     message = `Duplicate value for '${field}'`;
     errorSources = [{ path: field, message }];
+  }
+  // ─── MongoDB Storage Quota Exceeded ───────────────────────────
+  else if (isMongoStorageQuotaError(err)) {
+    statusCode = 503;
+    message =
+      "Database storage quota exceeded. Free up storage or upgrade the MongoDB Atlas plan.";
+    errorSources = [{ path: "database", message }];
   }
   // ─── Malformed JSON ────────────────────────────────────────────
   else if (

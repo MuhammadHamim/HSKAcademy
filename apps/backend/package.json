@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "migrate:cloudinary": "tsx scripts/migrate-cloudinary-media.ts"
+    "migrate:cloudinary": "tsx scripts/migrate-cloudinary-media.ts",
+    "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts"
   },
   "dependencies": {
     "@repo/types": "*",

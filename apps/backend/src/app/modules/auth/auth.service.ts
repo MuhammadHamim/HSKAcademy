@@ -4,6 +4,8 @@ import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 import config from "@/app/config/index.js";
 import AppError from "@/lib/errors/AppError.js";
+import { isMongoStorageQuotaError } from "@/lib/errors/mongo.error.js";
+import logger from "@/lib/logger.js";
 import {
   IAdminDocument,
   IAdminSafe,
@@ -47,7 +49,7 @@ export class AuthService {
       const accessToken = this.generateAccessToken(admin, "admin");
       const refreshToken = this.generateRefreshToken(admin, "admin");
 
-      await this.authRepository.touchLastLogin(String(admin._id), "admin");
+      await this.touchLastLoginBestEffort(String(admin._id), "admin");
 
       return {
         accessToken,
@@ -73,7 +75,7 @@ export class AuthService {
     const accessToken = this.generateAccessToken(admin, "admin");
     const refreshToken = this.generateRefreshToken(admin, "admin");
 
-    await this.authRepository.touchLastLogin(String(admin._id), "admin");
+    await this.touchLastLoginBestEffort(String(admin._id), "admin");
 
     return {
       accessToken,
@@ -97,7 +99,7 @@ export class AuthService {
     const accessToken = this.generateAccessToken(user, "learner");
     const refreshToken = this.generateRefreshToken(user, "learner");
 
-    await this.authRepository.touchLastLogin(String(user._id), "learner");
+    await this.touchLastLoginBestEffort(String(user._id), "learner");
 
     return {
       accessToken,
@@ -129,7 +131,7 @@ export class AuthService {
     const accessToken = this.generateAccessToken(learner, "learner");
     const refreshToken = this.generateRefreshToken(learner, "learner");
 
-    await this.authRepository.touchLastLogin(String(learner._id), "learner");
+    await this.touchLastLoginBestEffort(String(learner._id), "learner");
 
     return {
       accessToken,
@@ -207,6 +209,21 @@ export class AuthService {
       return { accessToken };
     } catch {
       throw new AppError(401, "Invalid or expired refresh token");
+    }
+  }
+
+  private async touchLastLoginBestEffort(id: string, role: TAuthRole) {
+    try {
+      await this.authRepository.touchLastLogin(id, role);
+    } catch (error) {
+      if (!isMongoStorageQuotaError(error)) {
+        throw error;
+      }
+
+      logger.warn(
+        { err: error, role, accountId: id },
+        "Skipping lastLoginAt update because MongoDB storage quota is exceeded",
+      );
     }
   }
 

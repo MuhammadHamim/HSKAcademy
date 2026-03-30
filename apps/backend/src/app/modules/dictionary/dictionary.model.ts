@@ -35,11 +35,9 @@ DictionarySchema.index(
 );
 DictionarySchema.index({ simplified: 1, hskLevel: 1 });
 DictionarySchema.index({ traditional: 1, hskLevel: 1 });
-DictionarySchema.index({ pinyinToneAgnostic: 1, hskLevel: 1 });
 DictionarySchema.index({ "searchTokens.exact": 1, hskLevel: 1 });
 DictionarySchema.index({ "searchTokens.toneAgnostic": 1, hskLevel: 1 });
 DictionarySchema.index({ "searchTokens.initials": 1, hskLevel: 1 });
-DictionarySchema.index({ "searchTokens.partial": 1, hskLevel: 1 });
 DictionarySchema.index({ "searchTokens.english": 1, hskLevel: 1 });
 
 export const DictionaryModel = mongoose.model<IDictionaryDocument>(
