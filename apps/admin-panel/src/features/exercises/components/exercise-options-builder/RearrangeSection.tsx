@@ -16,7 +16,7 @@ export function RearrangeSection({
 }: RearrangeSectionProps) {
   return (
     <div className="space-y-3 rounded-md border border-border/50 bg-background/70 p-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">Questions</p>
         <button
           type="button"
@@ -41,7 +41,7 @@ export function RearrangeSection({
             Question {questionIndex + 1}
           </span>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-end justify-between gap-2">
             <label className="space-y-1 text-xs text-muted-foreground">
               Question Order
               <input
@@ -60,12 +60,12 @@ export function RearrangeSection({
                     ),
                   );
                 }}
-                className="w-28 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground sm:w-28"
               />
             </label>
             <button
               type="button"
-              className="admin-button h-8 px-2"
+              className="admin-button h-8 w-full px-2 sm:w-auto"
               disabled={rearrangeQuestions.length === 1}
               onClick={() => {
                 setRearrangeQuestions((prev) =>

@@ -37,7 +37,7 @@ export function AdminToastViewport() {
   }
 
   return (
-    <div className="pointer-events-none fixed right-4 top-4 z-120 grid w-[min(92vw,22rem)] gap-2">
+    <div className="pointer-events-none fixed inset-x-2 top-2 z-120 grid gap-2 sm:left-auto sm:right-4 sm:top-4 sm:w-[min(92vw,22rem)]">
       {toasts.map((toast) => {
         const styles = resolveToastStyles(toast.variant);
 
@@ -48,15 +48,15 @@ export function AdminToastViewport() {
             role="status"
             aria-live="polite"
           >
-            <div className="grid grid-cols-[auto_1fr_auto] items-start gap-2">
+            <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2">
               <span className={`mt-0.5 ${styles.icon}`}>
                 <ToastIcon variant={toast.variant} />
               </span>
 
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold">{toast.title}</p>
+              <div className="min-w-0 space-y-0.5">
+                <p className="wrap-break-word text-sm font-semibold">{toast.title}</p>
                 {toast.description ? (
-                  <p className="text-xs opacity-90">{toast.description}</p>
+                  <p className="wrap-break-word text-xs opacity-90">{toast.description}</p>
                 ) : null}
               </div>
 

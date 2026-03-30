@@ -27,7 +27,7 @@ export function TrueFalsePictureSection({
   return (
     <div className="space-y-2 rounded-md border border-border/50 bg-background/70 p-3">
       <div className="space-y-2 rounded-md border border-border/50 bg-background p-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">Example</p>
           <button
             type="button"
@@ -115,7 +115,7 @@ export function TrueFalsePictureSection({
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">Questions</p>
         <button
           type="button"
@@ -224,7 +224,7 @@ export function TrueFalsePictureSection({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-[140px_1fr]">
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-[140px_minmax(0,1fr)]">
             <label className="space-y-1 text-xs text-muted-foreground">
               Order
               <input

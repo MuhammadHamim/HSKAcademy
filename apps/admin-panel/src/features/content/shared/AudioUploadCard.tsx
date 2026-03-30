@@ -85,7 +85,7 @@ export function AudioUploadCard({
           }
         }}
       >
-        <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <FileField<UploadFormValues>
             name="file"
             label="Audio file"
@@ -93,7 +93,7 @@ export function AudioUploadCard({
           />
           <button
             type="submit"
-            className="admin-button admin-button-primary h-10 w-full gap-2 md:w-auto"
+            className="admin-button admin-button-primary h-10 w-full gap-2 lg:w-auto"
             disabled={isUploading}
           >
             <UploadCloud size={14} />

@@ -35,7 +35,7 @@ export function QuestionOptionsSection({
           key={`question-${questionIndex}`}
           className="space-y-3 rounded-md border border-border/50 bg-background/70 p-3"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
               Question {questionIndex + 1}
             </span>
@@ -347,7 +347,7 @@ export function QuestionOptionsSection({
       ))}
 
       <div className="space-y-3 rounded-md border border-border/50 bg-background/70 p-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
             Example
           </span>

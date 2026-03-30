@@ -216,8 +216,8 @@ export function AdminLayout() {
   }, [activeItemKeys, expandItems]);
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="custom-scrollbar sticky top-0 hidden h-screen w-64 shrink-0 overflow-y-auto border-r border-border/60 bg-white/80 px-3 py-4 backdrop-blur-sm lg:flex lg:flex-col">
+    <div className="relative h-screen overflow-hidden bg-background text-foreground">
+      <aside className="custom-scrollbar fixed inset-y-0 left-0 z-30 hidden w-60 overflow-y-auto border-r border-border/60 bg-white/80 px-3 py-4 backdrop-blur-sm lg:flex lg:flex-col xl:w-64">
         <div className="mb-6 flex items-center gap-3 rounded-md border border-border/50 bg-card px-3 py-3 shadow-sm">
           <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <GraduationCap size={18} />
@@ -396,9 +396,9 @@ export function AdminLayout() {
         </button>
       </aside>
 
-      <div className="flex min-h-screen flex-1 flex-col">
+      <div className="flex h-full min-w-0 flex-col lg:pl-60 xl:pl-64">
         <header className="sticky top-0 z-20 border-b border-border/60 bg-card/80 backdrop-blur-sm">
-          <div className="flex h-16 items-center justify-between gap-3 px-4 md:px-8">
+          <div className="flex h-16 items-center justify-between gap-3 px-3 sm:px-4 md:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-2">
               <BookOpen size={18} className="shrink-0 text-primary" />
               <h1 className="truncate text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground sm:text-sm sm:tracking-widest">
@@ -420,7 +420,7 @@ export function AdminLayout() {
             className="custom-scrollbar border-t border-border/60 lg:hidden"
             aria-label="Admin Navigation"
           >
-            <div className="flex items-center gap-2 overflow-x-auto px-3 py-2 md:px-8">
+            <div className="flex items-center gap-2 overflow-x-auto px-2.5 py-2 sm:px-3 md:px-6">
               {MOBILE_NAV_LINKS.map((item) => {
                 const isActive = isNavRouteActive(
                   location.pathname,
@@ -447,8 +447,8 @@ export function AdminLayout() {
           </nav>
         </header>
 
-        <main className="custom-scrollbar flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8">
-          <div className="mx-auto w-full">
+        <main className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-4 md:p-6 lg:p-8">
+          <div className="mx-auto w-full min-w-0">
             <Outlet />
           </div>
         </main>

@@ -200,13 +200,13 @@ export function ExerciseRowCard({
 
   return (
     <div className="rounded-md border border-border/50 bg-card/60 p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold text-foreground">
           Exercise #{index + 1}
         </h4>
         <button
           type="button"
-          className="admin-button h-8 px-2"
+          className="admin-button h-8 w-full px-2 sm:w-auto"
           onClick={onRemove}
           disabled={!canRemove}
         >

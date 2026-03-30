@@ -26,7 +26,7 @@ export function TrueFalseSentenceSection({
   return (
     <div className="space-y-2 rounded-md border border-border/50 bg-background/70 p-3">
       <div className="space-y-2 rounded-md border border-border/50 bg-background p-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">Example</p>
           <button
             type="button"
@@ -143,7 +143,7 @@ export function TrueFalseSentenceSection({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">Questions</p>
         <button
           type="button"

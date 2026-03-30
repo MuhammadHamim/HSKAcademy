@@ -241,7 +241,7 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
       </AdminCard>
 
       <AdminCard className="space-y-4">
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px]">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px]">
           <div>
             <label className="mb-1 block text-sm font-semibold text-foreground">
               Search

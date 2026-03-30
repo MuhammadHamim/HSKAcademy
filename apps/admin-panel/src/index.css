@@ -10,7 +10,7 @@
   }
 
   body {
-    @apply selection:bg-primary/15 selection:text-primary;
+    @apply overflow-x-hidden selection:bg-primary/15 selection:text-primary;
   }
 
   button,
@@ -39,7 +39,7 @@
   }
 
   .admin-card {
-    @apply rounded-md border border-border/60 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition-all hover:border-border hover:shadow-md sm:p-6;
+    @apply min-w-0 rounded-md border border-border/60 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition-all hover:border-border hover:shadow-md sm:p-6;
   }
 
   .admin-subtle-card {
@@ -76,6 +76,10 @@
 
   .admin-form-grid {
     @apply grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12;
+  }
+
+  .admin-form-grid > * {
+    min-width: 0;
   }
 }
 

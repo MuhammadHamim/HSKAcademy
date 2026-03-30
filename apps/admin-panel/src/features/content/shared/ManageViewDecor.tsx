@@ -74,7 +74,7 @@ export function ManageFilterPanel({
 
       <div className="space-y-3">
         {beforeSearch || afterSearch ? (
-          <div className="grid gap-3 md:grid-cols-2 md:items-end">
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-end">
             <div>{beforeSearch ?? null}</div>
             <div>{afterSearch ?? null}</div>
           </div>

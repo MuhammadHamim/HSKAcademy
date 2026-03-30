@@ -115,7 +115,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
           {isScopeLoading ? (
             <ContentLoadingSkeleton rows={1} compact />
           ) : (
-            <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
               <SelectField<LessonFilterValues>
                 name="course"
                 label="Course"
@@ -134,7 +134,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
       </AdminCard>
 
       <AdminCard className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold text-foreground">
             {editingLesson ? "Update Lesson" : "Create Lesson"}
           </h3>

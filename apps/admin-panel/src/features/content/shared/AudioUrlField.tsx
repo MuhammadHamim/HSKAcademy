@@ -59,17 +59,17 @@ export function AudioUrlField<TValues extends FieldValues>({
 
       <div
         className={cn(
-          "grid items-center gap-2",
+          "grid grid-cols-1 items-start gap-2 sm:items-center",
           mode === "upload"
-            ? "grid-cols-[auto_1fr_auto]"
-            : "grid-cols-[auto_1fr]",
+            ? "sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+            : "sm:grid-cols-[auto_minmax(0,1fr)]",
         )}
       >
-        <div className="inline-flex rounded-md border border-input bg-muted/30 p-1">
+        <div className="inline-flex w-full rounded-md border border-input bg-muted/30 p-1 sm:w-auto">
           <button
             type="button"
             className={cn(
-              "rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors",
+              "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
               mode === "upload"
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
@@ -84,7 +84,7 @@ export function AudioUrlField<TValues extends FieldValues>({
           <button
             type="button"
             className={cn(
-              "rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors",
+              "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
               mode === "url"
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
@@ -122,7 +122,7 @@ export function AudioUrlField<TValues extends FieldValues>({
         {mode === "upload" ? (
           <button
             type="button"
-            className="admin-button h-10 gap-2"
+            className="admin-button h-10 w-full gap-2 sm:w-auto"
             disabled={isUploading || !(selectedFile instanceof File)}
             onClick={async () => {
               try {

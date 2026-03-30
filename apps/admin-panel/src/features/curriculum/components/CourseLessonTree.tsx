@@ -22,7 +22,7 @@ export function CourseLessonTree({
   return (
     <div className="space-y-4">
       <AdminCard className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-foreground">Courses</h3>
           <span className="admin-pill">{courses.length} total</span>
         </div>
@@ -30,7 +30,7 @@ export function CourseLessonTree({
         {courses.length === 0 ? (
           <p className="text-sm text-muted-foreground">No courses found.</p>
         ) : (
-          <ScrollArea className="h-64 pr-3">
+          <ScrollArea className="h-56 pr-3 sm:h-64">
             <div className="space-y-2">
               {courses.map((course) => {
                 const isActive = course._id === selectedCourseId;
@@ -48,7 +48,7 @@ export function CourseLessonTree({
                     onClick={() => onSelectCourse(course._id)}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <strong className="text-sm text-foreground">
+                      <strong className="truncate text-sm text-foreground">
                         {course.titleEn}
                       </strong>
                       <span className="text-xs text-muted-foreground">
@@ -68,7 +68,7 @@ export function CourseLessonTree({
       </AdminCard>
 
       <AdminCard className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-foreground">Lessons</h3>
           <span className="admin-pill">{lessons.length} in course</span>
         </div>
@@ -82,7 +82,7 @@ export function CourseLessonTree({
             This course has no lessons yet.
           </p>
         ) : (
-          <ScrollArea className="h-72 pr-3">
+          <ScrollArea className="h-60 pr-3 sm:h-72">
             <div className="space-y-2">
               {lessons.map((lesson) => {
                 const isActive = lesson._id === selectedLessonId;
@@ -100,7 +100,7 @@ export function CourseLessonTree({
                     onClick={() => onSelectLesson(lesson._id)}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <strong className="text-sm text-foreground">
+                      <strong className="truncate text-sm text-foreground">
                         #{lesson.order} {lesson.titleEn}
                       </strong>
                       <span className="text-xs text-muted-foreground">

@@ -70,7 +70,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
       }
     >
       <AdminCard className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold text-foreground">
             {editingCourse ? "Update Course" : "Create Course"}
           </h3>

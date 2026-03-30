@@ -259,7 +259,7 @@ export function MatchSentencesPreviewSection({
           </article>
         ) : null}
 
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem]">
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_14rem]">
           <div className="space-y-2">
             {previewQuestions.map((question) => {
               const selected = assignmentsByQuestion[question.id] ?? "";
@@ -269,7 +269,7 @@ export function MatchSentencesPreviewSection({
                   key={question.id}
                   className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong className="text-xs uppercase tracking-wide text-muted-foreground">
                       Question {question.order}
                     </strong>
@@ -360,13 +360,13 @@ export function MatchSentencesPreviewSection({
           </aside>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-muted-foreground">
             {answeredCount}/{previewQuestions.length} matched
           </span>
           <button
             type="button"
-            className="admin-button h-8 px-3 text-xs"
+            className="admin-button h-8 w-full px-3 text-xs sm:w-auto"
             onClick={() => setSubmitted(true)}
           >
             Submit Preview

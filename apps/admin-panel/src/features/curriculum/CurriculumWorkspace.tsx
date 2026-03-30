@@ -337,7 +337,7 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
         </div>
       }
     >
-      <div className="grid gap-4 xl:grid-cols-[340px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
         <CourseLessonTree
           courses={courses}
           lessons={lessons}

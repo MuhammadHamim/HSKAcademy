@@ -423,13 +423,13 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                       key={field.id}
                       className="rounded-md border border-border/50 bg-card/60 p-4"
                     >
-                      <div className="mb-3 flex items-center justify-between gap-2">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-sm font-semibold text-foreground">
                           Grammar #{grammarIndex + 1}
                         </h4>
                         <button
                           type="button"
-                          className="admin-button h-8 px-2"
+                          className="admin-button h-8 w-full px-2 sm:w-auto"
                           onClick={() => grammarArray.remove(grammarIndex)}
                           disabled={
                             isSubmitting ||
@@ -479,7 +479,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                       </div>
 
                       <div className="mt-4 space-y-3 rounded-md border border-border/40 bg-muted/20 p-3">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                             Examples
                           </h5>
@@ -496,7 +496,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                     key={exampleField.id}
                                     className="rounded-md border border-border/40 bg-card p-3"
                                   >
-                                    <div className="mb-2 flex items-center justify-between">
+                                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                                         Example #{exampleIndex + 1}
                                       </span>

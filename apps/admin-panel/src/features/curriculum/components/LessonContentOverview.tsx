@@ -176,10 +176,10 @@ export function LessonContentOverview({
         )}
       </AdminCard>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {sections.map((section) => (
           <AdminCard key={section.id} className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h4 className="text-base font-bold text-foreground">
                   {section.title}
@@ -209,7 +209,7 @@ export function LessonContentOverview({
                       key={`${section.id}-${item.id}`}
                       className="rounded-md border border-border/50 bg-muted/20 px-2 py-2"
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 space-y-0.5">
                           <p
                             className="truncate font-medium text-foreground"
@@ -226,42 +226,44 @@ export function LessonContentOverview({
                             </p>
                           ) : null}
                         </div>
-                        <Link
-                          to={`${section.managePath}?mode=manage&edit=${encodeURIComponent(item.id)}`}
-                          className="admin-button h-7 px-2 text-xs"
-                        >
-                          Edit
-                        </Link>
-                        <button
-                          type="button"
-                          className="admin-button h-7 px-2 text-xs"
-                          disabled={actionsDisabled}
-                          onClick={() => {
-                            onRequestItemAction?.({
-                              sectionId: section.id,
-                              action: "duplicate",
-                              itemId: item.id,
-                              itemLabel: item.label,
-                            });
-                          }}
-                        >
-                          Duplicate
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-button h-7 border-destructive/30 px-2 text-xs text-destructive hover:bg-destructive/10"
-                          disabled={actionsDisabled}
-                          onClick={() => {
-                            onRequestItemAction?.({
-                              sectionId: section.id,
-                              action: "delete",
-                              itemId: item.id,
-                              itemLabel: item.label,
-                            });
-                          }}
-                        >
-                          Delete
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                          <Link
+                            to={`${section.managePath}?mode=manage&edit=${encodeURIComponent(item.id)}`}
+                            className="admin-button h-7 px-2 text-xs"
+                          >
+                            Edit
+                          </Link>
+                          <button
+                            type="button"
+                            className="admin-button h-7 px-2 text-xs"
+                            disabled={actionsDisabled}
+                            onClick={() => {
+                              onRequestItemAction?.({
+                                sectionId: section.id,
+                                action: "duplicate",
+                                itemId: item.id,
+                                itemLabel: item.label,
+                              });
+                            }}
+                          >
+                            Duplicate
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-button h-7 border-destructive/30 px-2 text-xs text-destructive hover:bg-destructive/10"
+                            disabled={actionsDisabled}
+                            onClick={() => {
+                              onRequestItemAction?.({
+                                sectionId: section.id,
+                                action: "delete",
+                                itemId: item.id,
+                                itemLabel: item.label,
+                              });
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     </li>
                   ))}
