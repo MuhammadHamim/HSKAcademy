@@ -11,7 +11,10 @@ import { cn } from "@repo/utils";
 import type { FieldValues, Path } from "react-hook-form";
 import { useFormContext } from "react-hook-form";
 import { UploadCloud } from "lucide-react";
-import { formatFileSize, toErrorMessage } from "@/features/content/shared/helpers";
+import {
+  formatFileSize,
+  toErrorMessage,
+} from "@/features/content/shared/helpers";
 import { useAdminToastStore } from "@/stores/admin-toast-store";
 
 type AudioInputMode = "upload" | "url";
@@ -135,7 +138,10 @@ export function AudioUrlField<TValues extends FieldValues>({
 
                 setIsUploading(true);
                 setUploadError("");
-                infoToast("Uploading audio", "Processing and optimizing audio file.");
+                infoToast(
+                  "Uploading audio",
+                  "Processing and optimizing audio file.",
+                );
                 const response = await uploadMedia(selectedFile, accessToken, {
                   mediaType: "audio",
                   source: "admin-panel",

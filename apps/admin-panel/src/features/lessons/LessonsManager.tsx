@@ -303,12 +303,12 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             >
               <div className="min-w-0">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <strong className="truncate text-base font-bold text-foreground">
+                  <strong className="wrap-break-word text-base font-bold leading-snug text-foreground">
                     #{lesson.order} {lesson.titleEn}
                   </strong>
                   <span className="admin-pill self-start">{lesson.type}</span>
                 </div>
-                <div className="truncate text-sm text-muted-foreground">
+                <div className="wrap-break-word text-sm text-muted-foreground">
                   {lesson.slug}
                 </div>
               </div>

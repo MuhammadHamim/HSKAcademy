@@ -47,15 +47,15 @@ export function CourseLessonTree({
                     ].join(" ")}
                     onClick={() => onSelectCourse(course._id)}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="truncate text-sm text-foreground">
+                    <div className="flex items-start justify-between gap-2">
+                      <strong className="min-w-0 flex-1 wrap-break-word pr-2 text-sm leading-snug text-foreground">
                         {course.titleEn}
                       </strong>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="shrink-0 text-xs text-muted-foreground">
                         HSK {course.level}
                       </span>
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="wrap-break-word text-xs text-muted-foreground">
                       {course.slug} •{" "}
                       {course.isPublished ? "Published" : "Draft"}
                     </div>
@@ -99,15 +99,15 @@ export function CourseLessonTree({
                     ].join(" ")}
                     onClick={() => onSelectLesson(lesson._id)}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="truncate text-sm text-foreground">
+                    <div className="flex items-start justify-between gap-2">
+                      <strong className="min-w-0 flex-1 wrap-break-word pr-2 text-sm leading-snug text-foreground">
                         #{lesson.order} {lesson.titleEn}
                       </strong>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="shrink-0 text-xs text-muted-foreground">
                         {lesson.type}
                       </span>
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="wrap-break-word text-xs text-muted-foreground">
                       {lesson.slug} •{" "}
                       {lesson.isPublished ? "Published" : "Draft"}
                     </div>

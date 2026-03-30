@@ -355,7 +355,9 @@ export function QuestionOptionsSection({
             type="button"
             className="admin-button h-8 px-2"
             onClick={() => {
-              setQuestionOptionsExample(createDefaultQuestionWithOptionsExample());
+              setQuestionOptionsExample(
+                createDefaultQuestionWithOptionsExample(),
+              );
             }}
           >
             Reset Example
@@ -497,7 +499,9 @@ export function QuestionOptionsSection({
                     setQuestionOptionsExample((prev) => ({
                       ...prev,
                       options: prev.options.map((item, index) =>
-                        index === optionIndex ? { ...item, order: value } : item,
+                        index === optionIndex
+                          ? { ...item, order: value }
+                          : item,
                       ),
                     }));
                   }}

@@ -63,7 +63,10 @@ export function AudioUploadCard({
             }
 
             setIsUploading(true);
-            infoToast("Uploading audio", "Compression and Cloudinary optimization in progress.");
+            infoToast(
+              "Uploading audio",
+              "Compression and Cloudinary optimization in progress.",
+            );
             const response = await uploadMedia(values.file, accessToken, {
               mediaType: "audio",
               source: "admin-panel",
@@ -118,7 +121,10 @@ export function AudioUploadCard({
                 await copyText(uploadedUrl);
                 successToast("Copied", "Uploaded URL copied to clipboard.");
               } catch {
-                errorToast("Copy failed", "Clipboard copy is not available in this browser.");
+                errorToast(
+                  "Copy failed",
+                  "Clipboard copy is not available in this browser.",
+                );
               }
             }}
           >

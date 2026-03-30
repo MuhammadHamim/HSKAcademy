@@ -176,7 +176,7 @@ export function LessonContentOverview({
         )}
       </AdminCard>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         {sections.map((section) => (
           <AdminCard key={section.id} className="space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -212,14 +212,14 @@ export function LessonContentOverview({
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 space-y-0.5">
                           <p
-                            className="truncate font-medium text-foreground"
+                            className="wrap-break-word font-medium leading-snug text-foreground"
                             title={item.label}
                           >
                             {item.label}
                           </p>
                           {item.subtitle ? (
                             <p
-                              className="truncate text-xs text-muted-foreground"
+                              className="wrap-break-word text-xs text-muted-foreground"
                               title={item.subtitle}
                             >
                               {item.subtitle}
@@ -229,13 +229,13 @@ export function LessonContentOverview({
                         <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                           <Link
                             to={`${section.managePath}?mode=manage&edit=${encodeURIComponent(item.id)}`}
-                            className="admin-button h-7 px-2 text-xs"
+                            className="admin-button h-7 w-full px-2 text-xs sm:w-auto"
                           >
                             Edit
                           </Link>
                           <button
                             type="button"
-                            className="admin-button h-7 px-2 text-xs"
+                            className="admin-button h-7 w-full px-2 text-xs sm:w-auto"
                             disabled={actionsDisabled}
                             onClick={() => {
                               onRequestItemAction?.({
@@ -250,7 +250,7 @@ export function LessonContentOverview({
                           </button>
                           <button
                             type="button"
-                            className="admin-button h-7 border-destructive/30 px-2 text-xs text-destructive hover:bg-destructive/10"
+                            className="admin-button h-7 w-full border-destructive/30 px-2 text-xs text-destructive hover:bg-destructive/10 sm:w-auto"
                             disabled={actionsDisabled}
                             onClick={() => {
                               onRequestItemAction?.({
@@ -274,11 +274,14 @@ export function LessonContentOverview({
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
                 to={`${section.managePath}?mode=manage`}
-                className="admin-button admin-button-primary"
+                className="admin-button admin-button-primary w-full justify-center whitespace-nowrap sm:w-auto"
               >
                 Manage {section.title}
               </Link>
-              <Link to={section.managePath} className="admin-button">
+              <Link
+                to={section.managePath}
+                className="admin-button w-full justify-center whitespace-nowrap sm:w-auto"
+              >
                 Add {section.title}
               </Link>
             </div>

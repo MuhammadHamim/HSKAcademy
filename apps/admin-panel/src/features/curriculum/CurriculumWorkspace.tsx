@@ -298,16 +298,22 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
       title="Curriculum Workspace"
       description="Manage content with an organized course-to-lesson hierarchy and lesson-level visibility across all content types."
       actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to="/courses" className="admin-button">
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 md:w-auto lg:flex lg:flex-wrap lg:items-center">
+          <Link
+            to="/courses"
+            className="admin-button w-full justify-center whitespace-nowrap sm:w-auto"
+          >
             Add Course
           </Link>
-          <Link to="/lessons" className="admin-button">
+          <Link
+            to="/lessons"
+            className="admin-button w-full justify-center whitespace-nowrap sm:w-auto"
+          >
             Add Lesson
           </Link>
           <button
             type="button"
-            className="admin-button"
+            className="admin-button w-full justify-center whitespace-nowrap sm:w-auto"
             disabled={!selectedLesson || isSubmittingItemAction}
             onClick={async () => {
               if (!selectedLesson) {
@@ -331,13 +337,17 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
           >
             {publishActionLabel}
           </button>
-          <button type="button" className="admin-button" onClick={clearScope}>
+          <button
+            type="button"
+            className="admin-button w-full justify-center whitespace-nowrap sm:w-auto"
+            onClick={clearScope}
+          >
             Reset Scope
           </button>
         </div>
       }
     >
-      <div className="grid gap-4 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
         <CourseLessonTree
           courses={courses}
           lessons={lessons}

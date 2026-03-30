@@ -1,5 +1,8 @@
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
-import { useAdminToastStore, type AdminToast } from "@/stores/admin-toast-store";
+import {
+  useAdminToastStore,
+  type AdminToast,
+} from "@/stores/admin-toast-store";
 
 function resolveToastStyles(variant: AdminToast["variant"]) {
   if (variant === "success") {
@@ -54,9 +57,13 @@ export function AdminToastViewport() {
               </span>
 
               <div className="min-w-0 space-y-0.5">
-                <p className="wrap-break-word text-sm font-semibold">{toast.title}</p>
+                <p className="wrap-break-word text-sm font-semibold">
+                  {toast.title}
+                </p>
                 {toast.description ? (
-                  <p className="wrap-break-word text-xs opacity-90">{toast.description}</p>
+                  <p className="wrap-break-word text-xs opacity-90">
+                    {toast.description}
+                  </p>
                 ) : null}
               </div>
 
