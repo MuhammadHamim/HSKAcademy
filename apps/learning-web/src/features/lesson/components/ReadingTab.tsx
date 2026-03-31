@@ -5,6 +5,7 @@ import { playAudioOrTts } from "@/lib/audio";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AudioButton } from "./AudioButton";
+import { AudioTimeline } from "./AudioTimeline";
 import { LessonFlowAction } from "./LessonFlowAction";
 import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 
@@ -170,9 +171,11 @@ export function ReadingTab({
                 );
               });
 
+              const hasReadingAudio = Boolean(reading.listeningUrl);
+
               return (
                 <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-orange-50/60 p-4 shadow-sm sm:p-5">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-0.5">
                       <h3 className="text-xl font-black tracking-tight text-stone-900 sm:text-2xl">
                         {reading.titleEn}
@@ -185,13 +188,25 @@ export function ReadingTab({
                       </div>
                     </div>
 
-                    <div className="grid justify-items-end gap-2">
+                    <div className="grid w-full gap-2 sm:w-auto sm:justify-items-end">
                       <ContentVisibilityToggles compact />
-                      <AudioButton
-                        audioUrl={reading.listeningUrl}
-                        fallbackText={reading.titleZh}
-                        label="Play lesson audio"
-                      />
+                      <div
+                        className={
+                          hasReadingAudio
+                            ? "flex w-full items-center gap-2 sm:w-auto"
+                            : "flex w-full items-center justify-end gap-2 sm:w-auto"
+                        }
+                      >
+                        <AudioTimeline
+                          audioUrl={reading.listeningUrl}
+                          className="flex-1 min-w-[10rem] sm:min-w-[14rem]"
+                        />
+                        <AudioButton
+                          audioUrl={reading.listeningUrl}
+                          fallbackText={reading.titleZh}
+                          label="Play lesson audio"
+                        />
+                      </div>
                     </div>
                   </div>
 

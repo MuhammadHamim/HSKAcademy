@@ -1,6 +1,12 @@
-﻿import { Volume2 } from "lucide-react";
+﻿import { Pause, Play } from "lucide-react";
+import { useEffect, useState } from "react";
 import { cn } from "@repo/utils";
-import { playAudioOrTts } from "@/lib/audio";
+import {
+  getAudioState,
+  playAudioOrTts,
+  subscribeAudioState,
+  type AudioState,
+} from "@/lib/audio";
 
 type AudioButtonProps = {
   audioUrl?: string;
@@ -15,6 +21,22 @@ export function AudioButton({
   label = "Play audio",
   className,
 }: AudioButtonProps) {
+  const [audioState, setAudioState] = useState<AudioState>(() =>
+    getAudioState(),
+  );
+
+  useEffect(() => subscribeAudioState(setAudioState), []);
+
+  const isAudioMatch =
+    audioUrl && audioState.mode === "audio" && audioState.url === audioUrl;
+  const isTtsMatch =
+    !audioUrl &&
+    audioState.mode === "tts" &&
+    audioState.ttsText === fallbackText;
+  const isPlaying = (isAudioMatch || isTtsMatch) && audioState.isPlaying;
+  const Icon = isPlaying ? Pause : Play;
+  const resolvedLabel = isPlaying ? "Pause audio" : label;
+
   return (
     <button
       type="button"
@@ -22,14 +44,14 @@ export function AudioButton({
         "inline-flex h-9 w-9 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5 cursor-pointer",
         className,
       )}
-      title={label}
-      aria-label={label}
+      title={resolvedLabel}
+      aria-label={resolvedLabel}
       onClick={() => {
         void playAudioOrTts(audioUrl, fallbackText);
       }}
     >
-      <Volume2 size={15} aria-hidden />
-      <span className="sr-only">{label}</span>
+      <Icon size={16} aria-hidden />
+      <span className="sr-only">{resolvedLabel}</span>
     </button>
   );
 }
