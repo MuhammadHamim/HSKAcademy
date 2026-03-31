@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { FieldArray, GenericForm } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
-  fetchCourses,
-  hskQueryKeys,
   updateAdminContent,
   useAdminListQuery,
+  useCoursesQuery,
 } from "@repo/queries";
 import type { IAdminExercise, ICourse, ILesson } from "@repo/types";
 import { Plus } from "lucide-react";
@@ -77,10 +76,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     useState<IAdminExercise | null>(null);
   const [isDeletingExercise, setIsDeletingExercise] = useState(false);
 
-  const coursesQuery = useQuery({
-    queryKey: hskQueryKeys.courses,
-    queryFn: () => fetchCourses({ sort: "order" }),
-  });
+  const coursesQuery = useCoursesQuery({ sort: "order" });
 
   const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
     course: scopeCourseId || undefined,
@@ -102,6 +98,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const exercises = exercisesQuery.data ?? [];
+  const exercisesLookup = useMemo(
+    () => new Map(exercises.map((item) => [item._id, item])),
+    [exercises],
+  );
   const nextLessonExerciseOrder = useMemo(() => {
     const maxOrder = exercises.reduce((max, exercise) => {
       const current = Number(exercise.order);
@@ -203,9 +203,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
       return;
     }
 
-    const targetExercise = exercises.find(
-      (item) => item._id === requestedEditId,
-    );
+    const targetExercise = exercisesLookup.get(requestedEditId);
     handledDeepLinkKeyRef.current = deepLinkKey;
 
     if (!targetExercise) {
@@ -218,7 +216,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     setEditingExercise(targetExercise);
     setActiveView(requestedMode === "json" ? "json" : "form");
   }, [
-    exercises,
+    exercisesLookup,
     exercisesQuery.isLoading,
     requestedEditId,
     requestedMode,

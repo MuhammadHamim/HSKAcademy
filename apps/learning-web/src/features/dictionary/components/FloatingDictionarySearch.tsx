@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { BookText, LoaderCircle, Volume2, WifiOff, X } from "lucide-react";
 import { GenericForm, SelectField, TextField } from "@repo/forms";
 import { useDebouncedValue } from "@repo/hooks";
@@ -8,8 +15,12 @@ import { useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DictionaryResultCard } from "./DictionaryResultCard";
-import { HanziStrokeOrderList } from "./HanziStrokeOrderList";
 import { formatMatchType, formatPinyinWithTone } from "./dictionary-utils";
+
+const HanziStrokeOrderList = lazy(async () => {
+  const module = await import("./HanziStrokeOrderList");
+  return { default: module.HanziStrokeOrderList };
+});
 
 const RESULT_LIMIT = 12;
 const DICTIONARY_MODAL_OPEN_EVENT = "hsk:dictionary:open";
@@ -161,11 +172,60 @@ function DictionaryDetailPanel({
         </span>
       </div>
 
-      <HanziStrokeOrderList
-        word={item.simplified}
-        pinyinNumbered={item.pinyinNumbered}
-      />
+      <Suspense
+        fallback={
+          <section className="grid gap-2 rounded-md border border-stone-200 bg-white p-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-stone-500">
+              Stroke Order
+            </p>
+            <div className="skeleton-block h-32 w-full rounded-md" />
+          </section>
+        }
+      >
+        <HanziStrokeOrderList
+          word={item.simplified}
+          pinyinNumbered={item.pinyinNumbered}
+        />
+      </Suspense>
     </article>
+  );
+}
+
+function DictionaryLoadingSkeleton() {
+  return (
+    <div className="grid h-full min-h-0 gap-3 md:grid-cols-[1.08fr_1fr]">
+      <section className="min-h-0 rounded-md border border-stone-200 bg-stone-50 p-2">
+        <div className="grid gap-2">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <article
+              key={`dictionary-skeleton-item-${index}`}
+              className="grid gap-2 rounded-md border border-stone-200 bg-white p-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="skeleton-block h-7 w-full max-w-20 rounded-md" />
+                <div className="skeleton-block h-7 w-7 rounded-md" />
+              </div>
+              <div className="skeleton-block h-4 w-full max-w-44 rounded-md" />
+              <div className="skeleton-block h-3 w-full max-w-32 rounded-md" />
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="hidden min-h-0 rounded-md border border-stone-200 bg-stone-50 p-3 md:grid md:content-start md:gap-2">
+        <div className="skeleton-block h-8 w-full max-w-28 rounded-md" />
+        <div className="skeleton-block h-4 w-full max-w-40 rounded-md" />
+        <div className="skeleton-block h-4 w-full max-w-56 rounded-md" />
+        <div className="skeleton-block h-4 w-full max-w-48 rounded-md" />
+        <div className="skeleton-block h-4 w-full max-w-60 rounded-md" />
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <div className="skeleton-block h-7 rounded-md" />
+          <div className="skeleton-block h-7 rounded-md" />
+          <div className="skeleton-block h-7 rounded-md" />
+          <div className="skeleton-block h-7 rounded-md" />
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -203,41 +263,23 @@ export function FloatingDictionarySearch() {
     return items[0] ?? null;
   }, [activeIndex, items, selectedId]);
 
-  const statusLabel = useMemo(() => {
-    if (searchQuery.isError) {
-      return "Search unavailable";
-    }
+  const statusLabel = searchQuery.isError
+    ? "Search unavailable"
+    : !searchQuery.data
+      ? "Awaiting input"
+      : searchQuery.data.source === "offline-cache"
+        ? "Offline cache"
+        : searchQuery.data.source === "redis-cache"
+          ? "Redis cache"
+          : searchQuery.data.source === "memory-cache"
+            ? "Memory cache"
+            : "Live results";
 
-    if (!searchQuery.data) {
-      return "Awaiting input";
-    }
-
-    if (searchQuery.data.source === "offline-cache") {
-      return "Offline cache";
-    }
-
-    if (searchQuery.data.source === "redis-cache") {
-      return "Redis cache";
-    }
-
-    if (searchQuery.data.source === "memory-cache") {
-      return "Memory cache";
-    }
-
-    return "Live results";
-  }, [searchQuery.data, searchQuery.isError]);
-
-  const errorMessage = useMemo(() => {
-    if (!searchQuery.error) {
-      return null;
-    }
-
-    if (searchQuery.error instanceof Error && searchQuery.error.message) {
-      return searchQuery.error.message;
-    }
-
-    return "Unable to fetch dictionary results right now.";
-  }, [searchQuery.error]);
+  const errorMessage = !searchQuery.error
+    ? null
+    : searchQuery.error instanceof Error && searchQuery.error.message
+      ? searchQuery.error.message
+      : "Unable to fetch dictionary results right now.";
 
   useEffect(() => {
     if (
@@ -330,6 +372,7 @@ export function FloatingDictionarySearch() {
   }, []);
 
   const isLoading = searchQuery.isFetching && debouncedQuery.trim().length > 0;
+  const shouldShowLoadingSkeleton = isLoading && items.length === 0;
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
@@ -406,7 +449,7 @@ export function FloatingDictionarySearch() {
             role="dialog"
             aria-modal="true"
             aria-label="Chinese dictionary search"
-            className="relative z-10 grid h-[85vh] max-h-[46rem] w-full max-w-5xl grid-rows-[auto_auto_auto_1fr_auto] gap-3 overflow-hidden rounded-md border border-stone-200 bg-white p-4 shadow-2xl sm:p-5"
+            className="relative z-10 grid h-[min(88vh,46rem)] w-full max-w-5xl grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] gap-3 overflow-hidden rounded-md border border-stone-200 bg-white p-3 shadow-2xl sm:p-5"
           >
             <header className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">
               <div className="min-w-0">
@@ -500,7 +543,9 @@ export function FloatingDictionarySearch() {
                 </div>
               ) : null}
 
-              {items.length > 0 ? (
+              {shouldShowLoadingSkeleton ? <DictionaryLoadingSkeleton /> : null}
+
+              {items.length > 0 && !shouldShowLoadingSkeleton ? (
                 <div className="grid h-full min-h-0 gap-3 md:grid-cols-[1.08fr_1fr]">
                   <section className="min-h-0 rounded-md border border-stone-200 bg-stone-50">
                     <ScrollArea className="h-full">
@@ -544,7 +589,7 @@ export function FloatingDictionarySearch() {
               ) : null}
             </main>
 
-            {isLoading ? (
+            {isLoading && items.length > 0 ? (
               <div className="inline-flex items-center gap-2 text-xs text-stone-500">
                 <LoaderCircle size={14} className="animate-spin" aria-hidden />
                 Searching dictionary...

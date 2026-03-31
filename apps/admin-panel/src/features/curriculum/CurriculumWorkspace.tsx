@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
+  curriculumContentQueryOptions,
   createAdminContent,
   deleteAdminContent,
-  fetchCourses,
-  hskQueryKeys,
-  listAdminContent,
   toggleLessonPublish,
   useAdminListQuery,
+  useCoursesQuery,
 } from "@repo/queries";
 import type {
   IAdminExercise,
@@ -86,10 +85,7 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
     useState<PendingItemAction | null>(null);
   const [isSubmittingItemAction, setIsSubmittingItemAction] = useState(false);
 
-  const coursesQuery = useQuery({
-    queryKey: hskQueryKeys.courses,
-    queryFn: () => fetchCourses({ sort: "order" }),
-  });
+  const coursesQuery = useCoursesQuery({ sort: "order" });
 
   const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
     course: scopeCourseId || undefined,
@@ -138,49 +134,31 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
     setScopeLessonId,
   ]);
 
-  const readingsQuery = useQuery({
-    queryKey: ["curriculum-content", "readings", scopeLessonId],
-    queryFn: () =>
-      listAdminContent<IReading[]>("reading", accessToken, {
-        lesson: scopeLessonId,
-        sort: "order",
-        limit: 500,
-      }),
-    enabled: Boolean(accessToken && scopeLessonId),
-  });
-
-  const vocabularyQuery = useQuery({
-    queryKey: ["curriculum-content", "vocabulary", scopeLessonId],
-    queryFn: () =>
-      listAdminContent<IVocabulary[]>("vocabulary", accessToken, {
-        lesson: scopeLessonId,
-        sort: "order",
-        limit: 500,
-      }),
-    enabled: Boolean(accessToken && scopeLessonId),
-  });
-
-  const grammarQuery = useQuery({
-    queryKey: ["curriculum-content", "grammar", scopeLessonId],
-    queryFn: () =>
-      listAdminContent<IGrammar[]>("grammar", accessToken, {
-        lesson: scopeLessonId,
-        sort: "order",
-        limit: 500,
-      }),
-    enabled: Boolean(accessToken && scopeLessonId),
-  });
-
-  const exercisesQuery = useQuery({
-    queryKey: ["curriculum-content", "exercises", scopeLessonId],
-    queryFn: () =>
-      listAdminContent<IAdminExercise[]>("exercises", accessToken, {
-        lesson: scopeLessonId,
-        sort: "order",
-        limit: 500,
-      }),
-    enabled: Boolean(accessToken && scopeLessonId),
-  });
+  const [readingsQuery, vocabularyQuery, grammarQuery, exercisesQuery] =
+    useQueries({
+      queries: [
+        curriculumContentQueryOptions<IReading[]>(
+          "readings",
+          scopeLessonId,
+          accessToken,
+        ),
+        curriculumContentQueryOptions<IVocabulary[]>(
+          "vocabulary",
+          scopeLessonId,
+          accessToken,
+        ),
+        curriculumContentQueryOptions<IGrammar[]>(
+          "grammar",
+          scopeLessonId,
+          accessToken,
+        ),
+        curriculumContentQueryOptions<IAdminExercise[]>(
+          "exercises",
+          scopeLessonId,
+          accessToken,
+        ),
+      ],
+    });
 
   const isContentLoading =
     readingsQuery.isLoading ||

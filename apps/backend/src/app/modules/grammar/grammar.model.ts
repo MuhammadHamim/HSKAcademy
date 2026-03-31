@@ -24,6 +24,8 @@ const GrammarSchema = new Schema<IGrammarDocument>(
 );
 
 GrammarSchema.index({ lesson: 1, order: 1 });
+GrammarSchema.index({ course: 1, lesson: 1, order: 1 });
+GrammarSchema.index({ lesson: 1, reading: 1, order: 1 });
 
 export const GrammarModel = mongoose.model<IGrammarDocument>(
   "Grammar",

@@ -248,18 +248,18 @@ export function ReadingTab({
                               </span>
                             </div>
 
-                            <div className="text-3xl font-black text-stone-900">
+                            <div className="text-3xl font-medium text-stone-900">
                               {block.textZh}
                             </div>
 
                             {showPinyin ? (
-                              <div className="text-base font-semibold text-amber-700 leading-0">
+                              <div className="text-base font-medium text-amber-700 leading-0">
                                 {block.textPinyin}
                               </div>
                             ) : null}
 
                             {showEnglish ? (
-                              <div className="text-sm font-semibold text-stone-700">
+                              <div className="text-sm font-medium text-stone-700">
                                 {block.textEn}
                               </div>
                             ) : null}

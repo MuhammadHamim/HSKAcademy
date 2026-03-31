@@ -81,21 +81,21 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
             key={item._id}
             className="grid gap-3 rounded-md border border-stone-200 bg-stone-50/70 p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300 hover:bg-amber-50/70 sm:grid-cols-[1.2fr_1.2fr_1.5fr_auto_auto] sm:items-center"
           >
-            <div className="text-4xl font-black leading-none text-red-700">
+            <div className="text-4xl font-medium leading-none text-red-700">
               {item.titleZh}
             </div>
 
             <div className="space-y-1">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500 sm:hidden">
+              <div className="text-[10px] font-medium lowercase tracking-[0.08em] text-stone-500 sm:hidden">
                 Pinyin
               </div>
-              <div className="text-sm font-semibold uppercase tracking-[0.08em] text-amber-700">
+              <div className="text-sm font-medium lowercase tracking-[0.08em] text-amber-700">
                 {showPinyin ? item.pinyin : "..."}
               </div>
             </div>
 
             <div className="space-y-1">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500 sm:hidden">
+              <div className="text-[10px] font-medium lowercase tracking-[0.08em] text-stone-500 sm:hidden">
                 English
               </div>
               <div className="text-sm text-stone-700">

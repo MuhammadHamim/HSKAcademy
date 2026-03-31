@@ -18,6 +18,8 @@ const VocabularySchema = new Schema<IVocabularyDocument>(
 
 VocabularySchema.index({ lesson: 1, order: 1 });
 VocabularySchema.index({ course: 1, lesson: 1 });
+VocabularySchema.index({ course: 1, lesson: 1, order: 1 });
+VocabularySchema.index({ lesson: 1, reading: 1, order: 1 });
 
 export const VocabularyModel = mongoose.model<IVocabularyDocument>(
   "Vocabulary",

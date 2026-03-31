@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { GenericForm, SelectField, TextField } from "@repo/forms";
 import { toast } from "sonner";
 import {
   createLesson,
   deleteLesson,
-  fetchCourses,
   hskQueryKeys,
   toggleLessonPublish,
   updateLesson,
   useAdminListQuery,
+  useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse, ILesson } from "@repo/types";
 import { z } from "zod";
@@ -64,10 +64,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
     string | null
   >(null);
 
-  const coursesQuery = useQuery({
-    queryKey: hskQueryKeys.courses,
-    queryFn: () => fetchCourses({ sort: "order" }),
-  });
+  const coursesQuery = useCoursesQuery({ sort: "order" });
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
 

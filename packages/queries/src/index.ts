@@ -156,10 +156,28 @@ export const hskQueryKeys = {
     ["lesson-exercises", lessonId] as const,
   lessonCharacters: (lessonId: string) =>
     ["lesson-characters", lessonId] as const,
+  curriculumContent: (section: CurriculumContentSectionId, lessonId: string) =>
+    ["curriculum-content", section, lessonId] as const,
   dictionarySearch: (query: string, limit: number, hskLevel?: number) =>
     ["dictionary-search", query, limit, hskLevel ?? "all"] as const,
   adminList: (resource: string, query?: string) =>
     ["admin", resource, query ?? ""] as const,
+};
+
+export type CurriculumContentSectionId =
+  | "readings"
+  | "vocabulary"
+  | "grammar"
+  | "exercises";
+
+const curriculumSectionToContentType: Record<
+  CurriculumContentSectionId,
+  ImportContentType
+> = {
+  readings: "reading",
+  vocabulary: "vocabulary",
+  grammar: "grammar",
+  exercises: "exercises",
 };
 
 const DEFAULT_QUERY_STALE_TIME_MS = 60_000;
@@ -505,8 +523,16 @@ export function dictionarySearchQueryOptions(params: IDictionarySearchParams) {
 
 export function useCoursesQuery(
   params?: Record<string, string | number | boolean | undefined>,
+  options?: {
+    enabled?: boolean;
+    staleTime?: number;
+    gcTime?: number;
+  },
 ) {
-  return useQuery(coursesQueryOptions(params));
+  return useQuery({
+    ...coursesQueryOptions(params),
+    ...options,
+  });
 }
 
 export function useCourseBySlugQuery(courseSlug: string) {
@@ -546,6 +572,31 @@ export function useAdminListQuery<T>(
     },
     enabled: Boolean(normalizedToken),
   });
+}
+
+export function curriculumContentQueryOptions<T>(
+  section: CurriculumContentSectionId,
+  lessonId: string,
+  accessToken?: string,
+  options?: {
+    limit?: number;
+    sort?: string;
+  },
+) {
+  const normalizedLessonId = lessonId.trim();
+  const normalizedToken = normalizeAccessToken(accessToken);
+  const contentType = curriculumSectionToContentType[section];
+
+  return {
+    queryKey: hskQueryKeys.curriculumContent(section, normalizedLessonId),
+    queryFn: () =>
+      listAdminContent<T>(contentType, accessToken, {
+        lesson: normalizedLessonId,
+        sort: options?.sort ?? "order",
+        limit: options?.limit ?? 500,
+      }),
+    enabled: Boolean(normalizedToken && normalizedLessonId),
+  } as const;
 }
 
 export function useAdminMutation<TPayload, TResult>(

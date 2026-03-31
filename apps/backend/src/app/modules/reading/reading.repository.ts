@@ -10,7 +10,10 @@ export class ReadingRepository extends BaseRepository<IReadingDocument> {
   }
 
   async findByLesson(lessonId: string) {
-    return ReadingModel.find({ lesson: lessonId }).sort({ order: 1 }).exec();
+    return ReadingModel.find({ lesson: lessonId })
+      .sort({ order: 1 })
+      .lean()
+      .exec();
   }
   async upsertByOrder(
     courseId: string,

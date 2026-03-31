@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   FieldArray,
   GenericForm,
@@ -10,10 +10,9 @@ import {
 import {
   createAdminContent,
   deleteAdminContent,
-  fetchCourses,
-  hskQueryKeys,
   updateAdminContent,
   useAdminListQuery,
+  useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse, IGrammar, ILesson, IReading } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
@@ -74,10 +73,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     useState<IGrammar | null>(null);
   const [isDeletingGrammar, setIsDeletingGrammar] = useState(false);
 
-  const coursesQuery = useQuery({
-    queryKey: hskQueryKeys.courses,
-    queryFn: () => fetchCourses({ sort: "order" }),
-  });
+  const coursesQuery = useCoursesQuery({ sort: "order" });
 
   const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
     course: scopeCourseId || undefined,
@@ -103,6 +99,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const readings = scopeLessonId ? (readingsQuery.data ?? []) : [];
   const grammarItems = grammarQuery.data ?? [];
+  const grammarLookup = useMemo(
+    () => new Map(grammarItems.map((item) => [item._id, item])),
+    [grammarItems],
+  );
 
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
   const lessonOptions = useMemo(() => toLessonOptions(lessons), [lessons]);
@@ -202,9 +202,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       return;
     }
 
-    const targetGrammar = grammarItems.find(
-      (item) => item._id === requestedEditId,
-    );
+    const targetGrammar = grammarLookup.get(requestedEditId);
     handledDeepLinkKeyRef.current = deepLinkKey;
 
     if (!targetGrammar) {
@@ -216,7 +214,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
 
     setEditingGrammar(targetGrammar);
     setActiveView("form");
-  }, [grammarItems, grammarQuery.isLoading, requestedEditId, scopeLessonId]);
+  }, [grammarLookup, grammarQuery.isLoading, requestedEditId, scopeLessonId]);
 
   return (
     <PageScaffold

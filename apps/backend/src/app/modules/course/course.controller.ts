@@ -50,7 +50,9 @@ export class CourseController {
     const lessons = await LessonModel.find({
       course: course._id,
       isPublished: true,
-    }).sort({ order: 1 });
+    })
+      .sort({ order: 1 })
+      .lean();
     sendResponse(res, { statusCode: 200, data: lessons });
   }
 

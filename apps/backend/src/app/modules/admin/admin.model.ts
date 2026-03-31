@@ -43,4 +43,6 @@ const AdminSchema = new Schema<IAdminDocument>(
   { timestamps: true },
 );
 
+AdminSchema.index({ status: 1, createdAt: -1 });
+
 export const AdminModel = mongoose.model<IAdminDocument>("Admin", AdminSchema);

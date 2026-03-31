@@ -4,7 +4,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   fetchAuthMe,
   fetchCourseProgressSummary,
-  fetchCourses,
+  useCoursesQuery,
 } from "@repo/queries";
 import { ProfileProgressPanel } from "@/features/profile/components/ProfileProgressPanel";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
@@ -20,12 +20,13 @@ export default function ProfilePage() {
     staleTime: 60_000,
   });
 
-  const coursesQuery = useQuery({
-    queryKey: ["profile-courses"],
-    queryFn: () => fetchCourses({ sort: "order" }),
-    enabled: Boolean(accessToken),
-    staleTime: 60_000,
-  });
+  const coursesQuery = useCoursesQuery(
+    { sort: "order" },
+    {
+      enabled: Boolean(accessToken),
+      staleTime: 60_000,
+    },
+  );
 
   const progressQueries = useQueries({
     queries: (coursesQuery.data ?? []).map((course) => ({

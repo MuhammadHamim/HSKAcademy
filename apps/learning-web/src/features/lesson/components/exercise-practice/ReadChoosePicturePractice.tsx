@@ -316,7 +316,7 @@ export function ReadChoosePicturePractice({
                 )}
               >
                 <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
-                  <span className="text-2xl font-black tracking-tight text-stone-400">
+                  <span className="text-2xl font-medium tracking-tight text-stone-400">
                     {option.id}
                   </span>
                 </div>
@@ -362,7 +362,7 @@ export function ReadChoosePicturePractice({
           )}
         >
           <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-black tracking-tight text-fuchsia-300">
+            <span className="text-2xl font-medium tracking-tight text-fuchsia-300">
               EX
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-fuchsia-500">
@@ -386,7 +386,7 @@ export function ReadChoosePicturePractice({
                 exampleQuestion,
                 visibility,
               )}
-              primaryClassName="text-2xl font-black leading-tight text-stone-900"
+              primaryClassName="text-2xl font-medium leading-tight text-stone-900"
               secondaryClassName="text-xs leading-none text-stone-700"
             />
           ) : (
@@ -431,7 +431,7 @@ export function ReadChoosePicturePractice({
             )}
           >
             <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span className="text-2xl font-black tracking-tight text-stone-400">
+              <span className="text-2xl font-medium tracking-tight text-stone-400">
                 {question.order}
               </span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
@@ -451,7 +451,7 @@ export function ReadChoosePicturePractice({
                   question,
                   visibility,
                 )}
-                primaryClassName="text-2xl font-black leading-tight text-stone-900"
+                primaryClassName="text-2xl font-medium leading-tight text-stone-900"
                 secondaryClassName="text-xs leading-none text-stone-700"
               />
             ) : (
@@ -470,7 +470,7 @@ export function ReadChoosePicturePractice({
                     key={`${question.id}:${option.id}`}
                     type="button"
                     className={combineClasses(
-                      "inline-flex h-8 items-center justify-center rounded-md border text-xs font-black tracking-wider transition",
+                      "inline-flex h-8 items-center justify-center rounded-md border text-xs font-medium tracking-wider transition",
                       isSelected
                         ? combineClasses(theme.badge, "ring-2 ring-white/80")
                         : "border-stone-300 bg-white text-stone-700 hover:border-red-300 hover:bg-red-50",

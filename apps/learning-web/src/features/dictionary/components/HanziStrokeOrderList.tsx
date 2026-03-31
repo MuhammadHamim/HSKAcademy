@@ -1,7 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import HanziWriter from "hanzi-writer";
 import { RefreshCcw } from "lucide-react";
 import { extractHanziCharacters, splitToneSyllables } from "./dictionary-utils";
+
+type HanziWriterInstance = {
+  animateCharacter: () => Promise<void> | void;
+};
+
+type HanziWriterModule = {
+  default: {
+    create: (
+      target: HTMLElement,
+      character: string,
+      options: Record<string, unknown>,
+    ) => HanziWriterInstance;
+  };
+};
 
 type HanziStrokeOrderListProps = {
   word: string;
@@ -15,9 +28,7 @@ type HanziStrokeCardProps = {
 
 function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
   const writerContainerRef = useRef<HTMLDivElement | null>(null);
-  const writerInstanceRef = useRef<{
-    animateCharacter: () => Promise<void> | void;
-  } | null>(null);
+  const writerInstanceRef = useRef<HanziWriterInstance | null>(null);
   const [writerReady, setWriterReady] = useState(true);
 
   useEffect(() => {
@@ -25,27 +36,42 @@ function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
       return;
     }
 
+    let isDisposed = false;
     const container = writerContainerRef.current;
     container.innerHTML = "";
     writerInstanceRef.current = null;
     setWriterReady(true);
 
-    try {
-      const writer = HanziWriter.create(container, char, {
-        width: 220,
-        height: 220,
-        padding: 10,
-        showOutline: true,
-        strokeAnimationSpeed: 0.9,
-      }) as { animateCharacter: () => Promise<void> | void };
+    const createWriter = async () => {
+      try {
+        const { default: HanziWriter } =
+          (await import("hanzi-writer")) as HanziWriterModule;
 
-      writerInstanceRef.current = writer;
-      void writer.animateCharacter();
-    } catch {
-      setWriterReady(false);
-    }
+        if (isDisposed) {
+          return;
+        }
+
+        const writer = HanziWriter.create(container, char, {
+          width: 220,
+          height: 220,
+          padding: 10,
+          showOutline: true,
+          strokeAnimationSpeed: 0.9,
+        });
+
+        writerInstanceRef.current = writer;
+        void writer.animateCharacter();
+      } catch {
+        if (!isDisposed) {
+          setWriterReady(false);
+        }
+      }
+    };
+
+    void createWriter();
 
     return () => {
+      isDisposed = true;
       container.innerHTML = "";
       writerInstanceRef.current = null;
     };

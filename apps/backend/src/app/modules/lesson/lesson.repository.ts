@@ -10,9 +10,12 @@ export class LessonRepository extends BaseRepository<ILessonDocument> {
   }
 
   async findByCourse(courseId: string) {
-    return LessonModel.find({ course: courseId }).sort({ order: 1 }).exec();
+    return LessonModel.find({ course: courseId })
+      .sort({ order: 1 })
+      .lean()
+      .exec();
   }
   async findByOrder(courseId: string, order: number) {
-    return LessonModel.findOne({ course: courseId, order }).exec();
+    return LessonModel.findOne({ course: courseId, order }).lean().exec();
   }
 }

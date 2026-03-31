@@ -10,7 +10,10 @@ export class GrammarRepository extends BaseRepository<IGrammarDocument> {
   }
 
   async findByLesson(lessonId: string) {
-    return GrammarModel.find({ lesson: lessonId }).sort({ order: 1 }).exec();
+    return GrammarModel.find({ lesson: lessonId })
+      .sort({ order: 1 })
+      .lean()
+      .exec();
   }
   async upsertByOrder(
     courseId: string,

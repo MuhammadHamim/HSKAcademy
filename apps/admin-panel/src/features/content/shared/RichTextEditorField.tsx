@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useController, useFormContext } from "react-hook-form";
 import type { FieldValues, Path } from "react-hook-form";
 import {
@@ -6,7 +7,11 @@ import {
   FORM_MESSAGE_STYLES,
 } from "@repo/forms";
 import { cn } from "@repo/utils";
-import { RichTextEditor } from "@/components/shared/RichTextEditor";
+
+const RichTextEditor = lazy(async () => {
+  const module = await import("@/components/shared/RichTextEditor");
+  return { default: module.RichTextEditor };
+});
 
 type RichTextEditorFieldProps<TValues extends FieldValues> = {
   name: Path<TValues>;
@@ -36,13 +41,19 @@ export function RichTextEditorField<TValues extends FieldValues>({
   return (
     <div className={cn("space-y-2", className)}>
       <label className={FORM_LABEL_STYLES}>{label}</label>
-      <RichTextEditor
-        value={typeof field.value === "string" ? field.value : ""}
-        onChange={(html) => {
-          field.onChange(html);
-        }}
-        placeholder={placeholder}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-80 animate-pulse rounded-md border border-border/50 bg-muted/30" />
+        }
+      >
+        <RichTextEditor
+          value={typeof field.value === "string" ? field.value : ""}
+          onChange={(html) => {
+            field.onChange(html);
+          }}
+          placeholder={placeholder}
+        />
+      </Suspense>
       {description ? (
         <p className={FORM_DESCRIPTION_STYLES}>{description}</p>
       ) : null}

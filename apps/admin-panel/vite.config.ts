@@ -14,10 +14,6 @@ export default defineConfig({
             return;
           }
 
-          if (id.includes("react") || id.includes("scheduler")) {
-            return "vendor-react";
-          }
-
           if (id.includes("react-router")) {
             return "vendor-router";
           }
@@ -26,12 +22,30 @@ export default defineConfig({
             return "vendor-query";
           }
 
-          if (
-            id.includes("@tiptap/") ||
-            id.includes("prosemirror") ||
-            id.includes("@radix-ui/")
-          ) {
+          if (id.includes("lucide-react")) {
+            return "vendor-icons";
+          }
+
+          if (id.includes("pinyin-pro")) {
+            return "vendor-pinyin";
+          }
+
+          if (id.includes("@tiptap/") || id.includes("prosemirror")) {
             return "vendor-editor";
+          }
+
+          if (id.includes("@radix-ui/")) {
+            return "vendor-radix";
+          }
+
+          if (
+            id.includes("scheduler") ||
+            id.includes("node_modules/react/") ||
+            id.includes("node_modules/react-dom/") ||
+            id.includes("node_modules\\react\\") ||
+            id.includes("node_modules\\react-dom\\")
+          ) {
+            return "vendor-react";
           }
 
           return "vendor";

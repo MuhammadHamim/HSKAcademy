@@ -34,4 +34,7 @@ const UserSchema = new Schema<IUserDocument>(
   { timestamps: true },
 );
 
+UserSchema.index({ status: 1, createdAt: -1 });
+UserSchema.index({ passwordResetTokenHash: 1, passwordResetTokenExpiresAt: 1 });
+
 export const UserModel = mongoose.model<IUserDocument>("User", UserSchema);

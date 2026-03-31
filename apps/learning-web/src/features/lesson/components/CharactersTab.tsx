@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import HanziWriter from "hanzi-writer";
 import { pinyin } from "pinyin-pro";
 import type { LessonCharacter } from "@repo/queries";
 
 type CharactersTabProps = {
   characters: LessonCharacter[];
+};
+
+type HanziWriterModule = {
+  default: {
+    create: (
+      target: HTMLElement,
+      character: string,
+      options: Record<string, unknown>,
+    ) => {
+      animateCharacter: () => Promise<void> | void;
+    };
+  };
 };
 
 const RADICAL_LOOKUP: Record<string, string> = {
@@ -52,24 +63,39 @@ function CharacterWriterOverlay({
   useEffect(() => {
     if (!writerRef.current) return;
 
+    let isDisposed = false;
     writerRef.current.innerHTML = "";
 
-    try {
-      const writer = HanziWriter.create(writerRef.current, openChar, {
-        width: 260,
-        height: 260,
-        padding: 8,
-        showOutline: true,
-        strokeAnimationSpeed: 0.9,
-      });
+    const createWriter = async () => {
+      try {
+        const { default: HanziWriter } =
+          (await import("hanzi-writer")) as HanziWriterModule;
+        if (!writerRef.current || isDisposed) {
+          return;
+        }
 
-      writer.animateCharacter();
-    } catch {
-      // Render fallback char if animation data fails to load.
-      if (writerRef.current) {
-        writerRef.current.innerHTML = `<div style="font-size:72px;text-align:center;line-height:260px;">${openChar}</div>`;
+        const writer = HanziWriter.create(writerRef.current, openChar, {
+          width: 260,
+          height: 260,
+          padding: 8,
+          showOutline: true,
+          strokeAnimationSpeed: 0.9,
+        });
+
+        void writer.animateCharacter();
+      } catch {
+        // Render fallback char if animation data fails to load.
+        if (writerRef.current && !isDisposed) {
+          writerRef.current.innerHTML = `<div style="font-size:72px;text-align:center;line-height:260px;">${openChar}</div>`;
+        }
       }
-    }
+    };
+
+    void createWriter();
+
+    return () => {
+      isDisposed = true;
+    };
   }, [openChar]);
 
   return (
@@ -133,10 +159,10 @@ export function CharactersTab({ characters }: CharactersTabProps) {
             className="grid cursor-pointer gap-1 rounded-md border border-stone-200 bg-stone-50/70 px-3 py-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/70 hover:shadow-sm active:translate-y-0.5"
             onClick={() => setOpenChar(item.char)}
           >
-            <div className="text-6xl font-black leading-none text-red-700">
+            <div className="text-6xl font-medium leading-none text-red-700">
               {item.char}
             </div>
-            <div className="text-xs font-semibold uppercase tracking-[0.1em] text-amber-700">
+            <div className="text-xs font-semibold lowercase tracking-[0.1em] text-amber-700">
               {item.pinyin || "-"}
             </div>
           </button>

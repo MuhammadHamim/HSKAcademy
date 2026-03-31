@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   GenericForm,
   SelectField,
@@ -9,9 +9,9 @@ import {
 import {
   createAdminContent,
   deleteAdminContent,
-  fetchCourses,
   updateAdminContent,
   useAdminListQuery,
+  useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse, ILesson, ImportContentType } from "@repo/types";
 import { z } from "zod";
@@ -74,10 +74,7 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [editingItemId, setEditingItemId] = useState<string>("");
 
-  const coursesQuery = useQuery({
-    queryKey: ["admin-content-courses"],
-    queryFn: () => fetchCourses({ sort: "order" }),
-  });
+  const coursesQuery = useCoursesQuery({ sort: "order" });
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
 

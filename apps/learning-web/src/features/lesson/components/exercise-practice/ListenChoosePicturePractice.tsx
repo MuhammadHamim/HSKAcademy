@@ -238,7 +238,7 @@ export function ListenChoosePicturePractice({
       />
 
       <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3">
-        <h4 className="text-lg font-black tracking-tight text-stone-900 sm:text-xl">
+        <h4 className="text-lg font-medium tracking-tight text-stone-900 sm:text-xl">
           第 1-{sortedQuestions.length} 题: {resolvedActivityLabelZh}
         </h4>
         <p className="text-xs font-semibold text-stone-700">
@@ -274,7 +274,7 @@ export function ListenChoosePicturePractice({
                 )}
                 onClick={() => assignToActiveQuestion(option.id)}
               >
-                <span className="absolute left-2 top-2 inline-flex h-6 min-w-6 items-center justify-center rounded border border-stone-300 bg-white px-1 text-xs font-black text-stone-800">
+                <span className="absolute left-2 top-2 inline-flex h-6 min-w-6 items-center justify-center rounded border border-stone-300 bg-white px-1 text-xs font-medium text-stone-800">
                   {option.id}
                 </span>
 
@@ -314,7 +314,7 @@ export function ListenChoosePicturePractice({
           <strong className="text-xs uppercase tracking-wider text-stone-700">
             Example
           </strong>
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-stone-400 bg-stone-50 text-sm font-black text-stone-700">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-stone-400 bg-stone-50 text-sm font-medium text-stone-700">
             D
           </span>
         </div>
@@ -367,7 +367,7 @@ export function ListenChoosePicturePractice({
                 <button
                   type="button"
                   className={combineClasses(
-                    "inline-flex h-8 min-w-8 items-center justify-center rounded border px-1 text-sm font-black",
+                    "inline-flex h-8 min-w-8 items-center justify-center rounded border px-1 text-sm font-medium",
                     isActive
                       ? "border-red-500 bg-red-100 text-red-800"
                       : "border-stone-300 bg-white text-stone-700",
@@ -387,14 +387,14 @@ export function ListenChoosePicturePractice({
                     question,
                     visibility,
                   )}
-                  primaryClassName="text-2xl font-black leading-tight text-stone-900"
+                  primaryClassName="text-2xl font-medium leading-tight text-stone-900"
                   secondaryClassName="text-xs text-stone-600"
                 />
 
                 <button
                   type="button"
                   className={combineClasses(
-                    "inline-flex h-10 w-10 items-center justify-center rounded border text-base font-black",
+                    "inline-flex h-10 w-10 items-center justify-center rounded border text-base font-medium",
                     selected
                       ? "border-red-500 bg-red-100 text-red-800"
                       : "border-stone-300 bg-white text-stone-400",
@@ -449,7 +449,7 @@ export function ListenChoosePicturePractice({
                 key={`picker:${option.id}`}
                 type="button"
                 className={combineClasses(
-                  "inline-flex h-8 min-w-8 items-center justify-center rounded border px-2 text-sm font-black transition",
+                  "inline-flex h-8 min-w-8 items-center justify-center rounded border px-2 text-sm font-medium transition",
                   isActiveSelection
                     ? "border-red-500 bg-red-100 text-red-800"
                     : "border-stone-300 bg-white text-stone-700 hover:border-red-300 hover:bg-red-50",

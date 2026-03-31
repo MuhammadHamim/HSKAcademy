@@ -216,16 +216,16 @@ export function FlashcardsTab({
 
             {!flipped ? (
               <div className="grid justify-items-center gap-2">
-                <div className="px-1 text-5xl font-black leading-tight tracking-tight text-red-700 sm:text-7xl lg:text-8xl">
+                <div className="px-1 text-5xl font-medium leading-tight tracking-tight text-red-700 sm:text-7xl lg:text-8xl">
                   {current.titleZh}
                 </div>
-                <div className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-700">
+                <div className="text-xs font-semibold lowercase tracking-[0.14em] text-amber-700">
                   Tap to flip and hear pronunciation
                 </div>
               </div>
             ) : (
               <div className="grid justify-items-center gap-2">
-                <div className="text-xl font-bold uppercase tracking-[0.08em] text-amber-700 sm:text-2xl">
+                <div className="text-xl font-semibold lowercase tracking-[0.08em] text-amber-700 sm:text-2xl">
                   {current.pinyin}
                 </div>
                 <div className="text-lg font-bold text-stone-900 sm:text-xl">

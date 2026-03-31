@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { FieldArray, GenericForm, TextField, TextareaField } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
-  fetchCourses,
-  hskQueryKeys,
   updateAdminContent,
   useAdminListQuery,
+  useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse, ILesson, IReading } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
@@ -70,10 +69,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     useState<IReading | null>(null);
   const [isDeletingReading, setIsDeletingReading] = useState(false);
 
-  const coursesQuery = useQuery({
-    queryKey: hskQueryKeys.courses,
-    queryFn: () => fetchCourses({ sort: "order" }),
-  });
+  const coursesQuery = useCoursesQuery({ sort: "order" });
 
   const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
     course: scopeCourseId || undefined,
@@ -91,6 +87,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const readings = readingsQuery.data ?? [];
+  const readingsLookup = useMemo(
+    () => new Map(readings.map((item) => [item._id, item])),
+    [readings],
+  );
 
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
   const lessonOptions = useMemo(() => toLessonOptions(lessons), [lessons]);
@@ -175,7 +175,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       return;
     }
 
-    const targetReading = readings.find((item) => item._id === requestedEditId);
+    const targetReading = readingsLookup.get(requestedEditId);
     handledDeepLinkKeyRef.current = deepLinkKey;
 
     if (!targetReading) {
@@ -187,7 +187,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
     setEditingReading(targetReading);
     setActiveView("form");
-  }, [readings, readingsQuery.isLoading, requestedEditId, scopeLessonId]);
+  }, [readingsLookup, readingsQuery.isLoading, requestedEditId, scopeLessonId]);
 
   return (
     <PageScaffold

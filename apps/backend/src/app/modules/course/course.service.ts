@@ -20,6 +20,7 @@ export class CourseService extends BaseService<
       .filter(["level", "isPublished"])
       .sort("order")
       .paginate()
+      .lean()
       .execute();
   }
 

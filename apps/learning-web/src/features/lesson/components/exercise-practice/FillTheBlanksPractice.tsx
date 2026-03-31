@@ -262,7 +262,7 @@ export function FillTheBlanksPractice({
                   )}
                 >
                   <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
-                    <span className="text-2xl font-black tracking-tight text-stone-400">
+                    <span className="text-2xl font-medium tracking-tight text-stone-400">
                       {option.id}
                     </span>
                   </div>
@@ -273,7 +273,7 @@ export function FillTheBlanksPractice({
                       option,
                       visibility,
                     )}
-                    primaryClassName="text-xl font-black leading-tight text-stone-900"
+                    primaryClassName="text-xl font-medium leading-tight text-stone-900"
                     secondaryClassName="text-[11px] leading-none text-stone-700"
                   />
                 </article>
@@ -291,7 +291,7 @@ export function FillTheBlanksPractice({
           )}
         >
           <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-black tracking-tight text-fuchsia-300">
+            <span className="text-2xl font-medium tracking-tight text-fuchsia-300">
               EX
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-fuchsia-500">
@@ -311,7 +311,7 @@ export function FillTheBlanksPractice({
           <LocalizedTextStack
             primary={exampleFilledSentence ?? "-"}
             secondaryLines={exampleSupplementaryLines}
-            primaryClassName="text-2xl font-black leading-tight text-stone-900"
+            primaryClassName="text-2xl font-medium leading-tight text-stone-900"
             secondaryClassName="text-xs leading-none text-stone-700"
           />
         </section>
@@ -368,7 +368,7 @@ export function FillTheBlanksPractice({
             )}
           >
             <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span className="text-2xl font-black tracking-tight text-stone-400">
+              <span className="text-2xl font-medium tracking-tight text-stone-400">
                 Q{question.order}
               </span>
               <span
@@ -389,7 +389,7 @@ export function FillTheBlanksPractice({
             <LocalizedTextStack
               primary={question.sentenceZh ?? "-"}
               secondaryLines={questionSupplementaryLines}
-              primaryClassName="text-2xl font-black leading-tight text-stone-900"
+              primaryClassName="text-2xl font-medium leading-tight text-stone-900"
               secondaryClassName="text-xs leading-none text-stone-700"
             />
 

@@ -10,7 +10,10 @@ export class VocabularyRepository extends BaseRepository<IVocabularyDocument> {
   }
 
   async findByLesson(lessonId: string) {
-    return VocabularyModel.find({ lesson: lessonId }).sort({ order: 1 }).exec();
+    return VocabularyModel.find({ lesson: lessonId })
+      .sort({ order: 1 })
+      .lean()
+      .exec();
   }
   async upsertByOrder(
     courseId: string,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { GenericForm, TextField, TextareaField } from "@repo/forms";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -10,10 +10,10 @@ import { DestructiveActionButton } from "@/features/content/shared/DestructiveAc
 import {
   createCourse,
   deleteCourse,
-  fetchCourses,
   hskQueryKeys,
   toggleCoursePublish,
   updateCourse,
+  useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse } from "@repo/types";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
@@ -49,10 +49,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
     string | null
   >(null);
 
-  const coursesQuery = useQuery({
-    queryKey: hskQueryKeys.courses,
-    queryFn: () => fetchCourses({ sort: "order" }),
-  });
+  const coursesQuery = useCoursesQuery({ sort: "order" });
 
   const courses = coursesQuery.data ?? [];
   const isCoursesLoading = coursesQuery.isLoading;

@@ -23,6 +23,7 @@ export class AdminService extends BaseService<IAdminDocument, AdminRepository> {
       .filter(["status"])
       .sort("createdAt")
       .paginate()
+      .lean()
       .execute();
   }
 

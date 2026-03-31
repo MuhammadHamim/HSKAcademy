@@ -19,6 +19,7 @@ export class LessonService extends BaseService<
       .filter(["course", "type", "isPublished"])
       .sort("order")
       .paginate()
+      .lean()
       .execute();
   }
 

@@ -36,7 +36,7 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
             <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-red-600">
               Grammar Structure
             </span>
-            <div className="text-3xl font-black tracking-tight text-red-700 sm:text-4xl">
+            <div className="text-3xl font-semibold tracking-tight text-red-700 sm:text-4xl">
               {point.structure}
             </div>
           </div>
@@ -62,7 +62,7 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
                 }}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="text-3xl font-black leading-tight text-red-700">
+                  <div className="text-3xl font-medium leading-tight text-red-700">
                     {example.textZh}
                   </div>
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-500 transition-colors group-hover:border-amber-300 group-hover:bg-amber-100 group-hover:text-amber-700">
@@ -70,12 +70,12 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
                   </span>
                 </div>
                 {showPinyin ? (
-                  <div className="text-base font-semibold leading-0 text-amber-700">
+                  <div className="text-base font-medium leading-0 text-amber-700">
                     {example.textPinyin}
                   </div>
                 ) : null}
                 {showEnglish ? (
-                  <div className="text-sm font-semibold text-stone-800">
+                  <div className="text-sm font-medium text-stone-800">
                     {example.textEn}
                   </div>
                 ) : null}

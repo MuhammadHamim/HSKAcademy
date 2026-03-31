@@ -14,10 +14,6 @@ export default defineConfig({
             return;
           }
 
-          if (id.includes("react") || id.includes("scheduler")) {
-            return "vendor-react";
-          }
-
           if (id.includes("react-router")) {
             return "vendor-router";
           }
@@ -26,8 +22,26 @@ export default defineConfig({
             return "vendor-query";
           }
 
-          if (id.includes("hanzi-writer") || id.includes("pinyin-pro")) {
-            return "vendor-language";
+          if (id.includes("lucide-react")) {
+            return "vendor-icons";
+          }
+
+          if (id.includes("hanzi-writer")) {
+            return "vendor-hanzi";
+          }
+
+          if (id.includes("pinyin-pro")) {
+            return "vendor-pinyin";
+          }
+
+          if (
+            id.includes("scheduler") ||
+            id.includes("node_modules/react/") ||
+            id.includes("node_modules/react-dom/") ||
+            id.includes("node_modules\\react\\") ||
+            id.includes("node_modules\\react-dom\\")
+          ) {
+            return "vendor-react";
           }
 
           return "vendor";

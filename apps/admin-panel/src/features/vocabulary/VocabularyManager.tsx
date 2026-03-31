@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { FieldArray, GenericForm, SelectField, TextField } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
-  fetchCourses,
-  hskQueryKeys,
   updateAdminContent,
   useAdminListQuery,
+  useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse, ILesson, IReading, IVocabulary } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
@@ -71,10 +70,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     useState<IVocabulary | null>(null);
   const [isDeletingVocabulary, setIsDeletingVocabulary] = useState(false);
 
-  const coursesQuery = useQuery({
-    queryKey: hskQueryKeys.courses,
-    queryFn: () => fetchCourses({ sort: "order" }),
-  });
+  const coursesQuery = useCoursesQuery({ sort: "order" });
 
   const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
     course: scopeCourseId || undefined,
@@ -122,6 +118,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const readingLookup = useMemo(
     () => new Map(readings.map((reading) => [reading._id, reading])),
     [readings],
+  );
+  const vocabularyLookup = useMemo(
+    () => new Map(vocabulary.map((item) => [item._id, item])),
+    [vocabulary],
   );
 
   const activeCourseLabel = selectedCourse
@@ -204,9 +204,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       return;
     }
 
-    const targetVocabulary = vocabulary.find(
-      (item) => item._id === requestedEditId,
-    );
+    const targetVocabulary = vocabularyLookup.get(requestedEditId);
     handledDeepLinkKeyRef.current = deepLinkKey;
 
     if (!targetVocabulary) {
@@ -218,7 +216,12 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
     setEditingVocabulary(targetVocabulary);
     setActiveView("form");
-  }, [vocabulary, vocabularyQuery.isLoading, requestedEditId, scopeLessonId]);
+  }, [
+    vocabularyLookup,
+    vocabularyQuery.isLoading,
+    requestedEditId,
+    scopeLessonId,
+  ]);
 
   return (
     <PageScaffold

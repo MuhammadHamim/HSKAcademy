@@ -23,6 +23,7 @@ export class UserService extends BaseService<IUserDocument, UserRepository> {
       .filter(["status"])
       .sort("createdAt")
       .paginate()
+      .lean()
       .execute();
   }
 

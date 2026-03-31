@@ -17,6 +17,7 @@ const LessonSchema = new Schema<ILessonDocument>(
 );
 
 LessonSchema.index({ course: 1, order: 1 });
+LessonSchema.index({ course: 1, isPublished: 1, order: 1 });
 LessonSchema.index({ course: 1, slug: 1 }, { unique: true });
 
 export const LessonModel = mongoose.model<ILessonDocument>(

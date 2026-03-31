@@ -25,6 +25,7 @@ const ReadingSchema = new Schema<IReadingDocument>(
 );
 
 ReadingSchema.index({ lesson: 1, order: 1 });
+ReadingSchema.index({ course: 1, lesson: 1, order: 1 });
 
 export const ReadingModel = mongoose.model<IReadingDocument>(
   "Reading",

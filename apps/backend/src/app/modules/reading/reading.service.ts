@@ -20,7 +20,8 @@ export class ReadingService extends BaseService<
   async listByQuery(query: Record<string, unknown>) {
     const builder = new QueryBuilder(this.repository.getModel(), query)
       .filter(["lesson", "course"])
-      .sort("order");
+      .sort("order")
+      .lean();
 
     if (query.page || query.limit) {
       builder.paginate();

@@ -381,7 +381,7 @@ export function MatchSentencesPractice({
               )}
             >
               <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-                <span className="text-2xl font-black tracking-tight text-fuchsia-300">
+                <span className="text-2xl font-medium tracking-tight text-fuchsia-300">
                   EX
                 </span>
                 {exampleAnswerOptionId ? (
@@ -406,7 +406,7 @@ export function MatchSentencesPractice({
                   exampleQuestion,
                   visibility,
                 )}
-                primaryClassName="text-2xl font-black leading-tight text-stone-900"
+                primaryClassName="text-2xl font-medium leading-tight text-stone-900"
                 secondaryClassName="text-xs leading-none font-semibold text-stone-700"
               />
 
@@ -457,7 +457,7 @@ export function MatchSentencesPractice({
                 <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
                   <span
                     className={combineClasses(
-                      "text-2xl font-black tracking-tight",
+                      "text-2xl font-medium tracking-tight",
                       isActive
                         ? "text-red-300"
                         : selectedOptionId
@@ -488,7 +488,7 @@ export function MatchSentencesPractice({
                     question,
                     visibility,
                   )}
-                  primaryClassName="text-2xl font-black leading-tight text-stone-900"
+                  primaryClassName="text-2xl font-medium leading-tight text-stone-900"
                   secondaryClassName="text-xs leading-none font-semibold text-stone-700"
                 />
 
@@ -583,7 +583,7 @@ export function MatchSentencesPractice({
                 <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
                   <span
                     className={combineClasses(
-                      "text-2xl font-black tracking-tight",
+                      "text-2xl font-medium tracking-tight",
                       isOwnedByActive
                         ? "text-red-300"
                         : effectiveTheme
@@ -607,7 +607,7 @@ export function MatchSentencesPractice({
                 <LocalizedTextStack
                   primary={displayOptionPrimary(option)}
                   secondaryLines={displayOptionSecondary(option, visibility)}
-                  primaryClassName="text-xl font-black leading-tight text-stone-900"
+                  primaryClassName="text-xl font-medium leading-tight text-stone-900"
                   secondaryClassName="text-[11px] leading-none text-stone-700"
                 />
 

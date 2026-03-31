@@ -1,4 +1,4 @@
-﻿import { useMemo, useRef } from "react";
+﻿import { lazy, Suspense, useMemo, useRef } from "react";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import {
   BookOpenText,
@@ -11,14 +11,38 @@ import {
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import type { LessonLoaderData } from "./lesson.types";
 import { LessonHeader } from "./LessonHeader";
-import { VocabularyTab } from "./VocabularyTab";
-import { ReadingTab } from "./ReadingTab";
-import { GrammarTab } from "./GrammarTab";
-import { CharactersTab } from "./CharactersTab";
-import { FlashcardsTab } from "./FlashcardsTab";
-import { ExercisesTab } from "./ExercisesTab";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { LessonFlowAction } from "./LessonFlowAction";
+
+const LazyVocabularyTab = lazy(async () => {
+  const module = await import("./VocabularyTab");
+  return { default: module.VocabularyTab };
+});
+
+const LazyReadingTab = lazy(async () => {
+  const module = await import("./ReadingTab");
+  return { default: module.ReadingTab };
+});
+
+const LazyGrammarTab = lazy(async () => {
+  const module = await import("./GrammarTab");
+  return { default: module.GrammarTab };
+});
+
+const LazyCharactersTab = lazy(async () => {
+  const module = await import("./CharactersTab");
+  return { default: module.CharactersTab };
+});
+
+const LazyFlashcardsTab = lazy(async () => {
+  const module = await import("./FlashcardsTab");
+  return { default: module.FlashcardsTab };
+});
+
+const LazyExercisesTab = lazy(async () => {
+  const module = await import("./ExercisesTab");
+  return { default: module.ExercisesTab };
+});
 
 const STANDARD_TABS = [
   {
@@ -89,6 +113,14 @@ function LessonTabButton({
         <span className="absolute inset-x-1 -bottom-1.5 h-0.5 rounded-md bg-red-500" />
       ) : null}
     </button>
+  );
+}
+
+function TabLoadingFallback({ label }: { label: string }) {
+  return (
+    <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm font-semibold text-stone-600 shadow-sm sm:p-5">
+      Loading {label}...
+    </div>
   );
 }
 
@@ -236,52 +268,64 @@ export function LessonPage() {
       </div>
 
       {activeStandardTab === "vocabulary" ? (
-        <VocabularyTab vocabulary={data.vocabulary} />
+        <Suspense fallback={<TabLoadingFallback label="vocabulary" />}>
+          <LazyVocabularyTab vocabulary={data.vocabulary} />
+        </Suspense>
       ) : null}
       {activeStandardTab === "reading" ? (
-        <ReadingTab
-          readings={data.readings}
-          nextSectionLabel={nextStandardTab?.label}
-          onMarkStepComplete={markFlowStepProgress}
-          onAdvanceToNextSection={handleAdvanceToNextTab}
-          onRequestScrollToTop={scrollToLessonContentTop}
-        />
+        <Suspense fallback={<TabLoadingFallback label="reading" />}>
+          <LazyReadingTab
+            readings={data.readings}
+            nextSectionLabel={nextStandardTab?.label}
+            onMarkStepComplete={markFlowStepProgress}
+            onAdvanceToNextSection={handleAdvanceToNextTab}
+            onRequestScrollToTop={scrollToLessonContentTop}
+          />
+        </Suspense>
       ) : null}
       {activeStandardTab === "grammar" ? (
-        <GrammarTab grammar={data.grammar} />
+        <Suspense fallback={<TabLoadingFallback label="grammar" />}>
+          <LazyGrammarTab grammar={data.grammar} />
+        </Suspense>
       ) : null}
       {activeStandardTab === "characters" ? (
-        <CharactersTab characters={data.characters} />
+        <Suspense fallback={<TabLoadingFallback label="characters" />}>
+          <LazyCharactersTab characters={data.characters} />
+        </Suspense>
       ) : null}
       {activeStandardTab === "flashcards" ? (
-        <FlashcardsTab
-          vocabulary={data.vocabulary}
-          courseId={data.course._id}
-          lessonId={data.lesson._id}
-        />
+        <Suspense fallback={<TabLoadingFallback label="flashcards" />}>
+          <LazyFlashcardsTab
+            vocabulary={data.vocabulary}
+            courseId={data.course._id}
+            lessonId={data.lesson._id}
+          />
+        </Suspense>
       ) : null}
       {activeStandardTab === "exercises" ? (
-        <ExercisesTab
-          exercises={data.exercises}
-          courseId={data.course._id}
-          lessonId={data.lesson._id}
-          lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
-          lessonTitleZh={data.lesson.titleZh}
-          onMarkStepComplete={markFlowStepProgress}
-          onCompleteLessonAndContinue={handleCompleteLessonAndContinue}
-          completionActionLabel={
-            nextLesson
-              ? `Complete lesson and continue to lesson ${nextLesson.order}`
-              : "Complete lesson"
-          }
-          completionActionDescription={
-            nextLesson
-              ? "This records completion and opens the next lesson."
-              : "This records completion for the final lesson."
-          }
-          isCompletingLesson={progress.isMarkingComplete}
-          onRequestScrollToTop={scrollToLessonContentTop}
-        />
+        <Suspense fallback={<TabLoadingFallback label="exercises" />}>
+          <LazyExercisesTab
+            exercises={data.exercises}
+            courseId={data.course._id}
+            lessonId={data.lesson._id}
+            lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
+            lessonTitleZh={data.lesson.titleZh}
+            onMarkStepComplete={markFlowStepProgress}
+            onCompleteLessonAndContinue={handleCompleteLessonAndContinue}
+            completionActionLabel={
+              nextLesson
+                ? `Complete lesson and continue to lesson ${nextLesson.order}`
+                : "Complete lesson"
+            }
+            completionActionDescription={
+              nextLesson
+                ? "This records completion and opens the next lesson."
+                : "This records completion for the final lesson."
+            }
+            isCompletingLesson={progress.isMarkingComplete}
+            onRequestScrollToTop={scrollToLessonContentTop}
+          />
+        </Suspense>
       ) : null}
 
       {activeStandardTab !== "reading" && activeStandardTab !== "exercises" ? (
