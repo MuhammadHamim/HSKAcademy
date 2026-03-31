@@ -193,7 +193,7 @@ function DictionaryDetailPanel({
 
 function DictionaryLoadingSkeleton() {
   return (
-    <div className="grid h-full min-h-0 gap-3 md:grid-cols-[1.08fr_1fr]">
+    <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 md:grid-cols-[1.08fr_1fr] md:grid-rows-1">
       <section className="min-h-0 rounded-md border border-stone-200 bg-stone-50 p-2">
         <div className="grid gap-2">
           {Array.from({ length: 5 }).map((_, index) => (
@@ -435,7 +435,7 @@ export function FloatingDictionarySearch() {
       </div>
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-2 sm:items-center sm:p-5">
           <div
             className="absolute inset-0 bg-black/40"
             onClick={() => {
@@ -449,14 +449,14 @@ export function FloatingDictionarySearch() {
             role="dialog"
             aria-modal="true"
             aria-label="Chinese dictionary search"
-            className="relative z-10 grid h-[min(88vh,46rem)] w-full max-w-5xl grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] gap-3 overflow-hidden rounded-md border border-stone-200 bg-white p-3 shadow-2xl sm:p-5"
+            className="relative z-10 grid h-[min(100dvh-1rem,56rem)] w-full max-w-5xl grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] gap-3 overflow-hidden rounded-md border border-stone-200 bg-white p-3 shadow-2xl sm:h-[min(92dvh,46rem)] sm:p-5"
           >
             <header className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">
               <div className="min-w-0">
-                <p className="truncate text-lg font-bold text-stone-900">
+                <p className="text-base font-bold text-stone-900 sm:text-lg">
                   Chinese Dictionary
                 </p>
-                <p className="truncate text-sm text-stone-500">
+                <p className="text-xs text-stone-500 sm:text-sm">
                   Search by Hanzi, pinyin (tone and tone-free), initials, and
                   English definitions.
                 </p>
@@ -546,7 +546,7 @@ export function FloatingDictionarySearch() {
               {shouldShowLoadingSkeleton ? <DictionaryLoadingSkeleton /> : null}
 
               {items.length > 0 && !shouldShowLoadingSkeleton ? (
-                <div className="grid h-full min-h-0 gap-3 md:grid-cols-[1.08fr_1fr]">
+                <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 md:grid-cols-[1.08fr_1fr] md:grid-rows-1">
                   <section className="min-h-0 rounded-md border border-stone-200 bg-stone-50">
                     <ScrollArea className="h-full">
                       <ul

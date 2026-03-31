@@ -23,6 +23,7 @@ import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
+import { LessonContentSummaryCard } from "@/features/content/shared/LessonContentSummaryCard";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -176,6 +177,15 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     });
   }, [grammarItems, manageSearch]);
 
+  const grammarSummaryItems = useMemo(
+    () =>
+      grammarItems.map((item) => ({
+        id: item._id,
+        label: `#${item.order} ${item.title}`,
+      })),
+    [grammarItems],
+  );
+
   const canSubmitGrammar = Boolean(selectedCourse && selectedLesson);
   const isScopeLoading =
     coursesQuery.isLoading ||
@@ -292,6 +302,15 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
+
+          <LessonContentSummaryCard
+            title="Existing grammar points for this lesson"
+            lessonSelected={Boolean(selectedLesson)}
+            isLoading={isGrammarLoading}
+            items={grammarSummaryItems}
+            emptyMessage="No grammar points found for this lesson."
+            promptMessage="Select course and lesson to see current grammar points."
+          />
 
           <GenericForm<CreateGrammarValues>
             key={`grammar-form-${manualFormSeed}-${editingGrammar?._id ?? "create"}`}

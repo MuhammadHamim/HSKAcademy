@@ -17,6 +17,7 @@ import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
+import { LessonContentSummaryCard } from "@/features/content/shared/LessonContentSummaryCard";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   ManageFilterPanel,
@@ -155,6 +156,15 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     });
   }, [manageSearch, readings]);
 
+  const readingSummaryItems = useMemo(
+    () =>
+      readings.map((item) => ({
+        id: item._id,
+        label: `#${item.order} ${item.titleEn || item.titleZh}`,
+      })),
+    [readings],
+  );
+
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
@@ -263,6 +273,15 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
+
+          <LessonContentSummaryCard
+            title="Existing readings for this lesson"
+            lessonSelected={Boolean(selectedLesson)}
+            isLoading={isReadingsLoading}
+            items={readingSummaryItems}
+            emptyMessage="No readings found for this lesson."
+            promptMessage="Select course and lesson to see current readings."
+          />
 
           <GenericForm<CreateReadingsValues>
             key={`reading-form-${manualFormSeed}-${editingReading?._id ?? "create"}`}
