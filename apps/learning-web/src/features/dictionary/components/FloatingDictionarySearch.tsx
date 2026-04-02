@@ -22,6 +22,11 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { DictionaryResultCard } from "./DictionaryResultCard";
 import { formatMatchType, formatPinyinWithTone } from "./dictionary-utils";
 import {
+  getDictionarySearchMetricsSummary,
+  recordDictionarySearchMetric,
+  type DictionaryMetricsSummary,
+} from "./dictionary-search-metrics";
+import {
   consumeDictionaryModalOpenRequest,
   DICTIONARY_MODAL_OPEN_EVENT,
 } from "./dictionary-modal-events";
@@ -204,6 +209,8 @@ export function FloatingDictionarySearch({
   hideTriggerButton = false,
 }: FloatingDictionarySearchProps) {
   const queryClient = useQueryClient();
+  const searchStartedAtRef = useRef<number | null>(null);
+  const lastRecordedDataUpdatedAtRef = useRef(0);
   const [open, setOpen] = useState(false);
   const [formValues, setFormValues] = useState<DictionarySearchFormValues>(
     DICTIONARY_FORM_INITIAL_VALUES,
@@ -212,6 +219,10 @@ export function FloatingDictionarySearch({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isPreparingDictionary, setIsPreparingDictionary] = useState(false);
   const hasPreparedDictionary = useRef(false);
+  const [metricsSummary, setMetricsSummary] =
+    useState<DictionaryMetricsSummary>(() =>
+      getDictionarySearchMetricsSummary(),
+    );
   const [offline, setOffline] = useState(
     typeof navigator !== "undefined" ? !navigator.onLine : false,
   );
@@ -255,6 +266,48 @@ export function FloatingDictionarySearch({
     : searchQuery.error instanceof Error && searchQuery.error.message
       ? searchQuery.error.message
       : "Unable to fetch dictionary results right now.";
+
+  useEffect(() => {
+    const hasSearchText = debouncedQuery.trim().length > 0;
+    if (!hasSearchText) {
+      searchStartedAtRef.current = null;
+      return;
+    }
+
+    if (searchStartedAtRef.current == null) {
+      searchStartedAtRef.current = Date.now();
+    }
+  }, [debouncedQuery]);
+
+  useEffect(() => {
+    const hasSearchText = debouncedQuery.trim().length > 0;
+    if (!hasSearchText || !searchQuery.data) {
+      return;
+    }
+
+    const dataUpdatedAt = searchQuery.dataUpdatedAt;
+    if (
+      !Number.isFinite(dataUpdatedAt) ||
+      dataUpdatedAt <= 0 ||
+      dataUpdatedAt === lastRecordedDataUpdatedAtRef.current
+    ) {
+      return;
+    }
+
+    lastRecordedDataUpdatedAtRef.current = dataUpdatedAt;
+
+    const startedAt = searchStartedAtRef.current;
+    const firstResultLatencyMs =
+      startedAt == null ? undefined : Math.max(0, Date.now() - startedAt);
+    searchStartedAtRef.current = null;
+
+    const summary = recordDictionarySearchMetric({
+      source: searchQuery.data.source,
+      firstResultLatencyMs,
+    });
+
+    setMetricsSummary(summary);
+  }, [debouncedQuery, searchQuery.data, searchQuery.dataUpdatedAt]);
 
   useEffect(() => {
     if (
@@ -510,6 +563,12 @@ export function FloatingDictionarySearch({
               </span>
               <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-1">
                 {searchQuery.data?.durationMs ?? 0} ms
+              </span>
+              <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-1">
+                P95 {metricsSummary.p95Ms} ms
+              </span>
+              <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-1">
+                &lt;200ms {metricsSummary.under200Rate}%
               </span>
               {offline ? (
                 <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-amber-700">
