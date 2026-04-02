@@ -25,15 +25,6 @@ type LessonHeaderProps = {
 };
 
 export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
-  const isCompleted = Boolean(progress.lessonCompletedAt);
-  const completedAtLabel = progress.lessonCompletedAt
-    ? new Date(progress.lessonCompletedAt).toLocaleString()
-    : undefined;
-  const verificationStatus = progress.completionVerification.isVerifiedComplete
-    ? "Verified"
-    : isCompleted
-      ? "Manual"
-      : "In progress";
   const showLessonZh = shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn);
   const showLessonPinyin = shouldShowLocalizedLine(
     lesson.titlePinyin,
@@ -75,12 +66,9 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
         </div>
 
         <div className="grid gap-3 rounded-md border border-emerald-200 bg-linear-to-br from-emerald-50 to-teal-50 p-3 text-sm text-stone-700 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <strong className="text-stone-800">Progress</strong>
-            <span className="inline-flex rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700">
-              {progress.percent}%
-            </span>
-          </div>
+          <span className="inline-flex w-fit rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700">
+            {progress.percent}%
+          </span>
           <div
             className="h-2 overflow-hidden rounded-md bg-emerald-200"
             aria-hidden
@@ -90,54 +78,6 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
               style={{ width: `${progress.percent}%` }}
             />
           </div>
-          <span>
-            {progress.completedCount}/{progress.total} checkpoints
-            {progress.isSyncing ? " - Syncing" : ""}
-          </span>
-
-          <div className="grid gap-1 rounded-md border border-emerald-200/80 bg-white/60 px-3 py-2 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-stone-700">Verification</span>
-              <span className="inline-flex rounded-md border border-stone-200 bg-white px-2 py-0.5 font-semibold text-stone-700">
-                {verificationStatus}
-              </span>
-            </div>
-            <span>
-              Required tabs:{" "}
-              {progress.completionVerification.requiredTabsCompleted}/
-              {progress.completionVerification.requiredTabsTotal}
-            </span>
-            <span>
-              Exercises answered:{" "}
-              {progress.completionVerification.answeredExercises}/
-              {progress.completionVerification.requiredAnsweredExercises}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            className="inline-flex h-10 cursor-not-allowed items-center justify-center rounded-md border border-stone-300 bg-stone-300 px-4 text-sm font-semibold text-stone-700"
-            disabled
-          >
-            {isCompleted
-              ? "Completed"
-              : progress.isMarkingComplete
-                ? "Saving..."
-                : "Complete at final Exercises step"}
-          </button>
-
-          {isCompleted ? (
-            <span className="text-xs text-emerald-700">
-              Completed on {completedAtLabel}
-            </span>
-          ) : null}
-
-          {!isCompleted ? (
-            <span className="text-xs text-stone-500">
-              Completion is handled at the end of Exercises flow. Verified
-              completion requires core tabs and exercise threshold.
-            </span>
-          ) : null}
         </div>
       </div>
 
