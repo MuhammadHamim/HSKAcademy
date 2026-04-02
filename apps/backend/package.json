@@ -13,7 +13,8 @@
     "test": "vitest run",
     "migrate:cloudinary": "tsx scripts/migrate-cloudinary-media.ts",
     "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts",
-    "db:drop-dictionary-collection": "tsx scripts/drop-dictionary-collection.ts"
+    "db:drop-dictionary-collection": "tsx scripts/drop-dictionary-collection.ts",
+    "dictionary:reindex:redis": "tsx scripts/reindex-dictionary-redis.ts"
   },
   "dependencies": {
     "@repo/types": "*",

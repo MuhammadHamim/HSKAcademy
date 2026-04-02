@@ -3,6 +3,7 @@ import config from "@/app/config/index.js";
 import logger from "@/lib/logger.js";
 
 type RedisConnection = ReturnType<typeof createClient>;
+export type { RedisConnection };
 
 type MemoryCacheRecord = {
   value: string;
@@ -67,7 +68,7 @@ function getMemoryCache(key: string): string | null {
   return record.value;
 }
 
-async function getRedisClient(): Promise<RedisConnection | null> {
+export async function getRedisClientConnection(): Promise<RedisConnection | null> {
   if (!config.redis.url) {
     return null;
   }
@@ -116,7 +117,7 @@ async function getRedisClient(): Promise<RedisConnection | null> {
 export async function getCachedJson<T>(
   key: string,
 ): Promise<{ source: CacheSource; value: T } | null> {
-  const redis = await getRedisClient();
+  const redis = await getRedisClientConnection();
 
   if (redis) {
     try {
@@ -159,7 +160,7 @@ export async function setCachedJson<T>(
 
   setMemoryCache(key, payload, normalizedTtl);
 
-  const redis = await getRedisClient();
+  const redis = await getRedisClientConnection();
 
   if (!redis) {
     return;

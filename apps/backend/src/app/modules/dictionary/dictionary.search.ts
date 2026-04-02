@@ -345,9 +345,6 @@ export function buildSearchTokens(input: {
 
     for (const word of words) {
       englishTokens.add(word);
-      for (const prefix of buildPrefixTokens(word)) {
-        englishTokens.add(prefix);
-      }
     }
   }
 
@@ -385,6 +382,7 @@ export function buildSearchTokens(input: {
 export type NormalizedDictionaryQuery = {
   raw: string;
   rawLower: string;
+  inputType: DictionaryInputType;
   containsChinese: boolean;
   pinyinSyllables: string[];
   pinyinSpaced: string;
@@ -397,6 +395,8 @@ export type NormalizedDictionaryQuery = {
   isLikelyEnglish: boolean;
   isLikelyInitials: boolean;
 };
+
+export type DictionaryInputType = "chinese" | "pinyin" | "english" | "mixed";
 
 export function normalizeDictionaryQuery(
   rawQuery: string,
@@ -411,8 +411,10 @@ export function normalizeDictionaryQuery(
     .filter((word) => word.length > 1);
   const pinyinCompact = pinyinSyllables.join("");
   const compactLatin = rawLower.replace(/\s+/g, "");
+  const hasAsciiLetters = /[a-z]/.test(rawLower);
   const hasToneDigits = PINYIN_TONE_NUMBER_PATTERN.test(rawLower);
   const hasToneMarks = PINYIN_TONE_MARK_PATTERN.test(rawLower);
+  const hasLatinContent = hasAsciiLetters || hasToneMarks;
   const isLatinOnly = LATIN_TEXT_PATTERN.test(rawLower);
   const containsChinese = CHINESE_CHAR_PATTERN.test(raw);
   const isLikelyInitials =
@@ -422,14 +424,30 @@ export function normalizeDictionaryQuery(
   const isCommonEnglishShortWord = COMMON_ENGLISH_SHORT_WORDS.has(compactLatin);
   const isLikelyPinyin =
     !containsChinese &&
+    hasLatinContent &&
     !isCommonEnglishShortWord &&
     (hasToneDigits || hasToneMarks || isLikelyInitials || canSegmentAsPinyin);
   const isLikelyEnglish =
-    isLatinOnly && (isCommonEnglishShortWord || !isLikelyPinyin);
+    !containsChinese &&
+    ((isLatinOnly && (isCommonEnglishShortWord || !isLikelyPinyin)) ||
+      (englishWords.length > 0 && !isLikelyPinyin));
+
+  let inputType: DictionaryInputType = "english";
+
+  if (containsChinese && hasLatinContent) {
+    inputType = "mixed";
+  } else if (containsChinese) {
+    inputType = "chinese";
+  } else if (isLikelyPinyin) {
+    inputType = "pinyin";
+  } else if (isLikelyEnglish) {
+    inputType = "english";
+  }
 
   return {
     raw,
     rawLower,
+    inputType,
     containsChinese,
     pinyinSyllables,
     pinyinSpaced: pinyinSyllables.join(" "),
@@ -461,11 +479,19 @@ export function buildQueryLookupTokens(
   const partialTokens = new Set<string>();
   const englishTokens = new Set<string>();
 
-  if (normalizedQuery.rawLower) {
+  const shouldIncludePinyinTokens =
+    normalizedQuery.inputType === "pinyin" ||
+    normalizedQuery.inputType === "mixed" ||
+    normalizedQuery.inputType === "chinese";
+  const shouldIncludeEnglishTokens =
+    normalizedQuery.inputType === "english" ||
+    normalizedQuery.inputType === "mixed";
+
+  if (normalizedQuery.rawLower && normalizedQuery.inputType !== "english") {
     exactTokens.add(normalizedQuery.rawLower);
   }
 
-  if (normalizedQuery.isLikelyPinyin) {
+  if (normalizedQuery.isLikelyPinyin && shouldIncludePinyinTokens) {
     if (normalizedQuery.pinyinSpaced) {
       exactTokens.add(normalizedQuery.pinyinSpaced);
       toneTokens.add(normalizedQuery.pinyinSpaced);
@@ -490,14 +516,16 @@ export function buildQueryLookupTokens(
     }
   }
 
-  if (normalizedQuery.englishNormalized) {
+  if (normalizedQuery.englishNormalized && shouldIncludeEnglishTokens) {
     englishTokens.add(normalizedQuery.englishNormalized);
   }
 
-  for (const word of normalizedQuery.englishWords) {
-    englishTokens.add(word);
-    for (const prefix of buildPrefixTokens(word)) {
-      englishTokens.add(prefix);
+  if (shouldIncludeEnglishTokens) {
+    for (const word of normalizedQuery.englishWords) {
+      englishTokens.add(word);
+      for (const prefix of buildPrefixTokens(word)) {
+        englishTokens.add(prefix);
+      }
     }
   }
 
@@ -530,13 +558,35 @@ export function scoreDictionaryEntry(
   const exactSet = new Set(entry.searchTokens.exact);
   const toneAgnosticSet = new Set(entry.searchTokens.toneAgnostic);
   const initialsSet = new Set(entry.searchTokens.initials);
-  const englishSet = new Set(entry.searchTokens.english);
   const englishDefinitions = entry.englishNormalized;
   const entryPinyinCompact =
     Array.from(toneAgnosticSet)
       .map((token) => token.replace(/\s+/g, ""))
       .sort((left, right) => right.length - left.length)[0] ?? "";
-  const englishIntentBoost = normalizedQuery.isLikelyEnglish ? 220 : 0;
+  const pinyinInput =
+    normalizedQuery.inputType === "pinyin" ||
+    normalizedQuery.inputType === "mixed";
+  const englishInput =
+    normalizedQuery.inputType === "english" ||
+    normalizedQuery.inputType === "mixed";
+  const queryEnglishPhrase = normalizedQuery.englishNormalized.trim();
+  const boundaryQueryWords = normalizedQuery.englishWords.filter(
+    (word) => !COMMON_ENGLISH_SHORT_WORDS.has(word),
+  );
+  const effectiveBoundaryWords =
+    boundaryQueryWords.length > 0
+      ? boundaryQueryWords
+      : normalizedQuery.englishWords;
+  const queryPhraseBoundaryPattern = queryEnglishPhrase
+    ? new RegExp(`\\b${escapeRegex(queryEnglishPhrase)}\\b`, "i")
+    : null;
+  const queryPhraseStartsPattern = queryEnglishPhrase
+    ? new RegExp(`^${escapeRegex(queryEnglishPhrase)}\\b`, "i")
+    : null;
+  const queryWordBoundaryPatterns = effectiveBoundaryWords.map(
+    (word) => new RegExp(`\\b${escapeRegex(word)}\\b`, "i"),
+  );
+  const englishIntentBoost = englishInput ? 220 : 0;
   const englishPhraseBoost =
     Math.min(normalizedQuery.englishWords.length, 4) * 35;
 
@@ -570,7 +620,7 @@ export function scoreDictionaryEntry(
     }
   }
 
-  if (normalizedQuery.isLikelyPinyin) {
+  if (normalizedQuery.isLikelyPinyin && pinyinInput) {
     const pinyinExactCandidates = [
       normalizedQuery.rawLower,
       normalizedQuery.pinyinSpaced,
@@ -609,38 +659,116 @@ export function scoreDictionaryEntry(
     }
   }
 
-  if (
-    normalizedQuery.englishNormalized &&
-    (englishSet.has(normalizedQuery.englishNormalized) ||
-      englishDefinitions.includes(normalizedQuery.englishNormalized))
-  ) {
-    setMatchType(
-      "english-exact",
-      3,
-      640 + englishIntentBoost + englishPhraseBoost,
-    );
-  } else if (
-    normalizedQuery.englishWords.length > 0 &&
-    normalizedQuery.englishWords.some((token) => englishSet.has(token))
-  ) {
-    setMatchType(
-      "english-prefix",
-      2,
-      460 + Math.floor(englishIntentBoost * 0.7) + englishPhraseBoost,
-    );
-  } else if (
-    normalizedQuery.englishWords.length > 0 &&
-    normalizedQuery.englishWords.some((token) =>
-      englishDefinitions.some((definition) => definition.includes(token)),
-    )
-  ) {
-    setMatchType("fuzzy", 1, 260 + Math.floor(englishIntentBoost * 0.4));
+  if (englishInput) {
+    let bestEnglishScore = 0;
+    let bestEnglishMatchType: DictionaryMatchType = "fuzzy";
+
+    for (const definition of englishDefinitions) {
+      if (!definition) {
+        continue;
+      }
+
+      const wordCount = Math.max(
+        1,
+        definition.split(" ").filter((word) => word.length > 0).length,
+      );
+      const conciseBoost = Math.max(0, 120 - wordCount * 12);
+      const definitionLengthBoost = Math.max(0, 80 - definition.length);
+
+      if (queryEnglishPhrase && definition === queryEnglishPhrase) {
+        const candidateScore =
+          1450 +
+          conciseBoost +
+          definitionLengthBoost +
+          englishIntentBoost +
+          englishPhraseBoost;
+
+        if (candidateScore > bestEnglishScore) {
+          bestEnglishScore = candidateScore;
+          bestEnglishMatchType = "english-exact";
+        }
+        continue;
+      }
+
+      if (queryPhraseStartsPattern?.test(definition)) {
+        const candidateScore =
+          1080 +
+          conciseBoost +
+          definitionLengthBoost +
+          Math.floor(englishIntentBoost * 0.85) +
+          englishPhraseBoost;
+
+        if (candidateScore > bestEnglishScore) {
+          bestEnglishScore = candidateScore;
+          bestEnglishMatchType = "english-prefix";
+        }
+        continue;
+      }
+
+      if (queryPhraseBoundaryPattern?.test(definition)) {
+        const candidateScore =
+          900 +
+          conciseBoost +
+          Math.floor(definitionLengthBoost * 0.9) +
+          Math.floor(englishIntentBoost * 0.8) +
+          englishPhraseBoost;
+
+        if (candidateScore > bestEnglishScore) {
+          bestEnglishScore = candidateScore;
+          bestEnglishMatchType = "english-prefix";
+        }
+        continue;
+      }
+
+      let boundaryHitCount = 0;
+      for (const pattern of queryWordBoundaryPatterns) {
+        if (pattern.test(definition)) {
+          boundaryHitCount += 1;
+        }
+      }
+
+      if (boundaryHitCount > 0) {
+        const candidateScore =
+          720 +
+          boundaryHitCount * 70 +
+          conciseBoost +
+          Math.floor(definitionLengthBoost * 0.8) +
+          Math.floor(englishIntentBoost * 0.65);
+
+        if (candidateScore > bestEnglishScore) {
+          bestEnglishScore = candidateScore;
+          bestEnglishMatchType = "english-prefix";
+        }
+        continue;
+      }
+
+      if (queryEnglishPhrase && definition.includes(queryEnglishPhrase)) {
+        const candidateScore = 260 + Math.floor(englishIntentBoost * 0.35);
+
+        if (candidateScore > bestEnglishScore) {
+          bestEnglishScore = candidateScore;
+          bestEnglishMatchType = "fuzzy";
+        }
+      }
+    }
+
+    if (bestEnglishScore > 0) {
+      const priority =
+        bestEnglishMatchType === "english-exact"
+          ? 3
+          : bestEnglishMatchType === "english-prefix"
+            ? 2
+            : 1;
+      setMatchType(bestEnglishMatchType, priority, bestEnglishScore);
+    }
   }
 
   score += Math.max(0, 40 - entry.simplified.length * 3);
 
   if (entry.hskLevel != null) {
-    score += Math.max(0, 30 - entry.hskLevel * 2);
+    score += englishInput
+      ? Math.max(0, 85 - entry.hskLevel * 8)
+      : Math.max(0, 30 - entry.hskLevel * 2);
   }
 
   if (score === 0) {

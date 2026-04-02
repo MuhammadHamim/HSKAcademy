@@ -8,6 +8,12 @@
       "maxDuration": 30
     }
   },
+  "crons": [
+    {
+      "path": "/api/v1/ping/warm",
+      "schedule": "*/20 * * * *"
+    }
+  ],
   "routes": [
     {
       "src": "/(.*)",

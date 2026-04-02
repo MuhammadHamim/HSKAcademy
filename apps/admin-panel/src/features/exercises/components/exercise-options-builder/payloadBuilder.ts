@@ -99,61 +99,71 @@ export function buildExercisePayloadFromDraft({
   };
 
   if (supportsQuestionOptions) {
-    const normalizedQuestions = questionsWithOptions.map((question, questionIndex) => {
-      const normalizedOptions = question.options.map((option, optionIndex) => ({
-        zh: option.zh.trim(),
-        en: option.en.trim(),
-        pinyin: option.pinyin.trim(),
-        order: option.order.trim().toUpperCase() || toOrderLetter(optionIndex),
-      }));
+    const normalizedQuestions = questionsWithOptions.map(
+      (question, questionIndex) => {
+        const normalizedOptions = question.options.map(
+          (option, optionIndex) => ({
+            zh: option.zh.trim(),
+            en: option.en.trim(),
+            pinyin: option.pinyin.trim(),
+            order:
+              option.order.trim().toUpperCase() || toOrderLetter(optionIndex),
+          }),
+        );
 
-      const nextQuestion: Record<string, unknown> = {
-        zh: question.zh.trim(),
-        en: question.en.trim(),
-        order: toNumberValue(question.order, questionIndex + 1),
-        options: normalizedOptions,
-        answer:
-          question.answer.trim().toUpperCase() || normalizedOptions[0]?.order || "A",
-      };
+        const nextQuestion: Record<string, unknown> = {
+          zh: question.zh.trim(),
+          en: question.en.trim(),
+          order: toNumberValue(question.order, questionIndex + 1),
+          options: normalizedOptions,
+          answer:
+            question.answer.trim().toUpperCase() ||
+            normalizedOptions[0]?.order ||
+            "A",
+        };
 
-      if (includePassageFields) {
-        const passageZh = question.passageZh.trim();
-        const passageEn = question.passageEn.trim();
-        const passagePinyin = question.passagePinyin.trim();
+        if (includePassageFields) {
+          const passageZh = question.passageZh.trim();
+          const passageEn = question.passageEn.trim();
+          const passagePinyin = question.passagePinyin.trim();
 
-        if (passageZh) {
-          nextQuestion.passageZh = passageZh;
+          if (passageZh) {
+            nextQuestion.passageZh = passageZh;
+          }
+          if (passageEn) {
+            nextQuestion.passageEn = passageEn;
+          }
+          if (passagePinyin) {
+            nextQuestion.passagePinyin = passagePinyin;
+          }
         }
-        if (passageEn) {
-          nextQuestion.passageEn = passageEn;
-        }
-        if (passagePinyin) {
-          nextQuestion.passagePinyin = passagePinyin;
-        }
-      }
 
-      if (useQuestionPinyinField) {
-        const questionPinyin = question.questionPinyin.trim();
-        if (questionPinyin) {
-          nextQuestion.questionPinyin = questionPinyin;
+        if (useQuestionPinyinField) {
+          const questionPinyin = question.questionPinyin.trim();
+          if (questionPinyin) {
+            nextQuestion.questionPinyin = questionPinyin;
+          }
+        } else {
+          nextQuestion.pinyin = question.pinyin.trim();
         }
-      } else {
-        nextQuestion.pinyin = question.pinyin.trim();
-      }
 
-      return nextQuestion;
-    });
+        return nextQuestion;
+      },
+    );
 
     payload.questions = normalizedQuestions;
 
     const normalizedExamples = questionOptionsExamples
       .map((exampleDraft, exampleIndex) => {
-        const normalizedExampleOptions = exampleDraft.options.map((option, optionIndex) => ({
-          zh: option.zh.trim(),
-          en: option.en.trim(),
-          pinyin: option.pinyin.trim(),
-          order: option.order.trim().toUpperCase() || toOrderLetter(optionIndex),
-        }));
+        const normalizedExampleOptions = exampleDraft.options.map(
+          (option, optionIndex) => ({
+            zh: option.zh.trim(),
+            en: option.en.trim(),
+            pinyin: option.pinyin.trim(),
+            order:
+              option.order.trim().toUpperCase() || toOrderLetter(optionIndex),
+          }),
+        );
 
         const exampleZh = exampleDraft.zh.trim();
         const exampleEn = exampleDraft.en.trim();
@@ -196,11 +206,11 @@ export function buildExercisePayloadFromDraft({
 
         const hasConfiguredExample = Boolean(
           exampleZh &&
-            exampleEn &&
-            normalizedExampleOptions.length >= 2 &&
-            (useQuestionPinyinField ? exampleQuestionPinyin : examplePinyin) &&
-            (!includePassageFields ||
-              (examplePassageZh && examplePassageEn && examplePassagePinyin)),
+          exampleEn &&
+          normalizedExampleOptions.length >= 2 &&
+          (useQuestionPinyinField ? exampleQuestionPinyin : examplePinyin) &&
+          (!includePassageFields ||
+            (examplePassageZh && examplePassageEn && examplePassagePinyin)),
         );
 
         return hasConfiguredExample ? configuredExample : null;
@@ -237,13 +247,15 @@ export function buildExercisePayloadFromDraft({
         .map((option) => option.order.trim().toUpperCase())
         .find((order) => ANSWER_ORDER_VALUES.has(order)) ?? "A";
 
-    const normalizedQuestions = questionsWithAnswers.map((question, questionIndex) => ({
-      zh: question.zh.trim(),
-      en: question.en.trim(),
-      pinyin: question.pinyin.trim(),
-      order: toNumberValue(question.order, questionIndex + 1),
-      answer: question.answer.trim().toUpperCase() || defaultBankAnswer,
-    }));
+    const normalizedQuestions = questionsWithAnswers.map(
+      (question, questionIndex) => ({
+        zh: question.zh.trim(),
+        en: question.en.trim(),
+        pinyin: question.pinyin.trim(),
+        order: toNumberValue(question.order, questionIndex + 1),
+        answer: question.answer.trim().toUpperCase() || defaultBankAnswer,
+      }),
+    );
 
     payload.questions = normalizedQuestions;
 
@@ -258,7 +270,9 @@ export function buildExercisePayloadFromDraft({
         };
 
         const hasConfiguredExample = Boolean(
-          configuredExample.zh && configuredExample.en && configuredExample.pinyin,
+          configuredExample.zh &&
+          configuredExample.en &&
+          configuredExample.pinyin,
         );
 
         if (!hasConfiguredExample) {
@@ -303,13 +317,15 @@ export function buildExercisePayloadFromDraft({
       order: picture.order.trim().toUpperCase() || toOrderLetter(pictureIndex),
     }));
 
-    const normalizedQuestions = pictureChoiceQuestions.map((question, questionIndex) => ({
-      zh: question.zh.trim(),
-      en: question.en.trim(),
-      pinyin: question.pinyin.trim(),
-      order: toNumberValue(question.order, questionIndex + 1),
-      answer: question.answer.trim().toUpperCase(),
-    }));
+    const normalizedQuestions = pictureChoiceQuestions.map(
+      (question, questionIndex) => ({
+        zh: question.zh.trim(),
+        en: question.en.trim(),
+        pinyin: question.pinyin.trim(),
+        order: toNumberValue(question.order, questionIndex + 1),
+        answer: question.answer.trim().toUpperCase(),
+      }),
+    );
 
     payload.questions = normalizedQuestions;
 
@@ -324,7 +340,9 @@ export function buildExercisePayloadFromDraft({
         };
 
         const hasConfiguredExample = Boolean(
-          configuredExample.zh && configuredExample.en && configuredExample.pinyin,
+          configuredExample.zh &&
+          configuredExample.en &&
+          configuredExample.pinyin,
         );
 
         return hasConfiguredExample ? configuredExample : null;
@@ -348,14 +366,16 @@ export function buildExercisePayloadFromDraft({
   }
 
   if (supportsTrueFalsePicture) {
-    const normalizedQuestions = trueFalsePictureQuestions.map((question, questionIndex) => ({
-      zh: question.zh.trim(),
-      en: question.en.trim(),
-      pinyin: question.pinyin.trim(),
-      order: toNumberValue(question.order, questionIndex + 1),
-      picture: question.picture.trim(),
-      answer: Boolean(question.answer),
-    }));
+    const normalizedQuestions = trueFalsePictureQuestions.map(
+      (question, questionIndex) => ({
+        zh: question.zh.trim(),
+        en: question.en.trim(),
+        pinyin: question.pinyin.trim(),
+        order: toNumberValue(question.order, questionIndex + 1),
+        picture: question.picture.trim(),
+        answer: Boolean(question.answer),
+      }),
+    );
 
     payload.questions = normalizedQuestions;
 
@@ -371,7 +391,9 @@ export function buildExercisePayloadFromDraft({
         };
 
         const hasConfiguredExample = Boolean(
-          configuredExample.zh && configuredExample.en && configuredExample.pinyin,
+          configuredExample.zh &&
+          configuredExample.en &&
+          configuredExample.pinyin,
         );
 
         return hasConfiguredExample ? configuredExample : null;
@@ -395,20 +417,22 @@ export function buildExercisePayloadFromDraft({
   }
 
   if (supportsTrueFalseSentence) {
-    const normalizedQuestions = trueFalseSentenceQuestions.map((question, questionIndex) => {
-      const nextQuestion: Record<string, unknown> = {
-        sentenceZh: question.sentenceZh.trim(),
-        sentenceEn: question.sentenceEn.trim(),
-        sentencePinyin: question.sentencePinyin.trim(),
-        zh: question.zh.trim(),
-        en: question.en.trim(),
-        pinyin: question.pinyin.trim(),
-        order: toNumberValue(question.order, questionIndex + 1),
-        answer: Boolean(question.answer),
-      };
+    const normalizedQuestions = trueFalseSentenceQuestions.map(
+      (question, questionIndex) => {
+        const nextQuestion: Record<string, unknown> = {
+          sentenceZh: question.sentenceZh.trim(),
+          sentenceEn: question.sentenceEn.trim(),
+          sentencePinyin: question.sentencePinyin.trim(),
+          zh: question.zh.trim(),
+          en: question.en.trim(),
+          pinyin: question.pinyin.trim(),
+          order: toNumberValue(question.order, questionIndex + 1),
+          answer: Boolean(question.answer),
+        };
 
-      return nextQuestion;
-    });
+        return nextQuestion;
+      },
+    );
 
     payload.questions = normalizedQuestions;
 
@@ -427,11 +451,11 @@ export function buildExercisePayloadFromDraft({
 
         const hasConfiguredExample = Boolean(
           configuredExample.sentenceZh &&
-            configuredExample.sentenceEn &&
-            configuredExample.sentencePinyin &&
-            configuredExample.zh &&
-            configuredExample.en &&
-            configuredExample.pinyin,
+          configuredExample.sentenceEn &&
+          configuredExample.sentencePinyin &&
+          configuredExample.zh &&
+          configuredExample.en &&
+          configuredExample.pinyin,
         );
 
         return hasConfiguredExample ? configuredExample : null;
@@ -455,18 +479,20 @@ export function buildExercisePayloadFromDraft({
   }
 
   if (supportsRearrange) {
-    const normalizedQuestions = rearrangeQuestions.map((question, questionIndex) => ({
-      order: toNumberValue(question.order, questionIndex + 1),
-      sentenceZh: question.sentenceZh.trim(),
-      sentenceEn: question.sentenceEn.trim(),
-      sentencePinyin: question.sentencePinyin.trim(),
-      words: question.words.map((word, wordIndex) => ({
-        zh: word.zh.trim(),
-        en: word.en.trim(),
-        pinyin: word.pinyin.trim(),
-        order: toNumberValue(word.order, wordIndex + 1),
-      })),
-    }));
+    const normalizedQuestions = rearrangeQuestions.map(
+      (question, questionIndex) => ({
+        order: toNumberValue(question.order, questionIndex + 1),
+        sentenceZh: question.sentenceZh.trim(),
+        sentenceEn: question.sentenceEn.trim(),
+        sentencePinyin: question.sentencePinyin.trim(),
+        words: question.words.map((word, wordIndex) => ({
+          zh: word.zh.trim(),
+          en: word.en.trim(),
+          pinyin: word.pinyin.trim(),
+          order: toNumberValue(word.order, wordIndex + 1),
+        })),
+      }),
+    );
 
     payload.questions = normalizedQuestions;
 

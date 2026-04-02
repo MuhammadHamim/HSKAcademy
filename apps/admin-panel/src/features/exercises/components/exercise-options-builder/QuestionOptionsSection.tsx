@@ -56,7 +56,11 @@ export function QuestionOptionsSection({
 
   const resetExampleAt = (exampleIndex: number) => {
     setQuestionOptionsExamples((prev) =>
-      resetDraftAtIndex(prev, exampleIndex, createDefaultQuestionWithOptionsExample),
+      resetDraftAtIndex(
+        prev,
+        exampleIndex,
+        createDefaultQuestionWithOptionsExample,
+      ),
     );
   };
 

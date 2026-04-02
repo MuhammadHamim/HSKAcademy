@@ -48,7 +48,11 @@ export function TrueFalsePictureSection({
 
   const resetExampleAt = (exampleIndex: number) => {
     setExamples((prev) =>
-      resetDraftAtIndex(prev, exampleIndex, createDefaultTrueFalsePictureExample),
+      resetDraftAtIndex(
+        prev,
+        exampleIndex,
+        createDefaultTrueFalsePictureExample,
+      ),
     );
   };
 

@@ -46,7 +46,11 @@ export function TrueFalseSentenceSection({
 
   const resetExampleAt = (exampleIndex: number) => {
     setExamples((prev) =>
-      resetDraftAtIndex(prev, exampleIndex, createDefaultTrueFalseSentenceExample),
+      resetDraftAtIndex(
+        prev,
+        exampleIndex,
+        createDefaultTrueFalseSentenceExample,
+      ),
     );
   };
 

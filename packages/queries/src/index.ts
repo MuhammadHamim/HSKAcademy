@@ -1186,7 +1186,9 @@ export async function uploadMedia(
   const uploadQuery = toQueryParams({
     ...(uploadPurposeHint ? { purpose: uploadPurposeHint } : {}),
   }).toString();
-  const uploadPath = uploadQuery ? `/media/upload?${uploadQuery}` : "/media/upload";
+  const uploadPath = uploadQuery
+    ? `/media/upload?${uploadQuery}`
+    : "/media/upload";
 
   const response = await apiClient.post<ApiResponse<UploadMediaResponse>>(
     uploadPath,
