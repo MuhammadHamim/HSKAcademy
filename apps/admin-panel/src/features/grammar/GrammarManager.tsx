@@ -226,6 +226,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
+  const editReturnViewRef = useRef<"form" | "manage">("form");
 
   useEffect(() => {
     if (requestedMode === "manage" || requestedMode === "form") {
@@ -253,9 +254,16 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       return;
     }
 
+    editReturnViewRef.current = requestedMode === "manage" ? "manage" : "form";
     setEditingGrammar(targetGrammar);
     setActiveView("form");
-  }, [grammarLookup, grammarQuery.isLoading, requestedEditId, scopeLessonId]);
+  }, [
+    grammarLookup,
+    grammarQuery.isLoading,
+    requestedEditId,
+    requestedMode,
+    scopeLessonId,
+  ]);
 
   return (
     <PageScaffold
@@ -319,7 +327,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                 <button
                   type="button"
                   className="admin-button"
-                  onClick={() => setEditingGrammar(null)}
+                  onClick={() => {
+                    setEditingGrammar(null);
+                    setActiveView(editReturnViewRef.current);
+                  }}
                   disabled={isSubmitting}
                 >
                   Cancel Update
@@ -409,6 +420,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                     description: "Grammar item updated successfully.",
                   });
                   setEditingGrammar(null);
+                  setActiveView(editReturnViewRef.current);
                 } else {
                   for (const item of values.items) {
                     await createAdminContent(
@@ -814,6 +826,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                             lessonId: lessonId || scopeLessonId,
                             readingId: "",
                           });
+                          editReturnViewRef.current = "manage";
                           setEditingGrammar(item);
                           setStatusMessage("");
                           setActiveView("form");

@@ -18,6 +18,7 @@ const CurriculumPage = lazy(() => import("@/pages/CurriculumPage"));
 const CoursesPage = lazy(() => import("@/pages/CoursesPage"));
 const LessonsPage = lazy(() => import("@/pages/LessonsPage"));
 const ReadingsPage = lazy(() => import("@/pages/ReadingsPage"));
+const ReadingsAudioPage = lazy(() => import("@/pages/ReadingsAudioPage"));
 const GrammarPage = lazy(() => import("@/pages/GrammarPage"));
 const VocabularyPage = lazy(() => import("@/pages/VocabularyPage"));
 const ExercisesPage = lazy(() => import("@/pages/ExercisesPage"));
@@ -75,6 +76,10 @@ const router = createBrowserRouter([
           {
             path: "/readings",
             element: withSuspense(<ReadingsPage />),
+          },
+          {
+            path: "/readings/audio",
+            element: withSuspense(<ReadingsAudioPage />),
           },
           {
             path: "/grammar",

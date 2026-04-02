@@ -214,6 +214,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
+  const editReturnViewRef = useRef<"form" | "manage">("form");
 
   useEffect(() => {
     if (requestedMode === "manage" || requestedMode === "form") {
@@ -241,12 +242,14 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       return;
     }
 
+    editReturnViewRef.current = requestedMode === "manage" ? "manage" : "form";
     setEditingVocabulary(targetVocabulary);
     setActiveView("form");
   }, [
     vocabularyLookup,
     vocabularyQuery.isLoading,
     requestedEditId,
+    requestedMode,
     scopeLessonId,
   ]);
 
@@ -319,7 +322,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                 <button
                   type="button"
                   className="admin-button"
-                  onClick={() => setEditingVocabulary(null)}
+                  onClick={() => {
+                    setEditingVocabulary(null);
+                    setActiveView(editReturnViewRef.current);
+                  }}
                   disabled={isSubmitting}
                 >
                   Cancel Update
@@ -391,6 +397,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     description: "Vocabulary item updated successfully.",
                   });
                   setEditingVocabulary(null);
+                  setActiveView(editReturnViewRef.current);
                 } else {
                   for (const item of values.items) {
                     await createAdminContent(
@@ -693,6 +700,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                             lessonId: lessonId || scopeLessonId,
                             readingId,
                           });
+                          editReturnViewRef.current = "manage";
                           setEditingVocabulary(item);
                           setStatusMessage("");
                           setActiveView("form");

@@ -3,6 +3,7 @@ import {
   createDefaultTrueFalsePictureExample,
   createDefaultTrueFalsePictureQuestion,
 } from "./helpers";
+import { BulkImageUploadField } from "./BulkImageUploadField";
 import { ImageUrlUploadField } from "./ImageUrlUploadField";
 import type {
   TrueFalsePictureExampleDraft,
@@ -130,6 +131,37 @@ export function TrueFalsePictureSection({
           Add Question
         </button>
       </div>
+
+      <BulkImageUploadField
+        label="Bulk Upload Question Pictures"
+        accessToken={accessToken}
+        onUploaded={(urls) => {
+          setQuestions((prev) => {
+            const remaining = [...urls];
+            const nextQuestions = prev.map((entry) => {
+              if (remaining.length === 0 || entry.picture.trim()) {
+                return entry;
+              }
+
+              const nextUrl = remaining.shift() ?? "";
+              return {
+                ...entry,
+                picture: nextUrl,
+              };
+            });
+
+            while (remaining.length > 0) {
+              const nextUrl = remaining.shift() ?? "";
+              nextQuestions.push({
+                ...createDefaultTrueFalsePictureQuestion(nextQuestions.length),
+                picture: nextUrl,
+              });
+            }
+
+            return nextQuestions;
+          });
+        }}
+      />
 
       {questions.map((question, questionIndex) => (
         <div

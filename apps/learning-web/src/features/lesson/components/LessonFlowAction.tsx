@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, TriangleAlert } from "lucide-react";
 
 type LessonFlowActionProps = {
   title: string;
@@ -26,6 +26,11 @@ export function LessonFlowAction({
         {description ? (
           <p className="text-xs text-stone-600">{description}</p>
         ) : null}
+        <p className="inline-flex items-center text-xs font-medium text-red-500">
+          <TriangleAlert size={12} aria-hidden />
+          Warning: Translations/meanings are AI-generated and may contain
+          mistakes.
+        </p>
       </div>
 
       <button

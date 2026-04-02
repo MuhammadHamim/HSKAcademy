@@ -9,7 +9,7 @@ import {
 import { uploadMedia } from "@repo/queries";
 import { cn } from "@repo/utils";
 import type { FieldValues, Path } from "react-hook-form";
-import { useFormContext } from "react-hook-form";
+import { useFormContext, useWatch } from "react-hook-form";
 import { UploadCloud } from "lucide-react";
 import {
   formatFileSize,
@@ -36,12 +36,18 @@ export function AudioUrlField<TValues extends FieldValues>({
   className,
   description,
 }: AudioUrlFieldProps<TValues>) {
-  const [mode, setMode] = useState<AudioInputMode>("upload");
   const {
+    control,
     setValue,
     register,
     formState: { errors },
   } = useFormContext<TValues>();
+  const currentBoundValue = useWatch({ control, name });
+  const currentUrl =
+    typeof currentBoundValue === "string" ? currentBoundValue.trim() : "";
+  const [mode, setMode] = useState<AudioInputMode>(() =>
+    currentUrl ? "url" : "upload",
+  );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -177,6 +183,11 @@ export function AudioUrlField<TValues extends FieldValues>({
       ) : null}
       {description ? (
         <p className={FORM_DESCRIPTION_STYLES}>{description}</p>
+      ) : null}
+      {currentUrl ? (
+        <p className={cn(FORM_DESCRIPTION_STYLES, "break-all")}>
+          Current URL: {currentUrl}
+        </p>
       ) : null}
       {fieldError ? (
         <p className="text-xs text-destructive">

@@ -10,7 +10,7 @@ import {
 } from "@repo/queries";
 import type { ICourse, ILesson, IReading } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
@@ -191,6 +191,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
+  const editReturnViewRef = useRef<"form" | "manage">("form");
 
   useEffect(() => {
     if (requestedMode === "manage" || requestedMode === "form") {
@@ -218,16 +219,28 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       return;
     }
 
+    editReturnViewRef.current = requestedMode === "manage" ? "manage" : "form";
     setEditingReading(targetReading);
     setActiveView("form");
-  }, [readingsLookup, readingsQuery.isLoading, requestedEditId, scopeLessonId]);
+  }, [
+    readingsLookup,
+    readingsQuery.isLoading,
+    requestedEditId,
+    requestedMode,
+    scopeLessonId,
+  ]);
 
   return (
     <PageScaffold
       title="Reading Content Studio"
       description="Select course and lesson, paste reading content, and auto-fill form blocks for quick editing."
       actions={
-        <span className="admin-pill">{readings.length} readings loaded</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="admin-pill">{readings.length} readings loaded</span>
+          <Link to="/readings/audio" className="admin-button h-8 px-3">
+            Reading Audio Assignment
+          </Link>
+        </div>
       }
     >
       {activeView !== "manage" ? (
@@ -282,7 +295,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 <button
                   type="button"
                   className="admin-button"
-                  onClick={() => setEditingReading(null)}
+                  onClick={() => {
+                    setEditingReading(null);
+                    setActiveView(editReturnViewRef.current);
+                  }}
                   disabled={isSubmitting}
                 >
                   Cancel Update
@@ -372,6 +388,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     description: "Reading item updated successfully.",
                   });
                   setEditingReading(null);
+                  setActiveView(editReturnViewRef.current);
                 } else {
                   for (const item of values.items) {
                     await createAdminContent(
@@ -782,6 +799,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                             lessonId: lessonId || scopeLessonId,
                             readingId: "",
                           });
+                          editReturnViewRef.current = "manage";
                           setEditingReading(item);
                           setStatusMessage("");
                           setActiveView("form");

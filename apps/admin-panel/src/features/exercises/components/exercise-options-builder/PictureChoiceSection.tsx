@@ -4,6 +4,7 @@ import {
   createDefaultPicture,
   createDefaultPictureChoiceQuestion,
 } from "./helpers";
+import { BulkImageUploadField } from "./BulkImageUploadField";
 import { ImageUrlUploadField } from "./ImageUrlUploadField";
 import type {
   PictureChoiceExampleDraft,
@@ -50,6 +51,37 @@ export function PictureChoiceSection({
             Add Picture
           </button>
         </div>
+
+        <BulkImageUploadField
+          label="Bulk Upload Pictures"
+          accessToken={accessToken}
+          onUploaded={(urls) => {
+            setPictures((prev) => {
+              const remaining = [...urls];
+              const nextPictures = prev.map((entry) => {
+                if (remaining.length === 0 || entry.url.trim()) {
+                  return entry;
+                }
+
+                const nextUrl = remaining.shift() ?? "";
+                return {
+                  ...entry,
+                  url: nextUrl,
+                };
+              });
+
+              while (remaining.length > 0) {
+                const nextUrl = remaining.shift() ?? "";
+                nextPictures.push({
+                  ...createDefaultPicture(nextPictures.length),
+                  url: nextUrl,
+                });
+              }
+
+              return nextPictures;
+            });
+          }}
+        />
 
         {pictures.map((picture, pictureIndex) => (
           <div

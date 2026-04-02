@@ -200,6 +200,9 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
+  const editReturnViewRef = useRef<"form" | "json" | "manage" | "import">(
+    "form",
+  );
 
   useEffect(() => {
     if (
@@ -232,6 +235,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
       return;
     }
 
+    editReturnViewRef.current =
+      requestedMode === "manage" || requestedMode === "json"
+        ? requestedMode
+        : "form";
     setEditingExercise(targetExercise);
     setActiveView(requestedMode === "json" ? "json" : "form");
   }, [
@@ -345,7 +352,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                 <button
                   type="button"
                   className="admin-button"
-                  onClick={() => setEditingExercise(null)}
+                  onClick={() => {
+                    setEditingExercise(null);
+                    setActiveView(editReturnViewRef.current);
+                  }}
                   disabled={isSubmitting}
                 >
                   Cancel Update
@@ -465,6 +475,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                     description: "Exercise item updated successfully.",
                   });
                   setEditingExercise(null);
+                  setActiveView(editReturnViewRef.current);
                 } else {
                   setStatusMessage(
                     `${values.items.length} exercise item(s) created successfully.`,
@@ -676,6 +687,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                             lessonId: lessonId || scopeLessonId,
                             readingId: "",
                           });
+                          editReturnViewRef.current = "manage";
                           setEditingExercise(item);
                           setStatusMessage("");
                           setActiveView("form");

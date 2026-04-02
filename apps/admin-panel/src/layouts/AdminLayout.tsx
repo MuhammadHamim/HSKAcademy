@@ -52,6 +52,7 @@ const NAV_SECTIONS: NavSection[] = [
         children: [
           { to: "/readings?mode=form", label: "Create" },
           { to: "/readings?mode=manage", label: "Manage / Update" },
+          { to: "/readings/audio", label: "Audio Assignment" },
         ],
       },
       {
@@ -89,6 +90,7 @@ const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
   { to: "/courses", label: "Courses" },
   { to: "/lessons", label: "Lessons" },
   { to: "/readings", label: "Readings" },
+  { to: "/readings/audio", label: "Reading Audio" },
   { to: "/vocabulary", label: "Vocabulary" },
   { to: "/grammar", label: "Grammar" },
   { to: "/exercises", label: "Exercises" },
@@ -100,6 +102,7 @@ const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
   "/courses": () => import("@/pages/CoursesPage"),
   "/lessons": () => import("@/pages/LessonsPage"),
   "/readings": () => import("@/pages/ReadingsPage"),
+  "/readings/audio": () => import("@/pages/ReadingsAudioPage"),
   "/vocabulary": () => import("@/pages/VocabularyPage"),
   "/grammar": () => import("@/pages/GrammarPage"),
   "/exercises": () => import("@/pages/ExercisesPage"),
