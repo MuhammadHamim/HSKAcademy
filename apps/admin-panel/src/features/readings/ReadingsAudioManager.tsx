@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  findUploadedAudio,
   updateAdminContent,
   uploadMedia,
   useAdminListQuery,
@@ -17,6 +18,7 @@ import {
   findLessonById,
   formatFileSize,
   getStatusBannerClass,
+  resolveLinkedId,
   toCourseOptions,
   toErrorMessage,
   toLessonOptions,
@@ -32,6 +34,8 @@ type ReadingsAudioManagerProps = {
   accessToken: string;
 };
 
+type AssignmentMode = "lesson" | "course";
+
 type PendingAudioUpload = {
   id: string;
   file: File;
@@ -43,9 +47,34 @@ type UploadedAudioDraft = {
   size: number;
   url: string;
   readingId: string;
+  detectedLessonOrder: number | null;
+  detectedReadingOrder: number | null;
+  autoAssigned: boolean;
+  autoAssignNote: string;
 };
 
+type ParsedAudioFileName = {
+  lessonOrder: number;
+  readingOrder: number;
+};
+
+type SaveDraftResult =
+  | {
+      draft: UploadedAudioDraft;
+      ok: true;
+    }
+  | {
+      draft: UploadedAudioDraft;
+      ok: false;
+      error: string;
+    };
+
 const AUDIO_EXTENSION_PATTERN = /\.(mp3|m4a|wav|aac|ogg|webm|flac)$/i;
+const LESSON_READING_AUDIO_PATTERN = /^(\d{2})[-_ ]?(\d{1,2})(?:[^0-9].*)?$/;
+const AUDIO_UPLOAD_CONCURRENCY = 3;
+const AUDIO_SAVE_CONCURRENCY = 4;
+const READING_AUDIO_UPLOAD_SOURCE = "admin-panel";
+const READING_AUDIO_UPLOAD_PURPOSE = "readings-bulk-audio";
 
 function isAudioFile(file: File) {
   return (
@@ -64,6 +93,61 @@ function createUploadId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+function parseLessonReadingFromFileName(
+  fileName: string,
+): ParsedAudioFileName | null {
+  const baseName = fileName.replace(/\.[^/.]+$/, "").trim();
+  if (!baseName) {
+    return null;
+  }
+
+  const matched = baseName.match(LESSON_READING_AUDIO_PATTERN);
+  if (!matched) {
+    return null;
+  }
+
+  const lessonOrder = Number(matched[1]);
+  const readingOrder = Number(matched[2]);
+
+  if (!Number.isFinite(lessonOrder) || !Number.isFinite(readingOrder)) {
+    return null;
+  }
+
+  return {
+    lessonOrder,
+    readingOrder,
+  };
+}
+
+async function mapWithConcurrency<TInput, TResult>(
+  items: TInput[],
+  concurrency: number,
+  worker: (item: TInput, index: number) => Promise<TResult>,
+): Promise<TResult[]> {
+  if (items.length === 0) {
+    return [];
+  }
+
+  const maxConcurrency = Math.max(1, Math.floor(concurrency));
+  const results = new Array<TResult>(items.length);
+  let cursor = 0;
+
+  const runWorker = async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+
+      results[index] = await worker(items[index] as TInput, index);
+    }
+  };
+
+  const poolSize = Math.min(maxConcurrency, items.length);
+  const workers = Array.from({ length: poolSize }, () => runWorker());
+  await Promise.all(workers);
+
+  return results;
+}
+
 export function ReadingsAudioManager({
   accessToken,
 }: ReadingsAudioManagerProps) {
@@ -75,6 +159,8 @@ export function ReadingsAudioManager({
   const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
 
+  const [assignmentMode, setAssignmentMode] =
+    useState<AssignmentMode>("lesson");
   const [pendingUploads, setPendingUploads] = useState<PendingAudioUpload[]>(
     [],
   );
@@ -119,22 +205,103 @@ export function ReadingsAudioManager({
     },
   );
 
+  const courseReadingsQuery = useAdminListQuery<IReading[]>(
+    "readings",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      sort: "order",
+      limit: 5000,
+    },
+    {
+      enabled: Boolean(scopeCourseId && assignmentMode === "course"),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
-  const readings = scopeLessonId ? (readingsQuery.data ?? []) : [];
+  const lessonReadings = scopeLessonId ? (readingsQuery.data ?? []) : [];
+  const courseReadings = scopeCourseId ? (courseReadingsQuery.data ?? []) : [];
+
+  const readings =
+    assignmentMode === "course" ? courseReadings : lessonReadings;
 
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
   const lessonOptions = useMemo(() => toLessonOptions(lessons), [lessons]);
-  const readingOptions = useMemo(() => toReadingOptions(readings), [readings]);
+  const readingOptions = useMemo(
+    () => toReadingOptions(lessonReadings),
+    [lessonReadings],
+  );
+  const lessonOrderById = useMemo(() => {
+    return new Map(lessons.map((lesson) => [lesson._id, lesson.order]));
+  }, [lessons]);
+  const lessonsByOrder = useMemo(() => {
+    return new Map(lessons.map((lesson) => [lesson.order, lesson]));
+  }, [lessons]);
+  const lessonReadingsByOrder = useMemo(() => {
+    return new Map(lessonReadings.map((reading) => [reading.order, reading]));
+  }, [lessonReadings]);
+  const courseReadingsByLessonAndOrder = useMemo(() => {
+    const mapped = new Map<string, IReading>();
+
+    for (const reading of courseReadings) {
+      const lessonId =
+        resolveLinkedId(reading.lesson) || String(reading.lesson || "");
+      const lessonOrder = lessonOrderById.get(lessonId);
+      if (!lessonOrder) {
+        continue;
+      }
+
+      mapped.set(`${lessonOrder}:${reading.order}`, reading);
+    }
+
+    return mapped;
+  }, [courseReadings, lessonOrderById]);
+  const courseReadingOptions = useMemo(() => {
+    const sorted = [...courseReadings].sort((a, b) => {
+      const lessonAId = resolveLinkedId(a.lesson) || String(a.lesson || "");
+      const lessonBId = resolveLinkedId(b.lesson) || String(b.lesson || "");
+      const lessonAOrder =
+        lessonOrderById.get(lessonAId) ?? Number.MAX_SAFE_INTEGER;
+      const lessonBOrder =
+        lessonOrderById.get(lessonBId) ?? Number.MAX_SAFE_INTEGER;
+
+      if (lessonAOrder !== lessonBOrder) {
+        return lessonAOrder - lessonBOrder;
+      }
+
+      return a.order - b.order;
+    });
+
+    return sorted.map((reading) => {
+      const lessonId =
+        resolveLinkedId(reading.lesson) || String(reading.lesson || "");
+      const lessonOrder = lessonOrderById.get(lessonId);
+
+      return {
+        value: reading._id,
+        label: `L${lessonOrder ?? "?"} #${reading.order} | ${reading.titleEn || reading.titleZh}`,
+      };
+    });
+  }, [courseReadings, lessonOrderById]);
+  const activeReadingOptions =
+    assignmentMode === "course" ? courseReadingOptions : readingOptions;
 
   const selectedCourse = findCourseById(courses, scopeCourseId);
   const selectedLesson = findLessonById(lessons, scopeLessonId);
 
-  const canManageAudio = Boolean(selectedCourse && selectedLesson);
+  const canManageAudio =
+    assignmentMode === "course"
+      ? Boolean(selectedCourse)
+      : Boolean(selectedCourse && selectedLesson);
   const isScopeLoading =
     coursesQuery.isLoading ||
     (Boolean(scopeCourseId) && lessonsQuery.isLoading);
-  const isReadingsLoading = readingsQuery.isLoading;
+  const isReadingsLoading =
+    assignmentMode === "course"
+      ? courseReadingsQuery.isLoading
+      : readingsQuery.isLoading;
   const assignmentSelectClass =
     "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
@@ -142,7 +309,7 @@ export function ReadingsAudioManager({
     setPendingUploads([]);
     setUploadedDrafts([]);
     setStatusMessage("");
-  }, [scopeCourseId, scopeLessonId]);
+  }, [assignmentMode, scopeCourseId, scopeLessonId]);
 
   const handleQueueFiles = (event: ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(event.target.files ?? []);
@@ -170,9 +337,137 @@ export function ReadingsAudioManager({
     }
   };
 
+  const autoAssignUploadedDrafts = (
+    drafts: UploadedAudioDraft[],
+    existingDrafts: UploadedAudioDraft[],
+  ) => {
+    const usedReadingIds = new Set(
+      existingDrafts
+        .map((draft) => draft.readingId)
+        .filter((readingId) => Boolean(readingId)),
+    );
+
+    return drafts.map((draft) => {
+      const parsed = parseLessonReadingFromFileName(draft.fileName);
+      if (!parsed) {
+        return {
+          ...draft,
+          autoAssigned: false,
+          autoAssignNote:
+            "Could not parse filename. Expected format like 03-01.mp3.",
+          detectedLessonOrder: null,
+          detectedReadingOrder: null,
+        };
+      }
+
+      const { lessonOrder, readingOrder } = parsed;
+
+      if (assignmentMode === "lesson") {
+        const selectedLessonOrder = selectedLesson?.order;
+        if (!selectedLessonOrder) {
+          return {
+            ...draft,
+            autoAssigned: false,
+            autoAssignNote: "Select lesson first to auto-assign this file.",
+            detectedLessonOrder: lessonOrder,
+            detectedReadingOrder: readingOrder,
+          };
+        }
+
+        if (lessonOrder !== selectedLessonOrder) {
+          return {
+            ...draft,
+            autoAssigned: false,
+            autoAssignNote: `Filename lesson L${lessonOrder} does not match selected lesson L${selectedLessonOrder}.`,
+            detectedLessonOrder: lessonOrder,
+            detectedReadingOrder: readingOrder,
+          };
+        }
+
+        const matchedReading = lessonReadingsByOrder.get(readingOrder);
+        if (!matchedReading) {
+          return {
+            ...draft,
+            autoAssigned: false,
+            autoAssignNote: `No reading #${readingOrder} found in selected lesson.`,
+            detectedLessonOrder: lessonOrder,
+            detectedReadingOrder: readingOrder,
+          };
+        }
+
+        if (usedReadingIds.has(matchedReading._id)) {
+          return {
+            ...draft,
+            autoAssigned: false,
+            autoAssignNote: `Reading #${readingOrder} already assigned by another uploaded file.`,
+            detectedLessonOrder: lessonOrder,
+            detectedReadingOrder: readingOrder,
+          };
+        }
+
+        usedReadingIds.add(matchedReading._id);
+        return {
+          ...draft,
+          readingId: matchedReading._id,
+          autoAssigned: true,
+          autoAssignNote: `Auto-assigned to reading #${readingOrder}.`,
+          detectedLessonOrder: lessonOrder,
+          detectedReadingOrder: readingOrder,
+        };
+      }
+
+      const matchedLesson = lessonsByOrder.get(lessonOrder);
+      if (!matchedLesson) {
+        return {
+          ...draft,
+          autoAssigned: false,
+          autoAssignNote: `Lesson L${lessonOrder} does not exist in selected course.`,
+          detectedLessonOrder: lessonOrder,
+          detectedReadingOrder: readingOrder,
+        };
+      }
+
+      const matchedReading = courseReadingsByLessonAndOrder.get(
+        `${lessonOrder}:${readingOrder}`,
+      );
+      if (!matchedReading) {
+        return {
+          ...draft,
+          autoAssigned: false,
+          autoAssignNote: `No reading #${readingOrder} found for lesson L${lessonOrder}.`,
+          detectedLessonOrder: lessonOrder,
+          detectedReadingOrder: readingOrder,
+        };
+      }
+
+      if (usedReadingIds.has(matchedReading._id)) {
+        return {
+          ...draft,
+          autoAssigned: false,
+          autoAssignNote: `L${lessonOrder} #${readingOrder} already assigned by another uploaded file.`,
+          detectedLessonOrder: lessonOrder,
+          detectedReadingOrder: readingOrder,
+        };
+      }
+
+      usedReadingIds.add(matchedReading._id);
+      return {
+        ...draft,
+        readingId: matchedReading._id,
+        autoAssigned: true,
+        autoAssignNote: `Auto-assigned to L${lessonOrder} reading #${readingOrder}.`,
+        detectedLessonOrder: lessonOrder,
+        detectedReadingOrder: readingOrder,
+      };
+    });
+  };
+
   const uploadQueuedFiles = async () => {
     if (!canManageAudio) {
-      const message = "Select course and lesson before uploading audio.";
+      const message =
+        assignmentMode === "course"
+          ? "Select course before uploading audio."
+          : "Select course and lesson before uploading audio.";
       setStatusMessage(message);
       toast.error("Scope required", { description: message });
       return;
@@ -188,39 +483,110 @@ export function ReadingsAudioManager({
     try {
       setIsUploading(true);
 
-      const uploadedBatch: UploadedAudioDraft[] = [];
+      const uploadResults = await mapWithConcurrency(
+        pendingUploads,
+        AUDIO_UPLOAD_CONCURRENCY,
+        async (pending) => {
+          try {
+            let existingUploadedAudio = null;
+
+            try {
+              existingUploadedAudio = await findUploadedAudio(
+                {
+                  fileName: pending.file.name,
+                  source: READING_AUDIO_UPLOAD_SOURCE,
+                  purpose: READING_AUDIO_UPLOAD_PURPOSE,
+                },
+                accessToken,
+              );
+            } catch {
+              // Lookup is best-effort. If lookup fails, continue with fresh upload.
+            }
+
+            if (existingUploadedAudio?.url) {
+              return {
+                pending,
+                ok: true as const,
+                response: existingUploadedAudio,
+                reusedExistingUpload: true,
+              };
+            }
+
+            const response = await uploadMedia(pending.file, accessToken, {
+              mediaType: "audio",
+              source: READING_AUDIO_UPLOAD_SOURCE,
+              purpose: READING_AUDIO_UPLOAD_PURPOSE,
+            });
+
+            return {
+              pending,
+              ok: true as const,
+              response,
+              reusedExistingUpload: false,
+            };
+          } catch (error) {
+            return {
+              pending,
+              ok: false as const,
+              error: toErrorMessage(error),
+            };
+          }
+        },
+      );
+
+      const uploadedBatchBase: UploadedAudioDraft[] = [];
       const succeededIds = new Set<string>();
       const failedFiles: string[] = [];
+      let reusedExistingCount = 0;
 
-      for (const pending of pendingUploads) {
-        try {
-          const response = await uploadMedia(pending.file, accessToken, {
-            mediaType: "audio",
-            source: "admin-panel",
-            purpose: "readings-bulk-audio",
-          });
+      for (const result of uploadResults) {
+        if (result.ok) {
+          if (result.reusedExistingUpload) {
+            reusedExistingCount += 1;
+          }
 
-          uploadedBatch.push({
-            id: pending.id,
-            fileName: pending.file.name,
-            size: pending.file.size,
-            url: response.url,
+          uploadedBatchBase.push({
+            id: result.pending.id,
+            fileName: result.pending.file.name,
+            size: result.pending.file.size,
+            url: result.response.url,
             readingId: "",
+            detectedLessonOrder: null,
+            detectedReadingOrder: null,
+            autoAssigned: false,
+            autoAssignNote: "",
           });
-          succeededIds.add(pending.id);
-        } catch (error) {
-          failedFiles.push(`${pending.file.name}: ${toErrorMessage(error)}`);
+          succeededIds.add(result.pending.id);
+        } else {
+          failedFiles.push(`${result.pending.file.name}: ${result.error}`);
         }
       }
 
-      if (uploadedBatch.length > 0) {
-        setUploadedDrafts((current) => [...current, ...uploadedBatch]);
+      if (uploadedBatchBase.length > 0) {
+        const autoAssignedBatch = autoAssignUploadedDrafts(
+          uploadedBatchBase,
+          uploadedDrafts,
+        );
+        const autoAssignedCount = autoAssignedBatch.filter(
+          (draft) => draft.autoAssigned,
+        ).length;
+
+        setUploadedDrafts((current) => [...current, ...autoAssignedBatch]);
         setPendingUploads((current) =>
           current.filter((item) => !succeededIds.has(item.id)),
         );
         toast.success("Audio uploaded", {
-          description: `${uploadedBatch.length} file(s) uploaded. Assign each file to a reading and save.`,
+          description:
+            reusedExistingCount > 0
+              ? `${uploadedBatchBase.length} file(s) ready. ${reusedExistingCount} reused from Cloudinary and ${uploadedBatchBase.length - reusedExistingCount} newly uploaded. ${autoAssignedCount} file(s) auto-assigned from filename.`
+              : `${uploadedBatchBase.length} file(s) uploaded. ${autoAssignedCount} file(s) auto-assigned from filename.`,
         });
+
+        setStatusMessage(
+          reusedExistingCount > 0
+            ? `${uploadedBatchBase.length} audio file(s) ready (${reusedExistingCount} reused from Cloudinary). ${autoAssignedCount} auto-assigned. Review mapping and save assignments.`
+            : `${uploadedBatchBase.length} audio file(s) uploaded. ${autoAssignedCount} auto-assigned. Review mapping and save assignments.`,
+        );
       }
 
       if (failedFiles.length > 0) {
@@ -232,10 +598,6 @@ export function ReadingsAudioManager({
         toast.error("Upload completed with errors", {
           description: message,
         });
-      } else if (uploadedBatch.length > 0) {
-        setStatusMessage(
-          `${uploadedBatch.length} audio file(s) uploaded. Assign reading entries and save.`,
-        );
       }
     } finally {
       setIsUploading(false);
@@ -244,7 +606,10 @@ export function ReadingsAudioManager({
 
   const saveAssignments = async () => {
     if (!canManageAudio) {
-      const message = "Select course and lesson before saving assignments.";
+      const message =
+        assignmentMode === "course"
+          ? "Select course before saving assignments."
+          : "Select course and lesson before saving assignments.";
       setStatusMessage(message);
       toast.error("Scope required", { description: message });
       return;
@@ -290,33 +655,66 @@ export function ReadingsAudioManager({
     try {
       setIsSavingAssignments(true);
 
-      for (const draft of uploadedDrafts) {
-        await updateAdminContent(
-          "reading",
-          draft.readingId,
-          {
-            listeningUrl: draft.url,
-          },
-          accessToken,
-        );
-      }
+      const saveResults = await mapWithConcurrency(
+        uploadedDrafts,
+        AUDIO_SAVE_CONCURRENCY,
+        async (draft): Promise<SaveDraftResult> => {
+          try {
+            await updateAdminContent(
+              "reading",
+              draft.readingId,
+              {
+                listeningUrl: draft.url,
+              },
+              accessToken,
+            );
+
+            return {
+              draft,
+              ok: true,
+            };
+          } catch (error) {
+            return {
+              draft,
+              ok: false,
+              error: toErrorMessage(error),
+            };
+          }
+        },
+      );
+
+      const failedResults = saveResults.filter(
+        (result): result is Extract<SaveDraftResult, { ok: false }> =>
+          !result.ok,
+      );
 
       await queryClient.invalidateQueries({
         queryKey: ["admin", "readings"],
       });
 
-      setUploadedDrafts([]);
+      if (failedResults.length === 0) {
+        setUploadedDrafts([]);
+        setStatusMessage(
+          `Saved listening audio for ${seenReadings.size} reading item(s).`,
+        );
+        toast.success("Reading audio saved", {
+          description: `Saved listening audio for ${seenReadings.size} reading item(s).`,
+        });
+        return;
+      }
+
+      const failedDrafts = failedResults.map((result) => result.draft);
+      const failedMessages = failedResults.map((result) => result.error);
+      const savedCount = uploadedDrafts.length - failedDrafts.length;
+
+      setUploadedDrafts(failedDrafts);
       setStatusMessage(
-        `Saved listening audio for ${seenReadings.size} reading item(s).`,
+        `${savedCount} assignment(s) saved. ${failedDrafts.length} failed and kept for retry.`,
       );
-      toast.success("Reading audio saved", {
-        description: `Saved listening audio for ${seenReadings.size} reading item(s).`,
-      });
-    } catch (error) {
-      const message = toErrorMessage(error);
-      setStatusMessage(message);
-      toast.error("Save failed", {
-        description: message,
+      toast.error("Save completed with partial failures", {
+        description:
+          failedMessages[0] ??
+          `${failedDrafts.length} assignment(s) failed to save.`,
       });
     } finally {
       setIsSavingAssignments(false);
@@ -326,24 +724,79 @@ export function ReadingsAudioManager({
   return (
     <PageScaffold
       title="Reading Audio Assignment"
-      description="Select course and lesson, upload multiple audio files, map each file to a reading, then save listening audio URLs in bulk."
+      description="Upload reading audio in bulk, auto-map by filename pattern (03-01.mp3), review, then save listening audio URLs."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <span className="admin-pill">{readings.length} readings loaded</span>
+          <span className="admin-pill">
+            {assignmentMode === "course" ? "Course mode" : "Lesson mode"}
+          </span>
           <Link to="/readings?mode=manage" className="admin-button h-8 px-3">
             Back To Readings Manage / Update
           </Link>
         </div>
       }
     >
+      <AdminCard className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-base font-bold text-foreground">
+            Assignment Mode
+          </h3>
+          <span className="admin-pill">Auto filename mapping enabled</span>
+        </div>
+
+        <div className="inline-flex rounded-md border border-border/60 bg-muted/30 p-1">
+          <button
+            type="button"
+            className={[
+              "rounded-md px-3 py-1.5 text-sm font-semibold transition-colors",
+              assignmentMode === "lesson"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            ].join(" ")}
+            onClick={() => {
+              setAssignmentMode("lesson");
+              setStatusMessage("");
+            }}
+          >
+            Lesson Mode
+          </button>
+          <button
+            type="button"
+            className={[
+              "rounded-md px-3 py-1.5 text-sm font-semibold transition-colors",
+              assignmentMode === "course"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            ].join(" ")}
+            onClick={() => {
+              setAssignmentMode("course");
+              setStatusMessage("");
+            }}
+          >
+            Course Mode
+          </button>
+        </div>
+
+        <p className="text-sm text-muted-foreground">
+          Filename pattern:{" "}
+          <span className="font-medium text-foreground">03-01.mp3</span>. First
+          two digits = lesson number, second group = reading order.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Lesson mode requires selected course + lesson. Course mode requires
+          selected course only and can assign across all lessons in that course.
+        </p>
+      </AdminCard>
+
       {isScopeLoading ? (
         <AdminCard className="space-y-3">
           <ContentLoadingSkeleton rows={2} compact />
         </AdminCard>
-      ) : (
+      ) : assignmentMode === "lesson" ? (
         <ScopeSelectorCard
           title="Scope Selection"
-          description="Choose the exact course and lesson before uploading and assigning reading audio."
+          description="Select course and lesson for targeted mapping within one lesson."
           courseOptions={courseOptions}
           lessonOptions={lessonOptions}
           initialCourseId={scopeCourseId}
@@ -362,6 +815,43 @@ export function ReadingsAudioManager({
             setStatusMessage("");
           }}
         />
+      ) : (
+        <AdminCard className="space-y-3">
+          <h3 className="text-base font-bold text-foreground">
+            Course Scope Selection
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            Select course once, then upload filenames like 03-01.mp3 to
+            auto-assign across all lessons in that course.
+          </p>
+
+          <label className="block">
+            <span className="mb-1 inline-block text-xs font-semibold text-muted-foreground">
+              Course
+            </span>
+            <select
+              value={scopeCourseId}
+              onChange={(event) => {
+                setScopeCourseId(event.target.value);
+                setStatusMessage("");
+              }}
+              className={assignmentSelectClass}
+            >
+              <option value="">Select course</option>
+              {courseOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {!scopeCourseId ? (
+            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              Select course first.
+            </p>
+          ) : null}
+        </AdminCard>
       )}
 
       <AdminCard className="space-y-4">
@@ -371,7 +861,8 @@ export function ReadingsAudioManager({
               Step 1: Upload Audio Files
             </h3>
             <p className="text-sm text-muted-foreground">
-              Upload multiple files, then map each uploaded URL to one reading.
+              Upload multiple files. The system auto-detects lesson/reading from
+              filename and pre-fills mapping for manual verification.
             </p>
           </div>
           <span className="admin-pill">{pendingUploads.length} queued</span>
@@ -379,7 +870,9 @@ export function ReadingsAudioManager({
 
         {!canManageAudio ? (
           <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            Select course and lesson first.
+            {assignmentMode === "course"
+              ? "Select course first."
+              : "Select course and lesson first."}
           </p>
         ) : null}
 
@@ -464,7 +957,8 @@ export function ReadingsAudioManager({
               Step 2: Map Audio To Reading Entries
             </h3>
             <p className="text-sm text-muted-foreground">
-              Pick one reading for each uploaded audio URL, then save in batch.
+              Review auto-detected mappings, adjust if needed, then save in
+              batch.
             </p>
           </div>
           <span className="admin-pill">{uploadedDrafts.length} uploaded</span>
@@ -474,7 +968,9 @@ export function ReadingsAudioManager({
           <ContentLoadingSkeleton rows={3} compact />
         ) : readings.length === 0 ? (
           <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
-            No readings found in the selected lesson.
+            {assignmentMode === "course"
+              ? "No readings found for selected course."
+              : "No readings found in selected lesson."}
           </p>
         ) : uploadedDrafts.length === 0 ? (
           <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
@@ -496,12 +992,31 @@ export function ReadingsAudioManager({
                     <p className="text-sm font-medium text-foreground">
                       {draft.fileName}
                     </p>
+                    {draft.detectedLessonOrder !== null &&
+                    draft.detectedReadingOrder !== null ? (
+                      <p className="text-xs text-muted-foreground">
+                        Detected L{draft.detectedLessonOrder} #
+                        {draft.detectedReadingOrder}
+                      </p>
+                    ) : null}
                     <p className="text-xs text-muted-foreground">
                       {formatFileSize(draft.size)}
                     </p>
                     <p className="mt-1 break-all text-xs text-muted-foreground">
                       {draft.url}
                     </p>
+                    {draft.autoAssignNote ? (
+                      <p
+                        className={[
+                          "mt-1 text-xs",
+                          draft.autoAssigned
+                            ? "text-emerald-600"
+                            : "text-amber-600",
+                        ].join(" ")}
+                      >
+                        {draft.autoAssignNote}
+                      </p>
+                    ) : null}
                   </div>
 
                   <label className="block">
@@ -516,7 +1031,14 @@ export function ReadingsAudioManager({
                         setUploadedDrafts((current) =>
                           current.map((item) =>
                             item.id === draft.id
-                              ? { ...item, readingId: nextReadingId }
+                              ? {
+                                  ...item,
+                                  readingId: nextReadingId,
+                                  autoAssigned: false,
+                                  autoAssignNote: nextReadingId
+                                    ? "Manually selected reading."
+                                    : "Assignment cleared.",
+                                }
                               : item,
                           ),
                         );
@@ -524,7 +1046,7 @@ export function ReadingsAudioManager({
                       disabled={isSavingAssignments}
                     >
                       <option value="">Select reading</option>
-                      {readingOptions.map((option) => (
+                      {activeReadingOptions.map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
                         </option>
@@ -589,7 +1111,9 @@ export function ReadingsAudioManager({
           <ContentLoadingSkeleton rows={3} compact />
         ) : readings.length === 0 ? (
           <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
-            Select a lesson with reading entries to preview existing audio URLs.
+            {assignmentMode === "course"
+              ? "Select course to preview existing reading audio URLs."
+              : "Select lesson to preview existing reading audio URLs."}
           </p>
         ) : (
           <div className="space-y-2">
@@ -599,6 +1123,15 @@ export function ReadingsAudioManager({
                 className="rounded-md border border-border/50 bg-card/80 px-3 py-2"
               >
                 <p className="text-sm font-medium text-foreground">
+                  {assignmentMode === "course" ? (
+                    <span className="mr-2 text-xs font-semibold text-muted-foreground">
+                      L
+                      {lessonOrderById.get(
+                        resolveLinkedId(reading.lesson) ||
+                          String(reading.lesson || ""),
+                      ) ?? "?"}
+                    </span>
+                  ) : null}
                   #{reading.order} {reading.titleEn || reading.titleZh}
                 </p>
                 <p className="break-all text-xs text-muted-foreground">

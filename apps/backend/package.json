@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "migrate:cloudinary": "tsx scripts/migrate-cloudinary-media.ts",
-    "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts"
+    "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts",
+    "db:drop-dictionary-collection": "tsx scripts/drop-dictionary-collection.ts"
   },
   "dependencies": {
     "@repo/types": "*",

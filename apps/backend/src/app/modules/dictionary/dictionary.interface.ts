@@ -1,5 +1,3 @@
-import { Document } from "mongoose";
-
 export type DictionarySearchTokens = {
   exact: string[];
   toneAgnostic: string[];
@@ -17,11 +15,6 @@ export interface IDictionaryEntry {
   englishNormalized: string[];
   hskLevel?: number | null;
   searchTokens: DictionarySearchTokens;
-}
-
-export interface IDictionaryDocument extends Document, IDictionaryEntry {
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 export type DictionaryMatchType =

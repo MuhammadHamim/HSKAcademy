@@ -69,6 +69,17 @@ type SynthesizeAudioParams = {
   overwrite?: boolean;
 };
 
+type DeleteUploadedAudioByUrlResult =
+  | "deleted"
+  | "not-found"
+  | "not-cloudinary";
+
+type FindUploadedAudioByFileNameParams = {
+  originalFileName: string;
+  source?: string;
+  purpose?: string;
+};
+
 let cloudinaryConfigured = false;
 let cloudinaryAdminApiUnavailable = false;
 
@@ -340,6 +351,160 @@ function extractCloudinaryRefFromUrl(url: string): {
 
 @injectable()
 export class TtsAudioService {
+  async deleteUploadedAudioByUrl(
+    url: string,
+  ): Promise<DeleteUploadedAudioByUrlResult> {
+    const normalizedUrl = toNonEmptyTrimmedString(url);
+    if (!normalizedUrl) {
+      return "not-cloudinary";
+    }
+
+    const cloudinaryRef = extractCloudinaryRefFromUrl(normalizedUrl);
+    if (!cloudinaryRef || cloudinaryRef.resourceType !== "video") {
+      return "not-cloudinary";
+    }
+
+    configureCloudinary();
+
+    try {
+      const result = (await cloudinary.uploader.destroy(
+        cloudinaryRef.publicId,
+        {
+          resource_type: "video",
+          type: "upload",
+          invalidate: true,
+        },
+      )) as { result?: string };
+
+      const destroyResult = (result.result ?? "").toLowerCase();
+      if (destroyResult === "not found") {
+        return "not-found";
+      }
+
+      return "deleted";
+    } catch (error) {
+      if (isCloudinaryNotFoundError(error)) {
+        return "not-found";
+      }
+
+      throw toCloudinaryServiceError(error, "Cloudinary audio deletion failed");
+    }
+  }
+
+  async findUploadedAudioByFileName(
+    params: FindUploadedAudioByFileNameParams,
+  ): Promise<IUploadMediaResponse | null> {
+    const baseName = sanitizeNamePart(path.parse(params.originalFileName).name);
+    if (!baseName) {
+      return null;
+    }
+
+    const source = sanitizeNamePart(params.source ?? "");
+    const purpose = sanitizeNamePart(params.purpose ?? "");
+    const idPrefixParts = [source, purpose].filter(Boolean);
+
+    if (idPrefixParts.length === 0) {
+      return null;
+    }
+
+    const idPrefix = `${idPrefixParts.join("_")}_`;
+    const prefix = `${AUDIO_FOLDER}/${idPrefix}`;
+
+    if (cloudinaryAdminApiUnavailable) {
+      return null;
+    }
+
+    configureCloudinary();
+
+    let nextCursor: string | undefined;
+    let bestMatch: CloudinaryResourceSnapshot | null = null;
+    let bestCreatedAtMs = Number.NEGATIVE_INFINITY;
+    let page = 0;
+
+    try {
+      do {
+        const result = (await cloudinary.api.resources({
+          resource_type: "video",
+          type: "upload",
+          prefix,
+          max_results: 500,
+          ...(nextCursor ? { next_cursor: nextCursor } : {}),
+        })) as {
+          resources?: Array<{
+            public_id: string;
+            secure_url: string;
+            bytes?: number;
+            format?: string;
+            resource_type?: string;
+            created_at?: string;
+          }>;
+          next_cursor?: string;
+        };
+
+        for (const resource of result.resources ?? []) {
+          const publicId = resource.public_id;
+          if (!publicId.startsWith(`${AUDIO_FOLDER}/`)) {
+            continue;
+          }
+
+          const tailSegment = publicId.split("/").pop() ?? "";
+          if (!tailSegment.startsWith(idPrefix)) {
+            continue;
+          }
+
+          const datedSegment = tailSegment.slice(idPrefix.length);
+          const matched = datedSegment.match(/^(\d{8})-(.+)-([a-f0-9]{6})$/i);
+          if (!matched) {
+            continue;
+          }
+
+          const detectedBase = matched[2] ?? "";
+          if (detectedBase !== baseName) {
+            continue;
+          }
+
+          const createdAtMs = resource.created_at
+            ? Date.parse(resource.created_at)
+            : Number.NEGATIVE_INFINITY;
+          const normalizedCreatedAt = Number.isFinite(createdAtMs)
+            ? createdAtMs
+            : Number.NEGATIVE_INFINITY;
+
+          if (normalizedCreatedAt >= bestCreatedAtMs) {
+            bestCreatedAtMs = normalizedCreatedAt;
+            bestMatch = {
+              publicId,
+              secureUrl: resource.secure_url,
+              bytes: typeof resource.bytes === "number" ? resource.bytes : 0,
+              format: resource.format,
+              resourceType:
+                resource.resource_type === "video" ||
+                resource.resource_type === "image" ||
+                resource.resource_type === "raw"
+                  ? resource.resource_type
+                  : "video",
+            };
+          }
+        }
+
+        nextCursor = result.next_cursor;
+        page += 1;
+      } while (nextCursor && page < 10);
+    } catch (error) {
+      if (isCloudinaryAdminApiPermissionError(error)) {
+        cloudinaryAdminApiUnavailable = true;
+        return null;
+      }
+
+      throw toCloudinaryServiceError(
+        error,
+        "Cloudinary uploaded audio lookup failed",
+      );
+    }
+
+    return bestMatch ? toResponseFromSnapshot(bestMatch) : null;
+  }
+
   private buildCacheKey(
     resourceType: CloudinaryResourceType,
     publicId: string,

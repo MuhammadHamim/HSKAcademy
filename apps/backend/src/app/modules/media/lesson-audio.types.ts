@@ -11,10 +11,11 @@ export interface LessonAudioGenerationFailure {
 export interface LessonAudioGenerationResult {
   scope: LessonAudioGenerationScope;
   courseId: string;
-  lessonId: string;
+  lessonId?: string;
   total: number;
   generated: number;
   reused: number;
+  deduplicated: number;
   updated: number;
   skipped: number;
   failed: number;
@@ -32,6 +33,7 @@ export interface LessonAudioGenerationJobProgress {
   processed: number;
   generated: number;
   reused: number;
+  deduplicated: number;
   updated: number;
   skipped: number;
   failed: number;
@@ -46,7 +48,7 @@ export interface LessonAudioGenerationJob {
   jobId: string;
   scope: LessonAudioGenerationScope;
   courseId: string;
-  lessonId: string;
+  lessonId?: string;
   voice?: string;
   forceRegenerate: boolean;
   status: LessonAudioGenerationJobStatus;

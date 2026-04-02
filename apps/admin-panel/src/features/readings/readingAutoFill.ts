@@ -1,172 +1,113 @@
-import { toPinyin } from "@/features/content/shared/helpers";
+import { z } from "zod";
+import {
+  parseAutoFillJsonInput,
+  safeParseAutoFillJsonInput,
+} from "@/features/content/shared/autoFillJson";
+import {
+  stringifyPrettyJson,
+  toPinyin,
+} from "@/features/content/shared/helpers";
 import type { CreateReadingsValues } from "./schemas";
 
 type ReadingLineDraft = {
-  narrator: string;
+  narrator?: string;
   textZh: string;
-  textEn: string;
+  textEn?: string;
+  textPinyin?: string;
+  textAudio?: string;
 };
 
 type ReadingSectionDraft = {
   titleZh: string;
-  titleEn: string;
+  titleEn?: string;
+  titlePinyin?: string;
+  listeningUrl?: string;
   lines: ReadingLineDraft[];
 };
 
-const SECTION_HEADER_REGEX = /^课文\s*([0-9]+)?$/;
+const readingAutoFillLineSchema = z
+  .object({
+    narrator: z.string().trim().optional(),
+    textZh: z.string().trim().min(1),
+    textEn: z.string().trim().optional(),
+    textPinyin: z.string().trim().optional(),
+    textAudio: z.string().trim().optional(),
+    order: z.coerce.number().int().min(1).optional(),
+  })
+  .strict();
 
-function normalizeLineBreaks(input: string) {
-  return input.replace(/\r\n?/g, "\n");
-}
+const readingAutoFillItemSchema = z
+  .object({
+    titleZh: z.string().trim().min(1),
+    titleEn: z.string().trim().optional(),
+    titlePinyin: z.string().trim().optional(),
+    listeningUrl: z.string().trim().optional(),
+    lines: z.array(readingAutoFillLineSchema).min(1),
+    order: z.coerce.number().int().min(1).optional(),
+  })
+  .strict();
 
-function parseSectionHeader(line: string): string | null {
-  const trimmed = line.trim();
-  if (!trimmed) return null;
+const readingAutoFillJsonSchema = z
+  .object({
+    items: z.array(readingAutoFillItemSchema).min(1),
+  })
+  .strict();
 
-  const match = trimmed.match(SECTION_HEADER_REGEX);
-  if (match) {
-    const numberPart = match[1]?.trim();
-    return numberPart ? `课文 ${numberPart}` : "课文";
-  }
-
-  if (trimmed.startsWith("课文") && trimmed.length <= 24) {
-    return trimmed.replace(/\s+/g, " ");
-  }
-
-  return null;
-}
-
-function parseDialogueLine(line: string): ReadingLineDraft | null {
-  const trimmed = line.trim();
-  if (!trimmed) return null;
-
-  const colonIndex = trimmed.search(/[:：]/);
-  if (colonIndex <= 0) {
-    return {
-      narrator: "",
-      textZh: trimmed,
-      textEn: "",
-    };
-  }
-
-  const narrator = trimmed.slice(0, colonIndex).trim();
-  const textZh = trimmed.slice(colonIndex + 1).trim();
-
-  if (!textZh) return null;
-
-  return {
-    narrator,
-    textZh,
-    textEn: "",
-  };
-}
-
-function containsChinese(text: string) {
-  return /[\u3400-\u9fff]/.test(text);
-}
-
-function containsEnglishLetters(text: string) {
-  return /[A-Za-z]/.test(text);
-}
-
-function parseSectionTitleEn(line: string): string | null {
-  const trimmed = line.trim();
-  if (!trimmed) return null;
-  if (containsChinese(trimmed)) return null;
-  if (!containsEnglishLetters(trimmed)) return null;
-  if (trimmed.search(/[:：]/) >= 0) return null;
-
-  return trimmed.replace(/\s+/g, " ");
-}
-
-function splitDialogueLine(rawLine: string) {
-  const trimmed = rawLine.trim();
-  if (!trimmed) return null;
-
-  const colonIndex = trimmed.search(/[:：]/);
-  if (colonIndex <= 0) {
-    return {
-      narrator: "",
-      text: trimmed,
-    };
-  }
-
-  const narrator = trimmed.slice(0, colonIndex).trim();
-  const text = trimmed.slice(colonIndex + 1).trim();
-  if (!text) return null;
-
-  return {
-    narrator,
-    text,
-  };
-}
+export const READING_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
+  items: [
+    {
+      titleZh: "课文 1 谈周末的打算",
+      titleEn: "Talking about plans for the weekend",
+      lines: [
+        {
+          narrator: "小丽",
+          textZh: "周末你有什么打算?",
+          textEn: "What are your plans for the weekend?",
+        },
+        {
+          narrator: "小刚",
+          textZh: "我早就想好了,请你吃饭、看电影、喝咖啡。",
+          textEn:
+            "I've already planned it: dinner, a movie, and coffee with you.",
+        },
+      ],
+    },
+  ],
+});
 
 export function parseReadingPasteText(input: string): ReadingSectionDraft[] {
-  const normalized = normalizeLineBreaks(input);
-  const lines = normalized.split("\n");
-  const sections: ReadingSectionDraft[] = [];
-  let currentSection: ReadingSectionDraft | null = null;
-  let lastDialogueLine: ReadingLineDraft | null = null;
+  return parseAutoFillJsonInput(
+    input,
+    readingAutoFillJsonSchema,
+    "Reading auto-fill",
+  ).items;
+}
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line) continue;
-
-    const sectionHeader = parseSectionHeader(line);
-    if (sectionHeader) {
-      currentSection = {
-        titleZh: sectionHeader,
-        titleEn: "",
-        lines: [],
-      };
-      sections.push(currentSection);
-      lastDialogueLine = null;
-      continue;
-    }
-
-    if (
-      currentSection &&
-      currentSection.lines.length === 0 &&
-      !currentSection.titleEn.trim()
-    ) {
-      const sectionTitleEn = parseSectionTitleEn(line);
-      if (sectionTitleEn) {
-        currentSection.titleEn = sectionTitleEn;
-        continue;
-      }
-    }
-
-    const splitLine = splitDialogueLine(line);
-    if (!splitLine) continue;
-
-    const lineHasChinese = containsChinese(line);
-
-    if (
-      !lineHasChinese &&
-      lastDialogueLine &&
-      !lastDialogueLine.textEn.trim()
-    ) {
-      lastDialogueLine.textEn = splitLine.text;
-      continue;
-    }
-
-    const parsedLine = parseDialogueLine(line);
-    if (!parsedLine || !containsChinese(parsedLine.textZh)) continue;
-
-    if (!currentSection) {
-      currentSection = {
-        titleZh: `课文 ${sections.length + 1}`,
-        titleEn: "",
-        lines: [],
-      };
-      sections.push(currentSection);
-    }
-
-    currentSection.lines.push(parsedLine);
-    lastDialogueLine = parsedLine;
+export function analyzeReadingPasteText(input: string) {
+  if (!input.trim()) {
+    return {
+      items: [] as ReadingSectionDraft[],
+      errorMessage: null,
+    };
   }
 
-  return sections.filter((section) => section.lines.length > 0);
+  const parsed = safeParseAutoFillJsonInput(
+    input,
+    readingAutoFillJsonSchema,
+    "Reading auto-fill",
+  );
+
+  if (!parsed.ok) {
+    return {
+      items: [] as ReadingSectionDraft[],
+      errorMessage: parsed.error,
+    };
+  }
+
+  return {
+    items: parsed.data.items,
+    errorMessage: null,
+  };
 }
 
 export function buildReadingItemsFromPaste(
@@ -176,16 +117,16 @@ export function buildReadingItemsFromPaste(
 
   return sections.map((section, sectionIndex) => ({
     titleZh: section.titleZh,
-    titleEn: section.titleEn,
-    titlePinyin: toPinyin(section.titleZh),
-    listeningUrl: "",
+    titleEn: section.titleEn ?? "",
+    titlePinyin: section.titlePinyin?.trim() || toPinyin(section.titleZh),
+    listeningUrl: section.listeningUrl ?? "",
     order: sectionIndex + 1,
     content: section.lines.map((line, lineIndex) => ({
-      narrator: line.narrator,
+      narrator: line.narrator ?? "",
       textZh: line.textZh,
-      textEn: line.textEn,
-      textPinyin: toPinyin(line.textZh),
-      textAudio: "",
+      textEn: line.textEn ?? "",
+      textPinyin: line.textPinyin?.trim() || toPinyin(line.textZh),
+      textAudio: line.textAudio ?? "",
       order: lineIndex + 1,
     })),
   }));

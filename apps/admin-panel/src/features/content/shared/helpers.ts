@@ -171,6 +171,7 @@ export function formatLessonAudioGenerationSummary(
   const parts = [
     `${result.generated} generated`,
     `${result.reused} reused`,
+    `${result.deduplicated} deduplicated`,
     `${result.updated} updated`,
     `${result.skipped} skipped`,
   ];
@@ -196,6 +197,7 @@ export function formatLessonAudioJobProgress(job: LessonAudioGenerationJob) {
     `${progress.processed}/${progress.total} processed`,
     `${progress.generated} generated`,
     `${progress.reused} reused`,
+    `${progress.deduplicated} deduplicated`,
     `${progress.updated} updated`,
     `${progress.skipped} skipped`,
   ];

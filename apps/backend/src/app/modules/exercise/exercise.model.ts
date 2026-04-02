@@ -16,6 +16,7 @@ const ExerciseBaseSchema = new Schema(
     },
     order: { type: Number, required: true },
     example: { type: Schema.Types.Mixed },
+    examples: { type: [Schema.Types.Mixed], default: [] },
   },
   {
     timestamps: true,

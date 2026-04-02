@@ -22,7 +22,7 @@ const LESSON_AUDIO_CONCURRENCY = 2;
 
 type ReadingLessonAudioGenerationInput = {
   course: string;
-  lesson: string;
+  lesson?: string;
   voice?: string;
   forceRegenerate?: boolean;
 };
@@ -38,9 +38,14 @@ type ReadingContentCandidate = {
 
 type ReadingAudioCandidate = {
   _id: Types.ObjectId;
+  lesson: Types.ObjectId;
   order: number;
   content: ReadingContentCandidate[];
 };
+
+function normalizeChineseTextKey(text: string): string {
+  return text.trim().replace(/\s+/g, " ");
+}
 
 function toObjectId(id: string, field: string): Types.ObjectId {
   if (!Types.ObjectId.isValid(id)) {
@@ -144,7 +149,9 @@ export class ReadingService extends BaseService<
   ) {
     return this.catchError(async (): Promise<LessonAudioGenerationResult> => {
       const courseId = toObjectId(payload.course, "course").toString();
-      const lessonId = toObjectId(payload.lesson, "lesson").toString();
+      const lessonId = payload.lesson
+        ? toObjectId(payload.lesson, "lesson").toString()
+        : undefined;
 
       const retryFailureIds = (runOptions?.retryFailureIds ?? [])
         .map((id) => id.trim())
@@ -166,12 +173,15 @@ export class ReadingService extends BaseService<
       const model = this.repository.getModel();
       const query: {
         course: Types.ObjectId;
-        lesson: Types.ObjectId;
+        lesson?: Types.ObjectId;
         _id?: { $in: Types.ObjectId[] };
       } = {
         course: new Types.ObjectId(courseId),
-        lesson: new Types.ObjectId(lessonId),
       };
+
+      if (lessonId) {
+        query.lesson = new Types.ObjectId(lessonId);
+      }
 
       if (retryFailureSet) {
         query._id = { $in: retryReadingObjectIds };
@@ -179,7 +189,7 @@ export class ReadingService extends BaseService<
 
       const candidates = (await model
         .find(query)
-        .select("_id order content")
+        .select("_id lesson order content")
         .sort({ order: 1 })
         .lean()
         .exec()) as ReadingAudioCandidate[];
@@ -198,6 +208,7 @@ export class ReadingService extends BaseService<
           );
       let generated = 0;
       let reused = 0;
+      let deduplicated = 0;
       let skipped = 0;
       let processed = 0;
 
@@ -207,6 +218,7 @@ export class ReadingService extends BaseService<
           processed,
           generated,
           reused,
+          deduplicated,
           updated: 0,
           skipped,
           failed: failures.length,
@@ -216,6 +228,7 @@ export class ReadingService extends BaseService<
       reportProgress();
 
       const cloudResourceCache = new Map();
+      const dedupAudioByText = new Map<string, string>();
       const updates: Array<{
         updateOne: {
           filter: { _id: Types.ObjectId };
@@ -228,6 +241,7 @@ export class ReadingService extends BaseService<
         LESSON_AUDIO_CONCURRENCY,
         async (candidate) => {
           const readingId = candidate._id.toString();
+          const candidateLessonId = candidate.lesson.toString();
           const nextContent = (candidate.content ?? []).map((block) => ({
             ...block,
           }));
@@ -252,8 +266,26 @@ export class ReadingService extends BaseService<
               continue;
             }
 
+            const textKey = normalizeChineseTextKey(text);
+            const dedupAudioUrl = dedupAudioByText.get(textKey);
+
+            if (dedupAudioUrl) {
+              deduplicated += 1;
+              reused += 1;
+
+              const currentUrl = block.textAudio?.trim() ?? "";
+              if (dedupAudioUrl !== currentUrl) {
+                block.textAudio = dedupAudioUrl;
+                changed = true;
+              }
+
+              processed += 1;
+              reportProgress();
+              continue;
+            }
+
             const expectedPublicId = this.buildReadingLineAudioPublicId({
-              lessonId,
+              lessonId: candidateLessonId,
               readingId,
               lineOrder,
             });
@@ -265,7 +297,7 @@ export class ReadingService extends BaseService<
                 expectedPublicId,
                 forceRegenerate: Boolean(payload.forceRegenerate),
                 source: "admin-batch-reading",
-                purpose: `lesson-${lessonId}-reading-line-audio`,
+                purpose: `lesson-${candidateLessonId}-reading-line-audio`,
                 voice: payload.voice,
                 tags: [
                   "HSKAcademy",
@@ -273,7 +305,7 @@ export class ReadingService extends BaseService<
                   "tts",
                   "reading",
                   "reading-line",
-                  `lesson-${lessonId}`,
+                  `lesson-${candidateLessonId}`,
                 ],
                 cache: cloudResourceCache,
               });
@@ -286,6 +318,10 @@ export class ReadingService extends BaseService<
 
               const nextUrl = ensured.response.url.trim();
               const currentUrl = block.textAudio?.trim() ?? "";
+
+              if (nextUrl) {
+                dedupAudioByText.set(textKey, nextUrl);
+              }
 
               if (nextUrl && nextUrl !== currentUrl) {
                 block.textAudio = nextUrl;
@@ -322,7 +358,9 @@ export class ReadingService extends BaseService<
         for (const retryId of unresolvedRetryIds) {
           failures.push({
             id: retryId,
-            reason: "Reading line no longer exists in this lesson.",
+            reason: lessonId
+              ? "Reading line no longer exists in this lesson."
+              : "Reading line no longer exists in this course.",
           });
         }
 
@@ -341,6 +379,7 @@ export class ReadingService extends BaseService<
         processed: totalLines,
         generated,
         reused,
+        deduplicated,
         updated: updates.length,
         skipped,
         failed: failures.length,
@@ -353,6 +392,7 @@ export class ReadingService extends BaseService<
         total: totalLines,
         generated,
         reused,
+        deduplicated,
         updated: updates.length,
         skipped,
         failed: failures.length,

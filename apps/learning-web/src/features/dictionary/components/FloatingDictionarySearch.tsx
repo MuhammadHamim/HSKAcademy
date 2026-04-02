@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { BookText, LoaderCircle, Volume2, WifiOff, X } from "lucide-react";
-import { GenericForm, SelectField, TextField } from "@repo/forms";
+import { GenericForm, TextField } from "@repo/forms";
 import { useDebouncedValue } from "@repo/hooks";
 import { useDictionarySearchQuery } from "@repo/queries";
 import type { IDictionarySearchItem } from "@repo/types";
@@ -28,44 +28,14 @@ const HanziStrokeOrderList = lazy(async () => {
 
 const RESULT_LIMIT = 12;
 
-const HSK_FILTER_VALUES = [
-  "all",
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-] as const;
-
-type HskFilter = (typeof HSK_FILTER_VALUES)[number];
-
-const HSK_FILTER_OPTIONS: Array<{ value: HskFilter; label: string }> = [
-  { value: "all", label: "All HSK" },
-  { value: "1", label: "HSK 1" },
-  { value: "2", label: "HSK 2" },
-  { value: "3", label: "HSK 3" },
-  { value: "4", label: "HSK 4" },
-  { value: "5", label: "HSK 5" },
-  { value: "6", label: "HSK 6" },
-  { value: "7", label: "HSK 7" },
-  { value: "8", label: "HSK 8" },
-  { value: "9", label: "HSK 9" },
-];
-
 const dictionarySearchFormSchema = z.object({
   query: z.string().max(80),
-  hskLevel: z.enum(HSK_FILTER_VALUES),
 });
 
 type DictionarySearchFormValues = z.infer<typeof dictionarySearchFormSchema>;
 
 const DICTIONARY_FORM_INITIAL_VALUES: DictionarySearchFormValues = {
   query: "",
-  hskLevel: "all",
 };
 
 function speakChinese(text: string): void {
@@ -96,13 +66,10 @@ function DictionarySearchFormSync({
   onValuesChange: (values: DictionarySearchFormValues) => void;
 }) {
   const query = useWatch<DictionarySearchFormValues>({ name: "query" }) ?? "";
-  const hskLevel = (useWatch<DictionarySearchFormValues>({
-    name: "hskLevel",
-  }) ?? "all") as HskFilter;
 
   useEffect(() => {
-    onValuesChange({ query, hskLevel });
-  }, [hskLevel, onValuesChange, query]);
+    onValuesChange({ query });
+  }, [onValuesChange, query]);
 
   return null;
 }
@@ -242,13 +209,10 @@ export function FloatingDictionarySearch({
   );
 
   const debouncedQuery = useDebouncedValue(formValues.query, 220);
-  const hskLevel =
-    formValues.hskLevel === "all" ? undefined : Number(formValues.hskLevel);
 
   const searchQuery = useDictionarySearchQuery({
     query: debouncedQuery,
     limit: RESULT_LIMIT,
-    hskLevel,
   });
 
   const items = searchQuery.data?.items ?? [];
@@ -463,12 +427,12 @@ export function FloatingDictionarySearch({
             aria-label="Chinese dictionary search"
             className="relative z-10 grid h-[min(100dvh-1rem,56rem)] w-full max-w-5xl grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] gap-3 overflow-hidden rounded-md border border-stone-200 bg-white p-3 shadow-2xl sm:h-[min(92dvh,46rem)] sm:p-5"
           >
-            <header className="flex items-center justify-between gap-2 border-b border-stone-200 pb-3">
+            <header className="flex items-start justify-between gap-2 border-b border-stone-200 pb-2 sm:pb-3">
               <div className="min-w-0">
-                <p className="text-base font-bold text-stone-900 sm:text-lg">
+                <p className="text-sm font-bold text-stone-900 sm:text-lg">
                   Chinese Dictionary
                 </p>
-                <p className="text-xs text-stone-500 sm:text-sm">
+                <p className="text-[11px] leading-tight text-stone-500 sm:text-sm">
                   Search by Hanzi, pinyin (tone and tone-free), initials, and
                   English definitions.
                 </p>
@@ -494,26 +458,14 @@ export function FloatingDictionarySearch({
             >
               <DictionarySearchFormSync onValuesChange={setFormValues} />
 
-              <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
-                <TextField<DictionarySearchFormValues>
-                  name="query"
-                  label="Search"
-                  placeholder="Type 你好, nǐ hǎo, ni hao, nh, or hello"
-                  autoFocus
-                  onKeyDown={handleInputKeyDown}
-                  inputClass="h-10"
-                />
-
-                <SelectField<DictionarySearchFormValues>
-                  name="hskLevel"
-                  label="HSK Level"
-                  options={HSK_FILTER_OPTIONS.map((option) => ({
-                    value: option.value,
-                    label: option.label,
-                  }))}
-                  inputClass="h-10"
-                />
-              </div>
+              <TextField<DictionarySearchFormValues>
+                name="query"
+                label="Search"
+                placeholder="Type 你好, nǐ hǎo, ni hao, nh, or hello"
+                autoFocus
+                onKeyDown={handleInputKeyDown}
+                inputClass="h-10"
+              />
             </GenericForm>
 
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
@@ -536,6 +488,11 @@ export function FloatingDictionarySearch({
                 <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-3 text-sm text-stone-600">
                   Start typing to get autocomplete suggestions. Use arrow keys
                   and Enter to navigate with keyboard.
+                  <p className="mt-1 text-xs text-red-500">
+                    First search after server start can take a few seconds while
+                    the dictionary loads. After that, results should be very
+                    fast.
+                  </p>
                 </div>
               ) : null}
 

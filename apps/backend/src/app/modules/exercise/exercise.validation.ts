@@ -7,6 +7,7 @@ const objectIdSchema = z
 
 const ExerciseOrderEnum = z.enum(["A", "B", "C", "D", "E", "F"]);
 const ExerciseSectionSchema = z.enum(EXERCISE_SECTIONS);
+const OptionalMediaUrlSchema = z.string().min(1).or(z.literal("")).optional();
 
 const TrilingualSchema = z.object({
   zh: z.string().min(1),
@@ -19,7 +20,7 @@ const OptionItemSchema = TrilingualSchema.extend({
 });
 
 const PictureItemSchema = z.object({
-  url: z.string().min(1),
+  url: OptionalMediaUrlSchema,
   order: ExerciseOrderEnum,
 });
 
@@ -32,7 +33,7 @@ const PictureChoiceQuestionSchema = QuestionBaseSchema.extend({
 });
 
 const TrueFalsePictureQuestionSchema = QuestionBaseSchema.extend({
-  picture: z.string().min(1),
+  picture: OptionalMediaUrlSchema,
   answer: z.boolean(),
 });
 
@@ -130,6 +131,7 @@ const ExerciseBaseBodySchema = z.object({
     en: z.string().min(1),
   }),
   order: z.number().int().min(1),
+  examples: z.array(ExerciseExampleSchema).optional(),
 });
 
 // Exercisedata canonical validators
@@ -242,7 +244,7 @@ const ListenTrueFalsePictureLegacy = ExerciseBaseBodySchema.extend({
   type: z.literal("listen-decide-true-false-picture"),
   example: TrueFalsePictureQuestionSchema.optional(),
   audioUrl: z.string().min(1).optional(),
-  imageUrl: z.string().min(1).optional(),
+  imageUrl: OptionalMediaUrlSchema,
   isTrue: z.boolean(),
 });
 
@@ -349,6 +351,7 @@ export const UpdateExerciseSchema = z.object({
         .optional(),
       order: z.number().int().min(1).optional(),
       example: ExerciseExampleSchema.optional(),
+      examples: z.array(ExerciseExampleSchema).optional(),
       type: z.string().optional(),
     })
     .passthrough(),
@@ -379,5 +382,6 @@ export const ExerciseImportItemSchema = z
     title: z.object({ zh: z.string().min(1), en: z.string().min(1) }),
     order: z.number().int().min(1),
     example: ExerciseExampleSchema.optional(),
+    examples: z.array(ExerciseExampleSchema).optional(),
   })
   .passthrough();

@@ -27,7 +27,7 @@ export function ExercisePasteAutoFillPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-foreground">
-            Paste Text Auto Fill
+            Paste JSON Auto Fill
           </p>
           <p className="text-xs text-muted-foreground">
             {getExerciseAutoFillHint(type)}
@@ -35,10 +35,11 @@ export function ExercisePasteAutoFillPanel({
         </div>
 
         <PasteFormatModal
-          title="Exercise Paste Format"
-          description="Use this format to guide AI output and exercise auto-fill parsing."
+          title="Exercise JSON Auto Fill Format"
+          description="Use strict JSON for exercise auto-fill parsing."
           formatExample={template}
-          triggerLabel="View Format"
+          triggerLabel="View JSON Format"
+          aiPromptPrefix="Return valid JSON only (no markdown, no comments). Follow this exact schema:"
         />
 
         <button

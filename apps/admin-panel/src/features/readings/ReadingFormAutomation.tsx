@@ -5,9 +5,10 @@ import { toErrorMessage, toPinyin } from "@/features/content/shared/helpers";
 import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import type { CreateReadingsValues } from "./schemas";
 import {
+  analyzeReadingPasteText,
   buildReadingItemsFromPaste,
   countMissingDraftFields,
-  parseReadingPasteText,
+  READING_JSON_FORMAT_EXAMPLE,
 } from "./readingAutoFill";
 
 type ReadingAutoFillPanelProps = {
@@ -24,7 +25,8 @@ export function ReadingAutoFillPanel({
   const [appendMode, setAppendMode] = useState(false);
 
   const preview = useMemo(() => {
-    const sections = parseReadingPasteText(pasteText);
+    const parsed = analyzeReadingPasteText(pasteText);
+    const sections = parsed.items;
     const lineCount = sections.reduce(
       (sum, section) => sum + section.lines.length,
       0,
@@ -32,7 +34,8 @@ export function ReadingAutoFillPanel({
     const bilingualLineCount = sections.reduce(
       (sum, section) =>
         sum +
-        section.lines.filter((line) => Boolean(line.textEn.trim())).length,
+        section.lines.filter((line) => Boolean((line.textEn ?? "").trim()))
+          .length,
       0,
     );
 
@@ -40,6 +43,7 @@ export function ReadingAutoFillPanel({
       sectionCount: sections.length,
       lineCount,
       bilingualLineCount,
+      errorMessage: parsed.errorMessage,
     };
   }, [pasteText]);
 
@@ -47,9 +51,7 @@ export function ReadingAutoFillPanel({
     try {
       const items = buildReadingItemsFromPaste(pasteText);
       if (items.length === 0) {
-        throw new Error(
-          "No reading sections found. Use headings like 课文 1 中文标题, then an English title line, and dialogue lines.",
-        );
+        throw new Error("No reading items found. Paste valid JSON first.");
       }
 
       const existing = getValues("items") ?? [];
@@ -79,31 +81,20 @@ export function ReadingAutoFillPanel({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h4 className="text-sm font-semibold text-foreground">
-            Paste Dialog Content
+            Paste Reading JSON
           </h4>
           <p className="text-xs text-muted-foreground">
-            Paste plain text with headings like 课文 1 中文标题, then an English
-            title line, and dialogue lines using : or ：. English dialogue lines
-            under each Chinese line map into EN fields automatically.
+            Paste strict JSON with an items array and nested lines arrays. Auto
+            Fill maps each item into reading rows and content blocks.
           </p>
         </div>
 
         <PasteFormatModal
-          title="Reading Paste Format"
-          description="Use this structure for fast reading auto-fill."
-          formatExample={`课文 1 中文标题
-English title
-说话人A：中文句子...
-Speaker A: English translation...
-说话人B：中文句子...
-Speaker B: English translation...
-
-课文 2 中文标题
-English title
-说话人A：中文句子...
-Speaker A: English translation...
-说话人B：中文句子...
-Speaker B: English translation...`}
+          title="Reading JSON Format"
+          description="Use strict JSON for fast reading auto-fill."
+          formatExample={READING_JSON_FORMAT_EXAMPLE}
+          triggerLabel="View JSON Format"
+          aiPromptPrefix="Return valid JSON only (no markdown, no comments). Follow this exact schema:"
         />
       </div>
 
@@ -111,9 +102,7 @@ Speaker B: English translation...`}
         value={pasteText}
         onChange={(event) => setPasteText(event.target.value)}
         rows={12}
-        placeholder={
-          "课文 1 谈周末的打算\nTalking about the plan for the weekend\n小丽：周末你有什么打算?\nXiaoli: What are your plans for the weekend?\n小刚：我早就想好了,请你吃饭、看电影、喝咖啡。\nXiaogang: I've already thought it through - I'll treat you to dinner, a movie, and coffee.\n\n课文 2 在家\nAt home\n妈妈：你一直玩儿电脑游戏,作业写完了吗?\nMom: You've been playing computer games all this time, have you finished your homework?"
-        }
+        placeholder={READING_JSON_FORMAT_EXAMPLE}
         className="h-72 w-full rounded-md border border-border/60 bg-white/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
         disabled={disabled}
       />
@@ -124,6 +113,11 @@ Speaker B: English translation...`}
           {preview.lineCount} dialogue line(s), {preview.bilingualLineCount}{" "}
           line(s) with EN mapping.
         </p>
+        {preview.errorMessage ? (
+          <p className="mt-1 text-destructive">{preview.errorMessage}</p>
+        ) : preview.sectionCount > 0 ? (
+          <p className="mt-1 text-emerald-700">JSON looks valid.</p>
+        ) : null}
       </div>
 
       <label className="flex items-center gap-2 text-xs text-muted-foreground">

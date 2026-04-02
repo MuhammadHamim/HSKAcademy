@@ -22,17 +22,22 @@ const LESSON_AUDIO_CONCURRENCY = 4;
 
 type VocabularyLessonAudioGenerationInput = {
   course: string;
-  lesson: string;
+  lesson?: string;
   voice?: string;
   forceRegenerate?: boolean;
 };
 
 type VocabularyAudioCandidate = {
   _id: Types.ObjectId;
+  lesson: Types.ObjectId;
   titleZh: string;
   audioUrl?: string;
   order: number;
 };
+
+function normalizeChineseTextKey(text: string): string {
+  return text.trim().replace(/\s+/g, " ");
+}
 
 function toObjectId(id: string, field: string): Types.ObjectId {
   if (!Types.ObjectId.isValid(id)) {
@@ -145,7 +150,9 @@ export class VocabularyService extends BaseService<
   ) {
     return this.catchError(async (): Promise<LessonAudioGenerationResult> => {
       const courseId = toObjectId(payload.course, "course").toString();
-      const lessonId = toObjectId(payload.lesson, "lesson").toString();
+      const lessonId = payload.lesson
+        ? toObjectId(payload.lesson, "lesson").toString()
+        : undefined;
 
       const retryFailureIds = (runOptions?.retryFailureIds ?? [])
         .map((id) => id.trim())
@@ -160,12 +167,15 @@ export class VocabularyService extends BaseService<
       const model = this.repository.getModel();
       const query: {
         course: Types.ObjectId;
-        lesson: Types.ObjectId;
+        lesson?: Types.ObjectId;
         _id?: { $in: Types.ObjectId[] };
       } = {
         course: new Types.ObjectId(courseId),
-        lesson: new Types.ObjectId(lessonId),
       };
+
+      if (lessonId) {
+        query.lesson = new Types.ObjectId(lessonId);
+      }
 
       if (retryFailureSet) {
         query._id = { $in: retryObjectIds };
@@ -173,7 +183,7 @@ export class VocabularyService extends BaseService<
 
       const candidates = (await model
         .find(query)
-        .select("_id titleZh audioUrl order")
+        .select("_id lesson titleZh audioUrl order")
         .sort({ order: 1 })
         .lean()
         .exec()) as VocabularyAudioCandidate[];
@@ -187,7 +197,9 @@ export class VocabularyService extends BaseService<
           if (!foundIds.has(retryId)) {
             failures.push({
               id: retryId,
-              reason: "Vocabulary item no longer exists in this lesson.",
+              reason: lessonId
+                ? "Vocabulary item no longer exists in this lesson."
+                : "Vocabulary item no longer exists in this course.",
             });
           }
         }
@@ -195,6 +207,7 @@ export class VocabularyService extends BaseService<
 
       let generated = 0;
       let reused = 0;
+      let deduplicated = 0;
       let skipped = 0;
       let processed = failures.length;
 
@@ -206,6 +219,7 @@ export class VocabularyService extends BaseService<
           processed,
           generated,
           reused,
+          deduplicated,
           updated: 0,
           skipped,
           failed: failures.length,
@@ -215,6 +229,7 @@ export class VocabularyService extends BaseService<
       reportProgress();
 
       const cloudResourceCache = new Map();
+      const dedupAudioByText = new Map<string, string>();
       const updates: Array<{
         updateOne: {
           filter: { _id: Types.ObjectId };
@@ -236,8 +251,36 @@ export class VocabularyService extends BaseService<
             return;
           }
 
+          const textKey = normalizeChineseTextKey(text);
+          const dedupAudioUrl = dedupAudioByText.get(textKey);
+
+          if (dedupAudioUrl) {
+            deduplicated += 1;
+            reused += 1;
+
+            const currentUrl = candidate.audioUrl?.trim() ?? "";
+            if (dedupAudioUrl !== currentUrl) {
+              updates.push({
+                updateOne: {
+                  filter: { _id: candidate._id },
+                  update: {
+                    $set: {
+                      audioUrl: dedupAudioUrl,
+                    },
+                  },
+                },
+              });
+            }
+
+            processed += 1;
+            reportProgress();
+            return;
+          }
+
+          const candidateLessonId = candidate.lesson.toString();
+
           const expectedPublicId = this.buildVocabularyAudioPublicId({
-            lessonId,
+            lessonId: candidateLessonId,
             vocabularyId,
             order: candidate.order,
           });
@@ -249,14 +292,14 @@ export class VocabularyService extends BaseService<
               expectedPublicId,
               forceRegenerate: Boolean(payload.forceRegenerate),
               source: "admin-batch-vocabulary",
-              purpose: `lesson-${lessonId}-vocabulary-audio`,
+              purpose: `lesson-${candidateLessonId}-vocabulary-audio`,
               voice: payload.voice,
               tags: [
                 "HSKAcademy",
                 "audio",
                 "tts",
                 "vocabulary",
-                `lesson-${lessonId}`,
+                `lesson-${candidateLessonId}`,
               ],
               cache: cloudResourceCache,
             });
@@ -269,6 +312,10 @@ export class VocabularyService extends BaseService<
 
             const nextUrl = ensured.response.url.trim();
             const currentUrl = candidate.audioUrl?.trim() ?? "";
+
+            if (nextUrl) {
+              dedupAudioByText.set(textKey, nextUrl);
+            }
 
             if (nextUrl && nextUrl !== currentUrl) {
               updates.push({
@@ -301,6 +348,7 @@ export class VocabularyService extends BaseService<
         processed: total,
         generated,
         reused,
+        deduplicated,
         updated: updates.length,
         skipped,
         failed: failures.length,
@@ -313,6 +361,7 @@ export class VocabularyService extends BaseService<
         total,
         generated,
         reused,
+        deduplicated,
         updated: updates.length,
         skipped,
         failed: failures.length,

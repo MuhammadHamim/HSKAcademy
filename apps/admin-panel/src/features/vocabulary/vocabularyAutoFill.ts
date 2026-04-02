@@ -1,128 +1,92 @@
-import { toPinyin } from "@/features/content/shared/helpers";
+import { z } from "zod";
+import {
+  parseAutoFillJsonInput,
+  safeParseAutoFillJsonInput,
+} from "@/features/content/shared/autoFillJson";
+import {
+  stringifyPrettyJson,
+  toPinyin,
+} from "@/features/content/shared/helpers";
 import type { CreateVocabularyValues } from "./schemas";
 
-type VocabularyDraft = {
-  titleZh: string;
-  titleEn: string;
-  partsOfSpeech: string;
-};
+const vocabularyAutoFillItemSchema = z
+  .object({
+    titleZh: z.string().trim().min(1),
+    titleEn: z.string().trim().min(1),
+    partsOfSpeech: z.string().trim().min(1),
+    reading: z.string().trim().optional(),
+    pinyin: z.string().trim().optional(),
+    audioUrl: z.string().trim().optional(),
+    order: z.coerce.number().int().min(1).optional(),
+  })
+  .strict();
 
-export type VocabularyParseIssue = {
-  lineNumber: number;
-  line: string;
-  reason: string;
-};
+const vocabularyAutoFillJsonSchema = z
+  .object({
+    items: z.array(vocabularyAutoFillItemSchema).min(1),
+  })
+  .strict();
+
+type VocabularyDraft = z.infer<typeof vocabularyAutoFillItemSchema>;
 
 export type VocabularyParseResult = {
   items: VocabularyDraft[];
-  invalidLines: VocabularyParseIssue[];
-  totalNonEmptyLines: number;
+  errorMessage: string | null;
 };
 
 type BuildVocabularyOptions = {
   defaultReading?: string;
 };
 
-function normalizeLineBreaks(input: string) {
-  return input.replace(/\r\n?/g, "\n");
-}
-
-function containsChinese(text: string) {
-  return /[\u3400-\u9fff]/.test(text);
-}
-
-function normalizeDashSeparators(line: string) {
-  return line.replace(/[–—]/g, "-");
-}
-
-function parseVocabularyLine(line: string):
-  | {
-      item: VocabularyDraft;
-    }
-  | {
-      reason: string;
-    }
-  | null {
-  const normalized = normalizeDashSeparators(line)
-    .replace(/^[-*•]\s*/, "")
-    .trim();
-
-  if (!normalized) return null;
-
-  if (!normalized.includes("-")) {
-    return {
-      reason: "Missing separator. Use: 中文 - English - part of speech",
-    };
-  }
-
-  const parts = normalized
-    .split(/\s+-\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  if (parts.length < 2) {
-    return {
-      reason: "Needs at least Chinese and English segments",
-    };
-  }
-
-  const titleZh = parts[0] ?? "";
-  if (!titleZh || !containsChinese(titleZh)) {
-    return {
-      reason: "First segment must contain Chinese text",
-    };
-  }
-
-  const titleEn =
-    parts.length >= 3 ? parts.slice(1, -1).join(" - ") : (parts[1] ?? "");
-  const partsOfSpeech = parts.length >= 3 ? (parts.at(-1) ?? "") : "";
-
-  return {
-    item: {
-      titleZh: titleZh.trim(),
-      titleEn: titleEn.trim(),
-      partsOfSpeech: partsOfSpeech.trim(),
+export const VOCABULARY_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
+  items: [
+    {
+      titleZh: "锻炼",
+      titleEn: "exercise, to work out",
+      partsOfSpeech: "verb",
     },
-  };
-}
+    {
+      titleZh: "眼镜",
+      titleEn: "glasses, eyeglasses",
+      partsOfSpeech: "noun",
+    },
+  ],
+});
 
 export function parseVocabularyPasteText(input: string) {
-  return analyzeVocabularyPasteText(input).items;
+  return parseAutoFillJsonInput(
+    input,
+    vocabularyAutoFillJsonSchema,
+    "Vocabulary auto-fill",
+  ).items;
 }
 
 export function analyzeVocabularyPasteText(
   input: string,
 ): VocabularyParseResult {
-  const lines = normalizeLineBreaks(input).split("\n");
-  const items: VocabularyDraft[] = [];
-  const invalidLines: VocabularyParseIssue[] = [];
-  let totalNonEmptyLines = 0;
+  if (!input.trim()) {
+    return {
+      items: [],
+      errorMessage: null,
+    };
+  }
 
-  lines.forEach((rawLine, index) => {
-    const line = rawLine.trim();
-    if (!line) return;
+  const parsed = safeParseAutoFillJsonInput(
+    input,
+    vocabularyAutoFillJsonSchema,
+    "Vocabulary auto-fill",
+  );
 
-    totalNonEmptyLines += 1;
-
-    const result = parseVocabularyLine(line);
-    if (!result) return;
-
-    if ("reason" in result) {
-      invalidLines.push({
-        lineNumber: index + 1,
-        line,
-        reason: result.reason,
-      });
-      return;
-    }
-
-    items.push(result.item);
-  });
+  if (!parsed.ok) {
+    return {
+      items: [],
+      errorMessage: parsed.error,
+    };
+  }
 
   return {
-    items,
-    invalidLines,
-    totalNonEmptyLines,
+    items: parsed.data.items,
+    errorMessage: null,
   };
 }
 
@@ -130,15 +94,15 @@ export function buildVocabularyItemsFromPaste(
   input: string,
   options?: BuildVocabularyOptions,
 ): CreateVocabularyValues["items"] {
-  const drafts = analyzeVocabularyPasteText(input).items;
+  const drafts = parseVocabularyPasteText(input);
 
   return drafts.map((draft, index) => ({
-    reading: options?.defaultReading ?? "",
+    reading: draft.reading ?? options?.defaultReading ?? "",
     titleZh: draft.titleZh,
-    pinyin: toPinyin(draft.titleZh),
+    pinyin: draft.pinyin?.trim() || toPinyin(draft.titleZh),
     titleEn: draft.titleEn,
-    partsOfSpeech: draft.partsOfSpeech || "Unknown",
-    audioUrl: "",
+    partsOfSpeech: draft.partsOfSpeech,
+    audioUrl: draft.audioUrl ?? "",
     order: index + 1,
   }));
 }

@@ -19,7 +19,7 @@ export const UpdateVocabularySchema = z.object({
 
 const GenerateVocabularyLessonAudioBodySchema = z.object({
   course: z.string().min(1),
-  lesson: z.string().min(1),
+  lesson: z.string().min(1).optional(),
   voice: z.string().min(1).optional(),
   forceRegenerate: z.boolean().optional(),
 });

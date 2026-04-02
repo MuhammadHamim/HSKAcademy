@@ -95,6 +95,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const [editingGrammar, setEditingGrammar] = useState<IGrammar | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingLessonAudio, setIsGeneratingLessonAudio] = useState(false);
+  const [generateCourseAudio, setGenerateCourseAudio] = useState(false);
   const [forceRegenerateAudio, setForceRegenerateAudio] = useState(false);
   const [activeAudioJob, setActiveAudioJob] =
     useState<LessonAudioGenerationJob | null>(null);
@@ -242,6 +243,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   );
 
   const canSubmitGrammar = Boolean(selectedCourse && selectedLesson);
+  const canGenerateGrammarAudio = Boolean(
+    selectedCourse && (generateCourseAudio || selectedLesson),
+  );
   const isScopeLoading =
     coursesQuery.isLoading ||
     (Boolean(scopeCourseId) && lessonsQuery.isLoading) ||
@@ -290,8 +294,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   ]);
 
   const handleGenerateLessonExampleAudio = async () => {
-    if (!selectedCourse || !selectedLesson) {
-      const message = "Select course and lesson first.";
+    if (!selectedCourse || (!generateCourseAudio && !selectedLesson)) {
+      const message = generateCourseAudio
+        ? "Select course first."
+        : "Select course and lesson first.";
       setStatusMessage(message);
       toast.error("Audio generation blocked", {
         description: message,
@@ -304,7 +310,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       const startedJob = await startGrammarLessonAudioJob(
         {
           course: selectedCourse._id,
-          lesson: selectedLesson._id,
+          ...(generateCourseAudio ? {} : { lesson: selectedLesson?._id }),
           forceRegenerate: forceRegenerateAudio,
         },
         accessToken,
@@ -355,7 +361,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       const result = finalJob.result;
 
       const summary = formatLessonAudioGenerationSummary(result);
-      const message = `Grammar example audio sync: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
+      const message = `${generateCourseAudio ? "Grammar example course audio sync" : "Grammar example audio sync"}: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
       setStatusMessage(message);
 
       await queryClient.invalidateQueries({
@@ -363,27 +369,36 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       });
 
       if (result.failed > 0) {
-        toast.error("Grammar example audio sync completed with issues", {
-          description: message,
-        });
+        toast.error(
+          `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync completed with issues`,
+          {
+            description: message,
+          },
+        );
       } else {
-        toast.success("Grammar example audio sync completed", {
-          description: message,
-        });
+        toast.success(
+          `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync completed`,
+          {
+            description: message,
+          },
+        );
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error("Grammar example audio sync failed", {
-        description: message,
-      });
+      toast.error(
+        `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync failed`,
+        {
+          description: message,
+        },
+      );
     } finally {
       setIsGeneratingLessonAudio(false);
     }
   };
 
   const handleRetryFailedLessonExampleAudio = async () => {
-    if (!activeAudioJob || !selectedCourse || !selectedLesson) {
+    if (!activeAudioJob || !selectedCourse) {
       return;
     }
 
@@ -471,7 +486,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   return (
     <PageScaffold
       title="Grammar Studio"
-      description="Paste grammar points and auto-fill structured forms for quick editing."
+      description="Paste strict JSON and auto-fill structured forms for quick editing."
       actions={
         <span className="admin-pill">
           {grammarItems.length} grammar points loaded
@@ -531,6 +546,18 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                 <input
                   type="checkbox"
                   className="h-4 w-4"
+                  checked={generateCourseAudio}
+                  onChange={(event) => {
+                    setGenerateCourseAudio(event.target.checked);
+                  }}
+                  disabled={isSubmitting || isGeneratingLessonAudio}
+                />
+                All lessons in course
+              </label>
+              <label className="flex items-center gap-2 rounded-md border border-border/60 bg-card/70 px-3 py-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
                   checked={forceRegenerateAudio}
                   onChange={(event) => {
                     setForceRegenerateAudio(event.target.checked);
@@ -547,12 +574,18 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                 className="admin-button admin-button-primary"
                 onClick={handleGenerateLessonExampleAudio}
                 disabled={
-                  !canSubmitGrammar || isSubmitting || isGeneratingLessonAudio
+                  !canGenerateGrammarAudio ||
+                  isSubmitting ||
+                  isGeneratingLessonAudio
                 }
               >
                 {isGeneratingLessonAudio
-                  ? "Generating Lesson Example Audio..."
-                  : "Generate Lesson Example Audio"}
+                  ? generateCourseAudio
+                    ? "Generating Course Example Audio..."
+                    : "Generating Lesson Example Audio..."
+                  : generateCourseAudio
+                    ? "Generate Course Example Audio"
+                    : "Generate Lesson Example Audio"}
               </button>
               {hasRetriableAudioFailures ? (
                 <button

@@ -420,6 +420,16 @@ export class ExerciseService extends BaseService<
     return null;
   }
 
+  private toRecordArray(source: unknown) {
+    if (!Array.isArray(source)) {
+      return [] as Record<string, unknown>[];
+    }
+
+    return source
+      .map((entry) => this.toRecord(entry))
+      .filter((entry) => Object.keys(entry).length > 0);
+  }
+
   private normalizeExampleByQuestionShape(
     firstQuestion: Record<string, unknown> | null,
     sourceExample: unknown,
@@ -485,27 +495,62 @@ export class ExerciseService extends BaseService<
       return normalizedPayload;
     }
 
+    const hasExamplesInPayload = Object.prototype.hasOwnProperty.call(
+      payload,
+      "examples",
+    );
+    const sourceExamples = hasExamplesInPayload
+      ? payload.examples
+      : existing?.examples;
+    const normalizedExamples = this.toRecordArray(sourceExamples)
+      .map((sourceExample, index) =>
+        this.normalizeExampleByQuestionShape(firstQuestion, sourceExample),
+      )
+      .filter((example): example is Record<string, unknown> =>
+        Boolean(example && Object.keys(example).length > 0),
+      )
+      .map((example, index) => {
+        const orderValue = example.order;
+        return {
+          ...example,
+          order:
+            typeof orderValue === "number" && Number.isFinite(orderValue)
+              ? Math.trunc(orderValue)
+              : index,
+        };
+      });
+
+    if (hasExamplesInPayload || normalizedExamples.length > 0) {
+      normalizedPayload.examples = normalizedExamples;
+    }
+
     const hasExampleInPayload = Object.prototype.hasOwnProperty.call(
       payload,
       "example",
     );
     const sourceExample = hasExampleInPayload
       ? payload.example
-      : hasQuestionsInPayload
-        ? (existing?.example ?? firstQuestion)
-        : undefined;
+      : (normalizedExamples[0] ??
+        (hasQuestionsInPayload
+          ? (existing?.example ?? firstQuestion)
+          : undefined));
 
-    if (sourceExample === undefined) {
-      return normalizedPayload;
-    }
+    if (sourceExample !== undefined) {
+      const normalizedExample = this.normalizeExampleByQuestionShape(
+        firstQuestion,
+        sourceExample,
+      );
 
-    const normalizedExample = this.normalizeExampleByQuestionShape(
-      firstQuestion,
-      sourceExample,
-    );
-
-    if (normalizedExample) {
-      normalizedPayload.example = normalizedExample;
+      if (normalizedExample) {
+        const orderValue = normalizedExample.order;
+        normalizedPayload.example = {
+          ...normalizedExample,
+          order:
+            typeof orderValue === "number" && Number.isFinite(orderValue)
+              ? Math.trunc(orderValue)
+              : 0,
+        };
+      }
     }
 
     return normalizedPayload;
@@ -956,6 +1001,47 @@ export class ExerciseService extends BaseService<
 
       return Object.keys(result.example as Record<string, unknown>).length > 0;
     };
+
+    const getUsableExamples = () =>
+      this.toRecordArray(result.examples).map((example, index) => {
+        const orderValue = example.order;
+        return {
+          ...example,
+          order:
+            typeof orderValue === "number" && Number.isFinite(orderValue)
+              ? Math.trunc(orderValue)
+              : index,
+        };
+      });
+
+    const usableExamples = getUsableExamples();
+
+    if (!hasUsableExample() && usableExamples.length > 0) {
+      const firstExample = usableExamples[0] ?? {};
+      result.example = {
+        ...firstExample,
+        order: Number.isFinite(Number(firstExample.order))
+          ? Math.trunc(Number(firstExample.order))
+          : 0,
+      };
+    }
+
+    if (usableExamples.length === 0 && hasUsableExample()) {
+      result.examples = [
+        {
+          ...(result.example as Record<string, unknown>),
+          order: Number.isFinite(
+            Number((result.example as Record<string, unknown>).order),
+          )
+            ? Math.trunc(
+                Number((result.example as Record<string, unknown>).order),
+              )
+            : 0,
+        },
+      ];
+    } else if (usableExamples.length > 0) {
+      result.examples = usableExamples;
+    }
 
     if (
       Array.isArray(result.questions) &&

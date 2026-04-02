@@ -1,9 +1,9 @@
 import { randomBytes } from "crypto";
 import path from "path";
 import { inject, singleton } from "tsyringe";
-import { Request, Response } from "express";
+import { NextFunction, Request, Response } from "express";
 import { Controller } from "@/lib/decorator/controller.decorator.js";
-import { Post } from "@/lib/decorator/router.decorator.js";
+import { Get, Post } from "@/lib/decorator/router.decorator.js";
 import {
   requireAuth,
   requireAdmin,
@@ -19,7 +19,9 @@ import {
 } from "./media.interface.js";
 import { TtsAudioService } from "./tts-audio.service.js";
 
-const MAX_UPLOAD_SIZE_BYTES = 20 * 1024 * 1024;
+const DEFAULT_MAX_UPLOAD_SIZE_BYTES = 20 * 1024 * 1024;
+const LESSON_LISTENING_MAX_UPLOAD_SIZE_BYTES = 30 * 1024 * 1024;
+const LESSON_LISTENING_UPLOAD_PURPOSE = "lessons-bulk-listening-audio";
 const HSK_ACADEMY_ROOT_FOLDER = "HSKAcademy";
 const IMAGE_FOLDER = `${HSK_ACADEMY_ROOT_FOLDER}/pictures`;
 const AUDIO_FOLDER = `${HSK_ACADEMY_ROOT_FOLDER}/audio`;
@@ -49,10 +51,54 @@ const AUDIO_MIME_TYPES = new Set([
 
 type UploadMediaType = "image" | "audio";
 
-const upload = multer({
+const defaultUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_UPLOAD_SIZE_BYTES },
+  limits: { fileSize: DEFAULT_MAX_UPLOAD_SIZE_BYTES },
 });
+
+const lessonListeningUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: LESSON_LISTENING_MAX_UPLOAD_SIZE_BYTES },
+});
+
+function normalizeUploadPurpose(input: string): string {
+  return input.toLowerCase().trim();
+}
+
+function resolveUploadPurposeHint(req: Request): string {
+  const queryPurposeRaw = req.query?.purpose;
+  if (typeof queryPurposeRaw === "string") {
+    return normalizeUploadPurpose(queryPurposeRaw);
+  }
+
+  const headerPurposeRaw = req.headers["x-upload-purpose"];
+  if (typeof headerPurposeRaw === "string") {
+    return normalizeUploadPurpose(headerPurposeRaw);
+  }
+
+  if (Array.isArray(headerPurposeRaw) && headerPurposeRaw.length > 0) {
+    const firstValue = headerPurposeRaw[0];
+    return typeof firstValue === "string"
+      ? normalizeUploadPurpose(firstValue)
+      : "";
+  }
+
+  return "";
+}
+
+function uploadWithPurposeLimit(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const uploadPurposeHint = resolveUploadPurposeHint(req);
+  const uploader =
+    uploadPurposeHint === LESSON_LISTENING_UPLOAD_PURPOSE
+      ? lessonListeningUpload
+      : defaultUpload;
+
+  uploader.single("file")(req, res, next);
+}
 
 let cloudinaryConfigured = false;
 
@@ -212,7 +258,35 @@ export class MediaController {
     private readonly ttsAudioService: TtsAudioService,
   ) {}
 
-  @Post("/upload", [requireAuth, requireAdmin, upload.single("file")])
+  @Get("/find-uploaded-audio", [requireAuth, requireAdmin])
+  async findUploadedAudio(req: Request, res: Response) {
+    const fileName =
+      typeof req.query?.fileName === "string" ? req.query.fileName : "";
+    const source =
+      typeof req.query?.source === "string" ? req.query.source : undefined;
+    const purpose =
+      typeof req.query?.purpose === "string" ? req.query.purpose : undefined;
+
+    if (!fileName.trim()) {
+      throw new AppError(400, "fileName query is required");
+    }
+
+    const foundAudio = await this.ttsAudioService.findUploadedAudioByFileName({
+      originalFileName: fileName,
+      source,
+      purpose,
+    });
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: foundAudio
+        ? "Existing uploaded audio found"
+        : "No existing uploaded audio found",
+      data: foundAudio,
+    });
+  }
+
+  @Post("/upload", [requireAuth, requireAdmin, uploadWithPurposeLimit])
   async uploadFile(req: Request, res: Response) {
     if (!req.file) throw new AppError(400, "No file uploaded");
     const file = req.file;

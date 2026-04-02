@@ -36,6 +36,10 @@ function isValidUrl(value: unknown): boolean {
   }
 }
 
+function hasObjectKeys(value: Record<string, unknown>) {
+  return Object.keys(value).length > 0;
+}
+
 function isNonNegativeInteger(value: unknown): value is number {
   return (
     typeof value === "number" &&
@@ -154,9 +158,32 @@ function validateQuestionsArray(
   return questions;
 }
 
-function getExampleRecord(payload: Record<string, unknown>) {
+type ExampleEntry = {
+  path: string;
+  record: Record<string, unknown>;
+};
+
+function getExampleEntries(payload: Record<string, unknown>): ExampleEntry[] {
+  const examplesValue = payload.examples;
+  if (Array.isArray(examplesValue)) {
+    const entries = examplesValue
+      .map((value, index) => ({
+        path: `examples[${index}]`,
+        record: toRecord(value),
+      }))
+      .filter((entry) => hasObjectKeys(entry.record));
+
+    if (entries.length > 0) {
+      return entries;
+    }
+  }
+
   const exampleRecord = toRecord(payload.example);
-  return Object.keys(exampleRecord).length > 0 ? exampleRecord : null;
+  if (hasObjectKeys(exampleRecord)) {
+    return [{ path: "example", record: exampleRecord }];
+  }
+
+  return [];
 }
 
 function validatePictureArray(value: unknown, path: string, errors: string[]) {
@@ -170,8 +197,11 @@ function validatePictureArray(value: unknown, path: string, errors: string[]) {
     const picturePath = `${path}[${index}]`;
     const pictureRecord = toRecord(picture);
 
-    if (!isValidUrl(pictureRecord.url)) {
-      errors.push(`${picturePath}.url: must be a valid URL.`);
+    const urlValue = isNonEmptyString(pictureRecord.url)
+      ? pictureRecord.url.trim()
+      : "";
+    if (urlValue && !isValidUrl(urlValue)) {
+      errors.push(`${picturePath}.url: must be a valid URL when provided.`);
     }
 
     if (!isNonEmptyString(pictureRecord.order)) {
@@ -288,79 +318,81 @@ function validateChooseOptionsPayload(
     }
   });
 
-  const exampleRecord = getExampleRecord(payload);
-  if (!exampleRecord) {
-    return;
-  }
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    const { path: examplePath, record: exampleRecord } = entry;
 
-  const hasAnyExamplePassageField =
-    isNonEmptyString(exampleRecord.passageZh) ||
-    isNonEmptyString(exampleRecord.passageEn) ||
-    isNonEmptyString(exampleRecord.passagePinyin);
-  const validateExamplePassageFields =
-    requirePassageFields || (allowPassageFields && hasAnyExamplePassageField);
+    const hasAnyExamplePassageField =
+      isNonEmptyString(exampleRecord.passageZh) ||
+      isNonEmptyString(exampleRecord.passageEn) ||
+      isNonEmptyString(exampleRecord.passagePinyin);
+    const validateExamplePassageFields =
+      requirePassageFields || (allowPassageFields && hasAnyExamplePassageField);
 
-  validateQuestionBase(
-    exampleRecord,
-    "example",
-    errors,
-    !requireQuestionPinyin,
-  );
-
-  if (validateExamplePassageFields) {
-    validateRequiredString(
-      exampleRecord.passageZh,
-      "example.passageZh",
+    validateQuestionBase(
+      exampleRecord,
+      examplePath,
       errors,
-      "Passage ZH",
+      !requireQuestionPinyin,
     );
-    validateRequiredString(
-      exampleRecord.passageEn,
-      "example.passageEn",
+
+    if (validateExamplePassageFields) {
+      validateRequiredString(
+        exampleRecord.passageZh,
+        `${examplePath}.passageZh`,
+        errors,
+        "Passage ZH",
+      );
+      validateRequiredString(
+        exampleRecord.passageEn,
+        `${examplePath}.passageEn`,
+        errors,
+        "Passage EN",
+      );
+      validateRequiredString(
+        exampleRecord.passagePinyin,
+        `${examplePath}.passagePinyin`,
+        errors,
+        "Passage pinyin",
+      );
+    }
+
+    if (requireQuestionPinyin) {
+      validateRequiredString(
+        exampleRecord.questionPinyin,
+        `${examplePath}.questionPinyin`,
+        errors,
+        "Question pinyin",
+      );
+    }
+
+    const exampleOptionOrders = validateOptionArray(
+      exampleRecord.options,
+      `${examplePath}.options`,
       errors,
-      "Passage EN",
+      2,
+      3,
+      ANSWER_A_TO_C,
     );
-    validateRequiredString(
-      exampleRecord.passagePinyin,
-      "example.passagePinyin",
-      errors,
-      "Passage pinyin",
-    );
-  }
 
-  if (requireQuestionPinyin) {
-    validateRequiredString(
-      exampleRecord.questionPinyin,
-      "example.questionPinyin",
-      errors,
-      "Question pinyin",
-    );
-  }
+    if (!isNonEmptyString(exampleRecord.answer)) {
+      errors.push(`${examplePath}.answer: is required.`);
+      continue;
+    }
 
-  const exampleOptionOrders = validateOptionArray(
-    exampleRecord.options,
-    "example.options",
-    errors,
-    2,
-    3,
-    ANSWER_A_TO_C,
-  );
+    const normalizedExampleAnswer = exampleRecord.answer.trim().toUpperCase();
+    if (!ANSWER_A_TO_C.has(normalizedExampleAnswer)) {
+      errors.push(`${examplePath}.answer: must be one of A/B/C.`);
+    }
 
-  if (!isNonEmptyString(exampleRecord.answer)) {
-    errors.push("example.answer: is required.");
-    return;
-  }
-
-  const normalizedExampleAnswer = exampleRecord.answer.trim().toUpperCase();
-  if (!ANSWER_A_TO_C.has(normalizedExampleAnswer)) {
-    errors.push("example.answer: must be one of A/B/C.");
-  }
-
-  if (
-    exampleOptionOrders.size > 0 &&
-    !exampleOptionOrders.has(normalizedExampleAnswer)
-  ) {
-    errors.push("example.answer: must match one of the option orders.");
+    if (
+      exampleOptionOrders.size > 0 &&
+      !exampleOptionOrders.has(normalizedExampleAnswer)
+    ) {
+      errors.push(
+        `${examplePath}.answer: must match one of the option orders.`,
+      );
+    }
   }
 }
 
@@ -402,26 +434,28 @@ function validatePictureChoicePayload(
     }
   });
 
-  const exampleRecord = getExampleRecord(payload);
-  if (!exampleRecord) {
-    return;
-  }
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    const { path: examplePath, record: exampleRecord } = entry;
 
-  validateQuestionBase(exampleRecord, "example", errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, true);
 
-  if (!isNonEmptyString(exampleRecord.answer)) {
-    errors.push("example.answer: is required.");
-    return;
-  }
+    if (!isNonEmptyString(exampleRecord.answer)) {
+      errors.push(`${examplePath}.answer: is required.`);
+      continue;
+    }
 
-  const normalizedExampleAnswer = exampleRecord.answer.trim().toUpperCase();
-  if (!ANSWER_A_TO_F.has(normalizedExampleAnswer)) {
-    errors.push("example.answer: must be one of A/B/C/D/E/F.");
-    return;
-  }
+    const normalizedExampleAnswer = exampleRecord.answer.trim().toUpperCase();
+    if (!ANSWER_A_TO_F.has(normalizedExampleAnswer)) {
+      errors.push(`${examplePath}.answer: must be one of A/B/C/D/E/F.`);
+      continue;
+    }
 
-  if (pictureOrders.size > 0 && !pictureOrders.has(normalizedExampleAnswer)) {
-    errors.push("example.answer: must match one of the picture orders.");
+    if (pictureOrders.size > 0 && !pictureOrders.has(normalizedExampleAnswer)) {
+      errors.push(
+        `${examplePath}.answer: must match one of the picture orders.`,
+      );
+    }
   }
 }
 
@@ -472,41 +506,41 @@ function validateTrueFalseSentencePayload(
     }
   });
 
-  const exampleRecord = getExampleRecord(payload);
-  if (!exampleRecord) {
-    return;
-  }
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    const { path: examplePath, record: exampleRecord } = entry;
 
-  validateQuestionBase(exampleRecord, "example", errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, true);
 
-  const hasAnySentenceContextField =
-    isNonEmptyString(exampleRecord.sentenceZh) ||
-    isNonEmptyString(exampleRecord.sentenceEn) ||
-    isNonEmptyString(exampleRecord.sentencePinyin);
+    const hasAnySentenceContextField =
+      isNonEmptyString(exampleRecord.sentenceZh) ||
+      isNonEmptyString(exampleRecord.sentenceEn) ||
+      isNonEmptyString(exampleRecord.sentencePinyin);
 
-  if (requireSentenceContext || hasAnySentenceContextField) {
-    validateRequiredString(
-      exampleRecord.sentenceZh,
-      "example.sentenceZh",
-      errors,
-      "Sentence ZH",
-    );
-    validateRequiredString(
-      exampleRecord.sentenceEn,
-      "example.sentenceEn",
-      errors,
-      "Sentence EN",
-    );
-    validateRequiredString(
-      exampleRecord.sentencePinyin,
-      "example.sentencePinyin",
-      errors,
-      "Sentence pinyin",
-    );
-  }
+    if (requireSentenceContext || hasAnySentenceContextField) {
+      validateRequiredString(
+        exampleRecord.sentenceZh,
+        `${examplePath}.sentenceZh`,
+        errors,
+        "Sentence ZH",
+      );
+      validateRequiredString(
+        exampleRecord.sentenceEn,
+        `${examplePath}.sentenceEn`,
+        errors,
+        "Sentence EN",
+      );
+      validateRequiredString(
+        exampleRecord.sentencePinyin,
+        `${examplePath}.sentencePinyin`,
+        errors,
+        "Sentence pinyin",
+      );
+    }
 
-  if (typeof exampleRecord.answer !== "boolean") {
-    errors.push("example.answer: must be true or false.");
+    if (typeof exampleRecord.answer !== "boolean") {
+      errors.push(`${examplePath}.answer: must be true or false.`);
+    }
   }
 }
 
@@ -525,8 +559,13 @@ function validateTrueFalsePicturePayload(
     const questionRecord = toRecord(question);
     validateQuestionBase(questionRecord, questionPath, errors, true);
 
-    if (!isValidUrl(questionRecord.picture)) {
-      errors.push(`${questionPath}.picture: must be a valid URL.`);
+    const pictureValue = isNonEmptyString(questionRecord.picture)
+      ? questionRecord.picture.trim()
+      : "";
+    if (pictureValue && !isValidUrl(pictureValue)) {
+      errors.push(
+        `${questionPath}.picture: must be a valid URL when provided.`,
+      );
     }
 
     if (typeof questionRecord.answer !== "boolean") {
@@ -534,19 +573,22 @@ function validateTrueFalsePicturePayload(
     }
   });
 
-  const exampleRecord = getExampleRecord(payload);
-  if (!exampleRecord) {
-    return;
-  }
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    const { path: examplePath, record: exampleRecord } = entry;
 
-  validateQuestionBase(exampleRecord, "example", errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, true);
 
-  if (!isValidUrl(exampleRecord.picture)) {
-    errors.push("example.picture: must be a valid URL.");
-  }
+    const examplePictureValue = isNonEmptyString(exampleRecord.picture)
+      ? exampleRecord.picture.trim()
+      : "";
+    if (examplePictureValue && !isValidUrl(examplePictureValue)) {
+      errors.push(`${examplePath}.picture: must be a valid URL when provided.`);
+    }
 
-  if (typeof exampleRecord.answer !== "boolean") {
-    errors.push("example.answer: must be true or false.");
+    if (typeof exampleRecord.answer !== "boolean") {
+      errors.push(`${examplePath}.answer: must be true or false.`);
+    }
   }
 }
 
@@ -605,46 +647,51 @@ function validateRearrangeWordsPayload(
     });
   });
 
-  const exampleRecord = getExampleRecord(payload);
-  if (!exampleRecord) {
-    return;
-  }
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    const { path: examplePath, record: exampleRecord } = entry;
 
-  if (!isNonNegativeInteger(exampleRecord.order)) {
-    errors.push("example.order: order must be an integer >= 0.");
-  }
-
-  const words = toArray(exampleRecord.words);
-  if (words.length < 2 || words.length > 20) {
-    errors.push("example.words: requires 2-20 words.");
-    return;
-  }
-
-  const seenWordOrders = new Set<number>();
-  words.forEach((word, wordIndex) => {
-    const wordPath = `example.words[${wordIndex}]`;
-    const wordRecord = toRecord(word);
-    validateRequiredString(wordRecord.zh, `${wordPath}.zh`, errors, "Word ZH");
-    validateRequiredString(
-      wordRecord.pinyin,
-      `${wordPath}.pinyin`,
-      errors,
-      "Word pinyin",
-    );
-
-    if (!isPositiveInteger(wordRecord.order)) {
-      errors.push(`${wordPath}.order: order must be an integer >= 1.`);
-      return;
+    if (!isNonNegativeInteger(exampleRecord.order)) {
+      errors.push(`${examplePath}.order: order must be an integer >= 0.`);
     }
 
-    const normalizedOrder = wordRecord.order;
-    if (seenWordOrders.has(normalizedOrder)) {
-      errors.push(
-        `${wordPath}.order: duplicate word order '${normalizedOrder}'.`,
+    const words = toArray(exampleRecord.words);
+    if (words.length < 2 || words.length > 20) {
+      errors.push(`${examplePath}.words: requires 2-20 words.`);
+      continue;
+    }
+
+    const seenWordOrders = new Set<number>();
+    words.forEach((word, wordIndex) => {
+      const wordPath = `${examplePath}.words[${wordIndex}]`;
+      const wordRecord = toRecord(word);
+      validateRequiredString(
+        wordRecord.zh,
+        `${wordPath}.zh`,
+        errors,
+        "Word ZH",
       );
-    }
-    seenWordOrders.add(normalizedOrder);
-  });
+      validateRequiredString(
+        wordRecord.pinyin,
+        `${wordPath}.pinyin`,
+        errors,
+        "Word pinyin",
+      );
+
+      if (!isPositiveInteger(wordRecord.order)) {
+        errors.push(`${wordPath}.order: order must be an integer >= 1.`);
+        return;
+      }
+
+      const normalizedOrder = wordRecord.order;
+      if (seenWordOrders.has(normalizedOrder)) {
+        errors.push(
+          `${wordPath}.order: duplicate word order '${normalizedOrder}'.`,
+        );
+      }
+      seenWordOrders.add(normalizedOrder);
+    });
+  }
 }
 
 function validateFillTheBlanksPayload(
@@ -688,26 +735,28 @@ function validateFillTheBlanksPayload(
     }
   });
 
-  const exampleRecord = getExampleRecord(payload);
-  if (!exampleRecord) {
-    return;
-  }
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    const { path: examplePath, record: exampleRecord } = entry;
 
-  validateQuestionBase(exampleRecord, "example", errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, true);
 
-  if (!isNonEmptyString(exampleRecord.answer)) {
-    errors.push("example.answer: is required.");
-    return;
-  }
+    if (!isNonEmptyString(exampleRecord.answer)) {
+      errors.push(`${examplePath}.answer: is required.`);
+      continue;
+    }
 
-  const normalized = exampleRecord.answer.trim().toUpperCase();
-  if (!ANSWER_A_TO_F.has(normalized)) {
-    errors.push("example.answer: must be one of A/B/C/D/E/F.");
-    return;
-  }
+    const normalized = exampleRecord.answer.trim().toUpperCase();
+    if (!ANSWER_A_TO_F.has(normalized)) {
+      errors.push(`${examplePath}.answer: must be one of A/B/C/D/E/F.`);
+      continue;
+    }
 
-  if (optionOrders.size > 0 && !optionOrders.has(normalized)) {
-    errors.push("example.answer: must match one of the option orders.");
+    if (optionOrders.size > 0 && !optionOrders.has(normalized)) {
+      errors.push(
+        `${examplePath}.answer: must match one of the option orders.`,
+      );
+    }
   }
 }
 
@@ -752,26 +801,28 @@ function validateMatchSentencesPayload(
     }
   });
 
-  const exampleRecord = getExampleRecord(payload);
-  if (!exampleRecord) {
-    return;
-  }
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    const { path: examplePath, record: exampleRecord } = entry;
 
-  validateQuestionBase(exampleRecord, "example", errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, true);
 
-  if (!isNonEmptyString(exampleRecord.answer)) {
-    errors.push("example.answer: is required.");
-    return;
-  }
+    if (!isNonEmptyString(exampleRecord.answer)) {
+      errors.push(`${examplePath}.answer: is required.`);
+      continue;
+    }
 
-  const normalized = exampleRecord.answer.trim().toUpperCase();
-  if (!ANSWER_A_TO_F.has(normalized)) {
-    errors.push("example.answer: must be one of A/B/C/D/E/F.");
-    return;
-  }
+    const normalized = exampleRecord.answer.trim().toUpperCase();
+    if (!ANSWER_A_TO_F.has(normalized)) {
+      errors.push(`${examplePath}.answer: must be one of A/B/C/D/E/F.`);
+      continue;
+    }
 
-  if (optionOrders.size > 0 && !optionOrders.has(normalized)) {
-    errors.push("example.answer: must match one of the option orders.");
+    if (optionOrders.size > 0 && !optionOrders.has(normalized)) {
+      errors.push(
+        `${examplePath}.answer: must match one of the option orders.`,
+      );
+    }
   }
 }
 

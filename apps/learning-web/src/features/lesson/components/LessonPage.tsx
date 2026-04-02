@@ -280,7 +280,6 @@ export function LessonPage() {
       return;
     }
 
-    progress.markActiveTabComplete({ silent: true });
     setActiveStandardTab(nextTab);
     scrollToLessonContentTop();
   };
@@ -363,16 +362,11 @@ export function LessonPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200/80 bg-white/90 p-3 shadow-sm">
-        <button
-          type="button"
-          className="inline-flex h-9 items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-          onClick={() => progress.markActiveTabComplete()}
-          disabled={progress.isActiveTabCompleted}
-        >
+        <span className="inline-flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-xs font-semibold text-stone-700">
           {progress.isActiveTabCompleted
             ? `${progress.activeTabLabel} complete`
-            : `Mark ${progress.activeTabLabel} complete`}
-        </button>
+            : `${progress.activeTabLabel} will be marked complete via bottom flow button`}
+        </span>
 
         <span className="inline-flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-xs font-semibold text-stone-700">
           Use the bottom flow button in each section to continue

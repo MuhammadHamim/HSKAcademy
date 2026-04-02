@@ -4,6 +4,11 @@ import {
   createDefaultQuestionWithOptionsExample,
   createDefaultQuestionWithOptions,
 } from "./helpers";
+import {
+  removeDraftAtIndex,
+  resetDraftAtIndex,
+  updateDraftAtIndex,
+} from "./exampleDraftList";
 import type {
   QuestionWithOptionsDraft,
   QuestionWithOptionsExampleDraft,
@@ -12,9 +17,9 @@ import type {
 type QuestionOptionsSectionProps = {
   questionsWithOptions: QuestionWithOptionsDraft[];
   setQuestionsWithOptions: Dispatch<SetStateAction<QuestionWithOptionsDraft[]>>;
-  questionOptionsExample: QuestionWithOptionsExampleDraft;
-  setQuestionOptionsExample: Dispatch<
-    SetStateAction<QuestionWithOptionsExampleDraft>
+  questionOptionsExamples: QuestionWithOptionsExampleDraft[];
+  setQuestionOptionsExamples: Dispatch<
+    SetStateAction<QuestionWithOptionsExampleDraft[]>
   >;
   includePassageFields: boolean;
   useQuestionPinyinField: boolean;
@@ -23,13 +28,62 @@ type QuestionOptionsSectionProps = {
 export function QuestionOptionsSection({
   questionsWithOptions,
   setQuestionsWithOptions,
-  questionOptionsExample,
-  setQuestionOptionsExample,
+  questionOptionsExamples,
+  setQuestionOptionsExamples,
   includePassageFields,
   useQuestionPinyinField,
 }: QuestionOptionsSectionProps) {
+  const actionButtonClass =
+    "admin-button border border-blue-500/70 text-blue-700 hover:bg-blue-50";
+
+  const appendExample = () => {
+    setQuestionOptionsExamples((prev) => [
+      ...prev,
+      createDefaultQuestionWithOptionsExample(),
+    ]);
+  };
+
+  const updateExampleAt = (
+    exampleIndex: number,
+    updater: (
+      draft: QuestionWithOptionsExampleDraft,
+    ) => QuestionWithOptionsExampleDraft,
+  ) => {
+    setQuestionOptionsExamples((prev) =>
+      updateDraftAtIndex(prev, exampleIndex, updater),
+    );
+  };
+
+  const resetExampleAt = (exampleIndex: number) => {
+    setQuestionOptionsExamples((prev) =>
+      resetDraftAtIndex(prev, exampleIndex, createDefaultQuestionWithOptionsExample),
+    );
+  };
+
+  const removeExampleAt = (exampleIndex: number) => {
+    setQuestionOptionsExamples((prev) =>
+      removeDraftAtIndex(prev, exampleIndex),
+    );
+  };
+
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-foreground">Questions</p>
+        <button
+          type="button"
+          className={actionButtonClass}
+          onClick={() => {
+            setQuestionsWithOptions((prev) => [
+              ...prev,
+              createDefaultQuestionWithOptions(prev.length),
+            ]);
+          }}
+        >
+          Add Question
+        </button>
+      </div>
+
       {questionsWithOptions.map((question, questionIndex) => (
         <div
           key={`question-${questionIndex}`}
@@ -324,7 +378,7 @@ export function QuestionOptionsSection({
 
             <button
               type="button"
-              className="admin-button"
+              className={actionButtonClass}
               onClick={() => {
                 setQuestionsWithOptions((prev) =>
                   prev.map((entry, qIndex) => {
@@ -349,265 +403,294 @@ export function QuestionOptionsSection({
       <div className="space-y-3 rounded-md border border-border/50 bg-background/70 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
-            Example
+            Examples
           </span>
           <button
             type="button"
-            className="admin-button h-8 px-2"
+            className={actionButtonClass}
             onClick={() => {
-              setQuestionOptionsExample(
-                createDefaultQuestionWithOptionsExample(),
-              );
+              appendExample();
             }}
           >
-            Reset Example
+            Add Example
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Question ZH
-            <input
-              value={questionOptionsExample.zh}
-              onChange={(event) => {
-                const value = event.target.value;
-                setQuestionOptionsExample((prev) => ({ ...prev, zh: value }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Question EN
-            <input
-              value={questionOptionsExample.en}
-              onChange={(event) => {
-                const value = event.target.value;
-                setQuestionOptionsExample((prev) => ({ ...prev, en: value }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-          {!useQuestionPinyinField ? (
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Question Pinyin
-              <input
-                value={questionOptionsExample.pinyin}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setQuestionOptionsExample((prev) => ({
-                    ...prev,
-                    pinyin: value,
-                  }));
-                }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </label>
-          ) : (
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Question Pinyin
-              <input
-                value={questionOptionsExample.questionPinyin}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setQuestionOptionsExample((prev) => ({
-                    ...prev,
-                    questionPinyin: value,
-                  }));
-                }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </label>
-          )}
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Answer (A/B/C)
-            <input
-              value={questionOptionsExample.answer}
-              onChange={(event) => {
-                const value = event.target.value;
-                setQuestionOptionsExample((prev) => ({
-                  ...prev,
-                  answer: value.toUpperCase(),
-                }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-        </div>
-
-        {includePassageFields ? (
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Passage ZH
-              <textarea
-                rows={2}
-                value={questionOptionsExample.passageZh}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setQuestionOptionsExample((prev) => ({
-                    ...prev,
-                    passageZh: value,
-                  }));
-                }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Passage EN
-              <textarea
-                rows={2}
-                value={questionOptionsExample.passageEn}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setQuestionOptionsExample((prev) => ({
-                    ...prev,
-                    passageEn: value,
-                  }));
-                }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Passage Pinyin
-              <textarea
-                rows={2}
-                value={questionOptionsExample.passagePinyin}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setQuestionOptionsExample((prev) => ({
-                    ...prev,
-                    passagePinyin: value,
-                  }));
-                }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </label>
-          </div>
-        ) : null}
-
-        <div className="space-y-2">
-          {questionOptionsExample.options.map((option, optionIndex) => (
-            <div
-              key={`example-option-${optionIndex}`}
-              className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
-            >
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Option Order
-                <input
-                  value={option.order}
-                  onChange={(event) => {
-                    const value = event.target.value.toUpperCase();
-                    setQuestionOptionsExample((prev) => ({
-                      ...prev,
-                      options: prev.options.map((item, index) =>
-                        index === optionIndex
-                          ? { ...item, order: value }
-                          : item,
-                      ),
-                    }));
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Option ZH
-                <input
-                  value={option.zh}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setQuestionOptionsExample((prev) => ({
-                      ...prev,
-                      options: prev.options.map((item, index) =>
-                        index === optionIndex ? { ...item, zh: value } : item,
-                      ),
-                    }));
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Option EN
-                <input
-                  value={option.en}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setQuestionOptionsExample((prev) => ({
-                      ...prev,
-                      options: prev.options.map((item, index) =>
-                        index === optionIndex ? { ...item, en: value } : item,
-                      ),
-                    }));
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Option Pinyin
-                <input
-                  value={option.pinyin}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setQuestionOptionsExample((prev) => ({
-                      ...prev,
-                      options: prev.options.map((item, index) =>
-                        index === optionIndex
-                          ? { ...item, pinyin: value }
-                          : item,
-                      ),
-                    }));
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
-              <div className="flex items-end">
+        {questionOptionsExamples.map((example, exampleIndex) => (
+          <div
+            key={`question-options-example-${exampleIndex}`}
+            className="space-y-3 rounded-md border border-border/50 bg-background p-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
+                Example {exampleIndex + 1}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className="admin-button h-10 w-full"
-                  disabled={questionOptionsExample.options.length === 1}
+                  className="admin-button h-8 px-2"
                   onClick={() => {
-                    setQuestionOptionsExample((prev) => ({
-                      ...prev,
-                      options: prev.options.filter(
-                        (_, index) => index !== optionIndex,
-                      ),
-                    }));
+                    resetExampleAt(exampleIndex);
+                  }}
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  className="admin-button h-8 px-2"
+                  disabled={questionOptionsExamples.length === 1}
+                  onClick={() => {
+                    removeExampleAt(exampleIndex);
                   }}
                 >
                   Remove
                 </button>
               </div>
             </div>
-          ))}
 
-          <button
-            type="button"
-            className="admin-button"
-            onClick={() => {
-              setQuestionOptionsExample((prev) => ({
-                ...prev,
-                options: [
-                  ...prev.options,
-                  createDefaultCanonicalOption(prev.options.length),
-                ],
-              }));
-            }}
-          >
-            Add Example Option
-          </button>
-        </div>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Question ZH
+                <input
+                  value={example.zh}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      zh: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Question EN
+                <input
+                  value={example.en}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      en: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              {!useQuestionPinyinField ? (
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Question Pinyin
+                  <input
+                    value={example.pinyin}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      updateExampleAt(exampleIndex, (prev) => ({
+                        ...prev,
+                        pinyin: value,
+                      }));
+                    }}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </label>
+              ) : (
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Question Pinyin
+                  <input
+                    value={example.questionPinyin}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      updateExampleAt(exampleIndex, (prev) => ({
+                        ...prev,
+                        questionPinyin: value,
+                      }));
+                    }}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </label>
+              )}
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Answer (A/B/C)
+                <input
+                  value={example.answer}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      answer: value.toUpperCase(),
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+            </div>
+
+            {includePassageFields ? (
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Passage ZH
+                  <textarea
+                    rows={2}
+                    value={example.passageZh}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      updateExampleAt(exampleIndex, (prev) => ({
+                        ...prev,
+                        passageZh: value,
+                      }));
+                    }}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Passage EN
+                  <textarea
+                    rows={2}
+                    value={example.passageEn}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      updateExampleAt(exampleIndex, (prev) => ({
+                        ...prev,
+                        passageEn: value,
+                      }));
+                    }}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Passage Pinyin
+                  <textarea
+                    rows={2}
+                    value={example.passagePinyin}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      updateExampleAt(exampleIndex, (prev) => ({
+                        ...prev,
+                        passagePinyin: value,
+                      }));
+                    }}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </label>
+              </div>
+            ) : null}
+
+            <div className="space-y-2">
+              {example.options.map((option, optionIndex) => (
+                <div
+                  key={`example-option-${exampleIndex}-${optionIndex}`}
+                  className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
+                >
+                  <label className="space-y-1 text-xs text-muted-foreground">
+                    Option Order
+                    <input
+                      value={option.order}
+                      onChange={(event) => {
+                        const value = event.target.value.toUpperCase();
+                        updateExampleAt(exampleIndex, (prev) => ({
+                          ...prev,
+                          options: prev.options.map((item, index) =>
+                            index === optionIndex
+                              ? { ...item, order: value }
+                              : item,
+                          ),
+                        }));
+                      }}
+                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs text-muted-foreground">
+                    Option ZH
+                    <input
+                      value={option.zh}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        updateExampleAt(exampleIndex, (prev) => ({
+                          ...prev,
+                          options: prev.options.map((item, index) =>
+                            index === optionIndex
+                              ? { ...item, zh: value }
+                              : item,
+                          ),
+                        }));
+                      }}
+                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs text-muted-foreground">
+                    Option EN
+                    <input
+                      value={option.en}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        updateExampleAt(exampleIndex, (prev) => ({
+                          ...prev,
+                          options: prev.options.map((item, index) =>
+                            index === optionIndex
+                              ? { ...item, en: value }
+                              : item,
+                          ),
+                        }));
+                      }}
+                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs text-muted-foreground">
+                    Option Pinyin
+                    <input
+                      value={option.pinyin}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        updateExampleAt(exampleIndex, (prev) => ({
+                          ...prev,
+                          options: prev.options.map((item, index) =>
+                            index === optionIndex
+                              ? { ...item, pinyin: value }
+                              : item,
+                          ),
+                        }));
+                      }}
+                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                    />
+                  </label>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      className="admin-button h-10 w-full"
+                      disabled={example.options.length === 1}
+                      onClick={() => {
+                        updateExampleAt(exampleIndex, (prev) => ({
+                          ...prev,
+                          options: prev.options.filter(
+                            (_, index) => index !== optionIndex,
+                          ),
+                        }));
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                className={actionButtonClass}
+                onClick={() => {
+                  updateExampleAt(exampleIndex, (prev) => ({
+                    ...prev,
+                    options: [
+                      ...prev.options,
+                      createDefaultCanonicalOption(prev.options.length),
+                    ],
+                  }));
+                }}
+              >
+                Add Example Option
+              </button>
+            </div>
+          </div>
+        ))}
       </div>
-
-      <button
-        type="button"
-        className="admin-button"
-        onClick={() => {
-          setQuestionsWithOptions((prev) => [
-            ...prev,
-            createDefaultQuestionWithOptions(prev.length),
-          ]);
-        }}
-      >
-        Add Question
-      </button>
     </div>
   );
 }

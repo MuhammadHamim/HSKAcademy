@@ -9,6 +9,7 @@ const COMBINING_MARK_PATTERN = /[\u0300-\u036f]/g;
 const TONE_DIGITS_PATTERN = /[1-5]/g;
 const LATIN_TEXT_PATTERN = /^[a-z\s]+$/;
 const PINYIN_TONE_NUMBER_PATTERN = /[1-5]/;
+const PINYIN_TONE_MARK_PATTERN = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]/i;
 const INITIALS_ABBREVIATION_PATTERN = /^[bcdfghjklmnpqrstvwxyz]{1,6}$/;
 const MAX_PINYIN_SEGMENT_LENGTH = 6;
 const COMMON_ENGLISH_SHORT_WORDS = new Set([
@@ -411,6 +412,7 @@ export function normalizeDictionaryQuery(
   const pinyinCompact = pinyinSyllables.join("");
   const compactLatin = rawLower.replace(/\s+/g, "");
   const hasToneDigits = PINYIN_TONE_NUMBER_PATTERN.test(rawLower);
+  const hasToneMarks = PINYIN_TONE_MARK_PATTERN.test(rawLower);
   const isLatinOnly = LATIN_TEXT_PATTERN.test(rawLower);
   const containsChinese = CHINESE_CHAR_PATTERN.test(raw);
   const isLikelyInitials =
@@ -421,7 +423,7 @@ export function normalizeDictionaryQuery(
   const isLikelyPinyin =
     !containsChinese &&
     !isCommonEnglishShortWord &&
-    (hasToneDigits || isLikelyInitials || canSegmentAsPinyin);
+    (hasToneDigits || hasToneMarks || isLikelyInitials || canSegmentAsPinyin);
   const isLikelyEnglish =
     isLatinOnly && (isCommonEnglishShortWord || !isLikelyPinyin);
 

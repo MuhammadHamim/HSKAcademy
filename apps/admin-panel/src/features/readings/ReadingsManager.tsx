@@ -90,6 +90,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const [editingReading, setEditingReading] = useState<IReading | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingLessonAudio, setIsGeneratingLessonAudio] = useState(false);
+  const [generateCourseAudio, setGenerateCourseAudio] = useState(false);
   const [forceRegenerateAudio, setForceRegenerateAudio] = useState(false);
   const [activeAudioJob, setActiveAudioJob] =
     useState<LessonAudioGenerationJob | null>(null);
@@ -178,6 +179,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   };
 
   const canSubmitReading = Boolean(selectedCourse && selectedLesson);
+  const canGenerateReadingAudio = Boolean(
+    selectedCourse && (generateCourseAudio || selectedLesson),
+  );
   const isScopeLoading =
     coursesQuery.isLoading ||
     (Boolean(scopeCourseId) && lessonsQuery.isLoading);
@@ -254,8 +258,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   ]);
 
   const handleGenerateLessonLineAudio = async () => {
-    if (!selectedCourse || !selectedLesson) {
-      const message = "Select course and lesson first.";
+    if (!selectedCourse || (!generateCourseAudio && !selectedLesson)) {
+      const message = generateCourseAudio
+        ? "Select course first."
+        : "Select course and lesson first.";
       setStatusMessage(message);
       toast.error("Audio generation blocked", {
         description: message,
@@ -268,7 +274,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       const startedJob = await startReadingLessonAudioJob(
         {
           course: selectedCourse._id,
-          lesson: selectedLesson._id,
+          ...(generateCourseAudio ? {} : { lesson: selectedLesson?._id }),
           forceRegenerate: forceRegenerateAudio,
         },
         accessToken,
@@ -319,7 +325,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       const result = finalJob.result;
 
       const summary = formatLessonAudioGenerationSummary(result);
-      const message = `Reading line audio sync: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
+      const message = `${generateCourseAudio ? "Reading line course audio sync" : "Reading line audio sync"}: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
       setStatusMessage(message);
 
       await queryClient.invalidateQueries({
@@ -327,27 +333,36 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       });
 
       if (result.failed > 0) {
-        toast.error("Reading line audio sync completed with issues", {
-          description: message,
-        });
+        toast.error(
+          `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync completed with issues`,
+          {
+            description: message,
+          },
+        );
       } else {
-        toast.success("Reading line audio sync completed", {
-          description: message,
-        });
+        toast.success(
+          `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync completed`,
+          {
+            description: message,
+          },
+        );
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error("Reading line audio sync failed", {
-        description: message,
-      });
+      toast.error(
+        `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync failed`,
+        {
+          description: message,
+        },
+      );
     } finally {
       setIsGeneratingLessonAudio(false);
     }
   };
 
   const handleRetryFailedLessonLineAudio = async () => {
-    if (!activeAudioJob || !selectedCourse || !selectedLesson) {
+    if (!activeAudioJob || !selectedCourse) {
       return;
     }
 
@@ -435,7 +450,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   return (
     <PageScaffold
       title="Reading Content Studio"
-      description="Select course and lesson, paste reading content, and auto-fill form blocks for quick editing."
+      description="Select course and lesson, paste strict JSON, and auto-fill form blocks for quick editing."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <span className="admin-pill">{readings.length} readings loaded</span>
@@ -498,6 +513,18 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 <input
                   type="checkbox"
                   className="h-4 w-4"
+                  checked={generateCourseAudio}
+                  onChange={(event) => {
+                    setGenerateCourseAudio(event.target.checked);
+                  }}
+                  disabled={isSubmitting || isGeneratingLessonAudio}
+                />
+                All lessons in course
+              </label>
+              <label className="flex items-center gap-2 rounded-md border border-border/60 bg-card/70 px-3 py-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
                   checked={forceRegenerateAudio}
                   onChange={(event) => {
                     setForceRegenerateAudio(event.target.checked);
@@ -514,12 +541,18 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 className="admin-button admin-button-primary"
                 onClick={handleGenerateLessonLineAudio}
                 disabled={
-                  !canSubmitReading || isSubmitting || isGeneratingLessonAudio
+                  !canGenerateReadingAudio ||
+                  isSubmitting ||
+                  isGeneratingLessonAudio
                 }
               >
                 {isGeneratingLessonAudio
-                  ? "Generating Lesson Line Audio..."
-                  : "Generate Lesson Line Audio"}
+                  ? generateCourseAudio
+                    ? "Generating Course Line Audio..."
+                    : "Generating Lesson Line Audio..."
+                  : generateCourseAudio
+                    ? "Generate Course Line Audio"
+                    : "Generate Lesson Line Audio"}
               </button>
               {hasRetriableAudioFailures ? (
                 <button

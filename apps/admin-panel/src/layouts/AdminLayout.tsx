@@ -55,6 +55,7 @@ const NAV_SECTIONS: NavSection[] = [
           { to: "/readings/audio", label: "Audio Assignment" },
         ],
       },
+      { to: "/lessons/audio", label: "Lesson Audio" },
       {
         to: "/vocabulary",
         label: "Vocabulary",
@@ -76,9 +77,7 @@ const NAV_SECTIONS: NavSection[] = [
         label: "Exercises",
         children: [
           { to: "/exercises?mode=form", label: "Create" },
-          { to: "/exercises?mode=json", label: "Create JSON" },
           { to: "/exercises?mode=manage", label: "Manage / Update" },
-          { to: "/exercises?mode=import", label: "Import JSON" },
         ],
       },
     ],
@@ -89,6 +88,7 @@ const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
   { to: "/curriculum", label: "Curriculum" },
   { to: "/courses", label: "Courses" },
   { to: "/lessons", label: "Lessons" },
+  { to: "/lessons/audio", label: "Lesson Audio" },
   { to: "/readings", label: "Readings" },
   { to: "/readings/audio", label: "Reading Audio" },
   { to: "/vocabulary", label: "Vocabulary" },
@@ -101,6 +101,7 @@ const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
   "/curriculum": () => import("@/pages/CurriculumPage"),
   "/courses": () => import("@/pages/CoursesPage"),
   "/lessons": () => import("@/pages/LessonsPage"),
+  "/lessons/audio": () => import("@/pages/LessonsAudioPage"),
   "/readings": () => import("@/pages/ReadingsPage"),
   "/readings/audio": () => import("@/pages/ReadingsAudioPage"),
   "/vocabulary": () => import("@/pages/VocabularyPage"),

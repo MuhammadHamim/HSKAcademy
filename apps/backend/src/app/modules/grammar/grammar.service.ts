@@ -22,7 +22,7 @@ const LESSON_AUDIO_CONCURRENCY = 2;
 
 type GrammarLessonAudioGenerationInput = {
   course: string;
-  lesson: string;
+  lesson?: string;
   voice?: string;
   forceRegenerate?: boolean;
 };
@@ -37,9 +37,14 @@ type GrammarExampleCandidate = {
 
 type GrammarAudioCandidate = {
   _id: Types.ObjectId;
+  lesson: Types.ObjectId;
   order: number;
   examples: GrammarExampleCandidate[];
 };
+
+function normalizeChineseTextKey(text: string): string {
+  return text.trim().replace(/\s+/g, " ");
+}
 
 function toObjectId(id: string, field: string): Types.ObjectId {
   if (!Types.ObjectId.isValid(id)) {
@@ -151,7 +156,9 @@ export class GrammarService extends BaseService<
   ) {
     return this.catchError(async (): Promise<LessonAudioGenerationResult> => {
       const courseId = toObjectId(payload.course, "course").toString();
-      const lessonId = toObjectId(payload.lesson, "lesson").toString();
+      const lessonId = payload.lesson
+        ? toObjectId(payload.lesson, "lesson").toString()
+        : undefined;
 
       const retryFailureIds = (runOptions?.retryFailureIds ?? [])
         .map((id) => id.trim())
@@ -173,12 +180,15 @@ export class GrammarService extends BaseService<
       const model = this.repository.getModel();
       const query: {
         course: Types.ObjectId;
-        lesson: Types.ObjectId;
+        lesson?: Types.ObjectId;
         _id?: { $in: Types.ObjectId[] };
       } = {
         course: new Types.ObjectId(courseId),
-        lesson: new Types.ObjectId(lessonId),
       };
+
+      if (lessonId) {
+        query.lesson = new Types.ObjectId(lessonId);
+      }
 
       if (retryFailureSet) {
         query._id = { $in: retryGrammarObjectIds };
@@ -186,7 +196,7 @@ export class GrammarService extends BaseService<
 
       const candidates = (await model
         .find(query)
-        .select("_id order examples")
+        .select("_id lesson order examples")
         .sort({ order: 1 })
         .lean()
         .exec()) as GrammarAudioCandidate[];
@@ -205,6 +215,7 @@ export class GrammarService extends BaseService<
           );
       let generated = 0;
       let reused = 0;
+      let deduplicated = 0;
       let skipped = 0;
       let processed = 0;
 
@@ -214,6 +225,7 @@ export class GrammarService extends BaseService<
           processed,
           generated,
           reused,
+          deduplicated,
           updated: 0,
           skipped,
           failed: failures.length,
@@ -223,6 +235,7 @@ export class GrammarService extends BaseService<
       reportProgress();
 
       const cloudResourceCache = new Map();
+      const dedupAudioByText = new Map<string, string>();
       const updates: Array<{
         updateOne: {
           filter: { _id: Types.ObjectId };
@@ -235,6 +248,7 @@ export class GrammarService extends BaseService<
         LESSON_AUDIO_CONCURRENCY,
         async (candidate) => {
           const grammarId = candidate._id.toString();
+          const candidateLessonId = candidate.lesson.toString();
           const nextExamples = (candidate.examples ?? []).map((example) => ({
             ...example,
           }));
@@ -259,8 +273,26 @@ export class GrammarService extends BaseService<
               continue;
             }
 
+            const textKey = normalizeChineseTextKey(text);
+            const dedupAudioUrl = dedupAudioByText.get(textKey);
+
+            if (dedupAudioUrl) {
+              deduplicated += 1;
+              reused += 1;
+
+              const currentUrl = example.textAudio?.trim() ?? "";
+              if (dedupAudioUrl !== currentUrl) {
+                example.textAudio = dedupAudioUrl;
+                changed = true;
+              }
+
+              processed += 1;
+              reportProgress();
+              continue;
+            }
+
             const expectedPublicId = this.buildGrammarExampleAudioPublicId({
-              lessonId,
+              lessonId: candidateLessonId,
               grammarId,
               exampleOrder,
             });
@@ -272,7 +304,7 @@ export class GrammarService extends BaseService<
                 expectedPublicId,
                 forceRegenerate: Boolean(payload.forceRegenerate),
                 source: "admin-batch-grammar",
-                purpose: `lesson-${lessonId}-grammar-example-audio`,
+                purpose: `lesson-${candidateLessonId}-grammar-example-audio`,
                 voice: payload.voice,
                 tags: [
                   "HSKAcademy",
@@ -280,7 +312,7 @@ export class GrammarService extends BaseService<
                   "tts",
                   "grammar",
                   "grammar-example",
-                  `lesson-${lessonId}`,
+                  `lesson-${candidateLessonId}`,
                 ],
                 cache: cloudResourceCache,
               });
@@ -293,6 +325,10 @@ export class GrammarService extends BaseService<
 
               const nextUrl = ensured.response.url.trim();
               const currentUrl = example.textAudio?.trim() ?? "";
+
+              if (nextUrl) {
+                dedupAudioByText.set(textKey, nextUrl);
+              }
 
               if (nextUrl && nextUrl !== currentUrl) {
                 example.textAudio = nextUrl;
@@ -329,7 +365,9 @@ export class GrammarService extends BaseService<
         for (const retryId of unresolvedRetryIds) {
           failures.push({
             id: retryId,
-            reason: "Grammar example no longer exists in this lesson.",
+            reason: lessonId
+              ? "Grammar example no longer exists in this lesson."
+              : "Grammar example no longer exists in this course.",
           });
         }
 
@@ -348,6 +386,7 @@ export class GrammarService extends BaseService<
         processed: totalExamples,
         generated,
         reused,
+        deduplicated,
         updated: updates.length,
         skipped,
         failed: failures.length,
@@ -360,6 +399,7 @@ export class GrammarService extends BaseService<
         total: totalExamples,
         generated,
         reused,
+        deduplicated,
         updated: updates.length,
         skipped,
         failed: failures.length,

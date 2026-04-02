@@ -34,7 +34,6 @@ import {
   toErrorMessage,
   toLessonOptions,
 } from "@/features/content/shared/helpers";
-import { ExerciseImportSection } from "@/features/exercises/components/ExerciseImportSection";
 import { ExerciseRowCard } from "@/features/exercises/components/ExerciseRowCard";
 import {
   formatPayloadValidationErrors,
@@ -69,9 +68,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const [manualFormSeed, setManualFormSeed] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
   const [manageSearch, setManageSearch] = useState("");
-  const [activeView, setActiveView] = useState<
-    "form" | "json" | "manage" | "import"
-  >("form");
+  const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingExercise, setEditingExercise] = useState<IAdminExercise | null>(
     null,
   );
@@ -200,17 +197,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const requestedMode = searchParams.get("mode");
   const requestedEditId = searchParams.get("edit");
   const handledDeepLinkKeyRef = useRef<string | null>(null);
-  const editReturnViewRef = useRef<"form" | "json" | "manage" | "import">(
-    "form",
-  );
+  const editReturnViewRef = useRef<"form" | "manage">("form");
 
   useEffect(() => {
-    if (
-      requestedMode === "form" ||
-      requestedMode === "json" ||
-      requestedMode === "manage" ||
-      requestedMode === "import"
-    ) {
+    if (requestedMode === "form" || requestedMode === "manage") {
       setActiveView(requestedMode);
     }
   }, [requestedMode]);
@@ -235,12 +225,9 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
       return;
     }
 
-    editReturnViewRef.current =
-      requestedMode === "manage" || requestedMode === "json"
-        ? requestedMode
-        : "form";
+    editReturnViewRef.current = requestedMode === "manage" ? "manage" : "form";
     setEditingExercise(targetExercise);
-    setActiveView(requestedMode === "json" ? "json" : "form");
+    setActiveView("form");
   }, [
     exercisesLookup,
     exercisesQuery.isLoading,
@@ -283,7 +270,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   return (
     <PageScaffold
       title="Exercise Studio"
-      description="Create mixed exercise types for one lesson with dynamic payload guidance and backend-compatible JSON imports."
+      description="Create mixed exercise types for one lesson with guided payload controls and backend-compatible validation."
       actions={
         <span className="admin-pill">{exercises.length} exercises loaded</span>
       }
@@ -296,7 +283,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
         ) : (
           <ScopeSelectorCard
             title="Scope Selection"
-            description="Select course and lesson before creating or importing exercises."
+            description="Select course and lesson before creating exercises."
             courseOptions={courseOptions}
             lessonOptions={lessonOptions}
             initialCourseId={scopeCourseId}
@@ -319,35 +306,23 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
         )
       ) : null}
 
-      {activeView === "form" || activeView === "json" ? (
+      {activeView === "form" ? (
         <AdminCard className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold text-foreground">
                 {editingExercise
-                  ? activeView === "json"
-                    ? "Update Exercise (JSON)"
-                    : "Update Exercise (Guided Form)"
-                  : activeView === "json"
-                    ? "Create Exercises (JSON)"
-                    : "Create Exercises (Guided Form)"}
+                  ? "Update Exercise (Guided Form)"
+                  : "Create Exercises (Guided Form)"}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {editingExercise
-                  ? activeView === "json"
-                    ? "Editing selected exercise with direct JSON payload controls."
-                    : "Editing selected exercise with guided manual fields."
-                  : activeView === "json"
-                    ? "Add multiple rows, choose type, then write and validate payload JSON directly."
-                    : "Add multiple rows, choose type, then use guided manual fields to build payload safely."}
+                  ? "Editing selected exercise with guided manual fields."
+                  : "Add multiple rows, choose type, then use guided manual fields to build payload safely."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="admin-pill">
-                {activeView === "json"
-                  ? "Direct JSON editor + validators"
-                  : "Guided builder + validators"}
-              </span>
+              <span className="admin-pill">Guided builder + validators</span>
               {editingExercise ? (
                 <button
                   type="button"
@@ -503,7 +478,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                     <ExerciseRowCard
                       key={field.id}
                       index={index}
-                      editorMode={activeView === "json" ? "json" : "guided"}
+                      editorMode="guided"
                       isEditing={editingExercise !== null}
                       canRemove={
                         editingExercise === null &&
@@ -710,24 +685,6 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             </div>
           )}
         </AdminCard>
-      ) : null}
-
-      {activeView === "import" ? (
-        <ExerciseImportSection
-          accessToken={accessToken}
-          selectedCourse={selectedCourse}
-          selectedLesson={selectedLesson}
-          onImported={async () => {
-            await queryClient.invalidateQueries({
-              queryKey: ["admin", "exercises"],
-            });
-            setStatusMessage("Exercise import completed.");
-            toast.success("Exercise import completed", {
-              description:
-                "Imported exercises are now available in manage view.",
-            });
-          }}
-        />
       ) : null}
 
       <ConfirmActionDialog

@@ -17,7 +17,7 @@ type LessonAudioJobRunner<TPayload> = (
 
 type LessonAudioJobPayload = {
   course: string;
-  lesson: string;
+  lesson?: string;
   voice?: string;
   forceRegenerate?: boolean;
 };
@@ -37,6 +37,7 @@ function createInitialProgress(): LessonAudioGenerationJobProgress {
     processed: 0,
     generated: 0,
     reused: 0,
+    deduplicated: 0,
     updated: 0,
     skipped: 0,
     failed: 0,
@@ -81,7 +82,7 @@ export class LessonAudioJobService {
       jobId,
       scope: params.scope,
       courseId: params.payload.course,
-      lessonId: params.payload.lesson,
+      ...(params.payload.lesson ? { lessonId: params.payload.lesson } : {}),
       voice: params.payload.voice,
       forceRegenerate: Boolean(params.payload.forceRegenerate),
       status: "queued",
@@ -211,6 +212,7 @@ export class LessonAudioJobService {
             processed: Math.max(0, progress.processed),
             generated: Math.max(0, progress.generated),
             reused: Math.max(0, progress.reused),
+            deduplicated: Math.max(0, progress.deduplicated),
             updated: Math.max(0, progress.updated),
             skipped: Math.max(0, progress.skipped),
             failed: Math.max(0, progress.failed),
@@ -226,6 +228,7 @@ export class LessonAudioJobService {
         processed: result.total,
         generated: result.generated,
         reused: result.reused,
+        deduplicated: result.deduplicated,
         updated: result.updated,
         skipped: result.skipped,
         failed: result.failed,

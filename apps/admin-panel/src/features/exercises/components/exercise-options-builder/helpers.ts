@@ -58,6 +58,18 @@ export function toRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function toFirstExampleRecord(payload: Record<string, unknown>) {
+  const examples = Array.isArray(payload.examples) ? payload.examples : [];
+  for (const example of examples) {
+    const record = toRecord(example);
+    if (Object.keys(record).length > 0) {
+      return record;
+    }
+  }
+
+  return toRecord(payload.example);
+}
+
 function normalizeOrderValue(value: unknown, fallbackIndex: number) {
   const raw = toStringValue(value).trim().toUpperCase();
   return raw || toOrderLetter(fallbackIndex);
@@ -364,7 +376,7 @@ export function readQuestionOptionsExample(
   includePassageFields: boolean,
   useQuestionPinyinField = includePassageFields,
 ): QuestionWithOptionsExampleDraft {
-  const directExample = toRecord(payload.example);
+  const directExample = toFirstExampleRecord(payload);
   const questionRecords = Array.isArray(payload.questions)
     ? payload.questions
     : [];
@@ -513,7 +525,7 @@ export function readQuestionsWithAnswers(
 export function readBankOptionsExample(
   payload: Record<string, unknown>,
 ): BankOptionsExampleDraft {
-  const source = toRecord(payload.example);
+  const source = toFirstExampleRecord(payload);
 
   if (Object.keys(source).length === 0) {
     return createDefaultBankOptionsExample();
@@ -564,7 +576,7 @@ export function readPictureChoiceQuestions(
 export function readPictureChoiceExample(
   payload: Record<string, unknown>,
 ): PictureChoiceExampleDraft {
-  const source = toRecord(payload.example);
+  const source = toFirstExampleRecord(payload);
 
   if (Object.keys(source).length === 0) {
     return createDefaultPictureChoiceExample();
@@ -605,7 +617,7 @@ export function readTrueFalseSentenceQuestions(
 export function readTrueFalseSentenceExample(
   payload: Record<string, unknown>,
 ): TrueFalseSentenceExampleDraft {
-  const directExample = toRecord(payload.example);
+  const directExample = toFirstExampleRecord(payload);
   const questionRecords = Array.isArray(payload.questions)
     ? payload.questions
     : [];
@@ -658,7 +670,7 @@ export function readTrueFalsePictureQuestions(
 export function readTrueFalsePictureExample(
   payload: Record<string, unknown>,
 ): TrueFalsePictureExampleDraft {
-  const directExample = toRecord(payload.example);
+  const directExample = toFirstExampleRecord(payload);
   const questionRecords = Array.isArray(payload.questions)
     ? payload.questions
     : [];

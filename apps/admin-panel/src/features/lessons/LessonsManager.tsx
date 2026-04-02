@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { GenericForm, SelectField, TextField } from "@repo/forms";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import {
   createLesson,
@@ -24,6 +25,7 @@ import {
   toCourseOptions,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import { LessonBulkCreatePanel } from "@/features/lessons/LessonBulkCreatePanel";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -100,9 +102,14 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
   return (
     <PageScaffold
       title="Lesson Management"
-      description="Select course, create ordered lessons, and keep publication state aligned with course structure."
+      description="Select course, create ordered lessons, use JSON bulk create, and keep publication state aligned with course structure."
       actions={
-        <span className="admin-pill">{lessons.length} lessons loaded</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="admin-pill">{lessons.length} lessons loaded</span>
+          <Link to="/lessons/audio" className="admin-button h-8 px-3">
+            Lesson Audio Assignment
+          </Link>
+        </div>
       }
     >
       <AdminCard className="space-y-4">
@@ -296,6 +303,35 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
           <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
         ) : null}
       </AdminCard>
+
+      {editingLesson ? null : (
+        <AdminCard className="space-y-4">
+          <div>
+            <h3 className="text-lg font-bold text-foreground">
+              Bulk Create Lessons (JSON)
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              Paste strict JSON, auto-fill lesson rows, review, then create all
+              lessons in one submit.
+            </p>
+          </div>
+
+          <LessonBulkCreatePanel
+            accessToken={accessToken}
+            defaultCourseId={scopeCourseId}
+            courseOptions={courseOptions}
+            disabled={isSubmitting || isDeletingLesson}
+            onStatus={setStatusMessage}
+            onCreated={async (createdCount) => {
+              toast.success("Lessons created", {
+                description: `${createdCount} lesson(s) created successfully.`,
+              });
+              await refresh();
+              setFilterFormSeed((seed) => seed + 1);
+            }}
+          />
+        </AdminCard>
+      )}
 
       <AdminCard className="space-y-3">
         <h3 className="text-lg font-bold text-foreground">Existing Lessons</h3>

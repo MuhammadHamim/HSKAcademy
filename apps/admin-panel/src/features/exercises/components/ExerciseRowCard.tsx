@@ -150,7 +150,7 @@ export function ExerciseRowCard({
 
       const pastedText = autoFillInput.trim();
       if (!pastedText) {
-        onStatus(`Exercise #${index + 1}: paste text first.`);
+        onStatus(`Exercise #${index + 1}: paste JSON first.`);
         return;
       }
 

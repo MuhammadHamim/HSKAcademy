@@ -928,7 +928,7 @@ export async function deleteAdminContent(
 
 export type GenerateLessonAudioPayload = {
   course: string;
-  lesson: string;
+  lesson?: string;
   voice?: string;
   forceRegenerate?: boolean;
 };
@@ -1138,6 +1138,12 @@ export type UploadMediaOptions = {
   purpose?: string;
 };
 
+export type FindUploadedAudioParams = {
+  fileName: string;
+  source?: string;
+  purpose?: string;
+};
+
 export type UploadMediaResponse = {
   publicId: string;
   url: string;
@@ -1176,14 +1182,45 @@ export async function uploadMedia(
   if (options?.source) formData.append("source", options.source);
   if (options?.purpose) formData.append("purpose", options.purpose);
 
+  const uploadPurposeHint = options?.purpose?.trim();
+  const uploadQuery = toQueryParams({
+    ...(uploadPurposeHint ? { purpose: uploadPurposeHint } : {}),
+  }).toString();
+  const uploadPath = uploadQuery ? `/media/upload?${uploadQuery}` : "/media/upload";
+
   const response = await apiClient.post<ApiResponse<UploadMediaResponse>>(
-    "/media/upload",
+    uploadPath,
     formData,
     {
       headers: {
         ...authHeaders(accessToken),
         "Content-Type": "multipart/form-data",
       },
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function findUploadedAudio(
+  params: FindUploadedAudioParams,
+  accessToken?: string,
+) {
+  const fileName = params.fileName.trim();
+  if (!fileName) {
+    throw new Error("fileName is required to find uploaded audio");
+  }
+
+  const query = toQueryParams({
+    fileName,
+    source: params.source,
+    purpose: params.purpose,
+  }).toString();
+
+  const response = await apiClient.get<ApiResponse<UploadMediaResponse | null>>(
+    `/media/find-uploaded-audio?${query}`,
+    {
+      headers: authHeaders(accessToken),
     },
   );
 

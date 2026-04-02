@@ -4,6 +4,11 @@ import {
   createDefaultPicture,
   createDefaultPictureChoiceQuestion,
 } from "./helpers";
+import {
+  removeDraftAtIndex,
+  resetDraftAtIndex,
+  updateDraftAtIndex,
+} from "./exampleDraftList";
 import { BulkImageUploadField } from "./BulkImageUploadField";
 import { ImageUrlUploadField } from "./ImageUrlUploadField";
 import type {
@@ -20,8 +25,10 @@ type PictureChoiceSectionProps = {
   setPictureChoiceQuestions: Dispatch<
     SetStateAction<PictureChoiceQuestionDraft[]>
   >;
-  pictureChoiceExample: PictureChoiceExampleDraft;
-  setPictureChoiceExample: Dispatch<SetStateAction<PictureChoiceExampleDraft>>;
+  pictureChoiceExamples: PictureChoiceExampleDraft[];
+  setPictureChoiceExamples: Dispatch<
+    SetStateAction<PictureChoiceExampleDraft[]>
+  >;
 };
 
 export function PictureChoiceSection({
@@ -30,9 +37,38 @@ export function PictureChoiceSection({
   setPictures,
   pictureChoiceQuestions,
   setPictureChoiceQuestions,
-  pictureChoiceExample,
-  setPictureChoiceExample,
+  pictureChoiceExamples,
+  setPictureChoiceExamples,
 }: PictureChoiceSectionProps) {
+  const actionButtonClass =
+    "admin-button border border-blue-500/70 text-blue-700 hover:bg-blue-50";
+
+  const appendExample = () => {
+    setPictureChoiceExamples((prev) => [
+      ...prev,
+      createDefaultPictureChoiceExample(),
+    ]);
+  };
+
+  const updateExampleAt = (
+    exampleIndex: number,
+    updater: (draft: PictureChoiceExampleDraft) => PictureChoiceExampleDraft,
+  ) => {
+    setPictureChoiceExamples((prev) =>
+      updateDraftAtIndex(prev, exampleIndex, updater),
+    );
+  };
+
+  const resetExampleAt = (exampleIndex: number) => {
+    setPictureChoiceExamples((prev) =>
+      resetDraftAtIndex(prev, exampleIndex, createDefaultPictureChoiceExample),
+    );
+  };
+
+  const removeExampleAt = (exampleIndex: number) => {
+    setPictureChoiceExamples((prev) => removeDraftAtIndex(prev, exampleIndex));
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-2 rounded-md border border-border/50 bg-background/70 p-3">
@@ -40,7 +76,7 @@ export function PictureChoiceSection({
           <p className="text-sm font-semibold text-foreground">Pictures</p>
           <button
             type="button"
-            className="admin-button"
+            className={actionButtonClass}
             onClick={() => {
               setPictures((prev) => [
                 ...prev,
@@ -51,6 +87,11 @@ export function PictureChoiceSection({
             Add Picture
           </button>
         </div>
+
+        <p className="text-xs text-muted-foreground">
+          Picture URLs are optional. You can save now and upload/update pictures
+          later.
+        </p>
 
         <BulkImageUploadField
           label="Bulk Upload Pictures"
@@ -142,7 +183,7 @@ export function PictureChoiceSection({
           <p className="text-sm font-semibold text-foreground">Questions</p>
           <button
             type="button"
-            className="admin-button"
+            className={actionButtonClass}
             onClick={() => {
               setPictureChoiceQuestions((prev) => [
                 ...prev,
@@ -253,92 +294,132 @@ export function PictureChoiceSection({
 
       <div className="space-y-2 rounded-md border border-border/50 bg-background/70 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-foreground">Example</p>
+          <p className="text-sm font-semibold text-foreground">Examples</p>
           <button
             type="button"
-            className="admin-button"
+            className={actionButtonClass}
             onClick={() => {
-              setPictureChoiceExample(createDefaultPictureChoiceExample());
+              appendExample();
             }}
           >
-            Reset Example
+            Add Example
           </button>
         </div>
 
         <p className="text-xs text-muted-foreground">
-          This example is shown in learner UI before the questions.
+          Examples are shown in learner UI before the questions.
         </p>
 
-        <div className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5">
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Example ZH
-            <input
-              value={pictureChoiceExample.zh}
-              onChange={(event) => {
-                const value = event.target.value;
-                setPictureChoiceExample((prev) => ({ ...prev, zh: value }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
+        {pictureChoiceExamples.map((example, exampleIndex) => (
+          <div
+            key={`picture-choice-example-${exampleIndex}`}
+            className="space-y-2 rounded-md border border-border/50 bg-background p-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
+                Example {exampleIndex + 1}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="admin-button h-8 px-2"
+                  onClick={() => {
+                    resetExampleAt(exampleIndex);
+                  }}
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  className="admin-button h-8 px-2"
+                  disabled={pictureChoiceExamples.length === 1}
+                  onClick={() => {
+                    removeExampleAt(exampleIndex);
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
 
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Example EN
-            <input
-              value={pictureChoiceExample.en}
-              onChange={(event) => {
-                const value = event.target.value;
-                setPictureChoiceExample((prev) => ({ ...prev, en: value }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Example ZH
+                <input
+                  value={example.zh}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      zh: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
 
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Example Pinyin
-            <input
-              value={pictureChoiceExample.pinyin}
-              onChange={(event) => {
-                const value = event.target.value;
-                setPictureChoiceExample((prev) => ({
-                  ...prev,
-                  pinyin: value,
-                }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Example EN
+                <input
+                  value={example.en}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      en: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
 
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Example Answer (A-F)
-            <input
-              value={pictureChoiceExample.answer}
-              onChange={(event) => {
-                const value = event.target.value.toUpperCase();
-                setPictureChoiceExample((prev) => ({
-                  ...prev,
-                  answer: value,
-                }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Example Pinyin
+                <input
+                  value={example.pinyin}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      pinyin: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
 
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Example Order
-            <input
-              value={pictureChoiceExample.order}
-              onChange={(event) => {
-                const parsed = Number(event.target.value);
-                setPictureChoiceExample((prev) => ({
-                  ...prev,
-                  order: Number.isFinite(parsed) ? parsed : prev.order,
-                }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-        </div>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Example Answer (A-F)
+                <input
+                  value={example.answer}
+                  onChange={(event) => {
+                    const value = event.target.value.toUpperCase();
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      answer: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Example Order
+                <input
+                  value={example.order}
+                  onChange={(event) => {
+                    const parsed = Number(event.target.value);
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      order: Number.isFinite(parsed) ? parsed : prev.order,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

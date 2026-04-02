@@ -3,6 +3,11 @@ import {
   createDefaultTrueFalsePictureExample,
   createDefaultTrueFalsePictureQuestion,
 } from "./helpers";
+import {
+  removeDraftAtIndex,
+  resetDraftAtIndex,
+  updateDraftAtIndex,
+} from "./exampleDraftList";
 import { BulkImageUploadField } from "./BulkImageUploadField";
 import { ImageUrlUploadField } from "./ImageUrlUploadField";
 import type {
@@ -12,115 +17,195 @@ import type {
 
 type TrueFalsePictureSectionProps = {
   accessToken: string;
-  example: TrueFalsePictureExampleDraft;
-  setExample: Dispatch<SetStateAction<TrueFalsePictureExampleDraft>>;
+  examples: TrueFalsePictureExampleDraft[];
+  setExamples: Dispatch<SetStateAction<TrueFalsePictureExampleDraft[]>>;
   questions: TrueFalsePictureQuestionDraft[];
   setQuestions: Dispatch<SetStateAction<TrueFalsePictureQuestionDraft[]>>;
 };
 
 export function TrueFalsePictureSection({
   accessToken,
-  example,
-  setExample,
+  examples,
+  setExamples,
   questions,
   setQuestions,
 }: TrueFalsePictureSectionProps) {
+  const actionButtonClass =
+    "admin-button border border-blue-500/70 text-blue-700 hover:bg-blue-50";
+
+  const appendExample = () => {
+    setExamples((prev) => [...prev, createDefaultTrueFalsePictureExample()]);
+  };
+
+  const updateExampleAt = (
+    exampleIndex: number,
+    updater: (
+      draft: TrueFalsePictureExampleDraft,
+    ) => TrueFalsePictureExampleDraft,
+  ) => {
+    setExamples((prev) => updateDraftAtIndex(prev, exampleIndex, updater));
+  };
+
+  const resetExampleAt = (exampleIndex: number) => {
+    setExamples((prev) =>
+      resetDraftAtIndex(prev, exampleIndex, createDefaultTrueFalsePictureExample),
+    );
+  };
+
+  const removeExampleAt = (exampleIndex: number) => {
+    setExamples((prev) => removeDraftAtIndex(prev, exampleIndex));
+  };
+
   return (
     <div className="space-y-2 rounded-md border border-border/50 bg-background/70 p-3">
       <div className="space-y-2 rounded-md border border-border/50 bg-background p-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-foreground">Example</p>
+          <p className="text-sm font-semibold text-foreground">Examples</p>
           <button
             type="button"
-            className="admin-button"
+            className={actionButtonClass}
             onClick={() => {
-              setExample(createDefaultTrueFalsePictureExample());
+              appendExample();
             }}
           >
-            Reset Example
+            Add Example
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Question ZH
-            <input
-              value={example.zh}
-              onChange={(event) => {
-                const value = event.target.value;
-                setExample((prev) => ({ ...prev, zh: value }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Question EN
-            <input
-              value={example.en}
-              onChange={(event) => {
-                const value = event.target.value;
-                setExample((prev) => ({ ...prev, en: value }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Question Pinyin
-            <input
-              value={example.pinyin}
-              onChange={(event) => {
-                const value = event.target.value;
-                setExample((prev) => ({ ...prev, pinyin: value }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </label>
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Answer
-            <select
-              value={example.answer ? "true" : "false"}
-              onChange={(event) => {
-                const value = event.target.value === "true";
-                setExample((prev) => ({ ...prev, answer: value }));
-              }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-            >
-              <option value="true">True</option>
-              <option value="false">False</option>
-            </select>
-          </label>
-          <label className="space-y-1 text-xs text-muted-foreground">
-            Order
-            <input
-              value={example.order}
-              type="number"
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                setExample((prev) => ({
+        <p className="text-xs text-muted-foreground">
+          Picture URL is optional for drafts. Upload now or save and add image
+          later.
+        </p>
+
+        {examples.map((example, exampleIndex) => (
+          <div
+            key={`tf-picture-example-${exampleIndex}`}
+            className="space-y-2 rounded-md border border-border/50 bg-background p-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
+                Example {exampleIndex + 1}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="admin-button h-8 px-2"
+                  onClick={() => {
+                    resetExampleAt(exampleIndex);
+                  }}
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  className="admin-button h-8 px-2"
+                  disabled={examples.length === 1}
+                  onClick={() => {
+                    removeExampleAt(exampleIndex);
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Question ZH
+                <input
+                  value={example.zh}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      zh: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Question EN
+                <input
+                  value={example.en}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      en: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Question Pinyin
+                <input
+                  value={example.pinyin}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      pinyin: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Answer
+                <select
+                  value={example.answer ? "true" : "false"}
+                  onChange={(event) => {
+                    const value = event.target.value === "true";
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      answer: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="true">True</option>
+                  <option value="false">False</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Order
+                <input
+                  value={example.order}
+                  type="number"
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      order: Number.isFinite(value) ? value : prev.order,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+            </div>
+
+            <ImageUrlUploadField
+              label="Picture URL"
+              value={example.picture}
+              accessToken={accessToken}
+              onChange={(value) => {
+                updateExampleAt(exampleIndex, (prev) => ({
                   ...prev,
-                  order: Number.isFinite(value) ? value : prev.order,
+                  picture: value,
                 }));
               }}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
             />
-          </label>
-        </div>
-
-        <ImageUrlUploadField
-          label="Picture URL"
-          value={example.picture}
-          accessToken={accessToken}
-          onChange={(value) => {
-            setExample((prev) => ({ ...prev, picture: value }));
-          }}
-        />
+          </div>
+        ))}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">Questions</p>
         <button
           type="button"
-          className="admin-button"
+          className={actionButtonClass}
           onClick={() => {
             setQuestions((prev) => [
               ...prev,

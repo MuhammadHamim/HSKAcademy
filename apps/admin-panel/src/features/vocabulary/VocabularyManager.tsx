@@ -91,6 +91,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     useState<IVocabulary | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingLessonAudio, setIsGeneratingLessonAudio] = useState(false);
+  const [generateCourseAudio, setGenerateCourseAudio] = useState(false);
   const [forceRegenerateAudio, setForceRegenerateAudio] = useState(false);
   const [activeAudioJob, setActiveAudioJob] =
     useState<LessonAudioGenerationJob | null>(null);
@@ -230,6 +231,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   }, [manageSearch, vocabulary]);
 
   const canSubmitVocabulary = Boolean(selectedCourse && selectedLesson);
+  const canGenerateVocabularyAudio = Boolean(
+    selectedCourse && (generateCourseAudio || selectedLesson),
+  );
   const isScopeLoading =
     coursesQuery.isLoading ||
     (Boolean(scopeCourseId) && lessonsQuery.isLoading) ||
@@ -278,8 +282,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   ]);
 
   const handleGenerateLessonAudio = async () => {
-    if (!selectedCourse || !selectedLesson) {
-      const message = "Select course and lesson first.";
+    if (!selectedCourse || (!generateCourseAudio && !selectedLesson)) {
+      const message = generateCourseAudio
+        ? "Select course first."
+        : "Select course and lesson first.";
       setStatusMessage(message);
       toast.error("Audio generation blocked", {
         description: message,
@@ -292,7 +298,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       const startedJob = await startVocabularyLessonAudioJob(
         {
           course: selectedCourse._id,
-          lesson: selectedLesson._id,
+          ...(generateCourseAudio ? {} : { lesson: selectedLesson?._id }),
           forceRegenerate: forceRegenerateAudio,
         },
         accessToken,
@@ -343,7 +349,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       const result = finalJob.result;
 
       const summary = formatLessonAudioGenerationSummary(result);
-      const message = `Vocabulary lesson audio sync: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
+      const message = `${generateCourseAudio ? "Vocabulary course audio sync" : "Vocabulary lesson audio sync"}: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
       setStatusMessage(message);
 
       await queryClient.invalidateQueries({
@@ -351,27 +357,36 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       });
 
       if (result.failed > 0) {
-        toast.error("Vocabulary audio sync completed with issues", {
-          description: message,
-        });
+        toast.error(
+          `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync completed with issues`,
+          {
+            description: message,
+          },
+        );
       } else {
-        toast.success("Vocabulary audio sync completed", {
-          description: message,
-        });
+        toast.success(
+          `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync completed`,
+          {
+            description: message,
+          },
+        );
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error("Vocabulary audio sync failed", {
-        description: message,
-      });
+      toast.error(
+        `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync failed`,
+        {
+          description: message,
+        },
+      );
     } finally {
       setIsGeneratingLessonAudio(false);
     }
   };
 
   const handleRetryFailedLessonAudio = async () => {
-    if (!activeAudioJob || !selectedCourse || !selectedLesson) {
+    if (!activeAudioJob || !selectedCourse) {
       return;
     }
 
@@ -459,7 +474,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   return (
     <PageScaffold
       title="Vocabulary Studio"
-      description="Paste vocabulary lines and auto-fill structured rows with pinyin and ordering."
+      description="Paste strict JSON and auto-fill structured rows with pinyin and ordering."
       actions={
         <span className="admin-pill">
           {vocabulary.length} vocabulary loaded
@@ -515,13 +530,25 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               <p className="text-sm text-muted-foreground">
                 {editingVocabulary
                   ? "Editing selected vocabulary item using the same reusable form."
-                  : "Paste lines to auto-fill rows, then fine-tune entries before saving."}
+                  : "Paste JSON to auto-fill rows, then fine-tune entries before saving."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="admin-pill">
                 Audio upload is available in each row
               </span>
+              <label className="flex items-center gap-2 rounded-md border border-border/60 bg-card/70 px-3 py-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={generateCourseAudio}
+                  onChange={(event) => {
+                    setGenerateCourseAudio(event.target.checked);
+                  }}
+                  disabled={isSubmitting || isGeneratingLessonAudio}
+                />
+                All lessons in course
+              </label>
               <label className="flex items-center gap-2 rounded-md border border-border/60 bg-card/70 px-3 py-2 text-xs text-foreground">
                 <input
                   type="checkbox"
@@ -542,14 +569,18 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                 className="admin-button admin-button-primary"
                 onClick={handleGenerateLessonAudio}
                 disabled={
-                  !canSubmitVocabulary ||
+                  !canGenerateVocabularyAudio ||
                   isSubmitting ||
                   isGeneratingLessonAudio
                 }
               >
                 {isGeneratingLessonAudio
-                  ? "Generating Lesson Audio..."
-                  : "Generate Lesson Audio"}
+                  ? generateCourseAudio
+                    ? "Generating Course Audio..."
+                    : "Generating Lesson Audio..."
+                  : generateCourseAudio
+                    ? "Generate Course Audio"
+                    : "Generate Lesson Audio"}
               </button>
               {hasRetriableAudioFailures ? (
                 <button

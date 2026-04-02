@@ -101,6 +101,7 @@ export interface IExercise {
   title: IExerciseTitle;
   order: number;
   example?: IExerciseExample;
+  examples?: IExerciseExample[];
 
   // Exercisedata-style canonical payload
   audio?: string;
