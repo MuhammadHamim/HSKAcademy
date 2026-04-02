@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Volume2 } from "lucide-react";
 import type { IReading } from "@repo/types";
-import { playAudioOrTts, stopAllAudioPlayback } from "@/lib/audio";
+import { stopAllAudioPlayback } from "@/lib/audio";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AudioButton } from "./AudioButton";
@@ -231,24 +230,7 @@ export function ReadingTab({
                         return (
                           <div
                             key={`${reading._id}-${block.order}`}
-                            role="button"
-                            tabIndex={0}
-                            className="group grid gap-0 rounded-md border border-stone-200 bg-stone-50/70 p-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/80 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
-                            onClick={() => {
-                              void playAudioOrTts(
-                                block.textAudio,
-                                block.textZh,
-                              );
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter" || event.key === " ") {
-                                event.preventDefault();
-                                void playAudioOrTts(
-                                  block.textAudio,
-                                  block.textZh,
-                                );
-                              }
-                            }}
+                            className="grid gap-0 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/80 hover:shadow-sm"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="grid gap-0">
@@ -266,9 +248,11 @@ export function ReadingTab({
                                   </div>
                                 ) : null}
                               </div>
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-500 transition-colors group-hover:border-amber-300 group-hover:bg-amber-100 group-hover:text-amber-700">
-                                <Volume2 size={14} aria-hidden />
-                              </span>
+                              <AudioButton
+                                audioUrl={block.textAudio}
+                                fallbackText={block.textZh}
+                                className="h-8 w-8"
+                              />
                             </div>
 
                             <div className="text-3xl font-medium text-stone-900">

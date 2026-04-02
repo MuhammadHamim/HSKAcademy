@@ -1,8 +1,7 @@
-﻿import { Volume2 } from "lucide-react";
-import type { IGrammar } from "@repo/types";
-import { playAudioOrTts } from "@/lib/audio";
+﻿import type { IGrammar } from "@repo/types";
 import { RichTextContent } from "@/components/RichTextContent";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import { AudioButton } from "./AudioButton";
 import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 
 type GrammarTabProps = {
@@ -48,26 +47,17 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
             .map((example) => (
               <div
                 key={`${point._id}-${example.order}`}
-                role="button"
-                tabIndex={0}
-                className="group grid gap-1.5 rounded-md border border-stone-200 bg-stone-50/70 p-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/70 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
-                onClick={() => {
-                  void playAudioOrTts(example.textAudio, example.textZh);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    void playAudioOrTts(example.textAudio, example.textZh);
-                  }
-                }}
+                className="grid gap-1.5 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/70 hover:shadow-sm"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="text-3xl font-medium leading-tight text-red-700">
                     {example.textZh}
                   </div>
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-500 transition-colors group-hover:border-amber-300 group-hover:bg-amber-100 group-hover:text-amber-700">
-                    <Volume2 size={14} aria-hidden />
-                  </span>
+                  <AudioButton
+                    audioUrl={example.textAudio}
+                    fallbackText={example.textZh}
+                    className="h-8 w-8"
+                  />
                 </div>
                 {showPinyin ? (
                   <div className="text-base font-medium leading-0 text-amber-700">
