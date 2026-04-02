@@ -11,6 +11,7 @@ export class ReadingRepository extends BaseRepository<IReadingDocument> {
 
   async findByLesson(lessonId: string) {
     return ReadingModel.find({ lesson: lessonId })
+      .select({ __v: 0 })
       .sort({ order: 1 })
       .lean()
       .exec();

@@ -983,11 +983,18 @@ export class ExerciseService extends BaseService<
     };
   }
 
-  private toLearnerPayload(exercise: IExerciseDocument) {
-    const result = exercise.toObject({ virtuals: false }) as Record<
-      string,
-      unknown
-    >;
+  private toLearnerPayload(
+    exercise: IExerciseDocument | Record<string, unknown>,
+  ) {
+    const exerciseLike = exercise as {
+      toObject?: (options?: { virtuals?: boolean }) => unknown;
+    };
+
+    const result = (
+      typeof exerciseLike.toObject === "function"
+        ? exerciseLike.toObject({ virtuals: false })
+        : exercise
+    ) as Record<string, unknown>;
     const type = String(result.type);
 
     const hasUsableExample = () => {

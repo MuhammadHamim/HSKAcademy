@@ -13,6 +13,10 @@ export class ExerciseRepository extends BaseRepository<IExerciseDocument> {
     const where: Record<string, unknown> = { lesson: lessonId };
     if (type) where.type = type;
 
-    return ExerciseModel.find(where).sort({ order: 1, section: 1 }).exec();
+    return ExerciseModel.find(where)
+      .select({ __v: 0 })
+      .sort({ order: 1, section: 1 })
+      .lean()
+      .exec();
   }
 }

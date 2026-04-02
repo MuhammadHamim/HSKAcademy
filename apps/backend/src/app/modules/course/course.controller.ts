@@ -8,6 +8,11 @@ import {
   requireAdmin,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
+import {
+  buildPublicContentCacheQuery,
+  invalidatePublicContentCache,
+  readThroughPublicContentCache,
+} from "@/lib/publicContentCache.js";
 import { CourseService } from "./course.service.js";
 import { CreateCourseSchema, UpdateCourseSchema } from "./course.validation.js";
 
@@ -22,9 +27,13 @@ export class CourseController {
 
   @Get("/courses")
   async listCourses(req: Request, res: Response) {
-    const result = await this.courseService.listCourses(
-      req.query as Record<string, unknown>,
+    const query = req.query as Record<string, unknown>;
+    const queryText = buildPublicContentCacheQuery(query);
+    const cacheSegment = queryText ? `courses?${queryText}` : "courses";
+    const result = await readThroughPublicContentCache(cacheSegment, () =>
+      this.courseService.listCourses(query),
     );
+
     sendResponse(res, {
       statusCode: 200,
       data: result.data,
@@ -34,25 +43,34 @@ export class CourseController {
 
   @Get("/courses/:slug")
   async getCourseBySlug(req: Request, res: Response) {
-    const course = await this.courseService.getCourseBySlug(
-      String(req.params.slug),
+    const slug = String(req.params.slug);
+    const course = await readThroughPublicContentCache(`course:${slug}`, () =>
+      this.courseService.getCourseBySlug(slug),
     );
+
     sendResponse(res, { statusCode: 200, data: course });
   }
 
   @Get("/courses/:slug/lessons")
   async getLessons(req: Request, res: Response) {
-    const { LessonModel } =
-      await import("@/app/modules/lesson/lesson.model.js");
-    const course = await this.courseService.getCourseBySlug(
-      String(req.params.slug),
+    const slug = String(req.params.slug);
+    const lessons = await readThroughPublicContentCache(
+      `course:${slug}:lessons`,
+      async () => {
+        const { LessonModel } =
+          await import("@/app/modules/lesson/lesson.model.js");
+        const course = await this.courseService.getCourseBySlug(slug);
+
+        return LessonModel.find({
+          course: course._id,
+          isPublished: true,
+        })
+          .select({ __v: 0 })
+          .sort({ order: 1 })
+          .lean();
+      },
     );
-    const lessons = await LessonModel.find({
-      course: course._id,
-      isPublished: true,
-    })
-      .sort({ order: 1 })
-      .lean();
+
     sendResponse(res, { statusCode: 200, data: lessons });
   }
 
@@ -65,6 +83,8 @@ export class CourseController {
   ])
   async createCourse(req: Request, res: Response) {
     const course = await this.courseService.create(req.body);
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 201,
       message: "Course created",
@@ -82,6 +102,8 @@ export class CourseController {
       String(req.params.id),
       req.body,
     );
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Course updated",
@@ -94,6 +116,8 @@ export class CourseController {
     const course = await this.courseService.togglePublish(
       String(req.params.id),
     );
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Publish status toggled",
@@ -104,6 +128,8 @@ export class CourseController {
   @Delete("/admin/courses/:id", [requireAuth, requireAdmin])
   async deleteCourse(req: Request, res: Response) {
     await this.courseService.delete(String(req.params.id));
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Course deleted",

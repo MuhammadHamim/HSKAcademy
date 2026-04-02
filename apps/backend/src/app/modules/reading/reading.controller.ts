@@ -8,6 +8,7 @@ import {
   requireAdmin,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
+import { invalidatePublicContentCache } from "@/lib/publicContentCache.js";
 import { ReadingService } from "./reading.service.js";
 import {
   CreateReadingSchema,
@@ -42,6 +43,8 @@ export class ReadingController {
   ])
   async generateLessonLineAudio(req: Request, res: Response) {
     const result = await this.readingService.generateLessonLineAudio(req.body);
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Reading lesson line audio generation completed",
@@ -95,6 +98,8 @@ export class ReadingController {
   @Post("/", [requireAuth, requireAdmin, validateRequest(CreateReadingSchema)])
   async create(req: Request, res: Response) {
     const item = await this.readingService.create(req.body);
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 201, data: item });
   }
 
@@ -108,12 +113,16 @@ export class ReadingController {
       String(req.params.id),
       req.body,
     );
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 200, data: item });
   }
 
   @Delete("/:id", [requireAuth, requireAdmin])
   async remove(req: Request, res: Response) {
     await this.readingService.delete(String(req.params.id));
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 200, data: null });
   }
 }

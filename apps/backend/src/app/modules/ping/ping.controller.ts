@@ -6,6 +6,7 @@ import sendResponse from "@/lib/utils/sendResponse.js";
 import { isDbConnected } from "@/lib/db.js";
 import { configValidation } from "@/app/config/index.js";
 import { DictionaryService } from "@/app/modules/dictionary/dictionary.service.js";
+import { getLearnerReadLatencySnapshot } from "@/lib/middlewares/learnerReadLatencyMetrics.js";
 import { IHealthStatus } from "./ping.interface.js";
 
 @singleton()
@@ -41,6 +42,15 @@ export class PingController {
       statusCode: 200,
       message: "Dictionary warmup complete",
       data,
+    });
+  }
+
+  @Get("/latency")
+  latency(_req: Request, res: Response) {
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Learner read latency snapshot",
+      data: getLearnerReadLatencySnapshot(),
     });
   }
 }

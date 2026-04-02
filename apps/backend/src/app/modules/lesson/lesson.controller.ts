@@ -3,11 +3,16 @@ import { Request, Response } from "express";
 import { Controller } from "@/lib/decorator/controller.decorator.js";
 import { Get, Post, Patch, Delete } from "@/lib/decorator/router.decorator.js";
 import validateRequest from "@/lib/middlewares/validateRequest.js";
+import AppError from "@/lib/errors/AppError.js";
 import {
   requireAuth,
   requireAdmin,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
+import {
+  invalidatePublicContentCache,
+  readThroughPublicContentCache,
+} from "@/lib/publicContentCache.js";
 import { LessonService } from "./lesson.service.js";
 import { CreateLessonSchema, UpdateLessonSchema } from "./lesson.validation.js";
 import { VocabularyService } from "@/app/modules/vocabulary/vocabulary.service.js";
@@ -29,13 +34,20 @@ export class LessonController {
 
   @Get("/lessons/:id")
   async getLesson(req: Request, res: Response) {
-    const lesson = await this.lessonService.getById(String(req.params.id));
+    const lessonId = String(req.params.id);
+    const lesson = await readThroughPublicContentCache(
+      `lesson:${lessonId}`,
+      () => this.lessonService.getById(lessonId),
+    );
+
     sendResponse(res, { statusCode: 200, data: lesson });
   }
 
   @Get("/admin/lessons", [requireAuth, requireAdmin])
   async listLessons(req: Request, res: Response) {
-    const result = await this.lessonService.listByQuery(req.query as Record<string, unknown>);
+    const result = await this.lessonService.listByQuery(
+      req.query as Record<string, unknown>,
+    );
     sendResponse(res, {
       statusCode: 200,
       data: result.data,
@@ -45,44 +57,156 @@ export class LessonController {
 
   @Get("/lessons/:id/vocabulary")
   async getVocabulary(req: Request, res: Response) {
-    const vocab = await this.vocabularyService.listByLesson(String(req.params.id));
+    const lessonId = String(req.params.id);
+    const vocab = await readThroughPublicContentCache(
+      `lesson:${lessonId}:vocabulary`,
+      () => this.vocabularyService.listByLesson(lessonId),
+    );
+
     sendResponse(res, { statusCode: 200, data: vocab });
   }
 
   @Get("/lessons/:id/readings")
   async getReadings(req: Request, res: Response) {
-    const readings = await this.readingService.listByLesson(String(req.params.id));
+    const lessonId = String(req.params.id);
+    const readings = await readThroughPublicContentCache(
+      `lesson:${lessonId}:readings`,
+      () => this.readingService.listByLesson(lessonId),
+    );
+
     sendResponse(res, { statusCode: 200, data: readings });
   }
 
   @Get("/lessons/:id/grammar")
   async getGrammar(req: Request, res: Response) {
-    const grammar = await this.grammarService.listByLesson(String(req.params.id));
+    const lessonId = String(req.params.id);
+    const grammar = await readThroughPublicContentCache(
+      `lesson:${lessonId}:grammar`,
+      () => this.grammarService.listByLesson(lessonId),
+    );
+
     sendResponse(res, { statusCode: 200, data: grammar });
   }
 
   @Get("/lessons/:id/exercises")
   async getExercises(req: Request, res: Response) {
-    const exercises = await this.exerciseService.listByLesson(String(req.params.id));
+    const lessonId = String(req.params.id);
+    const exercises = await readThroughPublicContentCache(
+      `lesson:${lessonId}:exercises`,
+      () => this.exerciseService.listByLesson(lessonId),
+    );
+
     sendResponse(res, { statusCode: 200, data: exercises });
   }
 
   @Get("/lessons/:id/characters")
   async getCharacters(req: Request, res: Response) {
-    // Extract unique characters from lesson vocabulary titleZh fields
-    const vocab = await this.vocabularyService.listByLesson(String(req.params.id));
-    const chars = new Map<string, string>();
-    for (const v of vocab) {
-      for (const ch of v.titleZh) {
-        if (!chars.has(ch)) chars.set(ch, v.pinyin);
-      }
-    }
+    const lessonId = String(req.params.id);
+    const characters = await readThroughPublicContentCache(
+      `lesson:${lessonId}:characters`,
+      async () => {
+        // Extract unique characters from lesson vocabulary titleZh fields.
+        const vocab =
+          await this.vocabularyService.listCharacterSourceByLesson(lessonId);
+        const chars = new Map<string, string>();
+        for (const v of vocab) {
+          for (const ch of v.titleZh) {
+            if (!chars.has(ch)) chars.set(ch, v.pinyin);
+          }
+        }
+
+        return Array.from(chars.entries()).map(([char, pinyin]) => ({
+          char,
+          pinyin,
+        }));
+      },
+    );
+
     sendResponse(res, {
       statusCode: 200,
-      data: Array.from(chars.entries()).map(([char, pinyin]) => ({
-        char,
-        pinyin,
-      })),
+      data: characters,
+    });
+  }
+
+  @Get("/courses/:slug/lessons/:order/bootstrap")
+  async getLessonBootstrap(req: Request, res: Response) {
+    const courseSlug = String(req.params.slug);
+    const lessonOrder = Number(req.params.order);
+
+    if (!Number.isFinite(lessonOrder) || lessonOrder < 1) {
+      throw new AppError(400, "Lesson order must be a positive integer.");
+    }
+
+    const bootstrap = await readThroughPublicContentCache(
+      `course:${courseSlug}:lesson:${lessonOrder}:bootstrap`,
+      async () => {
+        const { CourseModel } =
+          await import("@/app/modules/course/course.model.js");
+        const { LessonModel } =
+          await import("@/app/modules/lesson/lesson.model.js");
+
+        const course = await CourseModel.findOne({ slug: courseSlug })
+          .select({ __v: 0 })
+          .lean()
+          .exec();
+
+        if (!course) {
+          throw new AppError(404, `Course '${courseSlug}' not found`);
+        }
+
+        const lessons = await LessonModel.find({
+          course: course._id,
+          isPublished: true,
+        })
+          .select({ __v: 0 })
+          .sort({ order: 1 })
+          .lean()
+          .exec();
+
+        const lesson = lessons.find((entry) => entry.order === lessonOrder);
+        if (!lesson) {
+          throw new AppError(404, `Lesson ${lessonOrder} not found`);
+        }
+
+        const [vocabulary, exercises, readings, grammar] = await Promise.all([
+          this.vocabularyService.listByLesson(String(lesson._id)),
+          this.exerciseService.listByLesson(String(lesson._id)),
+          this.readingService.listByLesson(String(lesson._id)),
+          this.grammarService.listByLesson(String(lesson._id)),
+        ]);
+
+        const chars = new Map<string, string>();
+        for (const vocabItem of vocabulary) {
+          for (const ch of vocabItem.titleZh) {
+            if (!chars.has(ch)) {
+              chars.set(ch, vocabItem.pinyin);
+            }
+          }
+        }
+
+        const characters = Array.from(chars.entries()).map(
+          ([char, pinyin]) => ({
+            char,
+            pinyin,
+          }),
+        );
+
+        return {
+          course,
+          lessons,
+          lesson,
+          vocabulary,
+          exercises,
+          readings,
+          grammar,
+          characters,
+        };
+      },
+    );
+
+    sendResponse(res, {
+      statusCode: 200,
+      data: bootstrap,
     });
   }
 
@@ -95,6 +219,8 @@ export class LessonController {
   ])
   async createLesson(req: Request, res: Response) {
     const lesson = await this.lessonService.create(req.body);
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 201,
       message: "Lesson created",
@@ -108,7 +234,12 @@ export class LessonController {
     validateRequest(UpdateLessonSchema),
   ])
   async updateLesson(req: Request, res: Response) {
-    const lesson = await this.lessonService.update(String(req.params.id), req.body);
+    const lesson = await this.lessonService.update(
+      String(req.params.id),
+      req.body,
+    );
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Lesson updated",
@@ -118,7 +249,11 @@ export class LessonController {
 
   @Patch("/admin/lessons/:id/publish", [requireAuth, requireAdmin])
   async togglePublish(req: Request, res: Response) {
-    const lesson = await this.lessonService.togglePublish(String(req.params.id));
+    const lesson = await this.lessonService.togglePublish(
+      String(req.params.id),
+    );
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Publish status toggled",
@@ -129,6 +264,8 @@ export class LessonController {
   @Delete("/admin/lessons/:id", [requireAuth, requireAdmin])
   async deleteLesson(req: Request, res: Response) {
     await this.lessonService.delete(String(req.params.id));
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Lesson deleted",

@@ -11,6 +11,7 @@ import notFound from "@/lib/middlewares/notFound.js";
 import { globalLimiter } from "@/lib/middlewares/rateLimiter.js";
 import { dbAvailable } from "@/lib/middlewares/dbAvailable.js";
 import { publicReadCacheControl } from "@/lib/middlewares/publicReadCacheControl.js";
+import { learnerReadLatencyMetrics } from "@/lib/middlewares/learnerReadLatencyMetrics.js";
 import { registerControllers } from "@/lib/core/registerControllers.js";
 import { connectDB } from "@/lib/db.js";
 
@@ -121,6 +122,9 @@ app.use("/api", dbAvailable);
 
 // Cache policy for public learner read endpoints.
 app.use("/api/v1", publicReadCacheControl);
+
+// In-process latency instrumentation for learner read endpoints.
+app.use("/api/v1", learnerReadLatencyMetrics);
 
 // ─── Controllers ─────────────────────────────────────────────
 registerControllers(app, [

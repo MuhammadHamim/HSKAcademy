@@ -11,6 +11,7 @@ export class GrammarRepository extends BaseRepository<IGrammarDocument> {
 
   async findByLesson(lessonId: string) {
     return GrammarModel.find({ lesson: lessonId })
+      .select({ __v: 0 })
       .sort({ order: 1 })
       .lean()
       .exec();

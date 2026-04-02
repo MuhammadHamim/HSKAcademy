@@ -8,6 +8,7 @@ import {
   requireAdmin,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
+import { invalidatePublicContentCache } from "@/lib/publicContentCache.js";
 import { GrammarService } from "./grammar.service.js";
 import {
   CreateGrammarSchema,
@@ -44,6 +45,8 @@ export class GrammarController {
     const result = await this.grammarService.generateLessonExampleAudio(
       req.body,
     );
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Grammar lesson example audio generation completed",
@@ -97,6 +100,8 @@ export class GrammarController {
   @Post("/", [requireAuth, requireAdmin, validateRequest(CreateGrammarSchema)])
   async create(req: Request, res: Response) {
     const item = await this.grammarService.create(req.body);
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 201, data: item });
   }
 
@@ -110,12 +115,16 @@ export class GrammarController {
       String(req.params.id),
       req.body,
     );
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 200, data: item });
   }
 
   @Delete("/:id", [requireAuth, requireAdmin])
   async remove(req: Request, res: Response) {
     await this.grammarService.delete(String(req.params.id));
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 200, data: null });
   }
 }

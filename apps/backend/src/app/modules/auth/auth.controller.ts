@@ -100,7 +100,11 @@ export class AuthController {
     const result = await this.authService.login(payload);
 
     // Use cross-origin-safe settings in production so refresh requests carry the cookie.
-    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
+    res.cookie(
+      "refreshToken",
+      result.refreshToken,
+      buildRefreshCookieOptions(),
+    );
 
     sendResponse(res, {
       statusCode: 200,
@@ -114,7 +118,11 @@ export class AuthController {
     const payload = req.body as ILoginInput;
     const result = await this.authService.loginAdmin(payload);
 
-    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
+    res.cookie(
+      "refreshToken",
+      result.refreshToken,
+      buildRefreshCookieOptions(),
+    );
 
     sendResponse(res, {
       statusCode: 200,
@@ -128,7 +136,11 @@ export class AuthController {
     const payload = req.body as ILoginInput;
     const result = await this.authService.loginLearner(payload);
 
-    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
+    res.cookie(
+      "refreshToken",
+      result.refreshToken,
+      buildRefreshCookieOptions(),
+    );
 
     sendResponse(res, {
       statusCode: 200,
@@ -142,7 +154,11 @@ export class AuthController {
     const payload = req.body as IRegisterLearnerInput;
     const result = await this.authService.registerLearner(payload);
 
-    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
+    res.cookie(
+      "refreshToken",
+      result.refreshToken,
+      buildRefreshCookieOptions(),
+    );
 
     sendResponse(res, {
       statusCode: 201,
@@ -190,7 +206,11 @@ export class AuthController {
     const result = await this.authService.refresh(refreshToken);
 
     // Rotate refresh token cookie on every refresh to keep active sessions alive.
-    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
+    res.cookie(
+      "refreshToken",
+      result.refreshToken,
+      buildRefreshCookieOptions(),
+    );
 
     sendResponse(res, {
       statusCode: 200,

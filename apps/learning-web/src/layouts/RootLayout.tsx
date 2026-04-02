@@ -1,4 +1,11 @@
-﻿import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+﻿import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   BookText,
   BookOpen,
@@ -11,7 +18,7 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { logoutAuth } from "@repo/queries";
+import { logoutAuth, preloadDictionarySearch } from "@repo/queries";
 import {
   Link,
   NavLink,
@@ -25,13 +32,16 @@ import {
   PageSkeleton,
   type SkeletonVariant,
 } from "../components/loading/PageSkeleton";
+import { queryClient } from "@/lib/query-client";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { requestDictionaryModalOpen } from "@/features/dictionary/components/dictionary-modal-events";
 import { preloadLearningRoute } from "@/Route/route-preload";
 
+const loadFloatingDictionarySearch = () =>
+  import("@/features/dictionary/components/FloatingDictionarySearch");
+
 const LazyFloatingDictionarySearch = lazy(async () => {
-  const module =
-    await import("@/features/dictionary/components/FloatingDictionarySearch");
+  const module = await loadFloatingDictionarySearch();
   return { default: module.FloatingDictionarySearch };
 });
 
@@ -148,6 +158,8 @@ export function RootLayout() {
   const navigate = useNavigate();
   const navigation = useNavigation();
   const [isDictionaryMounted, setIsDictionaryMounted] = useState(false);
+  const hasScheduledDictionaryPreload = useRef(false);
+  const hasInteractionPreloadedDictionary = useRef(false);
   const accessToken = useLearnerAuthStore((state) => state.accessToken);
   const learner = useLearnerAuthStore((state) => state.user);
   const setAccessToken = useLearnerAuthStore((state) => state.setAccessToken);
@@ -197,10 +209,81 @@ export function RootLayout() {
     };
   }, [clearSession, location.pathname, navigate, setAccessToken]);
 
+  const warmDictionary = useCallback(() => {
+    void loadFloatingDictionarySearch().catch(() => {
+      // Keep UI responsive if code preload fails.
+    });
+
+    void preloadDictionarySearch(queryClient).catch(() => {
+      // Interactive search still falls back to on-demand loading.
+    });
+  }, []);
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      hasScheduledDictionaryPreload.current
+    ) {
+      return;
+    }
+
+    hasScheduledDictionaryPreload.current = true;
+    let cancelled = false;
+
+    const startPreload = () => {
+      if (cancelled) {
+        return;
+      }
+
+      warmDictionary();
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number },
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      const idleHandle = idleWindow.requestIdleCallback(
+        () => {
+          startPreload();
+        },
+        { timeout: 2500 },
+      );
+
+      return () => {
+        cancelled = true;
+        if (typeof idleWindow.cancelIdleCallback === "function") {
+          idleWindow.cancelIdleCallback(idleHandle);
+        }
+      };
+    }
+
+    const timeoutHandle = window.setTimeout(startPreload, 1200);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutHandle);
+    };
+  }, [warmDictionary]);
+
+  const handleDictionaryIntent = useCallback(() => {
+    if (hasInteractionPreloadedDictionary.current) {
+      return;
+    }
+
+    hasInteractionPreloadedDictionary.current = true;
+    warmDictionary();
+  }, [warmDictionary]);
+
   const handleOpenDictionary = useCallback(() => {
+    handleDictionaryIntent();
     setIsDictionaryMounted(true);
     requestDictionaryModalOpen();
-  }, []);
+  }, [handleDictionaryIntent]);
 
   async function onLogout() {
     try {
@@ -302,6 +385,9 @@ export function RootLayout() {
               <button
                 type="button"
                 className="group relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
+                onMouseEnter={handleDictionaryIntent}
+                onFocus={handleDictionaryIntent}
+                onPointerDown={handleDictionaryIntent}
                 onClick={() => {
                   handleOpenDictionary();
                 }}
@@ -385,6 +471,9 @@ export function RootLayout() {
           <button
             type="button"
             className="group relative inline-flex h-12 w-12 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
+            onMouseEnter={handleDictionaryIntent}
+            onFocus={handleDictionaryIntent}
+            onPointerDown={handleDictionaryIntent}
             onClick={() => {
               handleOpenDictionary();
             }}

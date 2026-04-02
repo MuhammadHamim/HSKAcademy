@@ -149,6 +149,8 @@ export const hskQueryKeys = {
   courses: ["courses"] as const,
   courseBySlug: (slug: string) => ["course", slug] as const,
   courseLessons: (slug: string) => ["course-lessons", slug] as const,
+  lessonBootstrap: (courseSlug: string, lessonOrder: number) =>
+    ["lesson-bootstrap", courseSlug, lessonOrder] as const,
   lessonById: (lessonId: string) => ["lesson", lessonId] as const,
   lessonVocabulary: (lessonId: string) =>
     ["lesson-vocabulary", lessonId] as const,
@@ -187,12 +189,53 @@ const DEFAULT_QUERY_GC_TIME_MS = 15 * 60_000;
 const PUBLIC_CATALOG_STALE_TIME_MS = 60_000;
 const LESSON_CONTENT_STALE_TIME_MS = 0;
 const DICTIONARY_OFFLINE_CACHE_PREFIX = "hsk:dictionary:search:";
-const DICTIONARY_OFFLINE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DICTIONARY_OFFLINE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const DICTIONARY_OFFLINE_CACHE_DB_NAME = "hsk-dictionary-cache";
+const DICTIONARY_OFFLINE_CACHE_DB_VERSION = 1;
+const DICTIONARY_OFFLINE_CACHE_STORE_NAME = "search-cache";
+const DICTIONARY_PRELOAD_DEFAULT_QUERY = "你";
+const DICTIONARY_PRELOAD_DEFAULT_LIMIT = 1;
+const DICTIONARY_PRELOAD_STALE_TIME_MS = 5 * 60 * 1000;
 
 type DictionaryOfflineCacheRecord = {
   savedAt: number;
+  buildId: string;
   payload: IDictionarySearchResponse;
 };
+
+type DictionaryIndexedDbCacheRecord = DictionaryOfflineCacheRecord & {
+  key: string;
+};
+
+type ImportMetaDictionaryEnv = {
+  VITE_APP_BUILD_ID?: string;
+  VITE_VERCEL_GIT_COMMIT_SHA?: string;
+  VITE_GIT_COMMIT_SHA?: string;
+};
+
+const DICTIONARY_CACHE_BUILD_ID = resolveDictionaryCacheBuildId();
+
+let dictionaryOfflineCacheDbPromise: Promise<IDBDatabase | null> | null = null;
+const dictionaryPreloadInFlight = new Map<string, Promise<void>>();
+
+function resolveDictionaryCacheBuildId(): string {
+  const env = (
+    import.meta as ImportMeta & {
+      env?: ImportMetaDictionaryEnv;
+    }
+  ).env;
+
+  const buildId =
+    env?.VITE_APP_BUILD_ID ??
+    env?.VITE_VERCEL_GIT_COMMIT_SHA ??
+    env?.VITE_GIT_COMMIT_SHA;
+
+  if (typeof buildId === "string" && buildId.trim().length > 0) {
+    return buildId.trim();
+  }
+
+  return "default";
+}
 
 function hasUsableOfflineDictionaryPayload(
   payload: IDictionarySearchResponse,
@@ -210,7 +253,68 @@ function buildDictionaryOfflineCacheKey(
   return `${DICTIONARY_OFFLINE_CACHE_PREFIX}${normalizedQuery}:${params.limit}:${params.hskLevel ?? "all"}`;
 }
 
-function writeDictionaryOfflineCache(
+function normalizeOfflinePayloadSource(
+  payload: IDictionarySearchResponse,
+): IDictionarySearchResponse {
+  return {
+    ...payload,
+    source: "offline-cache",
+  };
+}
+
+function createDictionaryOfflineCacheDb(): Promise<IDBDatabase | null> {
+  if (
+    typeof window === "undefined" ||
+    typeof window.indexedDB === "undefined"
+  ) {
+    return Promise.resolve(null);
+  }
+
+  return new Promise((resolve) => {
+    try {
+      const request = window.indexedDB.open(
+        DICTIONARY_OFFLINE_CACHE_DB_NAME,
+        DICTIONARY_OFFLINE_CACHE_DB_VERSION,
+      );
+
+      request.onerror = () => {
+        resolve(null);
+      };
+
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (
+          !db.objectStoreNames.contains(DICTIONARY_OFFLINE_CACHE_STORE_NAME)
+        ) {
+          db.createObjectStore(DICTIONARY_OFFLINE_CACHE_STORE_NAME, {
+            keyPath: "key",
+          });
+        }
+      };
+
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => {
+          db.close();
+          dictionaryOfflineCacheDbPromise = null;
+        };
+        resolve(db);
+      };
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function openDictionaryOfflineCacheDb(): Promise<IDBDatabase | null> {
+  if (!dictionaryOfflineCacheDbPromise) {
+    dictionaryOfflineCacheDbPromise = createDictionaryOfflineCacheDb();
+  }
+
+  return dictionaryOfflineCacheDbPromise;
+}
+
+function writeDictionaryOfflineCacheToLocalStorage(
   key: string,
   payload: IDictionarySearchResponse,
 ): void {
@@ -222,6 +326,7 @@ function writeDictionaryOfflineCache(
     const record: DictionaryOfflineCacheRecord = {
       savedAt: Date.now(),
       payload,
+      buildId: DICTIONARY_CACHE_BUILD_ID,
     };
     window.localStorage.setItem(key, JSON.stringify(record));
   } catch {
@@ -229,7 +334,7 @@ function writeDictionaryOfflineCache(
   }
 }
 
-function readDictionaryOfflineCache(
+function readDictionaryOfflineCacheFromLocalStorage(
   key: string,
 ): IDictionarySearchResponse | null {
   if (typeof window === "undefined") {
@@ -242,8 +347,13 @@ function readDictionaryOfflineCache(
       return null;
     }
 
-    const record = JSON.parse(raw) as DictionaryOfflineCacheRecord;
-    if (!record || !record.savedAt || !record.payload) {
+    const record = JSON.parse(raw) as Partial<DictionaryOfflineCacheRecord>;
+    if (
+      !record ||
+      typeof record.savedAt !== "number" ||
+      !record.payload ||
+      record.buildId !== DICTIONARY_CACHE_BUILD_ID
+    ) {
       window.localStorage.removeItem(key);
       return null;
     }
@@ -253,13 +363,160 @@ function readDictionaryOfflineCache(
       return null;
     }
 
-    return {
-      ...record.payload,
-      source: "offline-cache",
-    };
+    return normalizeOfflinePayloadSource(record.payload);
   } catch {
     return null;
   }
+}
+
+async function writeDictionaryOfflineCacheToIndexedDb(
+  key: string,
+  payload: IDictionarySearchResponse,
+): Promise<boolean> {
+  const db = await openDictionaryOfflineCacheDb();
+  if (!db) {
+    return false;
+  }
+
+  return new Promise((resolve) => {
+    try {
+      const transaction = db.transaction(
+        DICTIONARY_OFFLINE_CACHE_STORE_NAME,
+        "readwrite",
+      );
+      const store = transaction.objectStore(
+        DICTIONARY_OFFLINE_CACHE_STORE_NAME,
+      );
+      const record: DictionaryIndexedDbCacheRecord = {
+        key,
+        savedAt: Date.now(),
+        buildId: DICTIONARY_CACHE_BUILD_ID,
+        payload,
+      };
+
+      transaction.oncomplete = () => {
+        resolve(true);
+      };
+      transaction.onerror = () => {
+        resolve(false);
+      };
+      transaction.onabort = () => {
+        resolve(false);
+      };
+
+      store.put(record);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function readDictionaryOfflineCacheFromIndexedDb(
+  key: string,
+): Promise<IDictionarySearchResponse | null> {
+  const db = await openDictionaryOfflineCacheDb();
+  if (!db) {
+    return null;
+  }
+
+  return new Promise((resolve) => {
+    try {
+      const transaction = db.transaction(
+        DICTIONARY_OFFLINE_CACHE_STORE_NAME,
+        "readonly",
+      );
+      const store = transaction.objectStore(
+        DICTIONARY_OFFLINE_CACHE_STORE_NAME,
+      );
+      const request = store.get(key);
+
+      request.onerror = () => {
+        resolve(null);
+      };
+
+      request.onsuccess = () => {
+        const record = request.result as
+          | DictionaryIndexedDbCacheRecord
+          | undefined;
+        if (!record || typeof record.savedAt !== "number" || !record.payload) {
+          resolve(null);
+          return;
+        }
+
+        if (
+          record.buildId !== DICTIONARY_CACHE_BUILD_ID ||
+          Date.now() - record.savedAt > DICTIONARY_OFFLINE_CACHE_TTL_MS
+        ) {
+          void deleteDictionaryOfflineCacheFromIndexedDb(key);
+          resolve(null);
+          return;
+        }
+
+        resolve(normalizeOfflinePayloadSource(record.payload));
+      };
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function deleteDictionaryOfflineCacheFromIndexedDb(
+  key: string,
+): Promise<void> {
+  const db = await openDictionaryOfflineCacheDb();
+  if (!db) {
+    return;
+  }
+
+  await new Promise<void>((resolve) => {
+    try {
+      const transaction = db.transaction(
+        DICTIONARY_OFFLINE_CACHE_STORE_NAME,
+        "readwrite",
+      );
+      const store = transaction.objectStore(
+        DICTIONARY_OFFLINE_CACHE_STORE_NAME,
+      );
+      transaction.oncomplete = () => {
+        resolve();
+      };
+      transaction.onerror = () => {
+        resolve();
+      };
+      transaction.onabort = () => {
+        resolve();
+      };
+      store.delete(key);
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function writeDictionaryOfflineCache(
+  key: string,
+  payload: IDictionarySearchResponse,
+): Promise<void> {
+  const persisted = await writeDictionaryOfflineCacheToIndexedDb(key, payload);
+
+  if (!persisted) {
+    writeDictionaryOfflineCacheToLocalStorage(key, payload);
+    return;
+  }
+
+  writeDictionaryOfflineCacheToLocalStorage(key, payload);
+}
+
+async function readDictionaryOfflineCache(
+  key: string,
+): Promise<IDictionarySearchResponse | null> {
+  const indexedDbCachedPayload =
+    await readDictionaryOfflineCacheFromIndexedDb(key);
+  if (indexedDbCachedPayload) {
+    return indexedDbCachedPayload;
+  }
+
+  return readDictionaryOfflineCacheFromLocalStorage(key);
 }
 
 function getStatusCodeFromError(error: unknown): number | undefined {
@@ -376,6 +633,27 @@ export async function fetchLessonCharacters(lessonId: string) {
   return unwrap(response);
 }
 
+export type LessonBootstrapPayload = {
+  course: ICourse;
+  lessons: ILesson[];
+  lesson: ILesson;
+  vocabulary: IVocabulary[];
+  exercises: IExercise[];
+  readings: IReading[];
+  grammar: IGrammar[];
+  characters: LessonCharacter[];
+};
+
+export async function fetchLessonBootstrap(
+  courseSlug: string,
+  lessonOrder: number,
+) {
+  const response = await apiClient.get<ApiResponse<LessonBootstrapPayload>>(
+    `/courses/${courseSlug}/lessons/${lessonOrder}/bootstrap`,
+  );
+  return unwrap(response);
+}
+
 export async function fetchDictionarySearch(
   params: IDictionarySearchParams,
 ): Promise<IDictionarySearchResponse> {
@@ -408,11 +686,11 @@ export async function fetchDictionarySearch(
     const payload = unwrap(response);
 
     if (payload.source !== "offline-cache") {
-      writeDictionaryOfflineCache(cacheKey, payload);
+      void writeDictionaryOfflineCache(cacheKey, payload);
       return payload;
     }
 
-    const offlinePayload = readDictionaryOfflineCache(cacheKey);
+    const offlinePayload = await readDictionaryOfflineCache(cacheKey);
     if (offlinePayload && hasUsableOfflineDictionaryPayload(offlinePayload)) {
       return offlinePayload;
     }
@@ -425,7 +703,7 @@ export async function fetchDictionarySearch(
 
     return payload;
   } catch (error) {
-    const offlinePayload = readDictionaryOfflineCache(cacheKey);
+    const offlinePayload = await readDictionaryOfflineCache(cacheKey);
     if (offlinePayload && hasUsableOfflineDictionaryPayload(offlinePayload)) {
       return offlinePayload;
     }
@@ -456,6 +734,17 @@ export function courseLessonsQueryOptions(courseSlug: string) {
     queryKey: hskQueryKeys.courseLessons(courseSlug),
     queryFn: () => fetchCourseLessons(courseSlug),
     staleTime: PUBLIC_CATALOG_STALE_TIME_MS,
+  } as const;
+}
+
+export function lessonBootstrapQueryOptions(
+  courseSlug: string,
+  lessonOrder: number,
+) {
+  return {
+    queryKey: hskQueryKeys.lessonBootstrap(courseSlug, lessonOrder),
+    queryFn: () => fetchLessonBootstrap(courseSlug, lessonOrder),
+    staleTime: LESSON_CONTENT_STALE_TIME_MS,
   } as const;
 }
 
@@ -521,6 +810,73 @@ export function dictionarySearchQueryOptions(params: IDictionarySearchParams) {
       }),
     staleTime: 20_000,
   } as const;
+}
+
+export type DictionarySearchPreloadParams = {
+  query?: string;
+  limit?: number;
+  hskLevel?: number;
+};
+
+function normalizeDictionarySearchPreloadParams(
+  params?: DictionarySearchPreloadParams,
+): Required<Pick<IDictionarySearchParams, "query">> & {
+  limit: number;
+  hskLevel?: number;
+} {
+  const query = (params?.query ?? DICTIONARY_PRELOAD_DEFAULT_QUERY).trim();
+
+  return {
+    query: query || DICTIONARY_PRELOAD_DEFAULT_QUERY,
+    limit: params?.limit ?? DICTIONARY_PRELOAD_DEFAULT_LIMIT,
+    hskLevel: params?.hskLevel,
+  };
+}
+
+export async function preloadDictionarySearch(
+  queryClient: QueryClient,
+  params?: DictionarySearchPreloadParams,
+): Promise<void> {
+  const normalized = normalizeDictionarySearchPreloadParams(params);
+  const queryKey = hskQueryKeys.dictionarySearch(
+    normalized.query,
+    normalized.limit,
+    normalized.hskLevel,
+  );
+
+  const cachedState = queryClient.getQueryState(queryKey);
+  if (
+    cachedState?.status === "success" &&
+    Date.now() - cachedState.dataUpdatedAt < DICTIONARY_PRELOAD_STALE_TIME_MS
+  ) {
+    return;
+  }
+
+  const inFlightKey = JSON.stringify(queryKey);
+  const existing = dictionaryPreloadInFlight.get(inFlightKey);
+  if (existing) {
+    await existing;
+    return;
+  }
+
+  const preloadPromise = queryClient
+    .prefetchQuery({
+      ...dictionarySearchQueryOptions({
+        query: normalized.query,
+        limit: normalized.limit,
+        hskLevel: normalized.hskLevel,
+      }),
+      staleTime: DICTIONARY_PRELOAD_STALE_TIME_MS,
+    })
+    .catch(() => {
+      // Ignore preload failures; interactive search falls back to on-demand fetching.
+    })
+    .finally(() => {
+      dictionaryPreloadInFlight.delete(inFlightKey);
+    });
+
+  dictionaryPreloadInFlight.set(inFlightKey, preloadPromise);
+  await preloadPromise;
 }
 
 export function useCoursesQuery(

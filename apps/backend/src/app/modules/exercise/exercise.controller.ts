@@ -8,6 +8,7 @@ import {
   requireAdmin,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
+import { invalidatePublicContentCache } from "@/lib/publicContentCache.js";
 import { ExerciseService } from "./exercise.service.js";
 import {
   CreateExerciseSchema,
@@ -60,6 +61,8 @@ export class ExerciseController {
   @Post("/", [requireAuth, requireAdmin, validateRequest(CreateExerciseSchema)])
   async create(req: Request, res: Response) {
     const item = await this.exerciseService.create(req.body);
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 201, data: item });
   }
 
@@ -73,12 +76,16 @@ export class ExerciseController {
       String(req.params.id),
       req.body,
     );
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 200, data: item });
   }
 
   @Delete("/:id", [requireAuth, requireAdmin])
   async remove(req: Request, res: Response) {
     await this.exerciseService.delete(String(req.params.id));
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 200, data: null });
   }
 }

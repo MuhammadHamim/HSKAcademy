@@ -52,11 +52,14 @@ function extractAccessToken(payload: unknown): string | undefined {
 function isRefreshRequest(config?: AxiosRequestConfig): boolean {
   const requestUrl = config?.url;
   return (
-    typeof requestUrl === "string" && /\/auth\/refresh(?:\?|$)/i.test(requestUrl)
+    typeof requestUrl === "string" &&
+    /\/auth\/refresh(?:\?|$)/i.test(requestUrl)
   );
 }
 
-function readAuthorizationHeader(config: AxiosRequestConfig): string | undefined {
+function readAuthorizationHeader(
+  config: AxiosRequestConfig,
+): string | undefined {
   const { headers } = config;
   if (!headers) {
     return undefined;
@@ -164,7 +167,9 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
         return Promise.reject(error);
       }
 
-      const originalRequest = error.config as RetryableRequestConfig | undefined;
+      const originalRequest = error.config as
+        | RetryableRequestConfig
+        | undefined;
       if (!originalRequest) {
         return Promise.reject(error);
       }

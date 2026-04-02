@@ -2,8 +2,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   lessonCharactersQueryOptions,
+  lessonExercisesQueryOptions,
   lessonGrammarQueryOptions,
   lessonReadingsQueryOptions,
+  lessonVocabularyQueryOptions,
 } from "@repo/queries";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import {
@@ -190,11 +192,11 @@ export function LessonPage() {
     activeTabIndex >= 0 ? STANDARD_TABS[activeTabIndex + 1] : undefined;
   const nextStandardTabKey = nextStandardTab?.key;
 
-  const progress = useLessonProgress({
-    courseId: data.course._id,
-    lessonId: data.lesson._id,
-    activeStandardTab,
-    exerciseCount: data.exercises.length,
+  const exercisesQuery = useQuery({
+    ...lessonExercisesQueryOptions(data.lesson._id),
+    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+    enabled: true,
+    initialData: data.exercises,
   });
 
   const readingsQuery = useQuery({
@@ -221,6 +223,14 @@ export function LessonPage() {
   const readings = readingsQuery.data ?? data.readings ?? [];
   const grammar = grammarQuery.data ?? data.grammar ?? [];
   const characters = charactersQuery.data ?? data.characters ?? [];
+  const exercises = exercisesQuery.data ?? data.exercises ?? [];
+
+  const progress = useLessonProgress({
+    courseId: data.course._id,
+    lessonId: data.lesson._id,
+    activeStandardTab,
+    exerciseCount: exercises.length,
+  });
 
   useEffect(() => {
     if (!nextStandardTabKey) {
@@ -250,12 +260,41 @@ export function LessonPage() {
           staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
         });
       }
+
+      if (nextStandardTabKey === "exercises") {
+        void queryClient.prefetchQuery({
+          ...lessonExercisesQueryOptions(data.lesson._id),
+          staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+        });
+      }
     }, 250);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
   }, [data.lesson._id, nextStandardTabKey, queryClient]);
+
+  useEffect(() => {
+    if (!nextLesson) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      // Prefetch the next lesson's entry tabs to make progression feel instant.
+      void queryClient.prefetchQuery({
+        ...lessonVocabularyQueryOptions(nextLesson._id),
+        staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      });
+      void queryClient.prefetchQuery({
+        ...lessonExercisesQueryOptions(nextLesson._id),
+        staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      });
+    }, 500);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [nextLesson?._id, queryClient]);
 
   useEffect(() => {
     stopAllAudioPlayback(true);
@@ -422,27 +461,31 @@ export function LessonPage() {
       ) : null}
       {activeStandardTab === "exercises" ? (
         <Suspense fallback={<TabLoadingFallback label="exercises" />}>
-          <LazyExercisesTab
-            exercises={data.exercises}
-            courseId={data.course._id}
-            lessonId={data.lesson._id}
-            lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
-            lessonTitleZh={data.lesson.titleZh}
-            onMarkStepComplete={markFlowStepProgress}
-            onCompleteLessonAndContinue={handleCompleteLessonAndContinue}
-            completionActionLabel={
-              nextLesson
-                ? `Complete lesson and continue to lesson ${nextLesson.order}`
-                : "Complete lesson"
-            }
-            completionActionDescription={
-              nextLesson
-                ? "This records completion and opens the next lesson."
-                : "This records completion for the final lesson."
-            }
-            isCompletingLesson={progress.isMarkingComplete}
-            onRequestScrollToTop={scrollToLessonContentTop}
-          />
+          {exercisesQuery.isFetching && exercises.length === 0 ? (
+            <TabLoadingFallback label="exercises" />
+          ) : (
+            <LazyExercisesTab
+              exercises={exercises}
+              courseId={data.course._id}
+              lessonId={data.lesson._id}
+              lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
+              lessonTitleZh={data.lesson.titleZh}
+              onMarkStepComplete={markFlowStepProgress}
+              onCompleteLessonAndContinue={handleCompleteLessonAndContinue}
+              completionActionLabel={
+                nextLesson
+                  ? `Complete lesson and continue to lesson ${nextLesson.order}`
+                  : "Complete lesson"
+              }
+              completionActionDescription={
+                nextLesson
+                  ? "This records completion and opens the next lesson."
+                  : "This records completion for the final lesson."
+              }
+              isCompletingLesson={progress.isMarkingComplete}
+              onRequestScrollToTop={scrollToLessonContentTop}
+            />
+          )}
         </Suspense>
       ) : null}
 

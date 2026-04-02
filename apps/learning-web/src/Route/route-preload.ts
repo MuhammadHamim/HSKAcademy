@@ -2,17 +2,9 @@ import {
   courseBySlugQueryOptions,
   courseLessonsQueryOptions,
   coursesQueryOptions,
-  lessonCharactersQueryOptions,
-  lessonExercisesQueryOptions,
-  lessonGrammarQueryOptions,
-  lessonReadingsQueryOptions,
-  lessonVocabularyQueryOptions,
 } from "@repo/queries";
 import { queryClient } from "@/lib/query-client";
-import {
-  CATALOG_QUERY_STALE_TIME_MS,
-  LESSON_CONTENT_QUERY_STALE_TIME_MS,
-} from "@/lib/queryStaleTimes";
+import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
 type LearningRoutePreloader = {
   key: string;
@@ -136,29 +128,8 @@ async function preloadLearningRouteData(
       return;
     }
 
-    await Promise.all([
-      queryClient.ensureQueryData({
-        ...lessonVocabularyQueryOptions(lesson._id),
-        staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
-      }),
-      queryClient.ensureQueryData({
-        ...lessonExercisesQueryOptions(lesson._id),
-        staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
-      }),
-    ]);
-
-    void queryClient.prefetchQuery({
-      ...lessonReadingsQueryOptions(lesson._id),
-      staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
-    });
-    void queryClient.prefetchQuery({
-      ...lessonGrammarQueryOptions(lesson._id),
-      staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
-    });
-    void queryClient.prefetchQuery({
-      ...lessonCharactersQueryOptions(lesson._id),
-      staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
-    });
+    // Route-hover preload stays lightweight: module + catalog context only.
+    // Lesson content is loaded in the route loader and tab-level prefetch flow.
   } catch {
     loadedDataPreloads.delete(path);
   }

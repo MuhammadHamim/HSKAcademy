@@ -11,10 +11,20 @@ export class VocabularyRepository extends BaseRepository<IVocabularyDocument> {
 
   async findByLesson(lessonId: string) {
     return VocabularyModel.find({ lesson: lessonId })
+      .select({ __v: 0 })
       .sort({ order: 1 })
       .lean()
       .exec();
   }
+
+  async findCharacterSourceByLesson(lessonId: string) {
+    return VocabularyModel.find({ lesson: lessonId })
+      .select({ _id: 0, titleZh: 1, pinyin: 1 })
+      .sort({ order: 1 })
+      .lean()
+      .exec();
+  }
+
   async upsertByOrder(
     courseId: string,
     lessonId: string,

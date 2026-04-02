@@ -3,13 +3,18 @@ import {
   lazy,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { BookText, LoaderCircle, Volume2, WifiOff, X } from "lucide-react";
 import { GenericForm, TextField } from "@repo/forms";
 import { useDebouncedValue } from "@repo/hooks";
-import { useDictionarySearchQuery } from "@repo/queries";
+import {
+  preloadDictionarySearch,
+  useDictionarySearchQuery,
+} from "@repo/queries";
 import type { IDictionarySearchItem } from "@repo/types";
 import { useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -198,17 +203,20 @@ type FloatingDictionarySearchProps = {
 export function FloatingDictionarySearch({
   hideTriggerButton = false,
 }: FloatingDictionarySearchProps) {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [formValues, setFormValues] = useState<DictionarySearchFormValues>(
     DICTIONARY_FORM_INITIAL_VALUES,
   );
   const [activeIndex, setActiveIndex] = useState(-1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isPreparingDictionary, setIsPreparingDictionary] = useState(false);
+  const hasPreparedDictionary = useRef(false);
   const [offline, setOffline] = useState(
     typeof navigator !== "undefined" ? !navigator.onLine : false,
   );
 
-  const debouncedQuery = useDebouncedValue(formValues.query, 220);
+  const debouncedQuery = useDebouncedValue(formValues.query, 300);
 
   const searchQuery = useDictionarySearchQuery({
     query: debouncedQuery,
@@ -230,15 +238,17 @@ export function FloatingDictionarySearch({
 
   const statusLabel = searchQuery.isError
     ? "Search unavailable"
-    : !searchQuery.data
-      ? "Awaiting input"
-      : searchQuery.data.source === "offline-cache"
-        ? "Offline cache"
-        : searchQuery.data.source === "redis-cache"
-          ? "Redis cache"
-          : searchQuery.data.source === "memory-cache"
-            ? "Memory cache"
-            : "Live results";
+    : isPreparingDictionary && debouncedQuery.trim().length === 0
+      ? "Preparing dictionary"
+      : !searchQuery.data
+        ? "Awaiting input"
+        : searchQuery.data.source === "offline-cache"
+          ? "Offline cache"
+          : searchQuery.data.source === "redis-cache"
+            ? "Redis cache"
+            : searchQuery.data.source === "memory-cache"
+              ? "Memory cache"
+              : "Live results";
 
   const errorMessage = !searchQuery.error
     ? null
@@ -271,6 +281,32 @@ export function FloatingDictionarySearch({
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || hasPreparedDictionary.current) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsPreparingDictionary(true);
+
+    void preloadDictionarySearch(queryClient)
+      .catch(() => {
+        // Search still works through on-demand fallback if preload fails.
+      })
+      .finally(() => {
+        if (cancelled) {
+          return;
+        }
+
+        hasPreparedDictionary.current = true;
+        setIsPreparingDictionary(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, queryClient]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -486,12 +522,21 @@ export function FloatingDictionarySearch({
             <main className="min-h-0">
               {debouncedQuery.trim().length === 0 ? (
                 <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-3 text-sm text-stone-600">
-                  Start typing to get autocomplete suggestions. Use arrow keys
-                  and Enter to navigate with keyboard.
-                  <p className="mt-1 text-xs text-red-500">
-                    First search after server start can take a few seconds while
-                    the dictionary loads. After that, results should be very
-                    fast.
+                  {isPreparingDictionary ? (
+                    <span className="inline-flex items-center gap-2 text-stone-700">
+                      <LoaderCircle
+                        size={14}
+                        className="animate-spin"
+                        aria-hidden
+                      />
+                      Preparing dictionary in the background...
+                    </span>
+                  ) : (
+                    "Start typing to get autocomplete suggestions. Use arrow keys and Enter to navigate with keyboard."
+                  )}
+                  <p className="mt-1 text-xs text-stone-500">
+                    Preloading runs before your first query to reduce cold-start
+                    wait time.
                   </p>
                 </div>
               ) : null}

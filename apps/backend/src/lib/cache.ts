@@ -16,6 +16,7 @@ const MEMORY_CACHE_MAX_ENTRIES = 1000;
 const REDIS_RETRY_BACKOFF_MS = 30_000;
 
 const memoryCache = new Map<string, MemoryCacheRecord>();
+const memoryNamespaceVersions = new Map<string, number>();
 
 let redisClient: RedisConnection | null = null;
 let redisConnectPromise: Promise<RedisConnection | null> | null = null;
@@ -66,6 +67,20 @@ function getMemoryCache(key: string): string | null {
   }
 
   return record.value;
+}
+
+function getVersionStorageKey(namespace: string): string {
+  return `cache:version:${namespace}`;
+}
+
+function getMemoryNamespaceVersion(namespace: string): number {
+  const current = memoryNamespaceVersions.get(namespace);
+  if (typeof current === "number" && Number.isFinite(current) && current > 0) {
+    return Math.trunc(current);
+  }
+
+  memoryNamespaceVersions.set(namespace, 1);
+  return 1;
 }
 
 export async function getRedisClientConnection(): Promise<RedisConnection | null> {
@@ -172,5 +187,67 @@ export async function setCachedJson<T>(
     });
   } catch (error) {
     logger.warn({ error }, "Redis write failed, memory cache remains active");
+  }
+}
+
+export async function getCacheNamespaceVersion(
+  namespace: string,
+): Promise<number> {
+  const normalizedNamespace = namespace.trim().toLowerCase();
+  if (!normalizedNamespace) {
+    return 1;
+  }
+
+  const redis = await getRedisClientConnection();
+  const versionStorageKey = getVersionStorageKey(normalizedNamespace);
+
+  if (redis) {
+    try {
+      const current = await redis.get(versionStorageKey);
+      const parsedCurrent = Number.parseInt(current ?? "", 10);
+
+      if (Number.isFinite(parsedCurrent) && parsedCurrent > 0) {
+        const version = Math.trunc(parsedCurrent);
+        memoryNamespaceVersions.set(normalizedNamespace, version);
+        return version;
+      }
+
+      await redis.set(versionStorageKey, "1");
+      memoryNamespaceVersions.set(normalizedNamespace, 1);
+      return 1;
+    } catch (error) {
+      logger.warn({ error }, "Redis cache namespace version read failed");
+    }
+  }
+
+  return getMemoryNamespaceVersion(normalizedNamespace);
+}
+
+export async function bumpCacheNamespaceVersion(
+  namespace: string,
+): Promise<number> {
+  const normalizedNamespace = namespace.trim().toLowerCase();
+  if (!normalizedNamespace) {
+    return 1;
+  }
+
+  const memoryNext = getMemoryNamespaceVersion(normalizedNamespace) + 1;
+  memoryNamespaceVersions.set(normalizedNamespace, memoryNext);
+
+  const redis = await getRedisClientConnection();
+  if (!redis) {
+    return memoryNext;
+  }
+
+  const versionStorageKey = getVersionStorageKey(normalizedNamespace);
+
+  try {
+    const bumped = await redis.incr(versionStorageKey);
+    const normalized = Math.max(1, Math.trunc(bumped));
+    memoryNamespaceVersions.set(normalizedNamespace, normalized);
+    return normalized;
+  } catch (error) {
+    logger.warn({ error }, "Redis cache namespace version bump failed");
+    return memoryNext;
   }
 }

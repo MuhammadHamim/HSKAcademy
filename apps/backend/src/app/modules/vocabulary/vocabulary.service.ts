@@ -131,6 +131,10 @@ export class VocabularyService extends BaseService<
     return this.repository.findByLesson(lessonId);
   }
 
+  async listCharacterSourceByLesson(lessonId: string) {
+    return this.repository.findCharacterSourceByLesson(lessonId);
+  }
+
   async listByQuery(query: Record<string, unknown>) {
     const builder = new QueryBuilder(this.repository.getModel(), query)
       .filter(["lesson", "course", "reading"])

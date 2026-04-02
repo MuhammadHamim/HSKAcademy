@@ -8,6 +8,7 @@ import {
   requireAdmin,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
+import { invalidatePublicContentCache } from "@/lib/publicContentCache.js";
 import { VocabularyService } from "./vocabulary.service.js";
 import {
   CreateVocabularySchema,
@@ -43,6 +44,8 @@ export class VocabularyController {
   ])
   async generateLessonAudio(req: Request, res: Response) {
     const result = await this.vocabularyService.generateLessonAudio(req.body);
+    void invalidatePublicContentCache();
+
     sendResponse(res, {
       statusCode: 200,
       message: "Vocabulary lesson audio generation completed",
@@ -102,6 +105,8 @@ export class VocabularyController {
   ])
   async create(req: Request, res: Response) {
     const item = await this.vocabularyService.create(req.body);
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 201, data: item });
   }
 
@@ -115,12 +120,16 @@ export class VocabularyController {
       String(req.params.id),
       req.body,
     );
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 200, data: item });
   }
 
   @Delete("/:id", [requireAuth, requireAdmin])
   async remove(req: Request, res: Response) {
     await this.vocabularyService.delete(String(req.params.id));
+    void invalidatePublicContentCache();
+
     sendResponse(res, { statusCode: 200, data: null });
   }
 }
