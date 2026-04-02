@@ -60,7 +60,7 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
                   />
                 </div>
                 {showPinyin ? (
-                  <div className="text-base font-medium leading-0 text-amber-700">
+                  <div className="text-base font-medium leading-snug text-amber-700">
                     {example.textPinyin}
                   </div>
                 ) : null}

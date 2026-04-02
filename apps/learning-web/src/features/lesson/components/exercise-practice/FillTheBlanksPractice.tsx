@@ -274,7 +274,7 @@ export function FillTheBlanksPractice({
                       visibility,
                     )}
                     primaryClassName="text-xl font-medium leading-tight text-stone-900"
-                    secondaryClassName="text-[11px] leading-none text-stone-700"
+                    secondaryClassName="text-[11px] leading-snug text-stone-700"
                   />
                 </article>
               );
@@ -312,7 +312,7 @@ export function FillTheBlanksPractice({
             primary={exampleFilledSentence ?? "-"}
             secondaryLines={exampleSupplementaryLines}
             primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-            secondaryClassName="text-xs leading-none text-stone-700"
+            secondaryClassName="text-xs leading-snug text-stone-700"
           />
         </section>
       ) : null}
@@ -390,7 +390,7 @@ export function FillTheBlanksPractice({
               primary={question.sentenceZh ?? "-"}
               secondaryLines={questionSupplementaryLines}
               primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-none text-stone-700"
+              secondaryClassName="text-xs leading-snug text-stone-700"
             />
 
             <div className="flex flex-wrap items-center gap-2">
@@ -469,11 +469,11 @@ export function FillTheBlanksPractice({
                 >
                   Your pair: {selected || "Not selected"}
                 </p>
-                <p className="text-[11px] leading-none text-stone-600">
+                <p className="text-[11px] leading-snug text-stone-600">
                   Answer text: {correctOptionLabel}
                 </p>
                 {isWrong ? (
-                  <p className="text-[11px] leading-none text-rose-700">
+                  <p className="text-[11px] leading-snug text-rose-700">
                     Your selected text: {selectedOptionLabel}
                   </p>
                 ) : null}

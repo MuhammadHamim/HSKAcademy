@@ -20,6 +20,7 @@ export interface ILoginResult {
 
 export interface IRefreshResult {
   accessToken: string;
+  refreshToken: string;
 }
 
 export interface IRegisterLearnerInput {

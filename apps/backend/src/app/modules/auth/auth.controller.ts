@@ -6,6 +6,7 @@ import validateRequest from "@/lib/middlewares/validateRequest.js";
 import { authLimiter } from "@/lib/middlewares/rateLimiter.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { AuthService } from "./auth.service.js";
+import config from "@/app/config/index.js";
 import {
   AdminLoginSchema,
   ForgotPasswordSchema,
@@ -22,6 +23,72 @@ import {
   IResetPasswordInput,
 } from "./auth.interface.js";
 
+const DEFAULT_REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function resolveRefreshCookieMaxAgeMs(): number {
+  const refreshExpiresIn = String(config.jwt.refreshExpiresIn).trim();
+  if (!refreshExpiresIn) {
+    return DEFAULT_REFRESH_COOKIE_MAX_AGE_MS;
+  }
+
+  const asNumber = Number(refreshExpiresIn);
+  if (Number.isFinite(asNumber) && asNumber > 0) {
+    // jsonwebtoken treats numeric expiresIn as seconds.
+    return Math.floor(asNumber * 1000);
+  }
+
+  const match = /^([0-9]+)\s*(ms|s|m|h|d|w)$/i.exec(refreshExpiresIn);
+  if (!match) {
+    return DEFAULT_REFRESH_COOKIE_MAX_AGE_MS;
+  }
+
+  const [, amountRaw, unitRaw] = match;
+  const amount = Number(amountRaw);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return DEFAULT_REFRESH_COOKIE_MAX_AGE_MS;
+  }
+
+  const unit = unitRaw.toLowerCase();
+  const multipliers: Record<string, number> = {
+    ms: 1,
+    s: 1000,
+    m: 60 * 1000,
+    h: 60 * 60 * 1000,
+    d: 24 * 60 * 60 * 1000,
+    w: 7 * 24 * 60 * 60 * 1000,
+  };
+
+  const multiplier = multipliers[unit];
+  if (!multiplier) {
+    return DEFAULT_REFRESH_COOKIE_MAX_AGE_MS;
+  }
+
+  return amount * multiplier;
+}
+
+function buildRefreshCookieOptions() {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    path: "/",
+    maxAge: resolveRefreshCookieMaxAgeMs(),
+  } as const;
+}
+
+function buildRefreshCookieClearOptions() {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    path: "/",
+  } as const;
+}
+
 @singleton()
 @Controller("/api/v1/auth")
 export class AuthController {
@@ -32,13 +99,8 @@ export class AuthController {
     const payload = req.body as ILoginInput;
     const result = await this.authService.login(payload);
 
-    // Set refresh token as httpOnly cookie
-    res.cookie("refreshToken", result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+    // Use cross-origin-safe settings in production so refresh requests carry the cookie.
+    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
 
     sendResponse(res, {
       statusCode: 200,
@@ -52,12 +114,7 @@ export class AuthController {
     const payload = req.body as ILoginInput;
     const result = await this.authService.loginAdmin(payload);
 
-    res.cookie("refreshToken", result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
 
     sendResponse(res, {
       statusCode: 200,
@@ -71,12 +128,7 @@ export class AuthController {
     const payload = req.body as ILoginInput;
     const result = await this.authService.loginLearner(payload);
 
-    res.cookie("refreshToken", result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
 
     sendResponse(res, {
       statusCode: 200,
@@ -90,12 +142,7 @@ export class AuthController {
     const payload = req.body as IRegisterLearnerInput;
     const result = await this.authService.registerLearner(payload);
 
-    res.cookie("refreshToken", result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
 
     sendResponse(res, {
       statusCode: 201,
@@ -141,12 +188,19 @@ export class AuthController {
       return;
     }
     const result = await this.authService.refresh(refreshToken);
-    sendResponse(res, { statusCode: 200, data: result });
+
+    // Rotate refresh token cookie on every refresh to keep active sessions alive.
+    res.cookie("refreshToken", result.refreshToken, buildRefreshCookieOptions());
+
+    sendResponse(res, {
+      statusCode: 200,
+      data: { accessToken: result.accessToken },
+    });
   }
 
   @Post("/logout", [requireAuth])
   async logout(_req: AuthRequest, res: Response) {
-    res.clearCookie("refreshToken");
+    res.clearCookie("refreshToken", buildRefreshCookieClearOptions());
     sendResponse(res, { statusCode: 200, message: "Logged out", data: null });
   }
 

@@ -331,7 +331,7 @@ export function ListenChooseOptionsPractice({
                     visibility,
                   )}
                   primaryClassName="text-lg font-medium leading-tight text-stone-900"
-                  secondaryClassName="text-xs leading-none text-stone-700"
+                  secondaryClassName="text-xs leading-snug text-stone-700"
                 />
               ) : null}
 
@@ -342,7 +342,7 @@ export function ListenChooseOptionsPractice({
                   visibility,
                 )}
                 primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-                secondaryClassName="text-xs leading-none text-stone-700"
+                secondaryClassName="text-xs leading-snug text-stone-700"
               />
             </>
           ) : (
@@ -445,7 +445,7 @@ export function ListenChooseOptionsPractice({
                       visibility,
                     )}
                     primaryClassName="text-lg font-medium leading-tight text-stone-900"
-                    secondaryClassName="text-xs leading-none text-stone-700"
+                    secondaryClassName="text-xs leading-snug text-stone-700"
                   />
                 ) : null}
 
@@ -456,7 +456,7 @@ export function ListenChooseOptionsPractice({
                     visibility,
                   )}
                   primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-                  secondaryClassName="text-xs leading-none text-stone-700"
+                  secondaryClassName="text-xs leading-snug text-stone-700"
                 />
               </>
             ) : (
@@ -534,11 +534,11 @@ export function ListenChooseOptionsPractice({
                 >
                   Your pair: {selected || "Not selected"}
                 </p>
-                <p className="text-[11px] leading-none text-stone-700">
+                <p className="text-[11px] leading-snug text-stone-700">
                   Answer text: {correctOptionLabel}
                 </p>
                 {isWrong ? (
-                  <p className="text-[11px] leading-none text-rose-700">
+                  <p className="text-[11px] leading-snug text-rose-700">
                     Your selected text: {selectedOptionLabel}
                   </p>
                 ) : null}

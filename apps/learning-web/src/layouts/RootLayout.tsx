@@ -150,6 +150,7 @@ export function RootLayout() {
   const [isDictionaryMounted, setIsDictionaryMounted] = useState(false);
   const accessToken = useLearnerAuthStore((state) => state.accessToken);
   const learner = useLearnerAuthStore((state) => state.user);
+  const setAccessToken = useLearnerAuthStore((state) => state.setAccessToken);
   const clearSession = useLearnerAuthStore((state) => state.clearSession);
   const isLoading = navigation.state === "loading";
   const loadingTargetPath = navigation.location?.pathname ?? location.pathname;
@@ -170,11 +171,31 @@ export function RootLayout() {
       });
     };
 
+    const handleTokenRefreshed = (event: Event) => {
+      const detail = (event as CustomEvent<{ accessToken?: string }>).detail;
+      const refreshedAccessToken = detail?.accessToken;
+
+      if (
+        typeof refreshedAccessToken === "string" &&
+        refreshedAccessToken.trim().length > 0
+      ) {
+        setAccessToken(refreshedAccessToken);
+      }
+    };
+
     window.addEventListener("auth:expired", handleExpired);
+    window.addEventListener(
+      "auth:token-refreshed",
+      handleTokenRefreshed as EventListener,
+    );
     return () => {
       window.removeEventListener("auth:expired", handleExpired);
+      window.removeEventListener(
+        "auth:token-refreshed",
+        handleTokenRefreshed as EventListener,
+      );
     };
-  }, [clearSession, location.pathname, navigate]);
+  }, [clearSession, location.pathname, navigate, setAccessToken]);
 
   const handleOpenDictionary = useCallback(() => {
     setIsDictionaryMounted(true);

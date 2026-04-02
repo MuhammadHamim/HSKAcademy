@@ -345,7 +345,7 @@ export function ReadChoosePicturePractice({
                 {secondaryLines.length > 0 ? (
                   <LocalizedTextStack
                     secondaryLines={secondaryLines}
-                    secondaryClassName="text-[11px] leading-none text-stone-700"
+                    secondaryClassName="text-[11px] leading-snug text-stone-700"
                   />
                 ) : null}
               </article>
@@ -387,7 +387,7 @@ export function ReadChoosePicturePractice({
                 visibility,
               )}
               primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-none text-stone-700"
+              secondaryClassName="text-xs leading-snug text-stone-700"
             />
           ) : (
             <p className="text-[11px] font-semibold text-fuchsia-700">
@@ -452,7 +452,7 @@ export function ReadChoosePicturePractice({
                   visibility,
                 )}
                 primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-                secondaryClassName="text-xs leading-none text-stone-700"
+                secondaryClassName="text-xs leading-snug text-stone-700"
               />
             ) : (
               <p className="text-[11px] font-semibold text-stone-500">

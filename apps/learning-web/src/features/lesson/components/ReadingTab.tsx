@@ -260,7 +260,7 @@ export function ReadingTab({
                             </div>
 
                             {showPinyin ? (
-                              <div className="text-base font-medium text-amber-700 leading-0">
+                              <div className="text-base font-medium leading-snug text-amber-700">
                                 {block.textPinyin}
                               </div>
                             ) : null}

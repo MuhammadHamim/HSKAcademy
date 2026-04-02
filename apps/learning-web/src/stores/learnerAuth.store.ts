@@ -16,6 +16,7 @@ type LearnerAuthStore = {
   accessToken: string;
   user: IUser | null;
   setSession: (accessToken: string, user: IUser) => void;
+  setAccessToken: (accessToken: string) => void;
   clearSession: () => void;
   setUser: (user: IUser) => void;
 };
@@ -92,6 +93,11 @@ export const useLearnerAuthStore = create<LearnerAuthStore>((set) => ({
     persistAccessToken(normalizedToken);
     persistUser(user);
     set({ accessToken: normalizedToken, user });
+  },
+  setAccessToken: (accessToken) => {
+    const normalizedToken = normalizeAccessToken(accessToken);
+    persistAccessToken(normalizedToken);
+    set({ accessToken: normalizedToken });
   },
   clearSession: () => {
     persistAccessToken("");

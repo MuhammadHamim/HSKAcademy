@@ -190,7 +190,7 @@ export function PracticeChoiceOptionCard({
           primaryClassName,
         )}
         secondaryClassName={joinClasses(
-          "text-[11px] leading-none text-stone-700",
+          "text-[11px] leading-snug text-stone-700",
           secondaryClassName,
         )}
       />

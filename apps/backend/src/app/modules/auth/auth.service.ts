@@ -206,7 +206,15 @@ export class AuthService {
       }
 
       const accessToken = this.generateAccessToken(account, decoded.role);
-      return { accessToken };
+      const rotatedRefreshToken = this.generateRefreshToken(
+        account,
+        decoded.role,
+      );
+
+      return {
+        accessToken,
+        refreshToken: rotatedRefreshToken,
+      };
     } catch {
       throw new AppError(401, "Invalid or expired refresh token");
     }

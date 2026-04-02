@@ -36,7 +36,7 @@ export function VocabularyAccordionItem({
             </span>
           </div>
 
-          <div className="text-sm leading-0 font-medium lowercase tracking-[0.08em] text-amber-700">
+          <div className="text-sm font-medium leading-snug lowercase tracking-[0.08em] text-amber-700">
             {showPinyin ? item.pinyin : "..."}
           </div>
 

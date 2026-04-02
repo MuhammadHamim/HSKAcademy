@@ -295,7 +295,7 @@ export function ListenDecideTrueFalseSentencePractice({
               visibility,
             )}
             primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-            secondaryClassName="text-xs leading-none text-stone-700"
+            secondaryClassName="text-xs leading-snug text-stone-700"
           />
 
           {visibility.showSentence ? (
@@ -310,7 +310,7 @@ export function ListenDecideTrueFalseSentencePractice({
                   visibility,
                 )}
                 primaryClassName="text-2xl font-medium leading-tight text-fuchsia-900"
-                secondaryClassName="text-[11px] leading-none text-fuchsia-800"
+                secondaryClassName="text-[11px] leading-snug text-fuchsia-800"
               />
             </div>
           ) : (
@@ -396,7 +396,7 @@ export function ListenDecideTrueFalseSentencePractice({
                 visibility,
               )}
               primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-none text-stone-700"
+              secondaryClassName="text-xs leading-snug text-stone-700"
             />
 
             {visibility.showSentence ? (
@@ -411,7 +411,7 @@ export function ListenDecideTrueFalseSentencePractice({
                     visibility,
                   )}
                   primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-                  secondaryClassName="text-[11px] leading-none text-stone-700"
+                  secondaryClassName="text-[11px] leading-snug text-stone-700"
                 />
               </div>
             ) : (

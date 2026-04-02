@@ -321,7 +321,7 @@ export function ChooseRightAnswersPractice({
               visibility,
             )}
             primaryClassName="text-lg font-medium leading-tight text-stone-900"
-            secondaryClassName="text-xs leading-none text-stone-700"
+            secondaryClassName="text-xs leading-snug text-stone-700"
           />
 
           <LocalizedTextStack
@@ -331,7 +331,7 @@ export function ChooseRightAnswersPractice({
               visibility,
             )}
             primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-            secondaryClassName="text-xs leading-none text-stone-700"
+            secondaryClassName="text-xs leading-snug text-stone-700"
           />
 
           <div className="grid gap-1 sm:grid-cols-3">
@@ -425,14 +425,14 @@ export function ChooseRightAnswersPractice({
                 visibility,
               )}
               primaryClassName="text-xl font-medium leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-none text-stone-700"
+              secondaryClassName="text-xs leading-snug text-stone-700"
             />
 
             <LocalizedTextStack
               primary={`★ ${resolvePromptPrimary(question)}`}
               secondaryLines={resolvePromptSecondaryLines(question, visibility)}
               primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-none text-stone-700"
+              secondaryClassName="text-xs leading-snug text-stone-700"
             />
 
             <div className="grid gap-1 sm:grid-cols-3">
@@ -504,11 +504,11 @@ export function ChooseRightAnswersPractice({
                 >
                   Your pair: {selected || "Not selected"}
                 </p>
-                <p className="text-[11px] leading-none text-stone-700">
+                <p className="text-[11px] leading-snug text-stone-700">
                   Answer text: {correctOptionLabel}
                 </p>
                 {isWrong ? (
-                  <p className="text-[11px] leading-none text-rose-700">
+                  <p className="text-[11px] leading-snug text-rose-700">
                     Your selected text: {selectedOptionLabel}
                   </p>
                 ) : null}
