@@ -17,10 +17,11 @@ type ReadingTabProps = {
 };
 
 const READING_TAB_TONES = [
-  "from-rose-50 to-orange-50",
-  "from-amber-50 to-yellow-50",
-  "from-teal-50 to-cyan-50",
-  "from-fuchsia-50 to-rose-50",
+  "border-blue-300 from-blue-50 to-blue-100 text-blue-800",
+  "border-emerald-300 from-emerald-50 to-emerald-100 text-emerald-800",
+  "border-amber-300 from-amber-50 to-amber-100 text-amber-800",
+  "border-violet-300 from-violet-50 to-violet-100 text-violet-800",
+  "border-cyan-300 from-cyan-50 to-cyan-100 text-cyan-800",
 ];
 
 const NARRATOR_PINYIN_LOOKUP: Record<string, string> = {
@@ -135,18 +136,18 @@ export function ReadingTab({
         className="grid gap-3"
       >
         <div className="rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm">
-          <TabsList className="h-auto w-full flex-wrap gap-2 rounded-md border-red-100 bg-linear-to-r from-white to-orange-50/40 p-2">
+          <TabsList className="h-auto w-full flex-wrap gap-2 rounded-md border-blue-100 bg-linear-to-r from-white to-blue-50/50 p-2">
             {sortedReadings.map((reading, index) => (
               <TabsTrigger
                 key={reading._id}
                 value={reading._id}
                 className={[
-                  "group relative min-h-10 flex-1 rounded-md border bg-linear-to-r px-3 py-2 text-xs font-semibold cursor-pointer text-stone-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:text-red-700",
+                  "group relative min-h-10 min-w-0 basis-full justify-start whitespace-normal wrap-break-word text-left leading-snug sm:basis-0 sm:flex-1 rounded-md border bg-linear-to-r px-3 py-2 text-xs font-semibold cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm",
                   READING_TAB_TONES[index % READING_TAB_TONES.length],
-                  "data-[state=active]:border-red-300 data-[state=active]:from-red-100 data-[state=active]:to-orange-100 data-[state=active]:text-red-800 data-[state=active]:ring-2 data-[state=active]:ring-red-200 data-[state=active]:shadow-sm",
+                  "data-[state=active]:border-blue-500 data-[state=active]:from-blue-200 data-[state=active]:to-blue-100 data-[state=active]:text-blue-900 data-[state=active]:ring-2 data-[state=active]:ring-blue-200 data-[state=active]:shadow-sm",
                 ].join(" ")}
               >
-                {reading.titleEn || `Reading ${index + 1}`}
+                {`Text ${index + 1}`}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -206,7 +207,7 @@ export function ReadingTab({
                       >
                         <AudioTimeline
                           audioUrl={reading.listeningUrl}
-                          className="flex-1 min-w-[10rem] sm:min-w-[14rem]"
+                          className="flex-1 min-w-40 sm:min-w-56"
                         />
                         <AudioButton
                           audioUrl={reading.listeningUrl}
