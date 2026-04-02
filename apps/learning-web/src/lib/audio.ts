@@ -22,6 +22,7 @@ let audioElement: HTMLAudioElement | null = null;
 let state: AudioState = { ...INITIAL_STATE };
 const listeners = new Set<(nextState: AudioState) => void>();
 let globalPlayListenerRegistered = false;
+let globalLifecycleListenerRegistered = false;
 
 function notify(): void {
   const snapshot = { ...state };
@@ -93,6 +94,22 @@ function registerGlobalPlayListener(): void {
     },
     true,
   );
+
+  if (!globalLifecycleListenerRegistered) {
+    globalLifecycleListenerRegistered = true;
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopAllAudioPlayback(true);
+      }
+    });
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("pagehide", () => {
+        stopAllAudioPlayback(true);
+      });
+    }
+  }
 }
 
 function ensureAudioElement(): HTMLAudioElement {
@@ -214,6 +231,20 @@ export function seekAudio(targetTime: number): void {
   updateState({ currentTime: nextTime });
 }
 
+export function stopAllAudioPlayback(resetTime = true): void {
+  stopAudioPlayback(resetTime);
+  stopTts();
+
+  updateState({
+    mode: "idle",
+    url: undefined,
+    ttsText: undefined,
+    isPlaying: false,
+    currentTime: resetTime ? 0 : state.currentTime,
+    duration: resetTime ? 0 : state.duration,
+  });
+}
+
 export async function playAudioOrTts(
   audioUrl: string | undefined,
   textFallback: string,
@@ -248,6 +279,7 @@ export async function playAudioOrTts(
     }
 
     stopTts();
+    stopAudioPlayback(true);
     pauseOtherAudioElements(audio);
     audio.src = audioUrl;
     audio.currentTime = 0;

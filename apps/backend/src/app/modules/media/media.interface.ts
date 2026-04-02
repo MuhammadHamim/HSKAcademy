@@ -8,3 +8,13 @@ export interface IUploadMediaResponse {
   format?: string;
   bytes: number;
 }
+
+export interface ISynthesizeAudioRequest {
+  text: string;
+  source?: string;
+  purpose?: string;
+  voice?: string;
+  rate?: string;
+  volume?: string;
+  pitch?: string;
+}

@@ -4,11 +4,19 @@ import { FieldArray, GenericForm, TextField, TextareaField } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
+  getReadingLessonAudioJob,
+  retryReadingLessonAudioJob,
+  startReadingLessonAudioJob,
   updateAdminContent,
   useAdminListQuery,
   useCoursesQuery,
 } from "@repo/queries";
-import type { ICourse, ILesson, IReading } from "@repo/types";
+import type {
+  ICourse,
+  ILesson,
+  IReading,
+  LessonAudioGenerationJob,
+} from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -27,7 +35,9 @@ import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   copyText,
   findCourseById,
+  formatLessonAudioJobProgress,
   findLessonById,
+  formatLessonAudioGenerationSummary,
   getStatusBannerClass,
   resolveContentScopeIds,
   resolveLinkedId,
@@ -55,6 +65,15 @@ type ReadingsManagerProps = {
   accessToken: string;
 };
 
+const LESSON_AUDIO_JOB_POLL_INTERVAL_MS = 1500;
+const LESSON_AUDIO_JOB_MAX_POLLS = 600;
+
+function sleep(milliseconds: number) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
 export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -70,6 +89,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingReading, setEditingReading] = useState<IReading | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingLessonAudio, setIsGeneratingLessonAudio] = useState(false);
+  const [forceRegenerateAudio, setForceRegenerateAudio] = useState(false);
+  const [activeAudioJob, setActiveAudioJob] =
+    useState<LessonAudioGenerationJob | null>(null);
   const [pendingDeleteReading, setPendingDeleteReading] =
     useState<IReading | null>(null);
   const [isDeletingReading, setIsDeletingReading] = useState(false);
@@ -230,6 +253,185 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     scopeLessonId,
   ]);
 
+  const handleGenerateLessonLineAudio = async () => {
+    if (!selectedCourse || !selectedLesson) {
+      const message = "Select course and lesson first.";
+      setStatusMessage(message);
+      toast.error("Audio generation blocked", {
+        description: message,
+      });
+      return;
+    }
+
+    try {
+      setIsGeneratingLessonAudio(true);
+      const startedJob = await startReadingLessonAudioJob(
+        {
+          course: selectedCourse._id,
+          lesson: selectedLesson._id,
+          forceRegenerate: forceRegenerateAudio,
+        },
+        accessToken,
+      );
+
+      setActiveAudioJob(startedJob);
+
+      let finalJob = startedJob;
+      for (
+        let pollCount = 0;
+        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
+        pollCount += 1
+      ) {
+        const latestJob = await getReadingLessonAudioJob(
+          startedJob.jobId,
+          accessToken,
+        );
+
+        finalJob = latestJob;
+        setActiveAudioJob(latestJob);
+        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+
+        if (latestJob.status === "completed" || latestJob.status === "failed") {
+          break;
+        }
+
+        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
+      }
+
+      if (finalJob.status === "running" || finalJob.status === "queued") {
+        throw new Error(
+          "Reading line audio generation job is taking too long. Please retry polling shortly.",
+        );
+      }
+
+      if (finalJob.status === "failed") {
+        throw new Error(
+          finalJob.error ?? "Reading line audio generation job failed.",
+        );
+      }
+
+      if (!finalJob.result) {
+        throw new Error(
+          "Reading line audio generation job completed without a result payload.",
+        );
+      }
+
+      const result = finalJob.result;
+
+      const summary = formatLessonAudioGenerationSummary(result);
+      const message = `Reading line audio sync: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
+      setStatusMessage(message);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "readings"],
+      });
+
+      if (result.failed > 0) {
+        toast.error("Reading line audio sync completed with issues", {
+          description: message,
+        });
+      } else {
+        toast.success("Reading line audio sync completed", {
+          description: message,
+        });
+      }
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+      toast.error("Reading line audio sync failed", {
+        description: message,
+      });
+    } finally {
+      setIsGeneratingLessonAudio(false);
+    }
+  };
+
+  const handleRetryFailedLessonLineAudio = async () => {
+    if (!activeAudioJob || !selectedCourse || !selectedLesson) {
+      return;
+    }
+
+    try {
+      setIsGeneratingLessonAudio(true);
+
+      const retriedJob = await retryReadingLessonAudioJob(
+        activeAudioJob.jobId,
+        accessToken,
+      );
+
+      setActiveAudioJob(retriedJob);
+
+      let finalJob = retriedJob;
+      for (
+        let pollCount = 0;
+        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
+        pollCount += 1
+      ) {
+        const latestJob = await getReadingLessonAudioJob(
+          retriedJob.jobId,
+          accessToken,
+        );
+
+        finalJob = latestJob;
+        setActiveAudioJob(latestJob);
+        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+
+        if (latestJob.status === "completed" || latestJob.status === "failed") {
+          break;
+        }
+
+        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
+      }
+
+      if (finalJob.status === "running" || finalJob.status === "queued") {
+        throw new Error(
+          "Reading line retry job is taking too long. Please retry polling shortly.",
+        );
+      }
+
+      if (finalJob.status === "failed") {
+        throw new Error(finalJob.error ?? "Reading line retry job failed.");
+      }
+
+      if (!finalJob.result) {
+        throw new Error(
+          "Reading line retry job completed without a result payload.",
+        );
+      }
+
+      const summary = formatLessonAudioGenerationSummary(finalJob.result);
+      const message = `Reading line failed-audio retry completed: ${summary}`;
+      setStatusMessage(message);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "readings"],
+      });
+
+      if (finalJob.result.failed > 0) {
+        toast.error("Reading line retry completed with issues", {
+          description: message,
+        });
+      } else {
+        toast.success("Reading line retry completed", {
+          description: message,
+        });
+      }
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+      toast.error("Reading line retry failed", {
+        description: message,
+      });
+    } finally {
+      setIsGeneratingLessonAudio(false);
+    }
+  };
+
+  const hasRetriableAudioFailures =
+    Boolean(activeAudioJob) &&
+    activeAudioJob?.status === "completed" &&
+    (activeAudioJob.result?.failed ?? activeAudioJob.progress.failed) > 0;
+
   return (
     <PageScaffold
       title="Reading Content Studio"
@@ -269,6 +471,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               });
               setManageSearch("");
               setStatusMessage("");
+              setActiveAudioJob(null);
             }}
           />
         )
@@ -291,6 +494,43 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               <span className="admin-pill">
                 Audio upload is per audio field
               </span>
+              <label className="flex items-center gap-2 rounded-md border border-border/60 bg-card/70 px-3 py-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={forceRegenerateAudio}
+                  onChange={(event) => {
+                    setForceRegenerateAudio(event.target.checked);
+                  }}
+                  disabled={isSubmitting || isGeneratingLessonAudio}
+                />
+                Force regenerate
+              </label>
+              {activeAudioJob ? (
+                <span className="admin-pill">Job {activeAudioJob.status}</span>
+              ) : null}
+              <button
+                type="button"
+                className="admin-button admin-button-primary"
+                onClick={handleGenerateLessonLineAudio}
+                disabled={
+                  !canSubmitReading || isSubmitting || isGeneratingLessonAudio
+                }
+              >
+                {isGeneratingLessonAudio
+                  ? "Generating Lesson Line Audio..."
+                  : "Generate Lesson Line Audio"}
+              </button>
+              {hasRetriableAudioFailures ? (
+                <button
+                  type="button"
+                  className="admin-button"
+                  onClick={handleRetryFailedLessonLineAudio}
+                  disabled={isGeneratingLessonAudio || isSubmitting}
+                >
+                  Retry Failed Audio
+                </button>
+              ) : null}
               {editingReading ? (
                 <button
                   type="button"
@@ -576,6 +816,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                         }
                                         label="Block Audio"
                                         accessToken={accessToken}
+                                        tts={{
+                                          textPath:
+                                            `items.${readingIndex}.content.${contentIndex}.textZh` as never,
+                                          purpose: "reading-line-audio",
+                                        }}
                                         className="md:col-span-2"
                                       />
                                       <TextareaField<CreateReadingsValues>

@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 import path from "path";
-import { singleton } from "tsyringe";
+import { inject, singleton } from "tsyringe";
 import { Request, Response } from "express";
 import { Controller } from "@/lib/decorator/controller.decorator.js";
 import { Post } from "@/lib/decorator/router.decorator.js";
@@ -13,7 +13,11 @@ import AppError from "@/lib/errors/AppError.js";
 import { v2 as cloudinary } from "cloudinary";
 import multer from "multer";
 import config from "@/app/config/index.js";
-import { IUploadMediaResponse } from "./media.interface.js";
+import {
+  ISynthesizeAudioRequest,
+  IUploadMediaResponse,
+} from "./media.interface.js";
+import { TtsAudioService } from "./tts-audio.service.js";
 
 const MAX_UPLOAD_SIZE_BYTES = 20 * 1024 * 1024;
 const HSK_ACADEMY_ROOT_FOLDER = "HSKAcademy";
@@ -51,6 +55,13 @@ const upload = multer({
 });
 
 let cloudinaryConfigured = false;
+
+type CloudinaryUploadResult = {
+  public_id: string;
+  secure_url: string;
+  bytes: number;
+  format?: string;
+};
 
 function configureCloudinary(): void {
   if (cloudinaryConfigured) return;
@@ -145,9 +156,62 @@ function getUploadOptions(params: {
   };
 }
 
+async function uploadBufferToCloudinary(params: {
+  mediaType: UploadMediaType;
+  folder: string;
+  publicId: string;
+  tags: string[];
+  buffer: Buffer;
+}): Promise<CloudinaryUploadResult> {
+  return new Promise<CloudinaryUploadResult>((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      getUploadOptions({
+        mediaType: params.mediaType,
+        folder: params.folder,
+        publicId: params.publicId,
+        tags: params.tags,
+      }),
+      (error, uploadResult) => {
+        if (error || !uploadResult) {
+          return reject(error ?? new Error("Upload failed"));
+        }
+
+        resolve({
+          public_id: uploadResult.public_id,
+          secure_url: uploadResult.secure_url,
+          bytes: uploadResult.bytes,
+          format: uploadResult.format,
+        });
+      },
+    );
+
+    stream.end(params.buffer);
+  });
+}
+
+function buildMediaResponsePayload(params: {
+  result: CloudinaryUploadResult;
+  mediaType: UploadMediaType;
+  folder: string;
+}): IUploadMediaResponse {
+  return {
+    publicId: params.result.public_id,
+    url: params.result.secure_url,
+    mediaType: params.mediaType,
+    folder: params.folder,
+    format: params.result.format,
+    bytes: params.result.bytes,
+  };
+}
+
 @singleton()
 @Controller("/api/v1/media")
 export class MediaController {
+  constructor(
+    @inject(TtsAudioService)
+    private readonly ttsAudioService: TtsAudioService,
+  ) {}
+
   @Post("/upload", [requireAuth, requireAdmin, upload.single("file")])
   async uploadFile(req: Request, res: Response) {
     if (!req.file) throw new AppError(400, "No file uploaded");
@@ -203,43 +267,43 @@ export class MediaController {
 
     configureCloudinary();
 
-    // Upload buffer to Cloudinary
-    const result = await new Promise<{
-      public_id: string;
-      secure_url: string;
-      bytes: number;
-      format?: string;
-    }>((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        getUploadOptions({ mediaType, folder, publicId, tags }),
-        (error, uploadResult) => {
-          if (error || !uploadResult) {
-            return reject(error ?? new Error("Upload failed"));
-          }
-
-          resolve({
-            public_id: uploadResult.public_id,
-            secure_url: uploadResult.secure_url,
-            bytes: uploadResult.bytes,
-            format: uploadResult.format,
-          });
-        },
-      );
-      stream.end(file.buffer);
-    });
-
-    const responsePayload: IUploadMediaResponse = {
-      publicId: result.public_id,
-      url: result.secure_url,
+    const result = await uploadBufferToCloudinary({
       mediaType,
       folder,
-      format: result.format,
-      bytes: result.bytes,
-    };
+      publicId,
+      tags,
+      buffer: file.buffer,
+    });
+
+    const responsePayload = buildMediaResponsePayload({
+      result,
+      mediaType,
+      folder,
+    });
 
     sendResponse(res, {
       statusCode: 200,
       message: "File uploaded successfully",
+      data: responsePayload,
+    });
+  }
+
+  @Post("/synthesize", [requireAuth, requireAdmin])
+  async synthesize(req: Request, res: Response) {
+    const payload = (req.body ?? {}) as Partial<ISynthesizeAudioRequest>;
+    const responsePayload = await this.ttsAudioService.synthesizeToCloudinary({
+      text: payload.text ?? "",
+      source: payload.source,
+      purpose: payload.purpose,
+      voice: payload.voice,
+      rate: payload.rate,
+      volume: payload.volume,
+      pitch: payload.pitch,
+    });
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Audio synthesized successfully",
       data: responsePayload,
     });
   }

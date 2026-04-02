@@ -23,3 +23,20 @@ export const CreateGrammarSchema = z.object({ body: GrammarBodySchema });
 export const UpdateGrammarSchema = z.object({
   body: GrammarBodySchema.partial(),
 });
+
+const GenerateGrammarLessonAudioBodySchema = z.object({
+  course: z.string().min(1),
+  lesson: z.string().min(1),
+  voice: z.string().min(1).optional(),
+  forceRegenerate: z.boolean().optional(),
+});
+
+export const GenerateGrammarLessonAudioSchema = z.object({
+  body: GenerateGrammarLessonAudioBodySchema,
+});
+
+export const GrammarLessonAudioJobParamsSchema = z.object({
+  params: z.object({
+    jobId: z.string().min(1),
+  }),
+});

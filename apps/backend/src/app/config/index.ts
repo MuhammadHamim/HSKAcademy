@@ -33,6 +33,9 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
 
+  TTS_DEFAULT_VOICE: z.string().default("zh-CN-XiaoxiaoNeural"),
+  TTS_MAX_TEXT_LENGTH: z.coerce.number().int().min(20).max(4000).default(500),
+
   REDIS_URL: z.string().url().optional(),
   REDIS_CACHE_TTL_SECONDS: z.coerce.number().int().min(30).default(900),
 });
@@ -132,6 +135,11 @@ const sanitizedEnv = {
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+  TTS_DEFAULT_VOICE: toNonEmptyString(process.env.TTS_DEFAULT_VOICE),
+  TTS_MAX_TEXT_LENGTH: sanitizeNumericString(
+    process.env.TTS_MAX_TEXT_LENGTH,
+    "500",
+  ),
   REDIS_URL: toNonEmptyString(process.env.REDIS_URL),
   REDIS_CACHE_TTL_SECONDS: sanitizeNumericString(
     process.env.REDIS_CACHE_TTL_SECONDS,
@@ -162,6 +170,10 @@ const config = {
     cloudName: resolved.CLOUDINARY_CLOUD_NAME,
     apiKey: resolved.CLOUDINARY_API_KEY,
     apiSecret: resolved.CLOUDINARY_API_SECRET,
+  },
+  tts: {
+    defaultVoice: resolved.TTS_DEFAULT_VOICE,
+    maxTextLength: resolved.TTS_MAX_TEXT_LENGTH,
   },
   redis: {
     url: resolved.REDIS_URL,

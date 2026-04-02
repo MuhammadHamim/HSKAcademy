@@ -3,11 +3,43 @@ import { Types } from "mongoose";
 import { BaseService } from "@/lib/core/BaseService.js";
 import { QueryBuilder } from "@/lib/core/QueryBuilder.js";
 import AppError from "@/lib/errors/AppError.js";
+import { mapWithConcurrency } from "@/lib/utils/asyncPool.js";
+import { getErrorMessage } from "@/lib/utils/errorMessage.js";
+import { TtsAudioService } from "@/app/modules/media/tts-audio.service.js";
+import { LessonAudioJobService } from "@/app/modules/media/lesson-audio-job.service.js";
+import type {
+  LessonAudioGenerationJob,
+  LessonAudioGenerationResult,
+  LessonAudioGenerationRunOptions,
+} from "@/app/modules/media/lesson-audio.types.js";
 import type {
   ICreateGrammarInput,
   IGrammarDocument,
 } from "./grammar.interface.js";
 import { GrammarRepository } from "./grammar.repository.js";
+
+const LESSON_AUDIO_CONCURRENCY = 2;
+
+type GrammarLessonAudioGenerationInput = {
+  course: string;
+  lesson: string;
+  voice?: string;
+  forceRegenerate?: boolean;
+};
+
+type GrammarExampleCandidate = {
+  textZh: string;
+  textEn: string;
+  textPinyin: string;
+  textAudio?: string;
+  order: number;
+};
+
+type GrammarAudioCandidate = {
+  _id: Types.ObjectId;
+  order: number;
+  examples: GrammarExampleCandidate[];
+};
 
 function toObjectId(id: string, field: string): Types.ObjectId {
   if (!Types.ObjectId.isValid(id)) {
@@ -22,8 +54,39 @@ export class GrammarService extends BaseService<
   IGrammarDocument,
   GrammarRepository
 > {
-  constructor(@inject(GrammarRepository) repository: GrammarRepository) {
+  constructor(
+    @inject(GrammarRepository) repository: GrammarRepository,
+    @inject(TtsAudioService)
+    private readonly ttsAudioService: TtsAudioService,
+    @inject(LessonAudioJobService)
+    private readonly lessonAudioJobService: LessonAudioJobService,
+  ) {
     super(repository);
+  }
+
+  startLessonAudioJob(payload: GrammarLessonAudioGenerationInput) {
+    return this.lessonAudioJobService.startJob({
+      scope: "grammar-example",
+      payload,
+      runner: (jobPayload, options) =>
+        this.generateLessonExampleAudio(jobPayload, options),
+    });
+  }
+
+  getLessonAudioJob(jobId: string): LessonAudioGenerationJob {
+    return this.lessonAudioJobService.getJob(jobId, "grammar-example");
+  }
+
+  retryFailedLessonAudioJob(jobId: string): LessonAudioGenerationJob {
+    return this.lessonAudioJobService.retryFailed(jobId, "grammar-example");
+  }
+
+  private buildGrammarExampleAudioPublicId(params: {
+    lessonId: string;
+    grammarId: string;
+    exampleOrder: number;
+  }): string {
+    return `generated_lesson-${params.lessonId}_grammar-${params.grammarId}_example-${params.exampleOrder}`;
   }
 
   async create(data: ICreateGrammarInput) {
@@ -80,5 +143,228 @@ export class GrammarService extends BaseService<
     }
 
     return builder.execute();
+  }
+
+  async generateLessonExampleAudio(
+    payload: GrammarLessonAudioGenerationInput,
+    runOptions?: LessonAudioGenerationRunOptions,
+  ) {
+    return this.catchError(async (): Promise<LessonAudioGenerationResult> => {
+      const courseId = toObjectId(payload.course, "course").toString();
+      const lessonId = toObjectId(payload.lesson, "lesson").toString();
+
+      const retryFailureIds = (runOptions?.retryFailureIds ?? [])
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const retryFailureSet =
+        retryFailureIds.length > 0 ? new Set(retryFailureIds) : null;
+
+      const retryGrammarIds = retryFailureIds
+        .map((failureId) => {
+          const [grammarId] = failureId.split(":");
+          return grammarId?.trim() ?? "";
+        })
+        .filter((grammarId) => Types.ObjectId.isValid(grammarId));
+
+      const retryGrammarObjectIds = [...new Set(retryGrammarIds)].map(
+        (grammarId) => new Types.ObjectId(grammarId),
+      );
+
+      const model = this.repository.getModel();
+      const query: {
+        course: Types.ObjectId;
+        lesson: Types.ObjectId;
+        _id?: { $in: Types.ObjectId[] };
+      } = {
+        course: new Types.ObjectId(courseId),
+        lesson: new Types.ObjectId(lessonId),
+      };
+
+      if (retryFailureSet) {
+        query._id = { $in: retryGrammarObjectIds };
+      }
+
+      const candidates = (await model
+        .find(query)
+        .select("_id order examples")
+        .sort({ order: 1 })
+        .lean()
+        .exec()) as GrammarAudioCandidate[];
+
+      const failures: LessonAudioGenerationResult["failures"] = [];
+      const unresolvedRetryIds =
+        retryFailureSet && retryFailureSet.size > 0
+          ? new Set(retryFailureSet)
+          : null;
+
+      let totalExamples = retryFailureSet
+        ? retryFailureSet.size
+        : candidates.reduce(
+            (sum, candidate) => sum + (candidate.examples?.length ?? 0),
+            0,
+          );
+      let generated = 0;
+      let reused = 0;
+      let skipped = 0;
+      let processed = 0;
+
+      const reportProgress = () => {
+        runOptions?.onProgress?.({
+          total: totalExamples,
+          processed,
+          generated,
+          reused,
+          updated: 0,
+          skipped,
+          failed: failures.length,
+        });
+      };
+
+      reportProgress();
+
+      const cloudResourceCache = new Map();
+      const updates: Array<{
+        updateOne: {
+          filter: { _id: Types.ObjectId };
+          update: { $set: { examples: GrammarExampleCandidate[] } };
+        };
+      }> = [];
+
+      await mapWithConcurrency(
+        candidates,
+        LESSON_AUDIO_CONCURRENCY,
+        async (candidate) => {
+          const grammarId = candidate._id.toString();
+          const nextExamples = (candidate.examples ?? []).map((example) => ({
+            ...example,
+          }));
+
+          let changed = false;
+
+          for (const example of nextExamples) {
+            const text = example.textZh?.trim() ?? "";
+            const exampleOrder = example.order;
+            const exampleKey = `${grammarId}:${exampleOrder}`;
+
+            if (retryFailureSet && !retryFailureSet.has(exampleKey)) {
+              continue;
+            }
+
+            unresolvedRetryIds?.delete(exampleKey);
+
+            if (!text) {
+              skipped += 1;
+              processed += 1;
+              reportProgress();
+              continue;
+            }
+
+            const expectedPublicId = this.buildGrammarExampleAudioPublicId({
+              lessonId,
+              grammarId,
+              exampleOrder,
+            });
+
+            try {
+              const ensured = await this.ttsAudioService.ensureAudioForText({
+                text,
+                existingAudioUrl: example.textAudio,
+                expectedPublicId,
+                forceRegenerate: Boolean(payload.forceRegenerate),
+                source: "admin-batch-grammar",
+                purpose: `lesson-${lessonId}-grammar-example-audio`,
+                voice: payload.voice,
+                tags: [
+                  "HSKAcademy",
+                  "audio",
+                  "tts",
+                  "grammar",
+                  "grammar-example",
+                  `lesson-${lessonId}`,
+                ],
+                cache: cloudResourceCache,
+              });
+
+              if (ensured.action === "generated") {
+                generated += 1;
+              } else {
+                reused += 1;
+              }
+
+              const nextUrl = ensured.response.url.trim();
+              const currentUrl = example.textAudio?.trim() ?? "";
+
+              if (nextUrl && nextUrl !== currentUrl) {
+                example.textAudio = nextUrl;
+                changed = true;
+              }
+            } catch (error) {
+              const reason = getErrorMessage(error);
+              failures.push({
+                id: exampleKey,
+                reason,
+              });
+            } finally {
+              processed += 1;
+              reportProgress();
+            }
+          }
+
+          if (changed) {
+            updates.push({
+              updateOne: {
+                filter: { _id: candidate._id },
+                update: {
+                  $set: {
+                    examples: nextExamples,
+                  },
+                },
+              },
+            });
+          }
+        },
+      );
+
+      if (unresolvedRetryIds && unresolvedRetryIds.size > 0) {
+        for (const retryId of unresolvedRetryIds) {
+          failures.push({
+            id: retryId,
+            reason: "Grammar example no longer exists in this lesson.",
+          });
+        }
+
+        processed += unresolvedRetryIds.size;
+        reportProgress();
+      }
+
+      totalExamples = Math.max(totalExamples, processed);
+
+      if (updates.length > 0) {
+        await model.bulkWrite(updates, { ordered: false });
+      }
+
+      runOptions?.onProgress?.({
+        total: totalExamples,
+        processed: totalExamples,
+        generated,
+        reused,
+        updated: updates.length,
+        skipped,
+        failed: failures.length,
+      });
+
+      return {
+        scope: "grammar-example",
+        courseId,
+        lessonId,
+        total: totalExamples,
+        generated,
+        reused,
+        updated: updates.length,
+        skipped,
+        failed: failures.length,
+        failures,
+      };
+    });
   }
 }

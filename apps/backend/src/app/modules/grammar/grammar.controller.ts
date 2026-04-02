@@ -11,6 +11,8 @@ import sendResponse from "@/lib/utils/sendResponse.js";
 import { GrammarService } from "./grammar.service.js";
 import {
   CreateGrammarSchema,
+  GenerateGrammarLessonAudioSchema,
+  GrammarLessonAudioJobParamsSchema,
   UpdateGrammarSchema,
 } from "./grammar.validation.js";
 
@@ -30,6 +32,65 @@ export class GrammarController {
       statusCode: 200,
       data: result.data,
       meta: result.meta,
+    });
+  }
+
+  @Post("/generate-audio", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(GenerateGrammarLessonAudioSchema),
+  ])
+  async generateLessonExampleAudio(req: Request, res: Response) {
+    const result = await this.grammarService.generateLessonExampleAudio(
+      req.body,
+    );
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Grammar lesson example audio generation completed",
+      data: result,
+    });
+  }
+
+  @Post("/generate-audio/job", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(GenerateGrammarLessonAudioSchema),
+  ])
+  async startGenerateLessonExampleAudioJob(req: Request, res: Response) {
+    const job = this.grammarService.startLessonAudioJob(req.body);
+    sendResponse(res, {
+      statusCode: 202,
+      message: "Grammar lesson example audio generation job started",
+      data: job,
+    });
+  }
+
+  @Get("/generate-audio/job/:jobId", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(GrammarLessonAudioJobParamsSchema),
+  ])
+  async getGenerateLessonExampleAudioJob(req: Request, res: Response) {
+    const job = this.grammarService.getLessonAudioJob(String(req.params.jobId));
+    sendResponse(res, {
+      statusCode: 200,
+      data: job,
+    });
+  }
+
+  @Post("/generate-audio/job/:jobId/retry-failed", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(GrammarLessonAudioJobParamsSchema),
+  ])
+  async retryFailedGenerateLessonExampleAudioJob(req: Request, res: Response) {
+    const job = this.grammarService.retryFailedLessonAudioJob(
+      String(req.params.jobId),
+    );
+    sendResponse(res, {
+      statusCode: 202,
+      message: "Grammar lesson example audio generation retry started",
+      data: job,
     });
   }
 

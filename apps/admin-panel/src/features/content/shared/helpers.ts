@@ -4,6 +4,8 @@ import type {
   ExerciseType,
   ICourse,
   ILesson,
+  LessonAudioGenerationJob,
+  LessonAudioGenerationResult,
   IReading,
   ImportContentType,
 } from "@repo/types";
@@ -161,6 +163,48 @@ export function formatFileSize(bytes: number | undefined): string {
   }
 
   return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[unitIndex]}`;
+}
+
+export function formatLessonAudioGenerationSummary(
+  result: LessonAudioGenerationResult,
+) {
+  const parts = [
+    `${result.generated} generated`,
+    `${result.reused} reused`,
+    `${result.updated} updated`,
+    `${result.skipped} skipped`,
+  ];
+
+  if (result.failed > 0) {
+    parts.push(`${result.failed} failed`);
+  }
+
+  return parts.join(" • ");
+}
+
+export function formatLessonAudioJobProgress(job: LessonAudioGenerationJob) {
+  const { progress } = job;
+  const scopeLabel =
+    job.scope === "vocabulary"
+      ? "Vocabulary"
+      : job.scope === "reading-line"
+        ? "Reading line"
+        : "Grammar example";
+
+  const baseParts = [
+    `${scopeLabel} ${job.status}`,
+    `${progress.processed}/${progress.total} processed`,
+    `${progress.generated} generated`,
+    `${progress.reused} reused`,
+    `${progress.updated} updated`,
+    `${progress.skipped} skipped`,
+  ];
+
+  if (progress.failed > 0) {
+    baseParts.push(`${progress.failed} failed`);
+  }
+
+  return baseParts.join(" • ");
 }
 
 export function stringifyPrettyJson(value: unknown) {

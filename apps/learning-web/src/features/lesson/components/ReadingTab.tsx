@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import type { IReading } from "@repo/types";
-import { playAudioOrTts } from "@/lib/audio";
+import { playAudioOrTts, stopAllAudioPlayback } from "@/lib/audio";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AudioButton } from "./AudioButton";
@@ -77,6 +77,13 @@ export function ReadingTab({
     setActiveReadingId(defaultReadingId);
   }, [defaultReadingId]);
 
+  useEffect(
+    () => () => {
+      stopAllAudioPlayback(true);
+    },
+    [],
+  );
+
   const scrollToReadingTop = () => {
     if (onRequestScrollToTop) {
       onRequestScrollToTop();
@@ -122,6 +129,7 @@ export function ReadingTab({
       <Tabs
         value={resolvedActiveReadingId}
         onValueChange={(nextId) => {
+          stopAllAudioPlayback(true);
           setActiveReadingId(nextId);
           scrollToReadingTop();
         }}

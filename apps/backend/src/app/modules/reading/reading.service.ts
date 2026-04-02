@@ -3,11 +3,44 @@ import { Types } from "mongoose";
 import { BaseService } from "@/lib/core/BaseService.js";
 import { QueryBuilder } from "@/lib/core/QueryBuilder.js";
 import AppError from "@/lib/errors/AppError.js";
+import { mapWithConcurrency } from "@/lib/utils/asyncPool.js";
+import { getErrorMessage } from "@/lib/utils/errorMessage.js";
+import { TtsAudioService } from "@/app/modules/media/tts-audio.service.js";
+import { LessonAudioJobService } from "@/app/modules/media/lesson-audio-job.service.js";
+import type {
+  LessonAudioGenerationJob,
+  LessonAudioGenerationResult,
+  LessonAudioGenerationRunOptions,
+} from "@/app/modules/media/lesson-audio.types.js";
 import type {
   ICreateReadingInput,
   IReadingDocument,
 } from "./reading.interface.js";
 import { ReadingRepository } from "./reading.repository.js";
+
+const LESSON_AUDIO_CONCURRENCY = 2;
+
+type ReadingLessonAudioGenerationInput = {
+  course: string;
+  lesson: string;
+  voice?: string;
+  forceRegenerate?: boolean;
+};
+
+type ReadingContentCandidate = {
+  narrator?: string;
+  textZh: string;
+  textEn: string;
+  textPinyin: string;
+  textAudio?: string;
+  order: number;
+};
+
+type ReadingAudioCandidate = {
+  _id: Types.ObjectId;
+  order: number;
+  content: ReadingContentCandidate[];
+};
 
 function toObjectId(id: string, field: string): Types.ObjectId {
   if (!Types.ObjectId.isValid(id)) {
@@ -22,8 +55,39 @@ export class ReadingService extends BaseService<
   IReadingDocument,
   ReadingRepository
 > {
-  constructor(@inject(ReadingRepository) repository: ReadingRepository) {
+  constructor(
+    @inject(ReadingRepository) repository: ReadingRepository,
+    @inject(TtsAudioService)
+    private readonly ttsAudioService: TtsAudioService,
+    @inject(LessonAudioJobService)
+    private readonly lessonAudioJobService: LessonAudioJobService,
+  ) {
     super(repository);
+  }
+
+  startLessonAudioJob(payload: ReadingLessonAudioGenerationInput) {
+    return this.lessonAudioJobService.startJob({
+      scope: "reading-line",
+      payload,
+      runner: (jobPayload, options) =>
+        this.generateLessonLineAudio(jobPayload, options),
+    });
+  }
+
+  getLessonAudioJob(jobId: string): LessonAudioGenerationJob {
+    return this.lessonAudioJobService.getJob(jobId, "reading-line");
+  }
+
+  retryFailedLessonAudioJob(jobId: string): LessonAudioGenerationJob {
+    return this.lessonAudioJobService.retryFailed(jobId, "reading-line");
+  }
+
+  private buildReadingLineAudioPublicId(params: {
+    lessonId: string;
+    readingId: string;
+    lineOrder: number;
+  }): string {
+    return `generated_lesson-${params.lessonId}_reading-${params.readingId}_line-${params.lineOrder}`;
   }
 
   async create(data: ICreateReadingInput) {
@@ -72,5 +136,228 @@ export class ReadingService extends BaseService<
     }
 
     return builder.execute();
+  }
+
+  async generateLessonLineAudio(
+    payload: ReadingLessonAudioGenerationInput,
+    runOptions?: LessonAudioGenerationRunOptions,
+  ) {
+    return this.catchError(async (): Promise<LessonAudioGenerationResult> => {
+      const courseId = toObjectId(payload.course, "course").toString();
+      const lessonId = toObjectId(payload.lesson, "lesson").toString();
+
+      const retryFailureIds = (runOptions?.retryFailureIds ?? [])
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const retryFailureSet =
+        retryFailureIds.length > 0 ? new Set(retryFailureIds) : null;
+
+      const retryReadingIds = retryFailureIds
+        .map((failureId) => {
+          const [readingId] = failureId.split(":");
+          return readingId?.trim() ?? "";
+        })
+        .filter((readingId) => Types.ObjectId.isValid(readingId));
+
+      const retryReadingObjectIds = [...new Set(retryReadingIds)].map(
+        (readingId) => new Types.ObjectId(readingId),
+      );
+
+      const model = this.repository.getModel();
+      const query: {
+        course: Types.ObjectId;
+        lesson: Types.ObjectId;
+        _id?: { $in: Types.ObjectId[] };
+      } = {
+        course: new Types.ObjectId(courseId),
+        lesson: new Types.ObjectId(lessonId),
+      };
+
+      if (retryFailureSet) {
+        query._id = { $in: retryReadingObjectIds };
+      }
+
+      const candidates = (await model
+        .find(query)
+        .select("_id order content")
+        .sort({ order: 1 })
+        .lean()
+        .exec()) as ReadingAudioCandidate[];
+
+      const failures: LessonAudioGenerationResult["failures"] = [];
+      const unresolvedRetryIds =
+        retryFailureSet && retryFailureSet.size > 0
+          ? new Set(retryFailureSet)
+          : null;
+
+      let totalLines = retryFailureSet
+        ? retryFailureSet.size
+        : candidates.reduce(
+            (sum, candidate) => sum + (candidate.content?.length ?? 0),
+            0,
+          );
+      let generated = 0;
+      let reused = 0;
+      let skipped = 0;
+      let processed = 0;
+
+      const reportProgress = () => {
+        runOptions?.onProgress?.({
+          total: totalLines,
+          processed,
+          generated,
+          reused,
+          updated: 0,
+          skipped,
+          failed: failures.length,
+        });
+      };
+
+      reportProgress();
+
+      const cloudResourceCache = new Map();
+      const updates: Array<{
+        updateOne: {
+          filter: { _id: Types.ObjectId };
+          update: { $set: { content: ReadingContentCandidate[] } };
+        };
+      }> = [];
+
+      await mapWithConcurrency(
+        candidates,
+        LESSON_AUDIO_CONCURRENCY,
+        async (candidate) => {
+          const readingId = candidate._id.toString();
+          const nextContent = (candidate.content ?? []).map((block) => ({
+            ...block,
+          }));
+
+          let changed = false;
+
+          for (const block of nextContent) {
+            const text = block.textZh?.trim() ?? "";
+            const lineOrder = block.order;
+            const lineKey = `${readingId}:${lineOrder}`;
+
+            if (retryFailureSet && !retryFailureSet.has(lineKey)) {
+              continue;
+            }
+
+            unresolvedRetryIds?.delete(lineKey);
+
+            if (!text) {
+              skipped += 1;
+              processed += 1;
+              reportProgress();
+              continue;
+            }
+
+            const expectedPublicId = this.buildReadingLineAudioPublicId({
+              lessonId,
+              readingId,
+              lineOrder,
+            });
+
+            try {
+              const ensured = await this.ttsAudioService.ensureAudioForText({
+                text,
+                existingAudioUrl: block.textAudio,
+                expectedPublicId,
+                forceRegenerate: Boolean(payload.forceRegenerate),
+                source: "admin-batch-reading",
+                purpose: `lesson-${lessonId}-reading-line-audio`,
+                voice: payload.voice,
+                tags: [
+                  "HSKAcademy",
+                  "audio",
+                  "tts",
+                  "reading",
+                  "reading-line",
+                  `lesson-${lessonId}`,
+                ],
+                cache: cloudResourceCache,
+              });
+
+              if (ensured.action === "generated") {
+                generated += 1;
+              } else {
+                reused += 1;
+              }
+
+              const nextUrl = ensured.response.url.trim();
+              const currentUrl = block.textAudio?.trim() ?? "";
+
+              if (nextUrl && nextUrl !== currentUrl) {
+                block.textAudio = nextUrl;
+                changed = true;
+              }
+            } catch (error) {
+              const reason = getErrorMessage(error);
+              failures.push({
+                id: lineKey,
+                reason,
+              });
+            } finally {
+              processed += 1;
+              reportProgress();
+            }
+          }
+
+          if (changed) {
+            updates.push({
+              updateOne: {
+                filter: { _id: candidate._id },
+                update: {
+                  $set: {
+                    content: nextContent,
+                  },
+                },
+              },
+            });
+          }
+        },
+      );
+
+      if (unresolvedRetryIds && unresolvedRetryIds.size > 0) {
+        for (const retryId of unresolvedRetryIds) {
+          failures.push({
+            id: retryId,
+            reason: "Reading line no longer exists in this lesson.",
+          });
+        }
+
+        processed += unresolvedRetryIds.size;
+        reportProgress();
+      }
+
+      totalLines = Math.max(totalLines, processed);
+
+      if (updates.length > 0) {
+        await model.bulkWrite(updates, { ordered: false });
+      }
+
+      runOptions?.onProgress?.({
+        total: totalLines,
+        processed: totalLines,
+        generated,
+        reused,
+        updated: updates.length,
+        skipped,
+        failed: failures.length,
+      });
+
+      return {
+        scope: "reading-line",
+        courseId,
+        lessonId,
+        total: totalLines,
+        generated,
+        reused,
+        updated: updates.length,
+        skipped,
+        failed: failures.length,
+        failures,
+      };
+    });
   }
 }

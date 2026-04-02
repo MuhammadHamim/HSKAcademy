@@ -11,6 +11,8 @@ import sendResponse from "@/lib/utils/sendResponse.js";
 import { ReadingService } from "./reading.service.js";
 import {
   CreateReadingSchema,
+  GenerateReadingLessonAudioSchema,
+  ReadingLessonAudioJobParamsSchema,
   UpdateReadingSchema,
 } from "./reading.validation.js";
 
@@ -30,6 +32,63 @@ export class ReadingController {
       statusCode: 200,
       data: result.data,
       meta: result.meta,
+    });
+  }
+
+  @Post("/generate-audio", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(GenerateReadingLessonAudioSchema),
+  ])
+  async generateLessonLineAudio(req: Request, res: Response) {
+    const result = await this.readingService.generateLessonLineAudio(req.body);
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Reading lesson line audio generation completed",
+      data: result,
+    });
+  }
+
+  @Post("/generate-audio/job", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(GenerateReadingLessonAudioSchema),
+  ])
+  async startGenerateLessonLineAudioJob(req: Request, res: Response) {
+    const job = this.readingService.startLessonAudioJob(req.body);
+    sendResponse(res, {
+      statusCode: 202,
+      message: "Reading lesson line audio generation job started",
+      data: job,
+    });
+  }
+
+  @Get("/generate-audio/job/:jobId", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(ReadingLessonAudioJobParamsSchema),
+  ])
+  async getGenerateLessonLineAudioJob(req: Request, res: Response) {
+    const job = this.readingService.getLessonAudioJob(String(req.params.jobId));
+    sendResponse(res, {
+      statusCode: 200,
+      data: job,
+    });
+  }
+
+  @Post("/generate-audio/job/:jobId/retry-failed", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(ReadingLessonAudioJobParamsSchema),
+  ])
+  async retryFailedGenerateLessonLineAudioJob(req: Request, res: Response) {
+    const job = this.readingService.retryFailedLessonAudioJob(
+      String(req.params.jobId),
+    );
+    sendResponse(res, {
+      statusCode: 202,
+      message: "Reading lesson line audio generation retry started",
+      data: job,
     });
   }
 

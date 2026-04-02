@@ -10,11 +10,20 @@ import {
 import {
   createAdminContent,
   deleteAdminContent,
+  getGrammarLessonAudioJob,
+  retryGrammarLessonAudioJob,
+  startGrammarLessonAudioJob,
   updateAdminContent,
   useAdminListQuery,
   useCoursesQuery,
 } from "@repo/queries";
-import type { ICourse, IGrammar, ILesson, IReading } from "@repo/types";
+import type {
+  ICourse,
+  IGrammar,
+  ILesson,
+  IReading,
+  LessonAudioGenerationJob,
+} from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -34,7 +43,9 @@ import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   copyText,
   findCourseById,
+  formatLessonAudioJobProgress,
   findLessonById,
+  formatLessonAudioGenerationSummary,
   getStatusBannerClass,
   resolveContentScopeIds,
   resolveLinkedId,
@@ -59,6 +70,15 @@ type GrammarManagerProps = {
   accessToken: string;
 };
 
+const LESSON_AUDIO_JOB_POLL_INTERVAL_MS = 1500;
+const LESSON_AUDIO_JOB_MAX_POLLS = 600;
+
+function sleep(milliseconds: number) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
 export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -74,6 +94,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingGrammar, setEditingGrammar] = useState<IGrammar | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingLessonAudio, setIsGeneratingLessonAudio] = useState(false);
+  const [forceRegenerateAudio, setForceRegenerateAudio] = useState(false);
+  const [activeAudioJob, setActiveAudioJob] =
+    useState<LessonAudioGenerationJob | null>(null);
   const [pendingDeleteGrammar, setPendingDeleteGrammar] =
     useState<IGrammar | null>(null);
   const [isDeletingGrammar, setIsDeletingGrammar] = useState(false);
@@ -265,6 +289,185 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     scopeLessonId,
   ]);
 
+  const handleGenerateLessonExampleAudio = async () => {
+    if (!selectedCourse || !selectedLesson) {
+      const message = "Select course and lesson first.";
+      setStatusMessage(message);
+      toast.error("Audio generation blocked", {
+        description: message,
+      });
+      return;
+    }
+
+    try {
+      setIsGeneratingLessonAudio(true);
+      const startedJob = await startGrammarLessonAudioJob(
+        {
+          course: selectedCourse._id,
+          lesson: selectedLesson._id,
+          forceRegenerate: forceRegenerateAudio,
+        },
+        accessToken,
+      );
+
+      setActiveAudioJob(startedJob);
+
+      let finalJob = startedJob;
+      for (
+        let pollCount = 0;
+        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
+        pollCount += 1
+      ) {
+        const latestJob = await getGrammarLessonAudioJob(
+          startedJob.jobId,
+          accessToken,
+        );
+
+        finalJob = latestJob;
+        setActiveAudioJob(latestJob);
+        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+
+        if (latestJob.status === "completed" || latestJob.status === "failed") {
+          break;
+        }
+
+        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
+      }
+
+      if (finalJob.status === "running" || finalJob.status === "queued") {
+        throw new Error(
+          "Grammar example audio generation job is taking too long. Please retry polling shortly.",
+        );
+      }
+
+      if (finalJob.status === "failed") {
+        throw new Error(
+          finalJob.error ?? "Grammar example audio generation job failed.",
+        );
+      }
+
+      if (!finalJob.result) {
+        throw new Error(
+          "Grammar example audio generation job completed without a result payload.",
+        );
+      }
+
+      const result = finalJob.result;
+
+      const summary = formatLessonAudioGenerationSummary(result);
+      const message = `Grammar example audio sync: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
+      setStatusMessage(message);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "grammar"],
+      });
+
+      if (result.failed > 0) {
+        toast.error("Grammar example audio sync completed with issues", {
+          description: message,
+        });
+      } else {
+        toast.success("Grammar example audio sync completed", {
+          description: message,
+        });
+      }
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+      toast.error("Grammar example audio sync failed", {
+        description: message,
+      });
+    } finally {
+      setIsGeneratingLessonAudio(false);
+    }
+  };
+
+  const handleRetryFailedLessonExampleAudio = async () => {
+    if (!activeAudioJob || !selectedCourse || !selectedLesson) {
+      return;
+    }
+
+    try {
+      setIsGeneratingLessonAudio(true);
+
+      const retriedJob = await retryGrammarLessonAudioJob(
+        activeAudioJob.jobId,
+        accessToken,
+      );
+
+      setActiveAudioJob(retriedJob);
+
+      let finalJob = retriedJob;
+      for (
+        let pollCount = 0;
+        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
+        pollCount += 1
+      ) {
+        const latestJob = await getGrammarLessonAudioJob(
+          retriedJob.jobId,
+          accessToken,
+        );
+
+        finalJob = latestJob;
+        setActiveAudioJob(latestJob);
+        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+
+        if (latestJob.status === "completed" || latestJob.status === "failed") {
+          break;
+        }
+
+        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
+      }
+
+      if (finalJob.status === "running" || finalJob.status === "queued") {
+        throw new Error(
+          "Grammar example retry job is taking too long. Please retry polling shortly.",
+        );
+      }
+
+      if (finalJob.status === "failed") {
+        throw new Error(finalJob.error ?? "Grammar example retry job failed.");
+      }
+
+      if (!finalJob.result) {
+        throw new Error(
+          "Grammar example retry job completed without a result payload.",
+        );
+      }
+
+      const summary = formatLessonAudioGenerationSummary(finalJob.result);
+      const message = `Grammar example failed-audio retry completed: ${summary}`;
+      setStatusMessage(message);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "grammar"],
+      });
+
+      if (finalJob.result.failed > 0) {
+        toast.error("Grammar example retry completed with issues", {
+          description: message,
+        });
+      } else {
+        toast.success("Grammar example retry completed", {
+          description: message,
+        });
+      }
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+      toast.error("Grammar example retry failed", {
+        description: message,
+      });
+    } finally {
+      setIsGeneratingLessonAudio(false);
+    }
+  };
+
+  const hasRetriableAudioFailures =
+    Boolean(activeAudioJob) &&
+    activeAudioJob?.status === "completed" &&
+    (activeAudioJob.result?.failed ?? activeAudioJob.progress.failed) > 0;
+
   return (
     <PageScaffold
       title="Grammar Studio"
@@ -301,6 +504,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               });
               setManageSearch("");
               setStatusMessage("");
+              setActiveAudioJob(null);
             }}
           />
         )
@@ -323,6 +527,43 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               <span className="admin-pill">
                 Audio upload is per-example field
               </span>
+              <label className="flex items-center gap-2 rounded-md border border-border/60 bg-card/70 px-3 py-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={forceRegenerateAudio}
+                  onChange={(event) => {
+                    setForceRegenerateAudio(event.target.checked);
+                  }}
+                  disabled={isSubmitting || isGeneratingLessonAudio}
+                />
+                Force regenerate
+              </label>
+              {activeAudioJob ? (
+                <span className="admin-pill">Job {activeAudioJob.status}</span>
+              ) : null}
+              <button
+                type="button"
+                className="admin-button admin-button-primary"
+                onClick={handleGenerateLessonExampleAudio}
+                disabled={
+                  !canSubmitGrammar || isSubmitting || isGeneratingLessonAudio
+                }
+              >
+                {isGeneratingLessonAudio
+                  ? "Generating Lesson Example Audio..."
+                  : "Generate Lesson Example Audio"}
+              </button>
+              {hasRetriableAudioFailures ? (
+                <button
+                  type="button"
+                  className="admin-button"
+                  onClick={handleRetryFailedLessonExampleAudio}
+                  disabled={isGeneratingLessonAudio || isSubmitting}
+                >
+                  Retry Failed Audio
+                </button>
+              ) : null}
               {editingGrammar ? (
                 <button
                   type="button"
@@ -599,6 +840,11 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                         }
                                         label="Audio"
                                         accessToken={accessToken}
+                                        tts={{
+                                          textPath:
+                                            `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never,
+                                          purpose: "grammar-example-audio",
+                                        }}
                                         className="md:col-span-2"
                                       />
                                       <TextareaField<CreateGrammarValues>

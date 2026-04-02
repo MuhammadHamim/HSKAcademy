@@ -11,7 +11,9 @@ import sendResponse from "@/lib/utils/sendResponse.js";
 import { VocabularyService } from "./vocabulary.service.js";
 import {
   CreateVocabularySchema,
+  GenerateVocabularyLessonAudioSchema,
   UpdateVocabularySchema,
+  VocabularyLessonAudioJobParamsSchema,
 } from "./vocabulary.validation.js";
 
 @singleton()
@@ -31,6 +33,65 @@ export class VocabularyController {
       statusCode: 200,
       data: result.data,
       meta: result.meta,
+    });
+  }
+
+  @Post("/generate-audio", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(GenerateVocabularyLessonAudioSchema),
+  ])
+  async generateLessonAudio(req: Request, res: Response) {
+    const result = await this.vocabularyService.generateLessonAudio(req.body);
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Vocabulary lesson audio generation completed",
+      data: result,
+    });
+  }
+
+  @Post("/generate-audio/job", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(GenerateVocabularyLessonAudioSchema),
+  ])
+  async startGenerateLessonAudioJob(req: Request, res: Response) {
+    const job = this.vocabularyService.startLessonAudioJob(req.body);
+    sendResponse(res, {
+      statusCode: 202,
+      message: "Vocabulary lesson audio generation job started",
+      data: job,
+    });
+  }
+
+  @Get("/generate-audio/job/:jobId", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(VocabularyLessonAudioJobParamsSchema),
+  ])
+  async getGenerateLessonAudioJob(req: Request, res: Response) {
+    const job = this.vocabularyService.getLessonAudioJob(
+      String(req.params.jobId),
+    );
+    sendResponse(res, {
+      statusCode: 200,
+      data: job,
+    });
+  }
+
+  @Post("/generate-audio/job/:jobId/retry-failed", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(VocabularyLessonAudioJobParamsSchema),
+  ])
+  async retryFailedGenerateLessonAudioJob(req: Request, res: Response) {
+    const job = this.vocabularyService.retryFailedLessonAudioJob(
+      String(req.params.jobId),
+    );
+    sendResponse(res, {
+      statusCode: 202,
+      message: "Vocabulary lesson audio generation retry started",
+      data: job,
     });
   }
 

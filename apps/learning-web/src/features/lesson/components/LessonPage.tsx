@@ -20,6 +20,7 @@ import { LessonHeader } from "./LessonHeader";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { LessonFlowAction } from "./LessonFlowAction";
 import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
+import { stopAllAudioPlayback } from "@/lib/audio";
 
 const LazyVocabularyTab = lazy(async () => {
   const module = await import("./VocabularyTab");
@@ -256,6 +257,17 @@ export function LessonPage() {
     };
   }, [data.lesson._id, nextStandardTabKey, queryClient]);
 
+  useEffect(() => {
+    stopAllAudioPlayback(true);
+  }, [activeStandardTab, data.lesson._id]);
+
+  useEffect(
+    () => () => {
+      stopAllAudioPlayback(true);
+    },
+    [],
+  );
+
   const scrollToLessonContentTop = () => {
     lessonContentTopRef.current?.scrollIntoView({
       behavior: "smooth",
@@ -290,6 +302,7 @@ export function LessonPage() {
   const handleCompleteLessonAndContinue = () => {
     markFlowStepProgress();
     progress.markLessonComplete({ source: "auto-next" });
+    stopAllAudioPlayback(true);
 
     if (nextLesson) {
       navigate(`/course/${data.course.slug}/lesson/${nextLesson.order}`);

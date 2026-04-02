@@ -28,6 +28,8 @@ import type {
   IRegisterLearnerPayload,
   IResetPasswordPayload,
   IMarkLessonCompletePayload,
+  LessonAudioGenerationJob,
+  LessonAudioGenerationResult,
   ImportContentType,
   ExerciseAutoFillResponse,
   IDictionarySearchParams,
@@ -924,6 +926,158 @@ export async function deleteAdminContent(
   return unwrap(response);
 }
 
+export type GenerateLessonAudioPayload = {
+  course: string;
+  lesson: string;
+  voice?: string;
+  forceRegenerate?: boolean;
+};
+
+async function generateLessonAudioByResourcePath(
+  resourcePath: "vocabulary" | "readings" | "grammar",
+  payload: GenerateLessonAudioPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<
+    ApiResponse<LessonAudioGenerationResult>
+  >(`/admin/${resourcePath}/generate-audio`, payload, {
+    headers: authHeaders(accessToken),
+  });
+
+  return unwrap(response);
+}
+
+export async function generateVocabularyLessonAudio(
+  payload: GenerateLessonAudioPayload,
+  accessToken?: string,
+) {
+  return generateLessonAudioByResourcePath("vocabulary", payload, accessToken);
+}
+
+export async function generateReadingLessonAudio(
+  payload: GenerateLessonAudioPayload,
+  accessToken?: string,
+) {
+  return generateLessonAudioByResourcePath("readings", payload, accessToken);
+}
+
+export async function generateGrammarLessonAudio(
+  payload: GenerateLessonAudioPayload,
+  accessToken?: string,
+) {
+  return generateLessonAudioByResourcePath("grammar", payload, accessToken);
+}
+
+async function startLessonAudioJobByResourcePath(
+  resourcePath: "vocabulary" | "readings" | "grammar",
+  payload: GenerateLessonAudioPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<LessonAudioGenerationJob>>(
+    `/admin/${resourcePath}/generate-audio/job`,
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function startVocabularyLessonAudioJob(
+  payload: GenerateLessonAudioPayload,
+  accessToken?: string,
+) {
+  return startLessonAudioJobByResourcePath("vocabulary", payload, accessToken);
+}
+
+export async function startReadingLessonAudioJob(
+  payload: GenerateLessonAudioPayload,
+  accessToken?: string,
+) {
+  return startLessonAudioJobByResourcePath("readings", payload, accessToken);
+}
+
+export async function startGrammarLessonAudioJob(
+  payload: GenerateLessonAudioPayload,
+  accessToken?: string,
+) {
+  return startLessonAudioJobByResourcePath("grammar", payload, accessToken);
+}
+
+async function getLessonAudioJobByResourcePath(
+  resourcePath: "vocabulary" | "readings" | "grammar",
+  jobId: string,
+  accessToken?: string,
+) {
+  const response = await apiClient.get<ApiResponse<LessonAudioGenerationJob>>(
+    `/admin/${resourcePath}/generate-audio/job/${jobId}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function getVocabularyLessonAudioJob(
+  jobId: string,
+  accessToken?: string,
+) {
+  return getLessonAudioJobByResourcePath("vocabulary", jobId, accessToken);
+}
+
+export async function getReadingLessonAudioJob(
+  jobId: string,
+  accessToken?: string,
+) {
+  return getLessonAudioJobByResourcePath("readings", jobId, accessToken);
+}
+
+export async function getGrammarLessonAudioJob(
+  jobId: string,
+  accessToken?: string,
+) {
+  return getLessonAudioJobByResourcePath("grammar", jobId, accessToken);
+}
+
+async function retryLessonAudioJobByResourcePath(
+  resourcePath: "vocabulary" | "readings" | "grammar",
+  jobId: string,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<LessonAudioGenerationJob>>(
+    `/admin/${resourcePath}/generate-audio/job/${jobId}/retry-failed`,
+    {},
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function retryVocabularyLessonAudioJob(
+  jobId: string,
+  accessToken?: string,
+) {
+  return retryLessonAudioJobByResourcePath("vocabulary", jobId, accessToken);
+}
+
+export async function retryReadingLessonAudioJob(
+  jobId: string,
+  accessToken?: string,
+) {
+  return retryLessonAudioJobByResourcePath("readings", jobId, accessToken);
+}
+
+export async function retryGrammarLessonAudioJob(
+  jobId: string,
+  accessToken?: string,
+) {
+  return retryLessonAudioJobByResourcePath("grammar", jobId, accessToken);
+}
+
 export async function importLessonContent<TItem>(
   contentType: ImportContentType,
   payload: IImportPayload<TItem>,
@@ -993,6 +1147,16 @@ export type UploadMediaResponse = {
   bytes: number;
 };
 
+export type SynthesizeAudioOptions = {
+  text: string;
+  source?: string;
+  purpose?: string;
+  voice?: string;
+  rate?: string;
+  volume?: string;
+  pitch?: string;
+};
+
 function inferMediaType(file: File): UploadMediaType | undefined {
   if (file.type.startsWith("image/")) return "image";
   if (file.type.startsWith("audio/")) return "audio";
@@ -1020,6 +1184,31 @@ export async function uploadMedia(
         ...authHeaders(accessToken),
         "Content-Type": "multipart/form-data",
       },
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function synthesizeAudio(
+  options: SynthesizeAudioOptions,
+  accessToken?: string,
+) {
+  const text = options.text.trim();
+  if (!text) {
+    throw new Error("Text is required to synthesize audio");
+  }
+
+  const payload = {
+    ...options,
+    text,
+  };
+
+  const response = await apiClient.post<ApiResponse<UploadMediaResponse>>(
+    "/media/synthesize",
+    payload,
+    {
+      headers: authHeaders(accessToken),
     },
   );
 

@@ -4,11 +4,20 @@ import { FieldArray, GenericForm, SelectField, TextField } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
+  getVocabularyLessonAudioJob,
+  retryVocabularyLessonAudioJob,
+  startVocabularyLessonAudioJob,
   updateAdminContent,
   useAdminListQuery,
   useCoursesQuery,
 } from "@repo/queries";
-import type { ICourse, ILesson, IReading, IVocabulary } from "@repo/types";
+import type {
+  ICourse,
+  ILesson,
+  IReading,
+  IVocabulary,
+  LessonAudioGenerationJob,
+} from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -25,7 +34,9 @@ import {
 import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   findCourseById,
+  formatLessonAudioJobProgress,
   findLessonById,
+  formatLessonAudioGenerationSummary,
   getStatusBannerClass,
   resolveContentScopeIds,
   resolveLinkedId,
@@ -50,6 +61,15 @@ type VocabularyManagerProps = {
   accessToken: string;
 };
 
+const LESSON_AUDIO_JOB_POLL_INTERVAL_MS = 1500;
+const LESSON_AUDIO_JOB_MAX_POLLS = 600;
+
+function sleep(milliseconds: number) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
 export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -70,6 +90,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const [editingVocabulary, setEditingVocabulary] =
     useState<IVocabulary | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingLessonAudio, setIsGeneratingLessonAudio] = useState(false);
+  const [forceRegenerateAudio, setForceRegenerateAudio] = useState(false);
+  const [activeAudioJob, setActiveAudioJob] =
+    useState<LessonAudioGenerationJob | null>(null);
   const [pendingDeleteVocabulary, setPendingDeleteVocabulary] =
     useState<IVocabulary | null>(null);
   const [isDeletingVocabulary, setIsDeletingVocabulary] = useState(false);
@@ -253,6 +277,185 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     scopeLessonId,
   ]);
 
+  const handleGenerateLessonAudio = async () => {
+    if (!selectedCourse || !selectedLesson) {
+      const message = "Select course and lesson first.";
+      setStatusMessage(message);
+      toast.error("Audio generation blocked", {
+        description: message,
+      });
+      return;
+    }
+
+    try {
+      setIsGeneratingLessonAudio(true);
+      const startedJob = await startVocabularyLessonAudioJob(
+        {
+          course: selectedCourse._id,
+          lesson: selectedLesson._id,
+          forceRegenerate: forceRegenerateAudio,
+        },
+        accessToken,
+      );
+
+      setActiveAudioJob(startedJob);
+
+      let finalJob = startedJob;
+      for (
+        let pollCount = 0;
+        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
+        pollCount += 1
+      ) {
+        const latestJob = await getVocabularyLessonAudioJob(
+          startedJob.jobId,
+          accessToken,
+        );
+
+        finalJob = latestJob;
+        setActiveAudioJob(latestJob);
+        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+
+        if (latestJob.status === "completed" || latestJob.status === "failed") {
+          break;
+        }
+
+        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
+      }
+
+      if (finalJob.status === "running" || finalJob.status === "queued") {
+        throw new Error(
+          "Vocabulary audio generation job is taking too long. Please retry polling shortly.",
+        );
+      }
+
+      if (finalJob.status === "failed") {
+        throw new Error(
+          finalJob.error ?? "Vocabulary audio generation job failed.",
+        );
+      }
+
+      if (!finalJob.result) {
+        throw new Error(
+          "Vocabulary audio generation job completed without a result payload.",
+        );
+      }
+
+      const result = finalJob.result;
+
+      const summary = formatLessonAudioGenerationSummary(result);
+      const message = `Vocabulary lesson audio sync: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
+      setStatusMessage(message);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "vocabulary"],
+      });
+
+      if (result.failed > 0) {
+        toast.error("Vocabulary audio sync completed with issues", {
+          description: message,
+        });
+      } else {
+        toast.success("Vocabulary audio sync completed", {
+          description: message,
+        });
+      }
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+      toast.error("Vocabulary audio sync failed", {
+        description: message,
+      });
+    } finally {
+      setIsGeneratingLessonAudio(false);
+    }
+  };
+
+  const handleRetryFailedLessonAudio = async () => {
+    if (!activeAudioJob || !selectedCourse || !selectedLesson) {
+      return;
+    }
+
+    try {
+      setIsGeneratingLessonAudio(true);
+
+      const retriedJob = await retryVocabularyLessonAudioJob(
+        activeAudioJob.jobId,
+        accessToken,
+      );
+
+      setActiveAudioJob(retriedJob);
+
+      let finalJob = retriedJob;
+      for (
+        let pollCount = 0;
+        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
+        pollCount += 1
+      ) {
+        const latestJob = await getVocabularyLessonAudioJob(
+          retriedJob.jobId,
+          accessToken,
+        );
+
+        finalJob = latestJob;
+        setActiveAudioJob(latestJob);
+        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+
+        if (latestJob.status === "completed" || latestJob.status === "failed") {
+          break;
+        }
+
+        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
+      }
+
+      if (finalJob.status === "running" || finalJob.status === "queued") {
+        throw new Error(
+          "Vocabulary retry job is taking too long. Please retry polling shortly.",
+        );
+      }
+
+      if (finalJob.status === "failed") {
+        throw new Error(finalJob.error ?? "Vocabulary retry job failed.");
+      }
+
+      if (!finalJob.result) {
+        throw new Error(
+          "Vocabulary retry job completed without a result payload.",
+        );
+      }
+
+      const summary = formatLessonAudioGenerationSummary(finalJob.result);
+      const message = `Vocabulary failed-audio retry completed: ${summary}`;
+      setStatusMessage(message);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "vocabulary"],
+      });
+
+      if (finalJob.result.failed > 0) {
+        toast.error("Vocabulary retry completed with issues", {
+          description: message,
+        });
+      } else {
+        toast.success("Vocabulary retry completed", {
+          description: message,
+        });
+      }
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+      toast.error("Vocabulary retry failed", {
+        description: message,
+      });
+    } finally {
+      setIsGeneratingLessonAudio(false);
+    }
+  };
+
+  const hasRetriableAudioFailures =
+    Boolean(activeAudioJob) &&
+    activeAudioJob?.status === "completed" &&
+    (activeAudioJob.result?.failed ?? activeAudioJob.progress.failed) > 0;
+
   return (
     <PageScaffold
       title="Vocabulary Studio"
@@ -296,6 +499,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               });
               setManageSearch("");
               setStatusMessage("");
+              setActiveAudioJob(null);
             }}
           />
         )
@@ -318,6 +522,45 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               <span className="admin-pill">
                 Audio upload is available in each row
               </span>
+              <label className="flex items-center gap-2 rounded-md border border-border/60 bg-card/70 px-3 py-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={forceRegenerateAudio}
+                  onChange={(event) => {
+                    setForceRegenerateAudio(event.target.checked);
+                  }}
+                  disabled={isSubmitting || isGeneratingLessonAudio}
+                />
+                Force regenerate
+              </label>
+              {activeAudioJob ? (
+                <span className="admin-pill">Job {activeAudioJob.status}</span>
+              ) : null}
+              <button
+                type="button"
+                className="admin-button admin-button-primary"
+                onClick={handleGenerateLessonAudio}
+                disabled={
+                  !canSubmitVocabulary ||
+                  isSubmitting ||
+                  isGeneratingLessonAudio
+                }
+              >
+                {isGeneratingLessonAudio
+                  ? "Generating Lesson Audio..."
+                  : "Generate Lesson Audio"}
+              </button>
+              {hasRetriableAudioFailures ? (
+                <button
+                  type="button"
+                  className="admin-button"
+                  onClick={handleRetryFailedLessonAudio}
+                  disabled={isGeneratingLessonAudio || isSubmitting}
+                >
+                  Retry Failed Audio
+                </button>
+              ) : null}
               {editingVocabulary ? (
                 <button
                   type="button"
@@ -522,6 +765,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           name={`items.${index}.audioUrl` as never}
                           label="Audio"
                           accessToken={accessToken}
+                          tts={{
+                            textPath: `items.${index}.titleZh` as never,
+                            purpose: "vocabulary-audio",
+                          }}
                           className="xl:col-span-4"
                         />
                       </div>
