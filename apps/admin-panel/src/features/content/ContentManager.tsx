@@ -15,6 +15,10 @@ import {
 } from "@repo/queries";
 import type { ICourse, ILesson, ImportContentType } from "@repo/types";
 import { z } from "zod";
+import {
+  ADMIN_COURSES_STALE_TIME_MS,
+  ADMIN_SCOPED_LIST_STALE_TIME_MS,
+} from "@/lib/query-stale-times";
 
 type ContentManagerProps = {
   accessToken: string;
@@ -74,15 +78,26 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [editingItemId, setEditingItemId] = useState<string>("");
 
-  const coursesQuery = useCoursesQuery({ sort: "order" });
+  const coursesQuery = useCoursesQuery(
+    { sort: "order" },
+    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
+  );
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
-    course: selectedCourseId || undefined,
-    limit: 200,
-    sort: "order",
-  });
+  const lessonsQuery = useAdminListQuery<ILesson[]>(
+    "lessons",
+    accessToken,
+    {
+      course: selectedCourseId || undefined,
+      limit: 200,
+      sort: "order",
+    },
+    {
+      enabled: Boolean(selectedCourseId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
   const contentQuery = useAdminListQuery<Array<Record<string, unknown>>>(
     contentType,
@@ -91,6 +106,10 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
       lesson: selectedLessonId || undefined,
       limit: 200,
       sort: "order",
+    },
+    {
+      enabled: Boolean(selectedLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
     },
   );
 

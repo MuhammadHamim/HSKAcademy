@@ -49,6 +49,10 @@ import {
   emptyGrammarItem,
   type CreateGrammarValues,
 } from "@/features/grammar/schemas";
+import {
+  ADMIN_COURSES_STALE_TIME_MS,
+  ADMIN_SCOPED_LIST_STALE_TIME_MS,
+} from "@/lib/query-stale-times";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type GrammarManagerProps = {
@@ -74,27 +78,54 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     useState<IGrammar | null>(null);
   const [isDeletingGrammar, setIsDeletingGrammar] = useState(false);
 
-  const coursesQuery = useCoursesQuery({ sort: "order" });
+  const coursesQuery = useCoursesQuery(
+    { sort: "order" },
+    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
+  );
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
-    course: scopeCourseId || undefined,
-    sort: "order",
-    limit: 300,
-  });
+  const lessonsQuery = useAdminListQuery<ILesson[]>(
+    "lessons",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      sort: "order",
+      limit: 300,
+    },
+    {
+      enabled: Boolean(scopeCourseId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
-  const readingsQuery = useAdminListQuery<IReading[]>("readings", accessToken, {
-    course: scopeCourseId || undefined,
-    lesson: scopeLessonId || undefined,
-    sort: "order",
-    limit: 500,
-  });
+  const readingsQuery = useAdminListQuery<IReading[]>(
+    "readings",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+    {
+      enabled: Boolean(scopeCourseId && scopeLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
-  const grammarQuery = useAdminListQuery<IGrammar[]>("grammar", accessToken, {
-    course: scopeCourseId || undefined,
-    lesson: scopeLessonId || undefined,
-    sort: "order",
-    limit: 500,
-  });
+  const grammarQuery = useAdminListQuery<IGrammar[]>(
+    "grammar",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+    {
+      enabled: Boolean(scopeCourseId && scopeLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];

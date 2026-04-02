@@ -1,4 +1,10 @@
-﻿import { lazy, Suspense, useMemo, useRef } from "react";
+﻿import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  lessonCharactersQueryOptions,
+  lessonGrammarQueryOptions,
+  lessonReadingsQueryOptions,
+} from "@repo/queries";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import {
   BookOpenText,
@@ -13,6 +19,7 @@ import type { LessonLoaderData } from "./lesson.types";
 import { LessonHeader } from "./LessonHeader";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { LessonFlowAction } from "./LessonFlowAction";
+import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
 const LazyVocabularyTab = lazy(async () => {
   const module = await import("./VocabularyTab");
@@ -43,6 +50,36 @@ const LazyExercisesTab = lazy(async () => {
   const module = await import("./ExercisesTab");
   return { default: module.ExercisesTab };
 });
+
+function preloadTabModule(tabKey: StandardTabItem["key"]): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  if (tabKey === "reading") {
+    void import("./ReadingTab");
+    return;
+  }
+
+  if (tabKey === "grammar") {
+    void import("./GrammarTab");
+    return;
+  }
+
+  if (tabKey === "characters") {
+    void import("./CharactersTab");
+    return;
+  }
+
+  if (tabKey === "flashcards") {
+    void import("./FlashcardsTab");
+    return;
+  }
+
+  if (tabKey === "exercises") {
+    void import("./ExercisesTab");
+  }
+}
 
 const STANDARD_TABS = [
   {
@@ -127,6 +164,7 @@ function TabLoadingFallback({ label }: { label: string }) {
 export function LessonPage() {
   const data = useLoaderData() as LessonLoaderData;
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const lessonContentTopRef = useRef<HTMLDivElement | null>(null);
   const activeStandardTab = useLessonPreferencesStore(
     (state) => state.activeStandardTab,
@@ -149,6 +187,7 @@ export function LessonPage() {
   );
   const nextStandardTab =
     activeTabIndex >= 0 ? STANDARD_TABS[activeTabIndex + 1] : undefined;
+  const nextStandardTabKey = nextStandardTab?.key;
 
   const progress = useLessonProgress({
     courseId: data.course._id,
@@ -156,6 +195,66 @@ export function LessonPage() {
     activeStandardTab,
     exerciseCount: data.exercises.length,
   });
+
+  const readingsQuery = useQuery({
+    ...lessonReadingsQueryOptions(data.lesson._id),
+    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+    enabled: activeStandardTab === "reading",
+    initialData: data.readings,
+  });
+
+  const grammarQuery = useQuery({
+    ...lessonGrammarQueryOptions(data.lesson._id),
+    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+    enabled: activeStandardTab === "grammar",
+    initialData: data.grammar,
+  });
+
+  const charactersQuery = useQuery({
+    ...lessonCharactersQueryOptions(data.lesson._id),
+    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+    enabled: activeStandardTab === "characters",
+    initialData: data.characters,
+  });
+
+  const readings = readingsQuery.data ?? data.readings ?? [];
+  const grammar = grammarQuery.data ?? data.grammar ?? [];
+  const characters = charactersQuery.data ?? data.characters ?? [];
+
+  useEffect(() => {
+    if (!nextStandardTabKey) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      preloadTabModule(nextStandardTabKey);
+
+      if (nextStandardTabKey === "reading") {
+        void queryClient.prefetchQuery({
+          ...lessonReadingsQueryOptions(data.lesson._id),
+          staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+        });
+      }
+
+      if (nextStandardTabKey === "grammar") {
+        void queryClient.prefetchQuery({
+          ...lessonGrammarQueryOptions(data.lesson._id),
+          staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+        });
+      }
+
+      if (nextStandardTabKey === "characters") {
+        void queryClient.prefetchQuery({
+          ...lessonCharactersQueryOptions(data.lesson._id),
+          staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+        });
+      }
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [data.lesson._id, nextStandardTabKey, queryClient]);
 
   const scrollToLessonContentTop = () => {
     lessonContentTopRef.current?.scrollIntoView({
@@ -274,23 +373,35 @@ export function LessonPage() {
       ) : null}
       {activeStandardTab === "reading" ? (
         <Suspense fallback={<TabLoadingFallback label="reading" />}>
-          <LazyReadingTab
-            readings={data.readings}
-            nextSectionLabel={nextStandardTab?.label}
-            onMarkStepComplete={markFlowStepProgress}
-            onAdvanceToNextSection={handleAdvanceToNextTab}
-            onRequestScrollToTop={scrollToLessonContentTop}
-          />
+          {readingsQuery.isFetching && readings.length === 0 ? (
+            <TabLoadingFallback label="reading" />
+          ) : (
+            <LazyReadingTab
+              readings={readings}
+              nextSectionLabel={nextStandardTab?.label}
+              onMarkStepComplete={markFlowStepProgress}
+              onAdvanceToNextSection={handleAdvanceToNextTab}
+              onRequestScrollToTop={scrollToLessonContentTop}
+            />
+          )}
         </Suspense>
       ) : null}
       {activeStandardTab === "grammar" ? (
         <Suspense fallback={<TabLoadingFallback label="grammar" />}>
-          <LazyGrammarTab grammar={data.grammar} />
+          {grammarQuery.isFetching && grammar.length === 0 ? (
+            <TabLoadingFallback label="grammar" />
+          ) : (
+            <LazyGrammarTab grammar={grammar} />
+          )}
         </Suspense>
       ) : null}
       {activeStandardTab === "characters" ? (
         <Suspense fallback={<TabLoadingFallback label="characters" />}>
-          <LazyCharactersTab characters={data.characters} />
+          {charactersQuery.isFetching && characters.length === 0 ? (
+            <TabLoadingFallback label="characters" />
+          ) : (
+            <LazyCharactersTab characters={characters} />
+          )}
         </Suspense>
       ) : null}
       {activeStandardTab === "flashcards" ? (

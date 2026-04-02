@@ -21,6 +21,7 @@ import {
   getStatusBannerClass,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import { ADMIN_COURSES_STALE_TIME_MS } from "@/lib/query-stale-times";
 
 type CoursesManagerProps = {
   accessToken: string;
@@ -49,7 +50,10 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
     string | null
   >(null);
 
-  const coursesQuery = useCoursesQuery({ sort: "order" });
+  const coursesQuery = useCoursesQuery(
+    { sort: "order" },
+    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
+  );
 
   const courses = coursesQuery.data ?? [];
   const isCoursesLoading = coursesQuery.isLoading;

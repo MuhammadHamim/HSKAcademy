@@ -2,6 +2,10 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchCourses, useAdminListQuery } from "@repo/queries";
 import type { ICourse, ILesson, IReading } from "@repo/types";
+import {
+  ADMIN_COURSES_STALE_TIME_MS,
+  ADMIN_SCOPED_LIST_STALE_TIME_MS,
+} from "@/lib/query-stale-times";
 
 type UseCurriculumOptionsParams = {
   accessToken: string;
@@ -17,20 +21,37 @@ export function useCurriculumOptions({
   const coursesQuery = useQuery({
     queryKey: ["admin-curriculum-courses"],
     queryFn: () => fetchCourses({ sort: "order" }),
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
   });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
-    course: selectedCourseId || undefined,
-    sort: "order",
-    limit: 200,
-  });
+  const lessonsQuery = useAdminListQuery<ILesson[]>(
+    "lessons",
+    accessToken,
+    {
+      course: selectedCourseId || undefined,
+      sort: "order",
+      limit: 200,
+    },
+    {
+      enabled: Boolean(selectedCourseId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
-  const readingsQuery = useAdminListQuery<IReading[]>("readings", accessToken, {
-    course: selectedCourseId || undefined,
-    lesson: selectedLessonId || undefined,
-    sort: "order",
-    limit: 200,
-  });
+  const readingsQuery = useAdminListQuery<IReading[]>(
+    "readings",
+    accessToken,
+    {
+      course: selectedCourseId || undefined,
+      lesson: selectedLessonId || undefined,
+      sort: "order",
+      limit: 200,
+    },
+    {
+      enabled: Boolean(selectedCourseId && selectedLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = lessonsQuery.data ?? [];
@@ -63,8 +84,12 @@ export function useCurriculumOptions({
     [readings],
   );
 
-  const selectedCourse = courses.find((course) => course._id === selectedCourseId);
-  const selectedLesson = lessons.find((lesson) => lesson._id === selectedLessonId);
+  const selectedCourse = courses.find(
+    (course) => course._id === selectedCourseId,
+  );
+  const selectedLesson = lessons.find(
+    (lesson) => lesson._id === selectedLessonId,
+  );
 
   return {
     courses,
@@ -76,6 +101,8 @@ export function useCurriculumOptions({
     lessonOptions,
     readingOptions,
     isLoading:
-      coursesQuery.isLoading || lessonsQuery.isLoading || readingsQuery.isLoading,
+      coursesQuery.isLoading ||
+      lessonsQuery.isLoading ||
+      readingsQuery.isLoading,
   };
 }

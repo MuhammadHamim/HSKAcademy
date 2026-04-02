@@ -24,6 +24,10 @@ import {
   sanitizeAdminContentPayload,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import {
+  ADMIN_COURSES_STALE_TIME_MS,
+  ADMIN_SCOPED_LIST_STALE_TIME_MS,
+} from "@/lib/query-stale-times";
 import { CourseLessonTree } from "@/features/curriculum/components/CourseLessonTree";
 import {
   CurriculumItemAction,
@@ -85,13 +89,24 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
     useState<PendingItemAction | null>(null);
   const [isSubmittingItemAction, setIsSubmittingItemAction] = useState(false);
 
-  const coursesQuery = useCoursesQuery({ sort: "order" });
+  const coursesQuery = useCoursesQuery(
+    { sort: "order" },
+    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
+  );
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
-    course: scopeCourseId || undefined,
-    sort: "order",
-    limit: 300,
-  });
+  const lessonsQuery = useAdminListQuery<ILesson[]>(
+    "lessons",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      sort: "order",
+      limit: 300,
+    },
+    {
+      enabled: Boolean(scopeCourseId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];

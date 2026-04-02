@@ -13,8 +13,8 @@ export type LessonLoaderData = {
   lessons: ILesson[];
   lesson: ILesson;
   vocabulary: IVocabulary[];
-  readings: IReading[];
-  grammar: IGrammar[];
   exercises: IExercise[];
-  characters: LessonCharacter[];
+  readings?: IReading[];
+  grammar?: IGrammar[];
+  characters?: LessonCharacter[];
 };

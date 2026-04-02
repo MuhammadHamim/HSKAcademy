@@ -4,6 +4,7 @@ import {
 } from "@repo/queries";
 import type { LoaderFunctionArgs } from "react-router";
 import { queryClient } from "@/lib/query-client";
+import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
 export async function courseLoader({ params }: LoaderFunctionArgs) {
   const courseSlug = params.courseSlug;
@@ -12,8 +13,14 @@ export async function courseLoader({ params }: LoaderFunctionArgs) {
   }
 
   const [course, lessons] = await Promise.all([
-    queryClient.fetchQuery(courseBySlugQueryOptions(courseSlug)),
-    queryClient.fetchQuery(courseLessonsQueryOptions(courseSlug)),
+    queryClient.ensureQueryData({
+      ...courseBySlugQueryOptions(courseSlug),
+      staleTime: CATALOG_QUERY_STALE_TIME_MS,
+    }),
+    queryClient.ensureQueryData({
+      ...courseLessonsQueryOptions(courseSlug),
+      staleTime: CATALOG_QUERY_STALE_TIME_MS,
+    }),
   ]);
 
   return { course, lessons };

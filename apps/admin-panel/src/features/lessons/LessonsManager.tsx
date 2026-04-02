@@ -24,6 +24,10 @@ import {
   toCourseOptions,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import {
+  ADMIN_COURSES_STALE_TIME_MS,
+  ADMIN_SCOPED_LIST_STALE_TIME_MS,
+} from "@/lib/query-stale-times";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type LessonsManagerProps = {
@@ -64,15 +68,25 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
     string | null
   >(null);
 
-  const coursesQuery = useCoursesQuery({ sort: "order" });
+  const coursesQuery = useCoursesQuery(
+    { sort: "order" },
+    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
+  );
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
-    course: scopeCourseId || undefined,
-    limit: 300,
-    sort: "order",
-  });
+  const lessonsQuery = useAdminListQuery<ILesson[]>(
+    "lessons",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      limit: 300,
+      sort: "order",
+    },
+    {
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
   const lessons = lessonsQuery.data ?? [];
   const isScopeLoading = coursesQuery.isLoading;

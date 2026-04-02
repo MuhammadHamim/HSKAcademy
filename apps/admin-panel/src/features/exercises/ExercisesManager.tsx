@@ -47,6 +47,10 @@ import {
   normalizeExerciseSection,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
+import {
+  ADMIN_COURSES_STALE_TIME_MS,
+  ADMIN_SCOPED_LIST_STALE_TIME_MS,
+} from "@/lib/query-stale-times";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type ExercisesManagerProps = {
@@ -76,13 +80,24 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     useState<IAdminExercise | null>(null);
   const [isDeletingExercise, setIsDeletingExercise] = useState(false);
 
-  const coursesQuery = useCoursesQuery({ sort: "order" });
+  const coursesQuery = useCoursesQuery(
+    { sort: "order" },
+    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
+  );
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
-    course: scopeCourseId || undefined,
-    sort: "order",
-    limit: 300,
-  });
+  const lessonsQuery = useAdminListQuery<ILesson[]>(
+    "lessons",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      sort: "order",
+      limit: 300,
+    },
+    {
+      enabled: Boolean(scopeCourseId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
   const exercisesQuery = useAdminListQuery<IAdminExercise[]>(
     "exercises",
@@ -92,6 +107,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
       lesson: scopeLessonId || undefined,
       sort: "order",
       limit: 500,
+    },
+    {
+      enabled: Boolean(scopeCourseId && scopeLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
     },
   );
 

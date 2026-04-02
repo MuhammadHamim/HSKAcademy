@@ -1,6 +1,7 @@
 ﻿import { Link, useLoaderData } from "react-router";
 import type { ICourse, ILesson } from "@repo/types";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
+import { preloadLearningRoute } from "@/Route/route-preload";
 
 type CoursePageLoaderData = {
   course: ICourse;
@@ -66,6 +67,16 @@ export default function CoursePage() {
               key={lesson._id}
               className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/60 hover:shadow-sm"
               to={`/course/${course.slug}/lesson/${lesson.order}`}
+              onMouseEnter={() => {
+                preloadLearningRoute(
+                  `/course/${course.slug}/lesson/${lesson.order}`,
+                );
+              }}
+              onFocus={() => {
+                preloadLearningRoute(
+                  `/course/${course.slug}/lesson/${lesson.order}`,
+                );
+              }}
             >
               <div className="flex items-center justify-between gap-2">
                 <strong className="text-sm font-bold text-stone-700">

@@ -1,4 +1,4 @@
-﻿import { useEffect } from "react";
+﻿import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   BookText,
   BookOpen,
@@ -26,10 +26,14 @@ import {
   type SkeletonVariant,
 } from "../components/loading/PageSkeleton";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
-import {
-  FloatingDictionarySearch,
-  openDictionaryModal,
-} from "@/features/dictionary/components/FloatingDictionarySearch";
+import { requestDictionaryModalOpen } from "@/features/dictionary/components/dictionary-modal-events";
+import { preloadLearningRoute } from "@/Route/route-preload";
+
+const LazyFloatingDictionarySearch = lazy(async () => {
+  const module =
+    await import("@/features/dictionary/components/FloatingDictionarySearch");
+  return { default: module.FloatingDictionarySearch };
+});
 
 const RAIL_LINKS = [
   {
@@ -79,6 +83,12 @@ function RailLink({ item }: { item: RailItem }) {
     <NavLink
       to={item.to}
       end={item.to === "/"}
+      onMouseEnter={() => {
+        preloadLearningRoute(item.to);
+      }}
+      onFocus={() => {
+        preloadLearningRoute(item.to);
+      }}
       className={({ isActive }) =>
         [
           "group flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 text-sm transition-all duration-200",
@@ -110,6 +120,12 @@ function MobileRailLink({ item }: { item: RailItem }) {
     <NavLink
       to={item.to}
       end={item.to === "/"}
+      onMouseEnter={() => {
+        preloadLearningRoute(item.to);
+      }}
+      onFocus={() => {
+        preloadLearningRoute(item.to);
+      }}
       className={({ isActive }) =>
         [
           "flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-2 py-1 text-center transition-all duration-200",
@@ -131,6 +147,7 @@ export function RootLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const navigation = useNavigation();
+  const [isDictionaryMounted, setIsDictionaryMounted] = useState(false);
   const accessToken = useLearnerAuthStore((state) => state.accessToken);
   const learner = useLearnerAuthStore((state) => state.user);
   const clearSession = useLearnerAuthStore((state) => state.clearSession);
@@ -158,6 +175,11 @@ export function RootLayout() {
       window.removeEventListener("auth:expired", handleExpired);
     };
   }, [clearSession, location.pathname, navigate]);
+
+  const handleOpenDictionary = useCallback(() => {
+    setIsDictionaryMounted(true);
+    requestDictionaryModalOpen();
+  }, []);
 
   async function onLogout() {
     try {
@@ -260,7 +282,7 @@ export function RootLayout() {
                 type="button"
                 className="group relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
                 onClick={() => {
-                  openDictionaryModal();
+                  handleOpenDictionary();
                 }}
                 aria-label="Open Chinese dictionary"
                 title="Open Chinese dictionary"
@@ -338,7 +360,37 @@ export function RootLayout() {
           </div>
         </nav>
 
-        <FloatingDictionarySearch />
+        <div className="fixed bottom-22 right-3 z-40 lg:bottom-6 lg:right-6">
+          <button
+            type="button"
+            className="group relative inline-flex h-12 w-12 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
+            onClick={() => {
+              handleOpenDictionary();
+            }}
+            aria-label="Open Chinese dictionary"
+            title="Open Chinese dictionary"
+          >
+            <span
+              className="pointer-events-none absolute -inset-1 rounded-md bg-linear-to-br from-amber-200 via-orange-300 to-red-400 opacity-65 blur-sm transition-opacity duration-200 group-hover:opacity-95"
+              aria-hidden
+            />
+            <span
+              className="pointer-events-none absolute -inset-1 rounded-md border border-amber-300/80 animate-pulse"
+              aria-hidden
+            />
+            <BookText
+              size={18}
+              className="relative drop-shadow-xs"
+              aria-hidden
+            />
+          </button>
+        </div>
+
+        {isDictionaryMounted ? (
+          <Suspense fallback={null}>
+            <LazyFloatingDictionarySearch hideTriggerButton />
+          </Suspense>
+        ) : null}
       </div>
     </div>
   );

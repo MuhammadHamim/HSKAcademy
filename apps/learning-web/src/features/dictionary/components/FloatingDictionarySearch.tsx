@@ -16,6 +16,10 @@ import { z } from "zod";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DictionaryResultCard } from "./DictionaryResultCard";
 import { formatMatchType, formatPinyinWithTone } from "./dictionary-utils";
+import {
+  consumeDictionaryModalOpenRequest,
+  DICTIONARY_MODAL_OPEN_EVENT,
+} from "./dictionary-modal-events";
 
 const HanziStrokeOrderList = lazy(async () => {
   const module = await import("./HanziStrokeOrderList");
@@ -23,15 +27,6 @@ const HanziStrokeOrderList = lazy(async () => {
 });
 
 const RESULT_LIMIT = 12;
-const DICTIONARY_MODAL_OPEN_EVENT = "hsk:dictionary:open";
-
-export function openDictionaryModal(): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.dispatchEvent(new Event(DICTIONARY_MODAL_OPEN_EVENT));
-}
 
 const HSK_FILTER_VALUES = [
   "all",
@@ -229,7 +224,13 @@ function DictionaryLoadingSkeleton() {
   );
 }
 
-export function FloatingDictionarySearch() {
+type FloatingDictionarySearchProps = {
+  hideTriggerButton?: boolean;
+};
+
+export function FloatingDictionarySearch({
+  hideTriggerButton = false,
+}: FloatingDictionarySearchProps) {
   const [open, setOpen] = useState(false);
   const [formValues, setFormValues] = useState<DictionarySearchFormValues>(
     DICTIONARY_FORM_INITIAL_VALUES,
@@ -312,7 +313,12 @@ export function FloatingDictionarySearch() {
       return;
     }
 
+    if (consumeDictionaryModalOpenRequest()) {
+      setOpen(true);
+    }
+
     const handleOpenRequest = () => {
+      consumeDictionaryModalOpenRequest();
       setOpen(true);
     };
 
@@ -409,30 +415,36 @@ export function FloatingDictionarySearch() {
 
   return (
     <>
-      <div className="fixed bottom-22 right-3 z-40 lg:bottom-6 lg:right-6">
-        <button
-          type="button"
-          className="group relative inline-flex h-12 w-12 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
-          onClick={() => {
-            setOpen(true);
-          }}
-          aria-label="Open Chinese dictionary"
-          title="Open Chinese dictionary"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls="dictionary-search-modal"
-        >
-          <span
-            className="pointer-events-none absolute -inset-1 rounded-md bg-linear-to-br from-amber-200 via-orange-300 to-red-400 opacity-65 blur-sm transition-opacity duration-200 group-hover:opacity-95"
-            aria-hidden
-          />
-          <span
-            className="pointer-events-none absolute -inset-1 rounded-md border border-amber-300/80 animate-pulse"
-            aria-hidden
-          />
-          <BookText size={18} className="relative drop-shadow-xs" aria-hidden />
-        </button>
-      </div>
+      {!hideTriggerButton ? (
+        <div className="fixed bottom-22 right-3 z-40 lg:bottom-6 lg:right-6">
+          <button
+            type="button"
+            className="group relative inline-flex h-12 w-12 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
+            onClick={() => {
+              setOpen(true);
+            }}
+            aria-label="Open Chinese dictionary"
+            title="Open Chinese dictionary"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-controls="dictionary-search-modal"
+          >
+            <span
+              className="pointer-events-none absolute -inset-1 rounded-md bg-linear-to-br from-amber-200 via-orange-300 to-red-400 opacity-65 blur-sm transition-opacity duration-200 group-hover:opacity-95"
+              aria-hidden
+            />
+            <span
+              className="pointer-events-none absolute -inset-1 rounded-md border border-amber-300/80 animate-pulse"
+              aria-hidden
+            />
+            <BookText
+              size={18}
+              className="relative drop-shadow-xs"
+              aria-hidden
+            />
+          </button>
+        </div>
+      ) : null}
 
       {open ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center p-2 sm:items-center sm:p-5">

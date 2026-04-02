@@ -72,7 +72,7 @@ export function useExerciseProgress({
     ],
     queryFn: () => fetchLessonProgressDetail(courseId, lessonId, accessToken),
     enabled: Boolean(accessToken),
-    staleTime: 30_000,
+    staleTime: 90_000,
   });
 
   const trackBatchMutation = useMutation({

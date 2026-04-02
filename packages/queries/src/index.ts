@@ -555,6 +555,11 @@ export function useAdminListQuery<T>(
   resourcePath: string,
   accessToken?: string,
   params?: Record<string, string | number | boolean | undefined>,
+  options?: {
+    enabled?: boolean;
+    staleTime?: number;
+    gcTime?: number;
+  },
 ) {
   const query = toQueryParams(params).toString();
   const normalizedToken = normalizeAccessToken(accessToken);
@@ -570,7 +575,9 @@ export function useAdminListQuery<T>(
       );
       return unwrap(response);
     },
-    enabled: Boolean(normalizedToken),
+    enabled: Boolean(normalizedToken) && (options?.enabled ?? true),
+    staleTime: options?.staleTime,
+    gcTime: options?.gcTime,
   });
 }
 

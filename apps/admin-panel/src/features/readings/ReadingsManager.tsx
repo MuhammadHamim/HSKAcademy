@@ -45,6 +45,10 @@ import {
   emptyReadingItem,
   type CreateReadingsValues,
 } from "@/features/readings/schemas";
+import {
+  ADMIN_COURSES_STALE_TIME_MS,
+  ADMIN_SCOPED_LIST_STALE_TIME_MS,
+} from "@/lib/query-stale-times";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type ReadingsManagerProps = {
@@ -70,20 +74,39 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     useState<IReading | null>(null);
   const [isDeletingReading, setIsDeletingReading] = useState(false);
 
-  const coursesQuery = useCoursesQuery({ sort: "order" });
+  const coursesQuery = useCoursesQuery(
+    { sort: "order" },
+    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
+  );
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>("lessons", accessToken, {
-    course: scopeCourseId || undefined,
-    sort: "order",
-    limit: 300,
-  });
+  const lessonsQuery = useAdminListQuery<ILesson[]>(
+    "lessons",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      sort: "order",
+      limit: 300,
+    },
+    {
+      enabled: Boolean(scopeCourseId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
-  const readingsQuery = useAdminListQuery<IReading[]>("readings", accessToken, {
-    course: scopeCourseId || undefined,
-    lesson: scopeLessonId || undefined,
-    sort: "order",
-    limit: 500,
-  });
+  const readingsQuery = useAdminListQuery<IReading[]>(
+    "readings",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+    {
+      enabled: Boolean(scopeCourseId && scopeLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];

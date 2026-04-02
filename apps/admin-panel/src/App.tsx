@@ -1,9 +1,17 @@
 import { Suspense, lazy, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { Toaster } from "sonner";
-import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
-import { AdminLayout } from "@/layouts/AdminLayout";
+
+const ProtectedRoute = lazy(async () => {
+  const module = await import("@/components/ProtectedRoute");
+  return { default: module.ProtectedRoute };
+});
+
+const AdminLayout = lazy(async () => {
+  const module = await import("@/layouts/AdminLayout");
+  return { default: module.AdminLayout };
+});
 
 const LoginPage = lazy(() => import("@/pages/LoginPage"));
 const CurriculumPage = lazy(() => import("@/pages/CurriculumPage"));
@@ -42,11 +50,11 @@ const router = createBrowserRouter([
     errorElement: <RouteErrorBoundary />,
   },
   {
-    element: <ProtectedRoute />,
+    element: withSuspense(<ProtectedRoute />),
     errorElement: <RouteErrorBoundary />,
     children: [
       {
-        element: <AdminLayout />,
+        element: withSuspense(<AdminLayout />),
         children: [
           {
             index: true,

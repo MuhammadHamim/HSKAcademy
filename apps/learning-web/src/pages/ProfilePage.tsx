@@ -17,14 +17,14 @@ export default function ProfilePage() {
     queryKey: ["learner-me", accessToken],
     queryFn: () => fetchAuthMe(accessToken),
     enabled: Boolean(accessToken),
-    staleTime: 60_000,
+    staleTime: 120_000,
   });
 
   const coursesQuery = useCoursesQuery(
     { sort: "order" },
     {
       enabled: Boolean(accessToken),
-      staleTime: 60_000,
+      staleTime: 120_000,
     },
   );
 
@@ -33,7 +33,7 @@ export default function ProfilePage() {
       queryKey: ["profile-course-progress", course._id, accessToken],
       queryFn: () => fetchCourseProgressSummary(course._id, accessToken),
       enabled: Boolean(accessToken),
-      staleTime: 30_000,
+      staleTime: 90_000,
     })),
   });
 

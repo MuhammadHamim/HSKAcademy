@@ -83,7 +83,7 @@ export function useLessonProgress({
     queryKey: ["lesson-progress-summary", courseId, accessToken ?? "anonymous"],
     queryFn: () => fetchCourseProgressSummary(courseId, accessToken),
     enabled: Boolean(accessToken),
-    staleTime: 30_000,
+    staleTime: 90_000,
   });
 
   const trackProgressMutation = useMutation({

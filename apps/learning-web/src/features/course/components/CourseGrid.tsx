@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ICourse } from "@repo/types";
+import { preloadLearningRoute } from "@/Route/route-preload";
 
 type CourseGridProps = {
   courses: ICourse[];
@@ -85,6 +86,12 @@ export function CourseGrid({ courses }: CourseGridProps) {
           <Link
             key={course._id}
             to={`/course/${course.slug}`}
+            onMouseEnter={() => {
+              preloadLearningRoute(`/course/${course.slug}`);
+            }}
+            onFocus={() => {
+              preloadLearningRoute(`/course/${course.slug}`);
+            }}
             className={[
               "group relative isolate grid min-h-[310px] grid-rows-[auto_1fr_auto_auto] gap-3 overflow-hidden rounded-md border border-white/35 bg-gradient-to-br p-5 text-white shadow-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-xl",
               COURSE_TONES[index % COURSE_TONES.length],

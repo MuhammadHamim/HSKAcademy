@@ -1,0 +1,2 @@
+export const ADMIN_COURSES_STALE_TIME_MS = 5 * 60_000;
+export const ADMIN_SCOPED_LIST_STALE_TIME_MS = 2 * 60_000;

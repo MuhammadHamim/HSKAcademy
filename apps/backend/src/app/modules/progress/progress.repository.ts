@@ -38,6 +38,18 @@ type LessonSnapshot = {
   updatedAt: Date;
 };
 
+type LegacyExerciseAttempt = IProgressDocument["exerciseAttempts"][number];
+
+type ProgressReadDocument = Pick<
+  IProgressDocument,
+  | "course"
+  | "lastVisitedLesson"
+  | "updatedAt"
+  | "lessonProgress"
+  | "completedTabs"
+  | "exerciseAttempts"
+>;
+
 const TAB_INDEX_BY_KEY = TRACKABLE_LESSON_TABS.reduce(
   (acc, tab, index) => {
     acc[tab] = index;
@@ -106,18 +118,23 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
   }
 
   async findByUser(userId: string) {
-    return ProgressModel.find({ user: userId }).sort({ updatedAt: -1 }).exec();
+    return ProgressModel.find({ user: userId })
+      .sort({ updatedAt: -1 })
+      .lean()
+      .exec();
   }
 
   async findByUserAndCourse(userId: string, courseId: string) {
-    return ProgressModel.findOne({ user: userId, course: courseId }).exec();
+    return ProgressModel.findOne({ user: userId, course: courseId })
+      .lean()
+      .exec();
   }
 
   async findSummaryByUserAndCourse(
     userId: string,
     courseId: string,
   ): Promise<IProgressCourseSummary | null> {
-    const progress = await this.findByUserAndCourse(userId, courseId);
+    const progress = await this.findReadByUserAndCourse(userId, courseId);
     if (!progress) {
       return null;
     }
@@ -142,7 +159,7 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
     courseId: string,
     lessonId: string,
   ): Promise<IProgressLessonDetail | null> {
-    const progress = await this.findByUserAndCourse(userId, courseId);
+    const progress = await this.findReadByUserAndCourse(userId, courseId);
     if (!progress) {
       return null;
     }
@@ -291,10 +308,23 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
     if (!progress) return null;
 
     const entry = this.ensureLessonProgressEntry(progress, lessonId);
+    const lessonExerciseLookup = new Map<string, LessonExerciseAttempt>(
+      entry.exercises.map((exercise) => [String(exercise.exercise), exercise]),
+    );
+    const legacyExerciseLookup = new Map<string, LegacyExerciseAttempt>(
+      progress.exerciseAttempts
+        .filter((item) => String(item.lesson) === lessonId)
+        .map((item) => [String(item.exercise), item]),
+    );
 
     for (const item of attempts) {
-      this.upsertLessonExercise(entry, item);
-      this.upsertLegacyExerciseAttempt(progress, lessonId, item);
+      this.upsertLessonExercise(entry, item, lessonExerciseLookup);
+      this.upsertLegacyExerciseAttempt(
+        progress,
+        lessonId,
+        item,
+        legacyExerciseLookup,
+      );
     }
 
     this.recomputeLessonExerciseTotals(entry);
@@ -382,6 +412,7 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
   private upsertLessonExercise(
     entry: LessonProgressEntry,
     item: ITrackExerciseAttemptBatchItemInput,
+    exerciseLookup?: Map<string, LessonExerciseAttempt>,
   ) {
     const attemptsDelta = clampPositiveInt(item.attempts, 1);
     const correctDelta = Math.min(
@@ -390,9 +421,7 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
     );
     const submittedAt = toDate(item.lastSubmittedAt) ?? new Date();
 
-    const existing = entry.exercises.find(
-      (exercise) => String(exercise.exercise) === item.exercise,
-    );
+    const existing = exerciseLookup?.get(item.exercise);
 
     if (existing) {
       existing.attempts += attemptsDelta;
@@ -403,20 +432,24 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
       return;
     }
 
-    entry.exercises.push({
+    const nextExercise: LessonExerciseAttempt = {
       exercise: toObjectId(item.exercise),
       section: item.section,
       attempts: attemptsDelta,
       correctAttempts: correctDelta,
       lastResult: item.lastResult,
       lastSubmittedAt: submittedAt,
-    });
+    };
+
+    entry.exercises.push(nextExercise);
+    exerciseLookup?.set(item.exercise, nextExercise);
   }
 
   private upsertLegacyExerciseAttempt(
     progress: IProgressDocument,
     lessonId: string,
     item: ITrackExerciseAttemptBatchItemInput,
+    legacyLookup?: Map<string, LegacyExerciseAttempt>,
   ) {
     const attemptsDelta = clampPositiveInt(item.attempts, 1);
     const correctDelta = Math.min(
@@ -425,11 +458,7 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
     );
     const submittedAt = toDate(item.lastSubmittedAt) ?? new Date();
 
-    const existing = progress.exerciseAttempts.find(
-      (entry) =>
-        String(entry.lesson) === lessonId &&
-        String(entry.exercise) === item.exercise,
-    );
+    const existing = legacyLookup?.get(item.exercise);
 
     if (existing) {
       existing.attempts += attemptsDelta;
@@ -440,7 +469,7 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
       return;
     }
 
-    progress.exerciseAttempts.push({
+    const nextExerciseAttempt: LegacyExerciseAttempt = {
       lesson: toObjectId(lessonId),
       exercise: toObjectId(item.exercise),
       section: item.section,
@@ -448,7 +477,27 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
       correctAttempts: correctDelta,
       lastResult: item.lastResult,
       lastSubmittedAt: submittedAt,
-    });
+    };
+
+    progress.exerciseAttempts.push(nextExerciseAttempt);
+    legacyLookup?.set(item.exercise, nextExerciseAttempt);
+  }
+
+  private async findReadByUserAndCourse(
+    userId: string,
+    courseId: string,
+  ): Promise<ProgressReadDocument | null> {
+    return ProgressModel.findOne({ user: userId, course: courseId })
+      .select({
+        course: 1,
+        lastVisitedLesson: 1,
+        updatedAt: 1,
+        lessonProgress: 1,
+        completedTabs: 1,
+        exerciseAttempts: 1,
+      })
+      .lean<ProgressReadDocument>()
+      .exec();
   }
 
   private recomputeLessonExerciseTotals(entry: LessonProgressEntry) {
@@ -475,7 +524,7 @@ export class ProgressRepository extends BaseRepository<IProgressDocument> {
     entry.updatedAt = new Date();
   }
 
-  private buildLessonSnapshots(progress: IProgressDocument) {
+  private buildLessonSnapshots(progress: ProgressReadDocument) {
     const snapshots = new Map<string, LessonSnapshot>();
 
     for (const entry of progress.lessonProgress) {

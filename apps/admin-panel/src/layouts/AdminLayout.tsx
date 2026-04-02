@@ -95,6 +95,35 @@ const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
   { to: "/users", label: "Learners" },
 ];
 
+const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
+  "/curriculum": () => import("@/pages/CurriculumPage"),
+  "/courses": () => import("@/pages/CoursesPage"),
+  "/lessons": () => import("@/pages/LessonsPage"),
+  "/readings": () => import("@/pages/ReadingsPage"),
+  "/vocabulary": () => import("@/pages/VocabularyPage"),
+  "/grammar": () => import("@/pages/GrammarPage"),
+  "/exercises": () => import("@/pages/ExercisesPage"),
+  "/users": () => import("@/pages/UsersPage"),
+};
+
+function preloadAdminRoute(to: string): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  const routePath = (to.split("?")[0] ?? to).trim();
+  if (!routePath) {
+    return;
+  }
+
+  const preload = ADMIN_ROUTE_PRELOADERS[routePath];
+  if (!preload) {
+    return;
+  }
+
+  void preload();
+}
+
 function isPathActive(pathname: string, itemPath: string) {
   return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
 }
@@ -307,6 +336,12 @@ export function AdminLayout() {
                           <NavLink
                             key={item.to}
                             to={item.to}
+                            onMouseEnter={() => {
+                              preloadAdminRoute(item.to);
+                            }}
+                            onFocus={() => {
+                              preloadAdminRoute(item.to);
+                            }}
                             className={[
                               "flex items-center justify-between rounded-md border px-3 py-2 text-sm font-medium transition-all",
                               itemIsActive
@@ -359,6 +394,12 @@ export function AdminLayout() {
                                   <NavLink
                                     key={`${itemKey}:${child.to}`}
                                     to={child.to}
+                                    onMouseEnter={() => {
+                                      preloadAdminRoute(child.to);
+                                    }}
+                                    onFocus={() => {
+                                      preloadAdminRoute(child.to);
+                                    }}
                                     className={[
                                       "flex items-center justify-between rounded-md border px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-all",
                                       childIsActive
@@ -432,6 +473,12 @@ export function AdminLayout() {
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    onMouseEnter={() => {
+                      preloadAdminRoute(item.to);
+                    }}
+                    onFocus={() => {
+                      preloadAdminRoute(item.to);
+                    }}
                     className={[
                       "shrink-0 rounded-md border px-3 py-1.5 text-xs font-semibold transition-all",
                       isActive
