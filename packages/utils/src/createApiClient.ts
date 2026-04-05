@@ -3,6 +3,16 @@ import type { AxiosInstance, AxiosRequestConfig } from "axios";
 
 const AUTH_EXPIRED_EVENT = "auth:expired";
 const AUTH_TOKEN_REFRESHED_EVENT = "auth:token-refreshed";
+const ACCESS_TOKEN_STORAGE_KEYS = [
+  "hsk-admin-token",
+  "hsk_learner_access_token",
+  "hsk_access_token",
+  "accessToken",
+] as const;
+
+const REFRESH_PATH_PATTERN = /\/auth\/refresh(?:\/)?$/i;
+const PUBLIC_AUTH_PATH_PATTERN =
+  /\/auth\/(?:admin\/login|learner\/login|login|register|forgot-password|reset-password)(?:\/)?$/i;
 
 type RetryableRequestConfig = AxiosRequestConfig & {
   _retry?: boolean;
@@ -14,6 +24,75 @@ type RefreshEnvelope = {
     accessToken?: string;
   };
 };
+
+let latestAccessToken: string | undefined;
+
+function normalizeAccessToken(token: unknown): string | undefined {
+  if (typeof token !== "string") {
+    return undefined;
+  }
+
+  const normalizedToken = token.trim();
+  return normalizedToken || undefined;
+}
+
+function rememberAccessToken(token: string | undefined): void {
+  latestAccessToken = normalizeAccessToken(token);
+}
+
+function readAccessTokenFromStorage(): string | undefined {
+  if (typeof window === "undefined") {
+    return undefined;
+  }
+
+  for (const key of ACCESS_TOKEN_STORAGE_KEYS) {
+    const token = normalizeAccessToken(window.localStorage.getItem(key));
+    if (token) {
+      return token;
+    }
+  }
+
+  return undefined;
+}
+
+function getCurrentAccessToken(): string | undefined {
+  const storageToken = readAccessTokenFromStorage();
+  if (!storageToken) {
+    rememberAccessToken(undefined);
+    return undefined;
+  }
+
+  return latestAccessToken ?? storageToken;
+}
+
+function getRequestPath(config?: AxiosRequestConfig): string | undefined {
+  const requestUrl = config?.url;
+  if (typeof requestUrl !== "string" || requestUrl.trim().length === 0) {
+    return undefined;
+  }
+
+  try {
+    const parsed = new URL(requestUrl, "http://localhost");
+    return parsed.pathname;
+  } catch {
+    const [path] = requestUrl.split("?");
+    return path;
+  }
+}
+
+function isPublicAuthRequest(config?: AxiosRequestConfig): boolean {
+  const path = getRequestPath(config);
+  return typeof path === "string" && PUBLIC_AUTH_PATH_PATTERN.test(path);
+}
+
+function extractBearerToken(headerValue: string): string | undefined {
+  const match = /^Bearer\s+(.+)$/i.exec(headerValue.trim());
+  if (!match) {
+    return undefined;
+  }
+
+  return normalizeAccessToken(match[1]);
+}
 
 function dispatchAuthExpired(): void {
   if (typeof window === "undefined") {
@@ -50,11 +129,8 @@ function extractAccessToken(payload: unknown): string | undefined {
 }
 
 function isRefreshRequest(config?: AxiosRequestConfig): boolean {
-  const requestUrl = config?.url;
-  return (
-    typeof requestUrl === "string" &&
-    /\/auth\/refresh(?:\?|$)/i.test(requestUrl)
-  );
+  const path = getRequestPath(config);
+  return typeof path === "string" && REFRESH_PATH_PATTERN.test(path);
 }
 
 function readAuthorizationHeader(
@@ -109,12 +185,29 @@ function shouldAttemptRefresh(config: RetryableRequestConfig): boolean {
     return false;
   }
 
-  if (isRefreshRequest(config)) {
+  if (isRefreshRequest(config) || isPublicAuthRequest(config)) {
     return false;
   }
 
   const authorization = readAuthorizationHeader(config);
-  return typeof authorization === "string" && authorization.trim().length > 0;
+  if (typeof authorization === "string" && authorization.trim().length > 0) {
+    return true;
+  }
+
+  return Boolean(getCurrentAccessToken());
+}
+
+function shouldDispatchExpired(config: RetryableRequestConfig): boolean {
+  if (isPublicAuthRequest(config)) {
+    return false;
+  }
+
+  const authorization = readAuthorizationHeader(config);
+  if (typeof authorization === "string" && authorization.trim().length > 0) {
+    return true;
+  }
+
+  return Boolean(getCurrentAccessToken());
 }
 
 /**
@@ -149,6 +242,8 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
             throw new Error("Refresh endpoint returned no access token");
           }
 
+          rememberAccessToken(accessToken);
+
           return accessToken;
         })
         .finally(() => {
@@ -158,6 +253,37 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
 
     return refreshInFlight;
   };
+
+  client.interceptors.request.use((requestConfig) => {
+    const normalizedConfig = requestConfig as RetryableRequestConfig;
+
+    if (
+      normalizedConfig._skipAuthRefresh ||
+      isRefreshRequest(normalizedConfig) ||
+      isPublicAuthRequest(normalizedConfig)
+    ) {
+      return requestConfig;
+    }
+
+    const existingAuthorization = readAuthorizationHeader(normalizedConfig);
+    if (
+      typeof existingAuthorization === "string" &&
+      existingAuthorization.trim().length > 0
+    ) {
+      const tokenFromHeader = extractBearerToken(existingAuthorization);
+      if (tokenFromHeader) {
+        rememberAccessToken(tokenFromHeader);
+      }
+      return requestConfig;
+    }
+
+    const accessToken = getCurrentAccessToken();
+    if (accessToken) {
+      writeAuthorizationHeader(normalizedConfig, accessToken);
+    }
+
+    return requestConfig;
+  });
 
   // Response interceptor: refresh expired access tokens once and retry request.
   client.interceptors.response.use(
@@ -175,11 +301,22 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
       }
 
       if (!shouldAttemptRefresh(originalRequest)) {
-        if (isRefreshRequest(originalRequest)) {
+        if (
+          isRefreshRequest(originalRequest) ||
+          shouldDispatchExpired(originalRequest)
+        ) {
+          rememberAccessToken(undefined);
           dispatchAuthExpired();
         }
 
         return Promise.reject(error);
+      }
+
+      if (!readAuthorizationHeader(originalRequest)) {
+        const accessToken = getCurrentAccessToken();
+        if (accessToken) {
+          writeAuthorizationHeader(originalRequest, accessToken);
+        }
       }
 
       originalRequest._retry = true;
@@ -191,6 +328,7 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
 
         return client.request(originalRequest);
       } catch {
+        rememberAccessToken(undefined);
         dispatchAuthExpired();
         return Promise.reject(error);
       }
