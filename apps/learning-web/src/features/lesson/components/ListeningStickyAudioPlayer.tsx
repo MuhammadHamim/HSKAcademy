@@ -337,7 +337,7 @@ export function ListeningStickyAudioPlayer({
             />
           </button>
 
-          <div className="grid grid-cols-4 gap-2">
+          <div className="mx-auto grid w-full grid-cols-4 gap-2 sm:w-[88%] lg:w-[78%]">
             <button
               type="button"
               className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
@@ -382,7 +382,7 @@ export function ListeningStickyAudioPlayer({
             </button>
           </div>
 
-          <div className="grid grid-cols-[2.6rem_1fr_2.6rem] items-center gap-2">
+          <div className="mx-auto grid w-full grid-cols-[2.6rem_1fr_2.6rem] items-center gap-2 sm:w-[88%] lg:w-[78%]">
             <button
               type="button"
               className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
