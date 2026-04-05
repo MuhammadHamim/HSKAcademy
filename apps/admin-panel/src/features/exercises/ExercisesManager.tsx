@@ -24,7 +24,6 @@ import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   findCourseById,
   findLessonById,
-  getStatusBannerClass,
   parseJsonObject,
   resolveContentScopeIds,
   resolveLinkedId,
@@ -50,6 +49,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
+import { toastStatusUpdate } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type ExercisesManagerProps = {
@@ -66,7 +66,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
   const [manualFormSeed, setManualFormSeed] = useState(0);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [, setStatusMessage] = useState("");
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingExercise, setEditingExercise] = useState<IAdminExercise | null>(
@@ -222,6 +222,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
       setStatusMessage(
         "Requested exercise item was not found in the selected lesson.",
       );
+      toast.error("Exercise not found", {
+        description:
+          "Requested exercise item was not found in the selected lesson.",
+      });
       return;
     }
 
@@ -265,6 +269,14 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             : "",
       payloadJson: stringifyPrettyJson(payload),
     };
+  };
+
+  const handleStatusUpdate = (message: string) => {
+    setStatusMessage(message);
+    toastStatusUpdate(message, {
+      infoTitle: "Exercise update",
+      errorTitle: "Exercise update failed",
+    });
   };
 
   return (
@@ -487,7 +499,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                       }
                       accessToken={accessToken}
                       onRemove={() => exerciseArray.remove(index)}
-                      onStatus={setStatusMessage}
+                      onStatus={handleStatusUpdate}
                     />
                   ))}
 
@@ -739,10 +751,6 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
           }
         }}
       />
-
-      {statusMessage ? (
-        <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
-      ) : null}
     </PageScaffold>
   );
 }

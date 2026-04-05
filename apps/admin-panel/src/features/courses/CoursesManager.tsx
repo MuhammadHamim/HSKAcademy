@@ -17,10 +17,7 @@ import {
 } from "@repo/queries";
 import type { ICourse } from "@repo/types";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
-import {
-  getStatusBannerClass,
-  toErrorMessage,
-} from "@/features/content/shared/helpers";
+import { toErrorMessage } from "@/features/content/shared/helpers";
 import { ADMIN_COURSES_STALE_TIME_MS } from "@/lib/query-stale-times";
 
 type CoursesManagerProps = {
@@ -41,7 +38,7 @@ const courseSchema = z.object({
 export function CoursesManager({ accessToken }: CoursesManagerProps) {
   const queryClient = useQueryClient();
   const [editingCourse, setEditingCourse] = useState<ICourse | null>(null);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [, setStatusMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingDeleteCourse, setPendingDeleteCourse] =
     useState<ICourse | null>(null);
@@ -180,9 +177,6 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
 
       <AdminCard className="space-y-3">
         <h3 className="text-lg font-bold text-foreground">Existing Courses</h3>
-        {statusMessage ? (
-          <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
-        ) : null}
         {isCoursesLoading ? (
           <ContentLoadingSkeleton rows={4} />
         ) : courses.length === 0 ? (

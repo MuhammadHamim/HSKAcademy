@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { uploadMedia } from "@repo/queries";
 import { UploadCloud } from "lucide-react";
-import { formatFileSize, toErrorMessage } from "@/features/content/shared/helpers";
-import { useAdminToastStore } from "@/stores/admin-toast-store";
+import { toast } from "sonner";
+import {
+  formatFileSize,
+  toErrorMessage,
+} from "@/features/content/shared/helpers";
 
 type ImageUrlUploadFieldProps = {
   label: string;
@@ -21,9 +24,6 @@ export function ImageUrlUploadField({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
-  const successToast = useAdminToastStore((state) => state.success);
-  const errorToast = useAdminToastStore((state) => state.error);
-  const infoToast = useAdminToastStore((state) => state.info);
 
   return (
     <div className="space-y-1 text-xs text-muted-foreground">
@@ -55,13 +55,18 @@ export function ImageUrlUploadField({
               if (!(selectedFile instanceof File)) {
                 const message = "Select an image file before uploading.";
                 setUploadError(message);
-                errorToast("Upload blocked", message);
+                toast.error("Upload blocked", {
+                  description: message,
+                });
                 return;
               }
 
               setIsUploading(true);
               setUploadError("");
-              infoToast("Uploading image", "Resizing and compressing image for storage efficiency.");
+              toast.info("Uploading image", {
+                description:
+                  "Resizing and compressing image for storage efficiency.",
+              });
               const response = await uploadMedia(selectedFile, accessToken, {
                 mediaType: "image",
                 source: "admin-panel",
@@ -70,14 +75,15 @@ export function ImageUrlUploadField({
               onChange(response.url);
               setSelectedFile(null);
               setFileInputKey((seed) => seed + 1);
-              successToast(
-                "Image uploaded",
-                `Stored in ${response.folder} (${formatFileSize(response.bytes)}).`,
-              );
+              toast.success("Image uploaded", {
+                description: `Stored in ${response.folder} (${formatFileSize(response.bytes)}).`,
+              });
             } catch (error) {
               const message = toErrorMessage(error);
               setUploadError(message);
-              errorToast("Image upload failed", message);
+              toast.error("Image upload failed", {
+                description: message,
+              });
             } finally {
               setIsUploading(false);
             }

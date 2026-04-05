@@ -112,7 +112,14 @@ export function App() {
   return (
     <>
       <RouterProvider router={router} />
-      <Toaster richColors closeButton position="top-right" />
+      <Toaster
+        richColors
+        closeButton
+        position="top-center"
+        toastOptions={{
+          className: "admin-sonner-toast",
+        }}
+      />
     </>
   );
 }

@@ -46,7 +46,6 @@ import {
   formatLessonAudioJobProgress,
   findLessonById,
   formatLessonAudioGenerationSummary,
-  getStatusBannerClass,
   resolveContentScopeIds,
   resolveLinkedId,
   toCourseOptions,
@@ -64,6 +63,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
+import { createProgressToast, toastStatusUpdate } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type GrammarManagerProps = {
@@ -89,7 +89,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
   const [manualFormSeed, setManualFormSeed] = useState(0);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [, setStatusMessage] = useState("");
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingGrammar, setEditingGrammar] = useState<IGrammar | null>(null);
@@ -279,6 +279,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       setStatusMessage(
         "Requested grammar item was not found in the selected lesson.",
       );
+      toast.error("Grammar not found", {
+        description:
+          "Requested grammar item was not found in the selected lesson.",
+      });
       return;
     }
 
@@ -294,6 +298,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   ]);
 
   const handleGenerateLessonExampleAudio = async () => {
+    let progressToast: ReturnType<typeof createProgressToast> | null = null;
+
     if (!selectedCourse || (!generateCourseAudio && !selectedLesson)) {
       const message = generateCourseAudio
         ? "Select course first."
@@ -316,6 +322,14 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
         accessToken,
       );
 
+      progressToast = createProgressToast({
+        id: `grammar-audio-${startedJob.jobId}`,
+        loadingTitle: generateCourseAudio
+          ? "Grammar example course audio sync in progress"
+          : "Grammar example audio sync in progress",
+      });
+      progressToast.update(formatLessonAudioJobProgress(startedJob));
+
       setActiveAudioJob(startedJob);
 
       let finalJob = startedJob;
@@ -331,7 +345,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
 
         finalJob = latestJob;
         setActiveAudioJob(latestJob);
-        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+        const progressMessage = formatLessonAudioJobProgress(latestJob);
+        setStatusMessage(progressMessage);
+        progressToast.update(progressMessage);
 
         if (latestJob.status === "completed" || latestJob.status === "failed") {
           break;
@@ -369,29 +385,32 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       });
 
       if (result.failed > 0) {
-        toast.error(
+        progressToast?.error(
           `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync completed with issues`,
-          {
-            description: message,
-          },
+          message,
         );
       } else {
-        toast.success(
+        progressToast?.success(
           `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync completed`,
-          {
-            description: message,
-          },
+          message,
         );
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error(
-        `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync failed`,
-        {
-          description: message,
-        },
-      );
+      if (progressToast) {
+        progressToast.error(
+          `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync failed`,
+          message,
+        );
+      } else {
+        toast.error(
+          `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync failed`,
+          {
+            description: message,
+          },
+        );
+      }
     } finally {
       setIsGeneratingLessonAudio(false);
     }
@@ -402,6 +421,11 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       return;
     }
 
+    const progressToast = createProgressToast({
+      id: `grammar-retry-${activeAudioJob.jobId}`,
+      loadingTitle: "Grammar example retry in progress",
+    });
+
     try {
       setIsGeneratingLessonAudio(true);
 
@@ -409,6 +433,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
         activeAudioJob.jobId,
         accessToken,
       );
+
+      progressToast.update(formatLessonAudioJobProgress(retriedJob));
 
       setActiveAudioJob(retriedJob);
 
@@ -425,7 +451,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
 
         finalJob = latestJob;
         setActiveAudioJob(latestJob);
-        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+        const progressMessage = formatLessonAudioJobProgress(latestJob);
+        setStatusMessage(progressMessage);
+        progressToast.update(progressMessage);
 
         if (latestJob.status === "completed" || latestJob.status === "failed") {
           break;
@@ -459,20 +487,14 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       });
 
       if (finalJob.result.failed > 0) {
-        toast.error("Grammar example retry completed with issues", {
-          description: message,
-        });
+        progressToast.error("Grammar example retry completed with issues", message);
       } else {
-        toast.success("Grammar example retry completed", {
-          description: message,
-        });
+        progressToast.success("Grammar example retry completed", message);
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error("Grammar example retry failed", {
-        description: message,
-      });
+      progressToast.error("Grammar example retry failed", message);
     } finally {
       setIsGeneratingLessonAudio(false);
     }
@@ -482,6 +504,14 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     Boolean(activeAudioJob) &&
     activeAudioJob?.status === "completed" &&
     (activeAudioJob.result?.failed ?? activeAudioJob.progress.failed) > 0;
+
+  const handleStatusUpdate = (message: string) => {
+    setStatusMessage(message);
+    toastStatusUpdate(message, {
+      infoTitle: "Grammar update",
+      errorTitle: "Grammar update failed",
+    });
+  };
 
   return (
     <PageScaffold
@@ -566,9 +596,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                 />
                 Force regenerate
               </label>
-              {activeAudioJob ? (
-                <span className="admin-pill">Job {activeAudioJob.status}</span>
-              ) : null}
               <button
                 type="button"
                 className="admin-button admin-button-primary"
@@ -745,7 +772,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
             {editingGrammar ? null : (
               <GrammarAutoFillPanel
                 disabled={!canSubmitGrammar || isSubmitting}
-                onStatus={setStatusMessage}
+                onStatus={handleStatusUpdate}
               />
             )}
 
@@ -968,12 +995,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               )}
             </FieldArray>
           </GenericForm>
-
-          {statusMessage ? (
-            <p className={getStatusBannerClass(statusMessage)}>
-              {statusMessage}
-            </p>
-          ) : null}
         </AdminCard>
       ) : null}
 

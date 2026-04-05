@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { uploadMedia } from "@repo/queries";
 import { UploadCloud } from "lucide-react";
+import { toast } from "sonner";
 import {
   formatFileSize,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
-import { useAdminToastStore } from "@/stores/admin-toast-store";
 
 type BulkImageUploadFieldProps = {
   label: string;
@@ -24,9 +24,6 @@ export function BulkImageUploadField({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
-  const successToast = useAdminToastStore((state) => state.success);
-  const errorToast = useAdminToastStore((state) => state.error);
-  const infoToast = useAdminToastStore((state) => state.info);
 
   const selectedSummary = useMemo(() => {
     if (selectedFiles.length === 0) {
@@ -64,16 +61,17 @@ export function BulkImageUploadField({
                 const message =
                   "Select one or more image files before uploading.";
                 setUploadError(message);
-                errorToast("Upload blocked", message);
+                toast.error("Upload blocked", {
+                  description: message,
+                });
                 return;
               }
 
               setIsUploading(true);
               setUploadError("");
-              infoToast(
-                "Uploading images",
-                `Uploading ${selectedFiles.length} file(s) in sequence.`,
-              );
+              toast.info("Uploading images", {
+                description: `Uploading ${selectedFiles.length} file(s) in sequence.`,
+              });
 
               const uploadedUrls: string[] = [];
               const failedUploads: string[] = [];
@@ -95,10 +93,9 @@ export function BulkImageUploadField({
                 onUploaded(uploadedUrls);
                 setSelectedFiles([]);
                 setFileInputKey((seed) => seed + 1);
-                successToast(
-                  "Images uploaded",
-                  `${uploadedUrls.length} image(s) uploaded and ready for mapping.`,
-                );
+                toast.success("Images uploaded", {
+                  description: `${uploadedUrls.length} image(s) uploaded and ready for mapping.`,
+                });
               }
 
               if (failedUploads.length > 0) {
@@ -107,7 +104,9 @@ export function BulkImageUploadField({
                     ? (failedUploads[0] ?? "Image upload failed.")
                     : `${failedUploads.length} image upload(s) failed.`;
                 setUploadError(message);
-                errorToast("Upload completed with errors", message);
+                toast.error("Upload completed with errors", {
+                  description: message,
+                });
               }
             } finally {
               setIsUploading(false);

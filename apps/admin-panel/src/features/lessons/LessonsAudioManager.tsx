@@ -15,7 +15,6 @@ import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoading
 import {
   findCourseById,
   formatFileSize,
-  getStatusBannerClass,
   toCourseOptions,
   toErrorMessage,
   toLessonOptions,
@@ -24,6 +23,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
+import { createProgressToast } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type LessonsAudioManagerProps = {
@@ -41,13 +41,6 @@ type UploadTaskState = {
   status: UploadTaskStatus;
   attempts: number;
   error: string;
-};
-
-type UploadProgressState = {
-  total: number;
-  completed: number;
-  succeeded: number;
-  failed: number;
 };
 
 type UploadedLessonAudioDraft = {
@@ -157,14 +150,12 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
   const [uploadTaskById, setUploadTaskById] = useState<
     Record<string, UploadTaskState>
   >({});
-  const [uploadProgress, setUploadProgress] =
-    useState<UploadProgressState | null>(null);
   const [uploadedDrafts, setUploadedDrafts] = useState<
     UploadedLessonAudioDraft[]
   >([]);
   const [isUploading, setIsUploading] = useState(false);
   const [isSavingAssignments, setIsSavingAssignments] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [, setStatusMessage] = useState("");
 
   const coursesQuery = useCoursesQuery(
     { sort: "order" },
@@ -222,7 +213,6 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
   useEffect(() => {
     setPendingUploads([]);
     setUploadTaskById({});
-    setUploadProgress(null);
     setUploadedDrafts([]);
     setStatusMessage("");
   }, [scopeCourseId]);
@@ -270,6 +260,9 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
         return next;
       });
       setStatusMessage(`${accepted.length} audio file(s) queued for upload.`);
+      toast.info("Audio files queued", {
+        description: `${accepted.length} audio file(s) queued for upload.`,
+      });
     }
 
     if (rejectedCount > 0) {
@@ -374,12 +367,21 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
 
     try {
       setIsUploading(true);
-      setUploadProgress({
-        total: uploadsToProcess.length,
-        completed: 0,
-        succeeded: 0,
-        failed: 0,
+      const totalUploads = uploadsToProcess.length;
+      let completedUploads = 0;
+      let succeededUploads = 0;
+      let failedUploads = 0;
+      const progressToast = createProgressToast({
+        id: targetUploadIds
+          ? `lesson-audio-retry-${Date.now()}`
+          : `lesson-audio-upload-${Date.now()}`,
+        loadingTitle: targetUploadIds
+          ? "Retrying failed lesson audio uploads"
+          : "Lesson audio upload in progress",
       });
+      progressToast.update(
+        `Processed 0/${totalUploads} files • 0 succeeded • 0 failed`,
+      );
 
       const uploadResults = await mapWithConcurrency(
         uploadsToProcess,
@@ -476,18 +478,16 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
               error: message,
             };
           } finally {
-            setUploadProgress((current) => {
-              if (!current) {
-                return current;
-              }
+            completedUploads += 1;
+            if (uploadSucceeded) {
+              succeededUploads += 1;
+            } else {
+              failedUploads += 1;
+            }
 
-              return {
-                ...current,
-                completed: current.completed + 1,
-                succeeded: current.succeeded + (uploadSucceeded ? 1 : 0),
-                failed: current.failed + (uploadSucceeded ? 0 : 1),
-              };
-            });
+            progressToast.update(
+              `Processed ${completedUploads}/${totalUploads} files • ${succeededUploads} succeeded • ${failedUploads} failed`,
+            );
           }
         },
       );
@@ -542,18 +542,15 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
 
           return next;
         });
-        toast.success("Audio uploaded", {
-          description:
-            reusedExistingCount > 0
-              ? `${uploadedBatchBase.length} file(s) ready. ${reusedExistingCount} reused from Cloudinary and ${uploadedBatchBase.length - reusedExistingCount} newly uploaded. ${autoAssignedCount} file(s) auto-assigned from filename.`
-              : `${uploadedBatchBase.length} file(s) uploaded. ${autoAssignedCount} file(s) auto-assigned from filename.`,
-        });
-
-        setStatusMessage(
+        const successMessage =
           reusedExistingCount > 0
             ? `${uploadedBatchBase.length} audio file(s) ready (${reusedExistingCount} reused from Cloudinary). ${autoAssignedCount} auto-assigned. Review mapping and save assignments.`
-            : `${uploadedBatchBase.length} audio file(s) uploaded. ${autoAssignedCount} auto-assigned. Review mapping and save assignments.`,
-        );
+            : `${uploadedBatchBase.length} audio file(s) uploaded. ${autoAssignedCount} auto-assigned. Review mapping and save assignments.`;
+        setStatusMessage(successMessage);
+
+        if (failedFiles.length === 0) {
+          progressToast.success("Lesson audio upload completed", successMessage);
+        }
       }
 
       if (failedFiles.length > 0) {
@@ -562,9 +559,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
             ? (failedFiles[0] ?? "Audio upload failed.")
             : `${failedFiles.length} audio upload(s) failed. Retry remaining files.`;
         setStatusMessage(message);
-        toast.error("Upload completed with errors", {
-          description: message,
-        });
+        progressToast.error("Lesson audio upload completed with issues", message);
       }
     } finally {
       setIsUploading(false);
@@ -649,13 +644,29 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
       return;
     }
 
+    let progressToast: ReturnType<typeof createProgressToast> | null = null;
+
     try {
       setIsSavingAssignments(true);
+      const totalAssignments = uploadedDrafts.length;
+      let completedAssignments = 0;
+      let succeededAssignments = 0;
+      let failedAssignments = 0;
+
+      progressToast = createProgressToast({
+        id: `lesson-audio-save-${Date.now()}`,
+        loadingTitle: "Saving lesson audio assignments",
+      });
+      progressToast.update(
+        `Processed 0/${totalAssignments} assignments • 0 saved • 0 failed`,
+      );
 
       const saveResults = await mapWithConcurrency(
         uploadedDrafts,
         AUDIO_SAVE_CONCURRENCY,
         async (draft): Promise<SaveDraftResult> => {
+          let saveSucceeded = false;
+
           try {
             await updateLesson(
               draft.lessonId,
@@ -664,6 +675,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
               },
               accessToken,
             );
+            saveSucceeded = true;
 
             return {
               draft,
@@ -675,6 +687,17 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
               ok: false,
               error: toErrorMessage(error),
             };
+          } finally {
+            completedAssignments += 1;
+            if (saveSucceeded) {
+              succeededAssignments += 1;
+            } else {
+              failedAssignments += 1;
+            }
+
+            progressToast?.update(
+              `Processed ${completedAssignments}/${totalAssignments} assignments • ${succeededAssignments} saved • ${failedAssignments} failed`,
+            );
           }
         },
       );
@@ -690,12 +713,9 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
 
       if (failedResults.length === 0) {
         setUploadedDrafts([]);
-        setStatusMessage(
-          `Saved listening audio for ${seenLessons.size} lesson item(s).`,
-        );
-        toast.success("Lesson audio saved", {
-          description: `Saved listening audio for ${seenLessons.size} lesson item(s).`,
-        });
+        const message = `Saved listening audio for ${seenLessons.size} lesson item(s).`;
+        setStatusMessage(message);
+        progressToast?.success("Lesson audio assignments saved", message);
         return;
       }
 
@@ -704,14 +724,22 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
       const savedCount = uploadedDrafts.length - failedDrafts.length;
 
       setUploadedDrafts(failedDrafts);
-      setStatusMessage(
-        `${savedCount} assignment(s) saved. ${failedDrafts.length} failed and kept for retry.`,
+      const message = `${savedCount} assignment(s) saved. ${failedDrafts.length} failed and kept for retry.`;
+      setStatusMessage(message);
+      progressToast?.error(
+        "Lesson audio assignments saved with issues",
+        failedMessages[0] ?? message,
       );
-      toast.error("Save completed with partial failures", {
-        description:
-          failedMessages[0] ??
-          `${failedDrafts.length} assignment(s) failed to save.`,
-      });
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+      if (progressToast) {
+        progressToast.error("Lesson audio assignments failed", message);
+      } else {
+        toast.error("Lesson audio assignments failed", {
+          description: message,
+        });
+      }
     } finally {
       setIsSavingAssignments(false);
     }
@@ -791,14 +819,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
               filename and pre-fills mapping for manual verification.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="admin-pill">{pendingUploads.length} queued</span>
-            {uploadProgress ? (
-              <span className="admin-pill">
-                {uploadProgress.completed}/{uploadProgress.total} processed
-              </span>
-            ) : null}
-          </div>
+          <span className="admin-pill">{pendingUploads.length} queued</span>
         </div>
 
         {!canManageAudio ? (
@@ -858,7 +879,6 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
             onClick={() => {
               setPendingUploads([]);
               setUploadTaskById({});
-              setUploadProgress(null);
             }}
             disabled={isUploading || pendingUploads.length === 0}
           >
@@ -1144,10 +1164,6 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
           </div>
         )}
       </AdminCard>
-
-      {statusMessage ? (
-        <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
-      ) : null}
     </PageScaffold>
   );
 }

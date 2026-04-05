@@ -38,7 +38,6 @@ import {
   formatLessonAudioJobProgress,
   findLessonById,
   formatLessonAudioGenerationSummary,
-  getStatusBannerClass,
   resolveContentScopeIds,
   resolveLinkedId,
   toCourseOptions,
@@ -59,6 +58,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
+import { createProgressToast, toastStatusUpdate } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type ReadingsManagerProps = {
@@ -84,7 +84,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
   const [manualFormSeed, setManualFormSeed] = useState(0);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [, setStatusMessage] = useState("");
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingReading, setEditingReading] = useState<IReading | null>(null);
@@ -243,6 +243,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       setStatusMessage(
         "Requested reading item was not found in the selected lesson.",
       );
+      toast.error("Reading not found", {
+        description:
+          "Requested reading item was not found in the selected lesson.",
+      });
       return;
     }
 
@@ -258,6 +262,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   ]);
 
   const handleGenerateLessonLineAudio = async () => {
+    let progressToast: ReturnType<typeof createProgressToast> | null = null;
+
     if (!selectedCourse || (!generateCourseAudio && !selectedLesson)) {
       const message = generateCourseAudio
         ? "Select course first."
@@ -280,6 +286,14 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
         accessToken,
       );
 
+      progressToast = createProgressToast({
+        id: `reading-line-audio-${startedJob.jobId}`,
+        loadingTitle: generateCourseAudio
+          ? "Reading line course audio sync in progress"
+          : "Reading line audio sync in progress",
+      });
+      progressToast.update(formatLessonAudioJobProgress(startedJob));
+
       setActiveAudioJob(startedJob);
 
       let finalJob = startedJob;
@@ -295,7 +309,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
         finalJob = latestJob;
         setActiveAudioJob(latestJob);
-        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+        const progressMessage = formatLessonAudioJobProgress(latestJob);
+        setStatusMessage(progressMessage);
+        progressToast.update(progressMessage);
 
         if (latestJob.status === "completed" || latestJob.status === "failed") {
           break;
@@ -333,29 +349,32 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       });
 
       if (result.failed > 0) {
-        toast.error(
+        progressToast?.error(
           `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync completed with issues`,
-          {
-            description: message,
-          },
+          message,
         );
       } else {
-        toast.success(
+        progressToast?.success(
           `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync completed`,
-          {
-            description: message,
-          },
+          message,
         );
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error(
-        `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync failed`,
-        {
-          description: message,
-        },
-      );
+      if (progressToast) {
+        progressToast.error(
+          `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync failed`,
+          message,
+        );
+      } else {
+        toast.error(
+          `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync failed`,
+          {
+            description: message,
+          },
+        );
+      }
     } finally {
       setIsGeneratingLessonAudio(false);
     }
@@ -366,6 +385,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       return;
     }
 
+    const progressToast = createProgressToast({
+      id: `reading-line-retry-${activeAudioJob.jobId}`,
+      loadingTitle: "Reading line retry in progress",
+    });
+
     try {
       setIsGeneratingLessonAudio(true);
 
@@ -373,6 +397,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
         activeAudioJob.jobId,
         accessToken,
       );
+
+      progressToast.update(formatLessonAudioJobProgress(retriedJob));
 
       setActiveAudioJob(retriedJob);
 
@@ -389,7 +415,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
         finalJob = latestJob;
         setActiveAudioJob(latestJob);
-        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+        const progressMessage = formatLessonAudioJobProgress(latestJob);
+        setStatusMessage(progressMessage);
+        progressToast.update(progressMessage);
 
         if (latestJob.status === "completed" || latestJob.status === "failed") {
           break;
@@ -423,20 +451,14 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       });
 
       if (finalJob.result.failed > 0) {
-        toast.error("Reading line retry completed with issues", {
-          description: message,
-        });
+        progressToast.error("Reading line retry completed with issues", message);
       } else {
-        toast.success("Reading line retry completed", {
-          description: message,
-        });
+        progressToast.success("Reading line retry completed", message);
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error("Reading line retry failed", {
-        description: message,
-      });
+      progressToast.error("Reading line retry failed", message);
     } finally {
       setIsGeneratingLessonAudio(false);
     }
@@ -446,6 +468,14 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     Boolean(activeAudioJob) &&
     activeAudioJob?.status === "completed" &&
     (activeAudioJob.result?.failed ?? activeAudioJob.progress.failed) > 0;
+
+  const handleStatusUpdate = (message: string) => {
+    setStatusMessage(message);
+    toastStatusUpdate(message, {
+      infoTitle: "Reading update",
+      errorTitle: "Reading update failed",
+    });
+  };
 
   return (
     <PageScaffold
@@ -533,9 +563,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 />
                 Force regenerate
               </label>
-              {activeAudioJob ? (
-                <span className="admin-pill">Job {activeAudioJob.status}</span>
-              ) : null}
               <button
                 type="button"
                 className="admin-button admin-button-primary"
@@ -713,7 +740,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             {editingReading ? null : (
               <ReadingAutoFillPanel
                 disabled={!canSubmitReading || isSubmitting}
-                onStatus={setStatusMessage}
+                onStatus={handleStatusUpdate}
               />
             )}
 
@@ -945,12 +972,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               )}
             </FieldArray>
           </GenericForm>
-
-          {statusMessage ? (
-            <p className={getStatusBannerClass(statusMessage)}>
-              {statusMessage}
-            </p>
-          ) : null}
         </AdminCard>
       ) : null}
 

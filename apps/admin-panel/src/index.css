@@ -81,6 +81,10 @@
   .admin-form-grid > * {
     min-width: 0;
   }
+
+  .admin-sonner-toast {
+    @apply rounded-md border border-border/70 bg-card text-foreground shadow-md;
+  }
 }
 
 .editor-content .tableWrapper {

@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { uploadMedia } from "@repo/queries";
 import { FileField, GenericForm } from "@repo/forms";
+import { toast } from "sonner";
 import { z } from "zod";
-import { formatFileSize, toErrorMessage } from "@/features/content/shared/helpers";
-import { useAdminToastStore } from "@/stores/admin-toast-store";
+import {
+  formatFileSize,
+  toErrorMessage,
+} from "@/features/content/shared/helpers";
 
 type MediaUploadManagerProps = {
   accessToken: string;
@@ -22,9 +25,6 @@ type MediaUploadFormValues = z.infer<typeof mediaUploadSchema>;
 export function MediaUploadManager({ accessToken }: MediaUploadManagerProps) {
   const [uploadResult, setUploadResult] = useState<string>("");
   const [isUploading, setIsUploading] = useState(false);
-  const successToast = useAdminToastStore((state) => state.success);
-  const errorToast = useAdminToastStore((state) => state.error);
-  const infoToast = useAdminToastStore((state) => state.info);
 
   return (
     <section>
@@ -37,27 +37,32 @@ export function MediaUploadManager({ accessToken }: MediaUploadManagerProps) {
             if (!(values.file instanceof File)) {
               const message = "Please select an audio file";
               setUploadResult(message);
-              errorToast("Upload blocked", message);
+              toast.error("Upload blocked", {
+                description: message,
+              });
               return;
             }
 
             try {
               setIsUploading(true);
-              infoToast("Uploading audio", "Compressing and transferring audio file.");
+              toast.info("Uploading audio", {
+                description: "Compressing and transferring audio file.",
+              });
               const result = await uploadMedia(values.file, accessToken, {
                 mediaType: "audio",
                 source: "admin-panel",
                 purpose: "media-upload-manager",
               });
               setUploadResult(JSON.stringify(result, null, 2));
-              successToast(
-                "Audio uploaded",
-                `Stored in ${result.folder} (${formatFileSize(result.bytes)}).`,
-              );
+              toast.success("Audio uploaded", {
+                description: `Stored in ${result.folder} (${formatFileSize(result.bytes)}).`,
+              });
             } catch (error) {
               const message = toErrorMessage(error);
               setUploadResult(message);
-              errorToast("Audio upload failed", message);
+              toast.error("Audio upload failed", {
+                description: message,
+              });
             } finally {
               setIsUploading(false);
             }
@@ -69,7 +74,11 @@ export function MediaUploadManager({ accessToken }: MediaUploadManagerProps) {
               label="Audio file"
               accept="audio/*"
             />
-            <button type="submit" className="button primary" disabled={isUploading}>
+            <button
+              type="submit"
+              className="button primary"
+              disabled={isUploading}
+            >
               {isUploading ? "Uploading..." : "Upload Audio"}
             </button>
           </div>

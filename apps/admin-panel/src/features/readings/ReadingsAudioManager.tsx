@@ -17,7 +17,6 @@ import {
   findCourseById,
   findLessonById,
   formatFileSize,
-  getStatusBannerClass,
   resolveLinkedId,
   toCourseOptions,
   toErrorMessage,
@@ -28,6 +27,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
+import { createProgressToast } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type ReadingsAudioManagerProps = {
@@ -169,7 +169,7 @@ export function ReadingsAudioManager({
   );
   const [isUploading, setIsUploading] = useState(false);
   const [isSavingAssignments, setIsSavingAssignments] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [, setStatusMessage] = useState("");
 
   const coursesQuery = useCoursesQuery(
     { sort: "order" },
@@ -328,6 +328,9 @@ export function ReadingsAudioManager({
         ...accepted.map((file) => ({ id: createUploadId(), file })),
       ]);
       setStatusMessage(`${accepted.length} audio file(s) queued for upload.`);
+      toast.info("Audio files queued", {
+        description: `${accepted.length} audio file(s) queued for upload.`,
+      });
     }
 
     if (rejectedCount > 0) {
@@ -482,11 +485,24 @@ export function ReadingsAudioManager({
 
     try {
       setIsUploading(true);
+      const totalUploads = pendingUploads.length;
+      let completedUploads = 0;
+      let succeededUploads = 0;
+      let failedUploads = 0;
+      const progressToast = createProgressToast({
+        id: `reading-audio-upload-${Date.now()}`,
+        loadingTitle: "Reading audio upload in progress",
+      });
+      progressToast.update(
+        `Processed 0/${totalUploads} files • 0 succeeded • 0 failed`,
+      );
 
       const uploadResults = await mapWithConcurrency(
         pendingUploads,
         AUDIO_UPLOAD_CONCURRENCY,
         async (pending) => {
+          let uploadSucceeded = false;
+
           try {
             let existingUploadedAudio = null;
 
@@ -504,6 +520,8 @@ export function ReadingsAudioManager({
             }
 
             if (existingUploadedAudio?.url) {
+              uploadSucceeded = true;
+
               return {
                 pending,
                 ok: true as const,
@@ -517,6 +535,7 @@ export function ReadingsAudioManager({
               source: READING_AUDIO_UPLOAD_SOURCE,
               purpose: READING_AUDIO_UPLOAD_PURPOSE,
             });
+            uploadSucceeded = true;
 
             return {
               pending,
@@ -530,6 +549,17 @@ export function ReadingsAudioManager({
               ok: false as const,
               error: toErrorMessage(error),
             };
+          } finally {
+            completedUploads += 1;
+            if (uploadSucceeded) {
+              succeededUploads += 1;
+            } else {
+              failedUploads += 1;
+            }
+
+            progressToast.update(
+              `Processed ${completedUploads}/${totalUploads} files • ${succeededUploads} succeeded • ${failedUploads} failed`,
+            );
           }
         },
       );
@@ -575,18 +605,15 @@ export function ReadingsAudioManager({
         setPendingUploads((current) =>
           current.filter((item) => !succeededIds.has(item.id)),
         );
-        toast.success("Audio uploaded", {
-          description:
-            reusedExistingCount > 0
-              ? `${uploadedBatchBase.length} file(s) ready. ${reusedExistingCount} reused from Cloudinary and ${uploadedBatchBase.length - reusedExistingCount} newly uploaded. ${autoAssignedCount} file(s) auto-assigned from filename.`
-              : `${uploadedBatchBase.length} file(s) uploaded. ${autoAssignedCount} file(s) auto-assigned from filename.`,
-        });
-
-        setStatusMessage(
+        const successMessage =
           reusedExistingCount > 0
             ? `${uploadedBatchBase.length} audio file(s) ready (${reusedExistingCount} reused from Cloudinary). ${autoAssignedCount} auto-assigned. Review mapping and save assignments.`
-            : `${uploadedBatchBase.length} audio file(s) uploaded. ${autoAssignedCount} auto-assigned. Review mapping and save assignments.`,
-        );
+            : `${uploadedBatchBase.length} audio file(s) uploaded. ${autoAssignedCount} auto-assigned. Review mapping and save assignments.`;
+        setStatusMessage(successMessage);
+
+        if (failedFiles.length === 0) {
+          progressToast.success("Reading audio upload completed", successMessage);
+        }
       }
 
       if (failedFiles.length > 0) {
@@ -595,9 +622,7 @@ export function ReadingsAudioManager({
             ? (failedFiles[0] ?? "Audio upload failed.")
             : `${failedFiles.length} audio upload(s) failed. Retry remaining files.`;
         setStatusMessage(message);
-        toast.error("Upload completed with errors", {
-          description: message,
-        });
+        progressToast.error("Reading audio upload completed with issues", message);
       }
     } finally {
       setIsUploading(false);
@@ -652,13 +677,29 @@ export function ReadingsAudioManager({
       return;
     }
 
+    let progressToast: ReturnType<typeof createProgressToast> | null = null;
+
     try {
       setIsSavingAssignments(true);
+      const totalAssignments = uploadedDrafts.length;
+      let completedAssignments = 0;
+      let succeededAssignments = 0;
+      let failedAssignments = 0;
+
+      progressToast = createProgressToast({
+        id: `reading-audio-save-${Date.now()}`,
+        loadingTitle: "Saving reading audio assignments",
+      });
+      progressToast.update(
+        `Processed 0/${totalAssignments} assignments • 0 saved • 0 failed`,
+      );
 
       const saveResults = await mapWithConcurrency(
         uploadedDrafts,
         AUDIO_SAVE_CONCURRENCY,
         async (draft): Promise<SaveDraftResult> => {
+          let saveSucceeded = false;
+
           try {
             await updateAdminContent(
               "reading",
@@ -668,6 +709,7 @@ export function ReadingsAudioManager({
               },
               accessToken,
             );
+            saveSucceeded = true;
 
             return {
               draft,
@@ -679,6 +721,17 @@ export function ReadingsAudioManager({
               ok: false,
               error: toErrorMessage(error),
             };
+          } finally {
+            completedAssignments += 1;
+            if (saveSucceeded) {
+              succeededAssignments += 1;
+            } else {
+              failedAssignments += 1;
+            }
+
+            progressToast?.update(
+              `Processed ${completedAssignments}/${totalAssignments} assignments • ${succeededAssignments} saved • ${failedAssignments} failed`,
+            );
           }
         },
       );
@@ -694,12 +747,9 @@ export function ReadingsAudioManager({
 
       if (failedResults.length === 0) {
         setUploadedDrafts([]);
-        setStatusMessage(
-          `Saved listening audio for ${seenReadings.size} reading item(s).`,
-        );
-        toast.success("Reading audio saved", {
-          description: `Saved listening audio for ${seenReadings.size} reading item(s).`,
-        });
+        const message = `Saved listening audio for ${seenReadings.size} reading item(s).`;
+        setStatusMessage(message);
+        progressToast?.success("Reading audio assignments saved", message);
         return;
       }
 
@@ -708,14 +758,22 @@ export function ReadingsAudioManager({
       const savedCount = uploadedDrafts.length - failedDrafts.length;
 
       setUploadedDrafts(failedDrafts);
-      setStatusMessage(
-        `${savedCount} assignment(s) saved. ${failedDrafts.length} failed and kept for retry.`,
+      const message = `${savedCount} assignment(s) saved. ${failedDrafts.length} failed and kept for retry.`;
+      setStatusMessage(message);
+      progressToast?.error(
+        "Reading audio assignments saved with issues",
+        failedMessages[0] ?? message,
       );
-      toast.error("Save completed with partial failures", {
-        description:
-          failedMessages[0] ??
-          `${failedDrafts.length} assignment(s) failed to save.`,
-      });
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+      if (progressToast) {
+        progressToast.error("Reading audio assignments failed", message);
+      } else {
+        toast.error("Reading audio assignments failed", {
+          description: message,
+        });
+      }
     } finally {
       setIsSavingAssignments(false);
     }
@@ -1143,10 +1201,6 @@ export function ReadingsAudioManager({
           </div>
         )}
       </AdminCard>
-
-      {statusMessage ? (
-        <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
-      ) : null}
     </PageScaffold>
   );
 }

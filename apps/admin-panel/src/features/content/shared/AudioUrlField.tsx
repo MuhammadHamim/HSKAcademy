@@ -11,11 +11,11 @@ import { cn } from "@repo/utils";
 import type { FieldValues, Path } from "react-hook-form";
 import { useFormContext, useWatch } from "react-hook-form";
 import { UploadCloud } from "lucide-react";
+import { toast } from "sonner";
 import {
   formatFileSize,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
-import { useAdminToastStore } from "@/stores/admin-toast-store";
 
 type AudioInputMode = "upload" | "url";
 
@@ -70,9 +70,6 @@ export function AudioUrlField<TValues extends FieldValues>({
   const [synthesisError, setSynthesisError] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
   const fieldError = errors[name];
-  const successToast = useAdminToastStore((state) => state.success);
-  const errorToast = useAdminToastStore((state) => state.error);
-  const infoToast = useAdminToastStore((state) => state.info);
 
   const fileInputId = useMemo(
     () => `${String(name).replace(/\./g, "-")}-audio-file`,
@@ -157,16 +154,17 @@ export function AudioUrlField<TValues extends FieldValues>({
                 if (!(selectedFile instanceof File)) {
                   const message = "Select an audio file before uploading";
                   setUploadError(message);
-                  errorToast("Upload blocked", message);
+                  toast.error("Upload blocked", {
+                    description: message,
+                  });
                   return;
                 }
 
                 setIsUploading(true);
                 setUploadError("");
-                infoToast(
-                  "Uploading audio",
-                  "Processing and optimizing audio file.",
-                );
+                toast.info("Uploading audio", {
+                  description: "Processing and optimizing audio file.",
+                });
                 const response = await uploadMedia(selectedFile, accessToken, {
                   mediaType: "audio",
                   source: "admin-panel",
@@ -178,14 +176,15 @@ export function AudioUrlField<TValues extends FieldValues>({
                 });
                 setSelectedFile(null);
                 setFileInputKey((seed) => seed + 1);
-                successToast(
-                  "Audio uploaded",
-                  `Bound to field from ${response.folder} (${formatFileSize(response.bytes)}).`,
-                );
+                toast.success("Audio uploaded", {
+                  description: `Bound to field from ${response.folder} (${formatFileSize(response.bytes)}).`,
+                });
               } catch (error) {
                 const message = toErrorMessage(error);
                 setUploadError(message);
-                errorToast("Audio upload failed", message);
+                toast.error("Audio upload failed", {
+                  description: message,
+                });
               } finally {
                 setIsUploading(false);
               }
@@ -208,16 +207,18 @@ export function AudioUrlField<TValues extends FieldValues>({
                 if (!ttsText) {
                   const message = "Enter Chinese text before generating audio";
                   setSynthesisError(message);
-                  errorToast("Generation blocked", message);
+                  toast.error("Generation blocked", {
+                    description: message,
+                  });
                   return;
                 }
 
                 setIsSynthesizing(true);
                 setSynthesisError("");
-                infoToast(
-                  "Generating audio",
-                  "Creating speech audio and storing it in Cloudinary.",
-                );
+                toast.info("Generating audio", {
+                  description:
+                    "Creating speech audio and storing it in Cloudinary.",
+                });
 
                 const response = await synthesizeAudio(
                   {
@@ -238,14 +239,15 @@ export function AudioUrlField<TValues extends FieldValues>({
                 });
                 setMode("url");
 
-                successToast(
-                  "Audio generated",
-                  `Created in ${response.folder} (${formatFileSize(response.bytes)}).`,
-                );
+                toast.success("Audio generated", {
+                  description: `Created in ${response.folder} (${formatFileSize(response.bytes)}).`,
+                });
               } catch (error) {
                 const message = toErrorMessage(error);
                 setSynthesisError(message);
-                errorToast("Audio generation failed", message);
+                toast.error("Audio generation failed", {
+                  description: message,
+                });
               } finally {
                 setIsSynthesizing(false);
               }

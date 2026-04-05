@@ -18,9 +18,9 @@ import type {
   IVocabulary,
 } from "@repo/types";
 import { Link } from "react-router";
+import { toast } from "sonner";
 import { PageScaffold } from "@/components/admin/PageScaffold";
 import {
-  getStatusBannerClass,
   sanitizeAdminContentPayload,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
@@ -84,7 +84,6 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
   const setScopeCourseId = useCurriculumScopeStore((state) => state.setCourse);
   const setScopeLessonId = useCurriculumScopeStore((state) => state.setLesson);
   const clearScope = useCurriculumScopeStore((state) => state.clearScope);
-  const [statusMessage, setStatusMessage] = useState("");
   const [pendingItemAction, setPendingItemAction] =
     useState<PendingItemAction | null>(null);
   const [isSubmittingItemAction, setIsSubmittingItemAction] = useState(false);
@@ -223,9 +222,9 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
           pendingItemAction.itemId,
           accessToken,
         );
-        setStatusMessage(
-          `${pendingItemAction.itemLabel} deleted successfully.`,
-        );
+        toast.success(`${pendingItemAction.itemLabel} deleted`, {
+          description: `${pendingItemAction.itemLabel} deleted successfully.`,
+        });
       } else {
         const sectionItems = getSectionItems(pendingItemAction.sectionId);
         const sourceItem = sectionItems.find(
@@ -256,9 +255,9 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
           duplicatePayload,
           accessToken,
         );
-        setStatusMessage(
-          `${pendingItemAction.itemLabel} duplicated successfully at order ${maxOrder + 1}.`,
-        );
+        toast.success(`${pendingItemAction.itemLabel} duplicated`, {
+          description: `${pendingItemAction.itemLabel} duplicated successfully at order ${maxOrder + 1}.`,
+        });
       }
 
       await Promise.all([
@@ -276,7 +275,9 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
 
       setPendingItemAction(null);
     } catch (error) {
-      setStatusMessage(toErrorMessage(error));
+      toast.error("Curriculum action failed", {
+        description: toErrorMessage(error),
+      });
     } finally {
       setIsSubmittingItemAction(false);
     }
@@ -318,13 +319,20 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
                 await queryClient.invalidateQueries({
                   queryKey: ["admin", "lessons"],
                 });
-                setStatusMessage(
+                toast.success(
                   selectedLesson.isPublished
-                    ? "Lesson unpublished from Curriculum Workspace."
-                    : "Lesson published from Curriculum Workspace.",
+                    ? "Lesson unpublished"
+                    : "Lesson published",
+                  {
+                    description: selectedLesson.isPublished
+                      ? "Lesson unpublished from Curriculum Workspace."
+                      : "Lesson published from Curriculum Workspace.",
+                  },
                 );
               } catch (error) {
-                setStatusMessage(toErrorMessage(error));
+                toast.error("Publish update failed", {
+                  description: toErrorMessage(error),
+                });
               }
             }}
           >
@@ -361,9 +369,9 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
           actionsDisabled={isSubmittingItemAction}
           onRequestItemAction={(args) => {
             if (!scopeLessonId) {
-              setStatusMessage(
-                "Select a lesson before running content actions.",
-              );
+              toast.error("Lesson selection required", {
+                description: "Select a lesson before running content actions.",
+              });
               return;
             }
 
@@ -371,10 +379,6 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
           }}
         />
       </div>
-
-      {statusMessage ? (
-        <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
-      ) : null}
 
       {pendingItemAction ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">

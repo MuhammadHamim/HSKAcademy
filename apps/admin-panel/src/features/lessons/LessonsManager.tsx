@@ -21,7 +21,6 @@ import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoading
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
-  getStatusBannerClass,
   toCourseOptions,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
@@ -30,6 +29,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
+import { toastStatusUpdate } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type LessonsManagerProps = {
@@ -60,7 +60,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
   const scopeCourseId = useCurriculumScopeStore((state) => state.courseId);
   const setScopeCourseId = useCurriculumScopeStore((state) => state.setCourse);
   const [editingLesson, setEditingLesson] = useState<ILesson | null>(null);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [, setStatusMessage] = useState("");
   const [filterFormSeed, setFilterFormSeed] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingDeleteLesson, setPendingDeleteLesson] =
@@ -98,6 +98,15 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["admin", "lessons"] });
   }
+
+  const handleStatusUpdate = (message: string) => {
+    setStatusMessage(message);
+    toastStatusUpdate(message, {
+      infoTitle: "Lesson bulk update",
+      errorTitle: "Lesson bulk update failed",
+      skipInfoPattern: /created successfully/i,
+    });
+  };
 
   return (
     <PageScaffold
@@ -298,10 +307,6 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             </button>
           </div>
         </GenericForm>
-
-        {statusMessage ? (
-          <p className={getStatusBannerClass(statusMessage)}>{statusMessage}</p>
-        ) : null}
       </AdminCard>
 
       {editingLesson ? null : (
@@ -321,7 +326,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             defaultCourseId={scopeCourseId}
             courseOptions={courseOptions}
             disabled={isSubmitting || isDeletingLesson}
-            onStatus={setStatusMessage}
+            onStatus={handleStatusUpdate}
             onCreated={async (createdCount) => {
               toast.success("Lessons created", {
                 description: `${createdCount} lesson(s) created successfully.`,

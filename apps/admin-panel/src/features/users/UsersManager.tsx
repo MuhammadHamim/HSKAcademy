@@ -7,8 +7,8 @@ import {
   updateLearner,
 } from "@repo/queries";
 import type { IUser } from "@repo/types";
+import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { useAdminToastStore } from "@/stores/admin-toast-store";
 
 type UsersManagerProps = {
   accessToken: string;
@@ -35,8 +35,6 @@ const EMPTY_CREATE_DRAFT: LearnerDraft = {
 
 export function UsersManager({ accessToken }: UsersManagerProps) {
   const queryClient = useQueryClient();
-  const toastSuccess = useAdminToastStore((state) => state.success);
-  const toastError = useAdminToastStore((state) => state.error);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | "active" | "inactive">(
@@ -94,12 +92,16 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
     event.preventDefault();
 
     if (!createDraft.name.trim() || !createDraft.email.trim()) {
-      toastError("Missing fields", "Name and email are required.");
+      toast.error("Missing fields", {
+        description: "Name and email are required.",
+      });
       return;
     }
 
     if (createDraft.password.length < 8) {
-      toastError("Weak password", "Password must be at least 8 characters.");
+      toast.error("Weak password", {
+        description: "Password must be at least 8 characters.",
+      });
       return;
     }
 
@@ -114,12 +116,16 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
         accessToken,
       );
       setCreateDraft(EMPTY_CREATE_DRAFT);
-      toastSuccess("Learner created", "New learner account is ready.");
+      toast.success("Learner created", {
+        description: "New learner account is ready.",
+      });
       await refresh();
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to create learner";
-      toastError("Create failed", message);
+      toast.error("Create failed", {
+        description: message,
+      });
     } finally {
       setCreating(false);
     }
@@ -129,12 +135,16 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
     if (!editDraft || !editingUserId) return;
 
     if (!editDraft.name.trim() || !editDraft.email.trim()) {
-      toastError("Missing fields", "Name and email are required.");
+      toast.error("Missing fields", {
+        description: "Name and email are required.",
+      });
       return;
     }
 
     if (editDraft.password && editDraft.password.length < 8) {
-      toastError("Weak password", "Password must be at least 8 characters.");
+      toast.error("Weak password", {
+        description: "Password must be at least 8 characters.",
+      });
       return;
     }
 
@@ -150,13 +160,17 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
         },
         accessToken,
       );
-      toastSuccess("Learner updated", "Changes saved successfully.");
+      toast.success("Learner updated", {
+        description: "Changes saved successfully.",
+      });
       cancelEdit();
       await refresh();
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to update learner";
-      toastError("Update failed", message);
+      toast.error("Update failed", {
+        description: message,
+      });
     } finally {
       setSavingEdit(false);
     }
@@ -318,17 +332,18 @@ export function UsersManager({ accessToken }: UsersManagerProps) {
                               },
                               accessToken,
                             );
-                            toastSuccess(
-                              "Status updated",
-                              `${user.name} is now ${user.status === "active" ? "inactive" : "active"}.`,
-                            );
+                            toast.success("Status updated", {
+                              description: `${user.name} is now ${user.status === "active" ? "inactive" : "active"}.`,
+                            });
                             await refresh();
                           } catch (error) {
                             const message =
                               error instanceof Error
                                 ? error.message
                                 : "Failed to update learner status";
-                            toastError("Status update failed", message);
+                            toast.error("Status update failed", {
+                              description: message,
+                            });
                           }
                         }}
                       >

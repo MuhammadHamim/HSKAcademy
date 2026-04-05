@@ -37,7 +37,6 @@ import {
   formatLessonAudioJobProgress,
   findLessonById,
   formatLessonAudioGenerationSummary,
-  getStatusBannerClass,
   resolveContentScopeIds,
   resolveLinkedId,
   toCourseOptions,
@@ -55,6 +54,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
+import { createProgressToast, toastStatusUpdate } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type VocabularyManagerProps = {
@@ -84,7 +84,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   );
   const applyScope = useCurriculumScopeStore((state) => state.applyScope);
   const [manualFormSeed, setManualFormSeed] = useState(0);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [, setStatusMessage] = useState("");
   const [manageSearch, setManageSearch] = useState("");
   const [activeView, setActiveView] = useState<"form" | "manage">("form");
   const [editingVocabulary, setEditingVocabulary] =
@@ -267,6 +267,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       setStatusMessage(
         "Requested vocabulary item was not found in the selected lesson.",
       );
+      toast.error("Vocabulary not found", {
+        description:
+          "Requested vocabulary item was not found in the selected lesson.",
+      });
       return;
     }
 
@@ -282,6 +286,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   ]);
 
   const handleGenerateLessonAudio = async () => {
+    let progressToast: ReturnType<typeof createProgressToast> | null = null;
+
     if (!selectedCourse || (!generateCourseAudio && !selectedLesson)) {
       const message = generateCourseAudio
         ? "Select course first."
@@ -304,6 +310,14 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
         accessToken,
       );
 
+      progressToast = createProgressToast({
+        id: `vocabulary-audio-${startedJob.jobId}`,
+        loadingTitle: generateCourseAudio
+          ? "Vocabulary course audio sync in progress"
+          : "Vocabulary lesson audio sync in progress",
+      });
+      progressToast.update(formatLessonAudioJobProgress(startedJob));
+
       setActiveAudioJob(startedJob);
 
       let finalJob = startedJob;
@@ -319,7 +333,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
         finalJob = latestJob;
         setActiveAudioJob(latestJob);
-        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+        const progressMessage = formatLessonAudioJobProgress(latestJob);
+        setStatusMessage(progressMessage);
+        progressToast.update(progressMessage);
 
         if (latestJob.status === "completed" || latestJob.status === "failed") {
           break;
@@ -357,29 +373,32 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       });
 
       if (result.failed > 0) {
-        toast.error(
+        progressToast?.error(
           `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync completed with issues`,
-          {
-            description: message,
-          },
+          message,
         );
       } else {
-        toast.success(
+        progressToast?.success(
           `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync completed`,
-          {
-            description: message,
-          },
+          message,
         );
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error(
-        `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync failed`,
-        {
-          description: message,
-        },
-      );
+      if (progressToast) {
+        progressToast.error(
+          `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync failed`,
+          message,
+        );
+      } else {
+        toast.error(
+          `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync failed`,
+          {
+            description: message,
+          },
+        );
+      }
     } finally {
       setIsGeneratingLessonAudio(false);
     }
@@ -390,6 +409,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       return;
     }
 
+    const progressToast = createProgressToast({
+      id: `vocabulary-retry-${activeAudioJob.jobId}`,
+      loadingTitle: "Vocabulary audio retry in progress",
+    });
+
     try {
       setIsGeneratingLessonAudio(true);
 
@@ -397,6 +421,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
         activeAudioJob.jobId,
         accessToken,
       );
+
+      progressToast.update(formatLessonAudioJobProgress(retriedJob));
 
       setActiveAudioJob(retriedJob);
 
@@ -413,7 +439,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
         finalJob = latestJob;
         setActiveAudioJob(latestJob);
-        setStatusMessage(formatLessonAudioJobProgress(latestJob));
+        const progressMessage = formatLessonAudioJobProgress(latestJob);
+        setStatusMessage(progressMessage);
+        progressToast.update(progressMessage);
 
         if (latestJob.status === "completed" || latestJob.status === "failed") {
           break;
@@ -447,20 +475,14 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       });
 
       if (finalJob.result.failed > 0) {
-        toast.error("Vocabulary retry completed with issues", {
-          description: message,
-        });
+        progressToast.error("Vocabulary retry completed with issues", message);
       } else {
-        toast.success("Vocabulary retry completed", {
-          description: message,
-        });
+        progressToast.success("Vocabulary retry completed", message);
       }
     } catch (error) {
       const message = toErrorMessage(error);
       setStatusMessage(message);
-      toast.error("Vocabulary retry failed", {
-        description: message,
-      });
+      progressToast.error("Vocabulary retry failed", message);
     } finally {
       setIsGeneratingLessonAudio(false);
     }
@@ -470,6 +492,14 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     Boolean(activeAudioJob) &&
     activeAudioJob?.status === "completed" &&
     (activeAudioJob.result?.failed ?? activeAudioJob.progress.failed) > 0;
+
+  const handleStatusUpdate = (message: string) => {
+    setStatusMessage(message);
+    toastStatusUpdate(message, {
+      infoTitle: "Vocabulary update",
+      errorTitle: "Vocabulary update failed",
+    });
+  };
 
   return (
     <PageScaffold
@@ -561,9 +591,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                 />
                 Force regenerate
               </label>
-              {activeAudioJob ? (
-                <span className="admin-pill">Job {activeAudioJob.status}</span>
-              ) : null}
               <button
                 type="button"
                 className="admin-button admin-button-primary"
@@ -718,7 +745,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               <VocabularyAutoFillPanel
                 disabled={!canSubmitVocabulary || isSubmitting}
                 defaultReading={scopeReadingId}
-                onStatus={setStatusMessage}
+                onStatus={handleStatusUpdate}
               />
             )}
 
@@ -841,12 +868,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               )}
             </FieldArray>
           </GenericForm>
-
-          {statusMessage ? (
-            <p className={getStatusBannerClass(statusMessage)}>
-              {statusMessage}
-            </p>
-          ) : null}
         </AdminCard>
       ) : null}
 
