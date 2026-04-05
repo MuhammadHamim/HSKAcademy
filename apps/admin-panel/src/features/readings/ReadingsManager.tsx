@@ -451,7 +451,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       });
 
       if (finalJob.result.failed > 0) {
-        progressToast.error("Reading line retry completed with issues", message);
+        progressToast.error(
+          "Reading line retry completed with issues",
+          message,
+        );
       } else {
         progressToast.success("Reading line retry completed", message);
       }

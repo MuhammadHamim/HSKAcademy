@@ -83,7 +83,39 @@
   }
 
   .admin-sonner-toast {
-    @apply rounded-md border border-border/70 bg-card text-foreground shadow-md;
+    @apply rounded-md border shadow-md;
+  }
+
+  .admin-sonner-default {
+    @apply border-slate-300 bg-white text-slate-900;
+  }
+
+  .admin-sonner-success {
+    @apply border-emerald-300 bg-emerald-50 text-emerald-900;
+  }
+
+  .admin-sonner-error {
+    @apply border-red-300 bg-red-50 text-red-900;
+  }
+
+  .admin-sonner-info {
+    @apply border-sky-300 bg-sky-50 text-sky-900;
+  }
+
+  .admin-sonner-warning {
+    @apply border-amber-300 bg-amber-50 text-amber-900;
+  }
+
+  .admin-sonner-loading {
+    @apply border-sky-300 bg-sky-50 text-sky-900;
+  }
+
+  .admin-sonner-description {
+    @apply opacity-90;
+  }
+
+  .admin-sonner-loader {
+    @apply text-sky-600;
   }
 }
 

@@ -612,7 +612,10 @@ export function ReadingsAudioManager({
         setStatusMessage(successMessage);
 
         if (failedFiles.length === 0) {
-          progressToast.success("Reading audio upload completed", successMessage);
+          progressToast.success(
+            "Reading audio upload completed",
+            successMessage,
+          );
         }
       }
 
@@ -622,7 +625,10 @@ export function ReadingsAudioManager({
             ? (failedFiles[0] ?? "Audio upload failed.")
             : `${failedFiles.length} audio upload(s) failed. Retry remaining files.`;
         setStatusMessage(message);
-        progressToast.error("Reading audio upload completed with issues", message);
+        progressToast.error(
+          "Reading audio upload completed with issues",
+          message,
+        );
       }
     } finally {
       setIsUploading(false);

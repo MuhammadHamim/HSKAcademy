@@ -39,23 +39,16 @@ type ProgressToastOptions = {
   loadingTitle: string;
 };
 
-const PROGRESS_TOAST_STYLE = {
-  background: "#0f172a",
-  color: "#f8fafc",
-  border: "1px solid #334155",
-};
-
-const PROGRESS_DESCRIPTION_CLASS = "text-slate-200";
-
-export function createProgressToast({ id, loadingTitle }: ProgressToastOptions) {
+export function createProgressToast({
+  id,
+  loadingTitle,
+}: ProgressToastOptions) {
   return {
     update: (description: string) => {
       toast.loading(loadingTitle, {
         id,
         description,
         duration: Infinity,
-        style: PROGRESS_TOAST_STYLE,
-        descriptionClassName: PROGRESS_DESCRIPTION_CLASS,
       });
     },
     success: (title: string, description: string) => {

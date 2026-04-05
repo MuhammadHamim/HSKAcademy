@@ -487,7 +487,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
       });
 
       if (finalJob.result.failed > 0) {
-        progressToast.error("Grammar example retry completed with issues", message);
+        progressToast.error(
+          "Grammar example retry completed with issues",
+          message,
+        );
       } else {
         progressToast.success("Grammar example retry completed", message);
       }

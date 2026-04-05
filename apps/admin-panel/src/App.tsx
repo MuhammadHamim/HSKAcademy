@@ -117,7 +117,17 @@ export function App() {
         closeButton
         position="top-center"
         toastOptions={{
-          className: "admin-sonner-toast",
+          classNames: {
+            toast: "admin-sonner-toast",
+            description: "admin-sonner-description",
+            success: "admin-sonner-success",
+            error: "admin-sonner-error",
+            info: "admin-sonner-info",
+            warning: "admin-sonner-warning",
+            loading: "admin-sonner-loading",
+            default: "admin-sonner-default",
+            loader: "admin-sonner-loader",
+          },
         }}
       />
     </>

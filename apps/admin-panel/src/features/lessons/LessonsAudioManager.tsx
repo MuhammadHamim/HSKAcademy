@@ -549,7 +549,10 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
         setStatusMessage(successMessage);
 
         if (failedFiles.length === 0) {
-          progressToast.success("Lesson audio upload completed", successMessage);
+          progressToast.success(
+            "Lesson audio upload completed",
+            successMessage,
+          );
         }
       }
 
@@ -559,7 +562,10 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
             ? (failedFiles[0] ?? "Audio upload failed.")
             : `${failedFiles.length} audio upload(s) failed. Retry remaining files.`;
         setStatusMessage(message);
-        progressToast.error("Lesson audio upload completed with issues", message);
+        progressToast.error(
+          "Lesson audio upload completed with issues",
+          message,
+        );
       }
     } finally {
       setIsUploading(false);
