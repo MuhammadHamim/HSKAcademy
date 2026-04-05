@@ -3,6 +3,7 @@ import type { IReading } from "@repo/types";
 import { stopAllAudioPlayback } from "@/lib/audio";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LocalizedTextStack } from "./LocalizedTextStack";
 import { AudioButton } from "./AudioButton";
 import { AudioTimeline } from "./AudioTimeline";
 import { LessonFlowAction } from "./LessonFlowAction";
@@ -54,6 +55,71 @@ function splitNarrator(rawNarrator?: string): { name: string; pinyin: string } {
     name: narrator,
     pinyin: NARRATOR_PINYIN_LOOKUP[narrator] ?? "",
   };
+}
+
+type ReadingDialogueCardProps = {
+  narratorName: string;
+  narratorToneClass: string;
+  textZh: string;
+  textPinyin?: string;
+  textEn?: string;
+  textAudio?: string;
+  showPinyin: boolean;
+  showEnglish: boolean;
+};
+
+function ReadingDialogueCard({
+  narratorName,
+  narratorToneClass,
+  textZh,
+  textPinyin,
+  textEn,
+  textAudio,
+  showPinyin,
+  showEnglish,
+}: ReadingDialogueCardProps) {
+  return (
+    <div className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/80 hover:shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <div
+          className={[
+            "inline-flex w-fit rounded-md border px-2 py-0.5 text-sm font-bold",
+            narratorToneClass,
+          ].join(" ")}
+        >
+          {narratorName}
+        </div>
+        <AudioButton
+          audioUrl={textAudio}
+          fallbackText={textZh}
+          className="h-8 w-8 shrink-0"
+        />
+      </div>
+
+      <LocalizedTextStack className="space-y-0.5">
+        <LocalizedTextStack.Chinese
+          as="div"
+          className="text-3xl font-medium leading-[1.05] text-stone-900"
+        >
+          {textZh}
+        </LocalizedTextStack.Chinese>
+
+        <LocalizedTextStack.Pinyin
+          visible={showPinyin}
+          className="text-base font-medium leading-[1.15] text-amber-700"
+        >
+          {textPinyin}
+        </LocalizedTextStack.Pinyin>
+
+        <LocalizedTextStack.English
+          visible={showEnglish}
+          className="text-sm font-medium leading-[1.2] text-stone-700"
+        >
+          {textEn}
+        </LocalizedTextStack.English>
+      </LocalizedTextStack>
+    </div>
+  );
 }
 
 export function ReadingTab({
@@ -188,7 +254,7 @@ export function ReadingTab({
                       <h3 className="text-xl font-black tracking-tight text-stone-900 sm:text-2xl">
                         {reading.titleEn}
                       </h3>
-                      <div className="text-2xl font-black tracking-tight text-red-700 sm:text-3xl">
+                      <div className="text-2xl font-semibold tracking-tight text-red-700 sm:text-3xl">
                         {reading.titleZh}
                       </div>
                       <div className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-700">
@@ -229,49 +295,17 @@ export function ReadingTab({
                           "border-stone-200 bg-stone-100 text-stone-700";
 
                         return (
-                          <div
+                          <ReadingDialogueCard
                             key={`${reading._id}-${block.order}`}
-                            className="grid gap-0 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/80 hover:shadow-sm"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="grid gap-0">
-                                <div
-                                  className={[
-                                    "inline-flex w-fit rounded-md border px-2 py-0.5 text-sm font-bold",
-                                    narratorToneClass,
-                                  ].join(" ")}
-                                >
-                                  {narrator.name}
-                                </div>
-                                {showPinyin && narrator.pinyin ? (
-                                  <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700">
-                                    {narrator.pinyin}
-                                  </div>
-                                ) : null}
-                              </div>
-                              <AudioButton
-                                audioUrl={block.textAudio}
-                                fallbackText={block.textZh}
-                                className="h-8 w-8"
-                              />
-                            </div>
-
-                            <div className="text-3xl font-medium text-stone-900">
-                              {block.textZh}
-                            </div>
-
-                            {showPinyin ? (
-                              <div className="text-base font-medium leading-snug text-amber-700">
-                                {block.textPinyin}
-                              </div>
-                            ) : null}
-
-                            {showEnglish ? (
-                              <div className="text-sm font-medium text-stone-700">
-                                {block.textEn}
-                              </div>
-                            ) : null}
-                          </div>
+                            narratorName={narrator.name}
+                            narratorToneClass={narratorToneClass}
+                            textZh={block.textZh}
+                            textPinyin={block.textPinyin}
+                            textEn={block.textEn}
+                            textAudio={block.textAudio}
+                            showPinyin={showPinyin}
+                            showEnglish={showEnglish}
+                          />
                         );
                       })}
                   </div>

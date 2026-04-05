@@ -1,6 +1,7 @@
 ﻿import type { IGrammar } from "@repo/types";
 import { RichTextContent } from "@/components/RichTextContent";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import { LocalizedTextStack } from "./LocalizedTextStack";
 import { AudioButton } from "./AudioButton";
 import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 
@@ -17,7 +18,7 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
       {grammar.map((point) => (
         <div
           key={point._id}
-          className="grid gap-3 rounded-md border border-stone-200 bg-gradient-to-br from-white to-orange-50/40 p-4 shadow-sm sm:p-5"
+          className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-orange-50/40 p-4 shadow-sm sm:p-5"
         >
           <div className="flex items-start justify-between gap-2">
             <h3 className="text-xl font-black tracking-tight text-stone-900">
@@ -50,25 +51,36 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
                 className="grid gap-1.5 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/70 hover:shadow-sm"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="text-3xl font-medium leading-tight text-red-700">
-                    {example.textZh}
-                  </div>
+                  <LocalizedTextStack
+                    className="space-y-0.5"
+                  >
+                    <LocalizedTextStack.Chinese
+                      as="div"
+                      className="text-3xl font-medium leading-[1.05] text-red-700"
+                    >
+                      {example.textZh}
+                    </LocalizedTextStack.Chinese>
+
+                    <LocalizedTextStack.Pinyin
+                      visible={showPinyin}
+                      className="text-base font-medium leading-[1.15] text-amber-700"
+                    >
+                      {example.textPinyin}
+                    </LocalizedTextStack.Pinyin>
+
+                    <LocalizedTextStack.English
+                      visible={showEnglish}
+                      className="text-sm font-medium leading-[1.2] text-stone-800"
+                    >
+                      {example.textEn}
+                    </LocalizedTextStack.English>
+                  </LocalizedTextStack>
                   <AudioButton
                     audioUrl={example.textAudio}
                     fallbackText={example.textZh}
                     className="h-8 w-8"
                   />
                 </div>
-                {showPinyin ? (
-                  <div className="text-base font-medium leading-snug text-amber-700">
-                    {example.textPinyin}
-                  </div>
-                ) : null}
-                {showEnglish ? (
-                  <div className="text-sm font-medium text-stone-800">
-                    {example.textEn}
-                  </div>
-                ) : null}
               </div>
             ))}
         </div>

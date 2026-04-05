@@ -298,12 +298,6 @@ export function ListenDecideTrueFalsePicturePractice({
                 key={`example:${choice.id}`}
                 id={choice.marker}
                 primary={choice.primary}
-                secondaryLines={resolveSecondaryLines({
-                  showPinyin: visibility.showPinyin,
-                  showEnglish: visibility.showEnglish,
-                  pinyin: choice.pinyin,
-                  english: choice.english,
-                })}
                 themeClass={choice.optionThemeClass}
                 selected={choice.id === exampleResolvedChoiceId}
               />
@@ -401,12 +395,6 @@ export function ListenDecideTrueFalsePicturePractice({
                     key={`${question.id}:${choice.id}`}
                     id={choice.marker}
                     primary={choice.primary}
-                    secondaryLines={resolveSecondaryLines({
-                      showPinyin: visibility.showPinyin,
-                      showEnglish: visibility.showEnglish,
-                      pinyin: choice.pinyin,
-                      english: choice.english,
-                    })}
                     themeClass={choice.optionThemeClass}
                     selected={isSelected}
                     onSelect={() => {

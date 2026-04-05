@@ -33,7 +33,7 @@ const COURSE_VISUALS: Record<number, CourseVisualMeta> = {
   1: {
     stage: "BEGINNER",
     subtitle: "Beginner Level",
-    words: "300 Words",
+    words: "150 Words",
     icon: Landmark,
   },
   2: {

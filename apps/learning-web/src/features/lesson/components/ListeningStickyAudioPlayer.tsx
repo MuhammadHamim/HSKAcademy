@@ -261,12 +261,8 @@ export function ListeningStickyAudioPlayer({
   return (
     <aside className="grid gap-3 rounded-md border border-amber-200 bg-linear-to-br from-amber-50/85 to-orange-50/85 p-4 shadow-sm">
       <div className="grid gap-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-800">
-          Lesson Listening Audio
-        </p>
-        <p className="text-sm font-bold text-amber-950">{fallbackText}</p>
-        <p className="text-xs text-amber-700">
-          Keep practicing while solving listening exercises.
+        <p className="text-sm font-bold text-amber-950">
+          Lesson Listening Audio: {fallbackText}
         </p>
       </div>
 

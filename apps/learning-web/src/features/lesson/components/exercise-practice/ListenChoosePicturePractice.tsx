@@ -318,12 +318,14 @@ export function ListenChoosePicturePractice({
             D
           </span>
         </div>
-        <p className="text-xs font-semibold text-stone-700">
-          例如: 先点击题号，再从上面的图片中选择字母。
-        </p>
-        <p className="text-[11px] text-stone-600">
-          Example: Select a question number first, then click a picture letter.
-        </p>
+        <LocalizedTextStack
+          primary="例如: 先点击题号，再从上面的图片中选择字母。"
+          secondaryLines={[
+            "Example: Select a question number first, then click a picture letter.",
+          ]}
+          primaryClassName="text-3xl font-medium leading-tight text-stone-900"
+          secondaryClassName="text-sm leading-snug text-stone-700"
+        />
       </section>
 
       <section className="grid gap-2 rounded-md border border-stone-300 bg-white p-3">

@@ -1,11 +1,164 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { CheckCircle2, CircleX } from "lucide-react";
+import {
+  LocalizedTextStack as BaseLocalizedTextStack,
+  type LocalizedTextLineProps,
+  type LocalizedTextStackProps,
+} from "../LocalizedTextStack";
+
+export type { LocalizedTextLineProps, LocalizedTextStackProps };
 
 type ClassValue = string | false | null | undefined;
 
 function joinClasses(...values: ClassValue[]): string {
   return values.filter(Boolean).join(" ");
 }
+
+const TAILWIND_TEXT_AT_LEAST_2XL_PATTERN =
+  /\btext-(?:2xl|3xl|4xl|5xl|6xl|7xl|8xl|9xl)\b/;
+const ARBITRARY_TEXT_SIZE_PATTERN = /\btext-\[([^\]]+)\]\b/g;
+
+function parseSizeToPixels(value: string): number | null {
+  const normalized = value.trim().toLowerCase();
+
+  const pxMatch = normalized.match(/^(-?\d*\.?\d+)px$/);
+  if (pxMatch) {
+    return Number(pxMatch[1]);
+  }
+
+  const remMatch = normalized.match(/^(-?\d*\.?\d+)rem$/);
+  if (remMatch) {
+    return Number(remMatch[1]) * 16;
+  }
+
+  const emMatch = normalized.match(/^(-?\d*\.?\d+)em$/);
+  if (emMatch) {
+    return Number(emMatch[1]) * 16;
+  }
+
+  const numberMatch = normalized.match(/^(-?\d*\.?\d+)$/);
+  if (numberMatch) {
+    return Number(numberMatch[1]);
+  }
+
+  return null;
+}
+
+function hasAtLeast2xlTextSize(className: string): boolean {
+  if (TAILWIND_TEXT_AT_LEAST_2XL_PATTERN.test(className)) {
+    return true;
+  }
+
+  const arbitrarySizeMatches = className.matchAll(ARBITRARY_TEXT_SIZE_PATTERN);
+  for (const match of arbitrarySizeMatches) {
+    const rawValue = match[1] ?? "";
+    if (rawValue.trim().startsWith("clamp(")) {
+      return true;
+    }
+
+    const pixelValue = parseSizeToPixels(rawValue);
+    if (pixelValue !== null && pixelValue >= 24) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function enforceExerciseChineseTypography(className?: string): string {
+  const resolved = className?.trim() ?? "";
+  const hasAtLeast2xl = hasAtLeast2xlTextSize(resolved);
+
+  return joinClasses(
+    resolved,
+    "font-medium",
+    hasAtLeast2xl ? undefined : "text-2xl",
+  );
+}
+
+type LocalizedTextStackComposeProps = Extract<
+  LocalizedTextStackProps,
+  { children: ReactNode }
+>;
+
+type LocalizedTextStackLegacyProps = Exclude<
+  LocalizedTextStackProps,
+  LocalizedTextStackComposeProps
+>;
+
+function isComposeProps(
+  props: LocalizedTextStackProps,
+): props is LocalizedTextStackComposeProps {
+  return "children" in props;
+}
+
+function ExerciseLocalizedTextStack(
+  props: LocalizedTextStackProps,
+): ReactElement {
+  if (isComposeProps(props)) {
+    return <BaseLocalizedTextStack {...props} />;
+  }
+
+  const {
+    primary,
+    secondaryLines,
+    primaryAs,
+    primaryClassName,
+    secondaryClassName,
+    containerClassName,
+    beforeSecondary,
+  } = props as LocalizedTextStackLegacyProps;
+
+  const [pinyinLine, englishLine, ...extraLines] = secondaryLines ?? [];
+
+  return (
+    <BaseLocalizedTextStack className={containerClassName}>
+      <BaseLocalizedTextStack.Chinese
+        as={primaryAs}
+        className={enforceExerciseChineseTypography(primaryClassName)}
+      >
+        {primary}
+      </BaseLocalizedTextStack.Chinese>
+
+      {beforeSecondary}
+
+      <BaseLocalizedTextStack.Pinyin className={secondaryClassName}>
+        {pinyinLine}
+      </BaseLocalizedTextStack.Pinyin>
+
+      <BaseLocalizedTextStack.English className={secondaryClassName}>
+        {englishLine}
+      </BaseLocalizedTextStack.English>
+
+      {extraLines.map((line, index) => (
+        <BaseLocalizedTextStack.English
+          key={`extra:${index}:${line ?? ""}`}
+          className={secondaryClassName}
+        >
+          {line}
+        </BaseLocalizedTextStack.English>
+      ))}
+    </BaseLocalizedTextStack>
+  );
+}
+
+type ExerciseLocalizedTextStackComponent = {
+  (props: LocalizedTextStackProps): ReactElement;
+  Chinese: (props: LocalizedTextLineProps) => ReactElement | null;
+  Pinyin: (props: LocalizedTextLineProps) => ReactElement | null;
+  English: (props: LocalizedTextLineProps) => ReactElement | null;
+};
+
+export const LocalizedTextStack = Object.assign(ExerciseLocalizedTextStack, {
+  Chinese: (props: LocalizedTextLineProps) => (
+    <BaseLocalizedTextStack.Chinese
+      {...props}
+      className={enforceExerciseChineseTypography(props.className)}
+    />
+  ),
+  Pinyin: BaseLocalizedTextStack.Pinyin,
+  English: BaseLocalizedTextStack.English,
+}) as ExerciseLocalizedTextStackComponent;
 
 export type VisibilityToggleItem = {
   id: string;
@@ -38,7 +191,6 @@ const DEFAULT_TOGGLES_CLASS =
 const DEFAULT_TOGGLE_LABEL_CLASS =
   "inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-2 py-1 text-stone-700";
 const DEFAULT_TOGGLE_INPUT_CLASS = "cursor-pointer accent-red-600";
-const DEFAULT_LOCALIZED_STACK_CLASS = "space-y-0.5";
 
 export function PracticeHeader({
   title,
@@ -87,45 +239,6 @@ export function PracticeHeader({
           </label>
         ))}
       </div>
-    </div>
-  );
-}
-
-type LocalizedTextStackProps = {
-  primary?: string;
-  secondaryLines?: string[];
-  primaryAs?: "p" | "div";
-  primaryClassName?: string;
-  secondaryClassName?: string;
-  containerClassName?: string;
-  beforeSecondary?: ReactNode;
-};
-
-export function LocalizedTextStack({
-  primary,
-  secondaryLines,
-  primaryAs = "p",
-  primaryClassName,
-  secondaryClassName,
-  containerClassName,
-  beforeSecondary,
-}: LocalizedTextStackProps) {
-  const PrimaryTag = primaryAs;
-  const lines = secondaryLines ?? [];
-
-  return (
-    <div
-      className={joinClasses(DEFAULT_LOCALIZED_STACK_CLASS, containerClassName)}
-    >
-      {primary ? (
-        <PrimaryTag className={primaryClassName}>{primary}</PrimaryTag>
-      ) : null}
-      {beforeSecondary}
-      {lines.map((line, index) => (
-        <p key={`${index}:${line}`} className={secondaryClassName}>
-          {line}
-        </p>
-      ))}
     </div>
   );
 }

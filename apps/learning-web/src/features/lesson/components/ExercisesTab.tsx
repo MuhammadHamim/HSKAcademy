@@ -257,15 +257,12 @@ export function ExercisesTab({
       <div
         className={[
           "grid gap-3",
-          activeSection === "Listening"
-            ? "lg:grid-cols-[minmax(0,1fr)_18.5rem]"
-            : "",
         ].join(" ")}
       >
         <div
           className={[
             "grid gap-3 rounded-md border border-stone-200 bg-white/90 p-4 shadow-sm sm:p-5",
-            activeSection === "Listening" ? "order-2 lg:order-1" : "",
+            activeSection === "Listening" ? "order-2" : "",
           ].join(" ")}
         >
           <div className="flex items-center justify-between gap-2">
@@ -421,7 +418,7 @@ export function ExercisesTab({
         </div>
 
         {activeSection === "Listening" ? (
-          <div className="order-1 self-start lg:order-2 lg:sticky lg:top-4">
+          <div className="order-1 self-start">
             <ListeningStickyAudioPlayer
               audioUrl={listeningAudioUrl}
               fallbackText={lessonTitleZh ?? "听力练习"}

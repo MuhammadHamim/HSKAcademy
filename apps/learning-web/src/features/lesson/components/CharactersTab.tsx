@@ -1,21 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { pinyin } from "pinyin-pro";
+import { X } from "lucide-react";
 import type { LessonCharacter } from "@repo/queries";
+import { HanziWritingPractice } from "@/features/hanzi/components/HanziWritingPractice";
 
 type CharactersTabProps = {
   characters: LessonCharacter[];
-};
-
-type HanziWriterModule = {
-  default: {
-    create: (
-      target: HTMLElement,
-      character: string,
-      options: Record<string, unknown>,
-    ) => {
-      animateCharacter: () => Promise<void> | void;
-    };
-  };
 };
 
 const RADICAL_LOOKUP: Record<string, string> = {
@@ -58,75 +48,38 @@ function CharacterWriterOverlay({
   pinyin?: string;
   onClose: () => void;
 }) {
-  const writerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!writerRef.current) return;
-
-    let isDisposed = false;
-    writerRef.current.innerHTML = "";
-
-    const createWriter = async () => {
-      try {
-        const { default: HanziWriter } =
-          (await import("hanzi-writer")) as HanziWriterModule;
-        if (!writerRef.current || isDisposed) {
-          return;
-        }
-
-        const writer = HanziWriter.create(writerRef.current, openChar, {
-          width: 260,
-          height: 260,
-          padding: 8,
-          showOutline: true,
-          strokeAnimationSpeed: 0.9,
-        });
-
-        void writer.animateCharacter();
-      } catch {
-        // Render fallback char if animation data fails to load.
-        if (writerRef.current && !isDisposed) {
-          writerRef.current.innerHTML = `<div style="font-size:72px;text-align:center;line-height:260px;">${openChar}</div>`;
-        }
-      }
-    };
-
-    void createWriter();
-
-    return () => {
-      isDisposed = true;
-    };
-  }, [openChar]);
-
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-stone-900/35 p-3"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-md border border-stone-200 bg-white p-4 shadow-xl"
+        className="custom-scrollbar w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-md border border-stone-200 bg-white p-4 shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="text-xl font-black tracking-tight text-stone-900">
-            Stroke Order
+            Stroke Order & Writing Practice
           </h3>
+
           <button
             type="button"
-            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5"
             onClick={onClose}
+            aria-label="Close character writing panel"
+            title="Close"
           >
-            Close
+            <X size={14} aria-hidden />
           </button>
         </div>
-        <div className="grid place-items-center py-3">
-          <div ref={writerRef} />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
-          <span>Pinyin: {pinyin || "N/A"}</span>
-          <span>Radical: {RADICAL_LOOKUP[openChar] ?? "Unknown"}</span>
-          <span>Strokes: {STROKE_LOOKUP[openChar] ?? "Unknown"}</span>
-        </div>
+
+        <HanziWritingPractice
+          char={openChar}
+          pinyin={pinyin}
+          radical={RADICAL_LOOKUP[openChar]}
+          strokeCount={STROKE_LOOKUP[openChar]}
+          size="lg"
+        />
       </div>
     </div>
   );
@@ -150,7 +103,7 @@ export function CharactersTab({ characters }: CharactersTabProps) {
   }, [characters]);
 
   return (
-    <div className="grid gap-3 rounded-md border border-stone-200 bg-gradient-to-br from-white to-rose-50/40 p-4 shadow-sm sm:p-5">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-rose-50/40 p-4 shadow-sm sm:p-5">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {uniqueChars.map((item) => (
           <button
@@ -162,7 +115,7 @@ export function CharactersTab({ characters }: CharactersTabProps) {
             <div className="text-6xl font-medium leading-none text-red-700">
               {item.char}
             </div>
-            <div className="text-xs font-semibold lowercase tracking-[0.1em] text-amber-700">
+            <div className="text-xs font-semibold lowercase tracking-widest text-amber-700">
               {item.pinyin || "-"}
             </div>
           </button>
