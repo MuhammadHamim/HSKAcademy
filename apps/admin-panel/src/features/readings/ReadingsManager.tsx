@@ -33,7 +33,6 @@ import {
   formatCourseBulkImportProgress,
   formatCourseBulkImportSummary,
   runCourseBulkImport,
-  type BulkExecutionMode,
 } from "@/features/content/shared/courseBulkImport";
 import {
   ManageFilterPanel,
@@ -84,24 +83,14 @@ type ReadingsManagerProps = {
 
 const LESSON_AUDIO_JOB_POLL_INTERVAL_MS = 1500;
 const LESSON_AUDIO_JOB_MAX_POLLS = 600;
+const COURSE_BULK_BATCH_SIZE = 50;
+const COURSE_BULK_MAX_PARALLEL_LESSONS = 2;
+const COURSE_BULK_PARALLEL_THRESHOLD = 3;
 
 function sleep(milliseconds: number) {
   return new Promise((resolve) => {
     setTimeout(resolve, milliseconds);
   });
-}
-
-function normalizePositiveInteger(value: number, fallback: number) {
-  if (!Number.isFinite(value)) {
-    return fallback;
-  }
-
-  const normalized = Math.trunc(value);
-  if (normalized < 1) {
-    return fallback;
-  }
-
-  return normalized;
 }
 
 export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
@@ -128,12 +117,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     useState<IReading | null>(null);
   const [isDeletingReading, setIsDeletingReading] = useState(false);
   const [courseBulkPasteText, setCourseBulkPasteText] = useState("");
-  const [courseBulkExecutionMode, setCourseBulkExecutionMode] =
-    useState<BulkExecutionMode>("parallel");
-  const [courseBulkBatchSize, setCourseBulkBatchSize] = useState(50);
-  const [courseBulkParallelLessons, setCourseBulkParallelLessons] =
-    useState(2);
   const [isUploadingCourseBulk, setIsUploadingCourseBulk] = useState(false);
+  const [courseLessonDraftItems, setCourseLessonDraftItems] = useState<
+    CreateReadingsValues["items"] | null
+  >(null);
 
   const coursesQuery = useCoursesQuery(
     { sort: "order" },
@@ -554,14 +541,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
       setIsUploadingCourseBulk(true);
 
-      const normalizedBatchSize = normalizePositiveInteger(
-        courseBulkBatchSize,
-        50,
-      );
-      const normalizedParallelLessons = normalizePositiveInteger(
-        courseBulkParallelLessons,
-        2,
-      );
+      const executionMode =
+        lessonItems.length >= COURSE_BULK_PARALLEL_THRESHOLD
+          ? "parallel"
+          : "sequential";
 
       progressToast = createProgressToast({
         id: `reading-course-bulk-${selectedCourse._id}`,
@@ -576,9 +559,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
         contentType: "reading",
         course: selectedCourse,
         lessonItems,
-        batchSize: normalizedBatchSize,
-        executionMode: courseBulkExecutionMode,
-        maxParallelLessons: normalizedParallelLessons,
+        batchSize: COURSE_BULK_BATCH_SIZE,
+        executionMode,
+        maxParallelLessons: COURSE_BULK_MAX_PARALLEL_LESSONS,
         accessToken,
         onProgress: (progress) => {
           progressToast?.update(
@@ -617,6 +600,48 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       }
     } finally {
       setIsUploadingCourseBulk(false);
+    }
+  };
+
+  const handleAutoFillSelectedLessonFromCourse = () => {
+    try {
+      if (!selectedLesson) {
+        throw new Error(
+          "Select a lesson first. Lesson auto-fill uses the current lesson scope.",
+        );
+      }
+
+      if (!courseBulkPasteText.trim()) {
+        throw new Error("Paste course JSON first.");
+      }
+
+      if (courseBulkPreview.errorMessage) {
+        throw new Error(courseBulkPreview.errorMessage);
+      }
+
+      const lessonItems = buildReadingCourseItemsFromPaste(courseBulkPasteText);
+      const matchedLesson = lessonItems.find(
+        (entry) => entry.lessonOrder === selectedLesson.order,
+      );
+
+      if (!matchedLesson) {
+        throw new Error(
+          `No readings found for lesson order ${selectedLesson.order} in pasted JSON.`,
+        );
+      }
+
+      setCourseLessonDraftItems(
+        matchedLesson.items.map((item, index) => ({
+          ...item,
+          order: index + 1,
+        })),
+      );
+      setManualFormSeed((seed) => seed + 1);
+      setStatusMessage(
+        `Auto-filled lesson ${selectedLesson.order} draft with ${matchedLesson.items.length} reading item(s). Review and save when ready.`,
+      );
+    } catch (error) {
+      setStatusMessage(toErrorMessage(error));
     }
   };
 
@@ -670,6 +695,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 courseId: scope.course,
                 lessonId: scope.lesson,
               });
+              setCourseLessonDraftItems(null);
               setManageSearch("");
               setStatusMessage("");
               setActiveAudioJob(null);
@@ -804,19 +830,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 extraPreviewLabel="dialogue line(s)"
                 extraPreviewCount={courseBulkPreview.lineCount}
                 previewError={courseBulkPreview.errorMessage}
-                executionMode={courseBulkExecutionMode}
-                onExecutionModeChange={setCourseBulkExecutionMode}
-                batchSize={courseBulkBatchSize}
-                onBatchSizeChange={(value) =>
-                  setCourseBulkBatchSize(normalizePositiveInteger(value, 50))
-                }
-                maxParallelLessons={courseBulkParallelLessons}
-                onMaxParallelLessonsChange={(value) =>
-                  setCourseBulkParallelLessons(
-                    normalizePositiveInteger(value, 2),
-                  )
-                }
                 actionLabel="Upload Readings For Course"
+                autoFillLessonLabel="Auto Fill Current Lesson"
+                autoFillLessonDisabled={!scopeLessonId}
+                onAutoFillLesson={handleAutoFillSelectedLessonFromCourse}
                 disabled={
                   !selectedCourse ||
                   isSubmitting ||
@@ -841,27 +858,34 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           <GenericForm<CreateReadingsValues>
             key={`reading-form-${manualFormSeed}-${editingReading?._id ?? "create"}`}
             schema={createReadingsSchema}
-            initialValues={{
-              items: [
-                editingReading
-                  ? {
-                      titleZh: editingReading.titleZh,
-                      titleEn: editingReading.titleEn ?? "",
-                      titlePinyin: editingReading.titlePinyin ?? "",
-                      listeningUrl: editingReading.listeningUrl ?? "",
-                      order: editingReading.order,
-                      content: editingReading.content?.map((block, index) => ({
-                        narrator: block.narrator ?? "",
-                        textZh: block.textZh,
-                        textEn: block.textEn ?? "",
-                        textPinyin: block.textPinyin ?? "",
-                        textAudio: block.textAudio ?? "",
-                        order: block.order ?? index + 1,
-                      })) ?? [emptyReadingItem.content[0]],
-                    }
-                  : { ...emptyReadingItem },
-              ],
-            }}
+            initialValues={
+              editingReading
+                ? {
+                    items: [
+                      {
+                        titleZh: editingReading.titleZh,
+                        titleEn: editingReading.titleEn ?? "",
+                        titlePinyin: editingReading.titlePinyin ?? "",
+                        listeningUrl: editingReading.listeningUrl ?? "",
+                        order: editingReading.order,
+                        content: editingReading.content?.map((block, index) => ({
+                          narrator: block.narrator ?? "",
+                          textZh: block.textZh,
+                          textEn: block.textEn ?? "",
+                          textPinyin: block.textPinyin ?? "",
+                          textAudio: block.textAudio ?? "",
+                          order: block.order ?? index + 1,
+                        })) ?? [emptyReadingItem.content[0]],
+                      },
+                    ],
+                  }
+                : {
+                    items:
+                      courseLessonDraftItems && courseLessonDraftItems.length > 0
+                        ? courseLessonDraftItems
+                        : [{ ...emptyReadingItem }],
+                  }
+            }
             onSubmit={async (values) => {
               try {
                 setIsSubmitting(true);
@@ -956,6 +980,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   );
 
                   setManualFormSeed((seed) => seed + 1);
+                  setCourseLessonDraftItems(null);
                 }
 
                 setStatusMessage(successMessage);
@@ -974,9 +999,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             {editingReading ? null : (
               <ReadingAutoFillPanel
                 disabled={
-                  !canSubmitReading ||
-                  isSubmitting ||
-                  isUploadingCourseBulk
+                  !canSubmitReading || isSubmitting || isUploadingCourseBulk
                 }
                 onStatus={handleStatusUpdate}
               />

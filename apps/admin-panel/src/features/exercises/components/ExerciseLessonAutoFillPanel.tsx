@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import type { ExerciseType } from "@repo/types";
 import { useFormContext, useWatch } from "react-hook-form";
-import { toErrorMessage, parseJsonObject, stringifyPrettyJson } from "@/features/content/shared/helpers";
+import {
+  toErrorMessage,
+  parseJsonObject,
+  stringifyPrettyJson,
+} from "@/features/content/shared/helpers";
 import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import {
   getLessonExerciseAutoFillHint,
@@ -31,17 +35,11 @@ export function ExerciseLessonAutoFillPanel({
   const [isApplying, setIsApplying] = useState(false);
 
   const rowTypes = useMemo(
-    () =>
-      rows.map(
-        (row) => (row?.type ?? defaultExerciseType) as ExerciseType,
-      ),
+    () => rows.map((row) => (row?.type ?? defaultExerciseType) as ExerciseType),
     [rows],
   );
 
-  const uniqueTypes = useMemo(
-    () => Array.from(new Set(rowTypes)),
-    [rowTypes],
-  );
+  const uniqueTypes = useMemo(() => Array.from(new Set(rowTypes)), [rowTypes]);
 
   const formatExample = useMemo(
     () => getLessonExerciseAutoFillTemplate(rowTypes),
@@ -95,7 +93,9 @@ export function ExerciseLessonAutoFillPanel({
           continue;
         }
 
-        const existingPayload = parseJsonObject(String(row.payloadJson ?? "{}"));
+        const existingPayload = parseJsonObject(
+          String(row.payloadJson ?? "{}"),
+        );
         const nextPayload: Record<string, unknown> = {
           ...existingPayload,
           ...nextAutoFill.payloadPatch,
@@ -120,12 +120,20 @@ export function ExerciseLessonAutoFillPanel({
           delete nextPayload.audioUrl;
         }
 
-        setValue(`items.${index}.titleZh` as never, nextAutoFill.titleZh as never, {
-          shouldDirty: true,
-        });
-        setValue(`items.${index}.titleEn` as never, nextAutoFill.titleEn as never, {
-          shouldDirty: true,
-        });
+        setValue(
+          `items.${index}.titleZh` as never,
+          nextAutoFill.titleZh as never,
+          {
+            shouldDirty: true,
+          },
+        );
+        setValue(
+          `items.${index}.titleEn` as never,
+          nextAutoFill.titleEn as never,
+          {
+            shouldDirty: true,
+          },
+        );
         setValue(
           `items.${index}.payloadJson` as never,
           stringifyPrettyJson(nextPayload) as never,
@@ -153,7 +161,9 @@ export function ExerciseLessonAutoFillPanel({
       ];
 
       if (missingRows.length > 0) {
-        statusParts.push(`No JSON entry for row(s): ${missingRows.join(", ")}.`);
+        statusParts.push(
+          `No JSON entry for row(s): ${missingRows.join(", ")}.`,
+        );
       }
 
       if (unusedItems > 0) {
@@ -189,7 +199,8 @@ export function ExerciseLessonAutoFillPanel({
 
       <div className="rounded-md border border-border/50 bg-background/70 p-3 text-xs text-muted-foreground">
         <p>
-          Current rows: {rows.length}. Active types: {uniqueTypes.join(", ") || "-"}.
+          Current rows: {rows.length}. Active types:{" "}
+          {uniqueTypes.join(", ") || "-"}.
         </p>
       </div>
 

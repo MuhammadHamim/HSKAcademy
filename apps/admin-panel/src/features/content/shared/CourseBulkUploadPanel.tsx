@@ -1,4 +1,3 @@
-import type { BulkExecutionMode } from "@/features/content/shared/courseBulkImport";
 import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 
 type CourseBulkUploadPanelProps = {
@@ -14,13 +13,10 @@ type CourseBulkUploadPanelProps = {
   extraPreviewLabel?: string;
   extraPreviewCount?: number;
   previewError?: string | null;
-  executionMode: BulkExecutionMode;
-  onExecutionModeChange: (mode: BulkExecutionMode) => void;
-  batchSize: number;
-  onBatchSizeChange: (value: number) => void;
-  maxParallelLessons: number;
-  onMaxParallelLessonsChange: (value: number) => void;
   actionLabel: string;
+  autoFillLessonLabel?: string;
+  onAutoFillLesson?: () => void;
+  autoFillLessonDisabled?: boolean;
   disabled?: boolean;
   isUploading?: boolean;
   onUpload: () => void;
@@ -39,13 +35,10 @@ export function CourseBulkUploadPanel({
   extraPreviewLabel,
   extraPreviewCount,
   previewError,
-  executionMode,
-  onExecutionModeChange,
-  batchSize,
-  onBatchSizeChange,
-  maxParallelLessons,
-  onMaxParallelLessonsChange,
   actionLabel,
+  autoFillLessonLabel,
+  onAutoFillLesson,
+  autoFillLessonDisabled = false,
   disabled = false,
   isUploading = false,
   onUpload,
@@ -89,65 +82,30 @@ export function CourseBulkUploadPanel({
         ) : lessonCount > 0 ? (
           <p className="mt-1 text-emerald-700">JSON looks valid.</p>
         ) : null}
+        <p className="mt-1">Upload speed and chunking are handled automatically.</p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <label className="space-y-1 text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">Execution Mode</span>
-          <select
-            value={executionMode}
-            onChange={(event) =>
-              onExecutionModeChange(
-                event.target.value === "parallel" ? "parallel" : "sequential",
-              )
-            }
-            disabled={disabled || isUploading}
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+      <div className="flex flex-wrap gap-2">
+        {onAutoFillLesson && autoFillLessonLabel ? (
+          <button
+            type="button"
+            className="admin-button"
+            onClick={onAutoFillLesson}
+            disabled={disabled || isUploading || autoFillLessonDisabled}
           >
-            <option value="sequential">Sequential (safe)</option>
-            <option value="parallel">Parallel (faster)</option>
-          </select>
-        </label>
+            {autoFillLessonLabel}
+          </button>
+        ) : null}
 
-        <label className="space-y-1 text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">Items Per Request</span>
-          <input
-            type="number"
-            min={1}
-            max={500}
-            value={batchSize}
-            onChange={(event) => onBatchSizeChange(Number(event.target.value))}
-            disabled={disabled || isUploading}
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
-          />
-        </label>
-
-        <label className="space-y-1 text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">
-            Parallel Lessons
-          </span>
-          <input
-            type="number"
-            min={1}
-            max={8}
-            value={maxParallelLessons}
-            onChange={(event) =>
-              onMaxParallelLessonsChange(Number(event.target.value))
-            }
-            disabled={disabled || isUploading || executionMode !== "parallel"}
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
-          />
-        </label>
+        <button
+          type="button"
+          className="admin-button admin-button-primary"
+          onClick={onUpload}
+          disabled={disabled || isUploading}
+        >
+          {isUploading ? "Uploading..." : actionLabel}
+        </button>
       </div>
-
-      <button
-        type="button"
-        className="admin-button admin-button-primary"
-        onClick={onUpload}
-        disabled={disabled || isUploading}
-      >
-        {isUploading ? "Uploading..." : actionLabel}
-      </button>
     </div>
   );
 }

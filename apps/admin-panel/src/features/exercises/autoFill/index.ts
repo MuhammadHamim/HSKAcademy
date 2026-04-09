@@ -32,7 +32,9 @@ const exerciseAutoFillJsonSchema = z
 const lessonExerciseAutoFillItemSchema = z
   .object({
     type: z.custom<ExerciseType>((value) =>
-      typeof value === "string" ? SUPPORTED_EXERCISE_TYPES.has(value as ExerciseType) : false,
+      typeof value === "string"
+        ? SUPPORTED_EXERCISE_TYPES.has(value as ExerciseType)
+        : false,
     ),
     titleZh: z.string().trim().min(1),
     titleEn: z.string().trim().min(1),
@@ -274,9 +276,7 @@ export function getLessonExerciseAutoFillHint(types: ExerciseType[]) {
 
 export function getLessonExerciseAutoFillTemplate(types: ExerciseType[]) {
   const effectiveTypes =
-    types.length > 0
-      ? types
-      : (["listen-choose-options"] as ExerciseType[]);
+    types.length > 0 ? types : (["listen-choose-options"] as ExerciseType[]);
 
   return stringifyPrettyJson({
     items: effectiveTypes.map((type) => {

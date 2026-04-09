@@ -115,7 +115,9 @@ function assertUniqueLessonOrders(lessons: VocabularyCourseLessonDraft[]) {
 
   if (duplicates.length > 0) {
     throw new Error(
-      `Duplicate lessonOrder found: ${Array.from(new Set(duplicates)).sort((left, right) => left - right).join(", ")}`,
+      `Duplicate lessonOrder found: ${Array.from(new Set(duplicates))
+        .sort((left, right) => left - right)
+        .join(", ")}`,
     );
   }
 }

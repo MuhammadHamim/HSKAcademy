@@ -48,6 +48,13 @@ type LessonChunkPlan<TItem> = {
   chunks: TItem[][];
 };
 
+const OPTIONAL_EMPTY_STRING_FIELD_KEYS = new Set([
+  "reading",
+  "audioUrl",
+  "listeningUrl",
+  "textAudio",
+]);
+
 function chunkItems<TItem>(items: TItem[], chunkSize: number) {
   const chunks: TItem[][] = [];
 
@@ -69,6 +76,38 @@ function normalizePositiveInteger(value: number, fallback: number) {
   }
 
   return normalized;
+}
+
+function sanitizeOptionalFields(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((entry) => sanitizeOptionalFields(entry));
+  }
+
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+
+  const cleaned: Record<string, unknown> = {};
+
+  for (const [key, rawNested] of Object.entries(value)) {
+    const nested = sanitizeOptionalFields(rawNested);
+
+    if (
+      OPTIONAL_EMPTY_STRING_FIELD_KEYS.has(key) &&
+      typeof nested === "string" &&
+      nested.trim().length === 0
+    ) {
+      continue;
+    }
+
+    cleaned[key] = nested;
+  }
+
+  return cleaned;
+}
+
+function sanitizeImportChunkItems<TItem>(items: TItem[]) {
+  return items.map((item) => sanitizeOptionalFields(item) as TItem);
 }
 
 function createInitialProgress<TItem>(
@@ -100,7 +139,9 @@ function createInitialProgress<TItem>(
   };
 }
 
-function progressSnapshot(progress: CourseBulkImportProgress): CourseBulkImportProgress {
+function progressSnapshot(
+  progress: CourseBulkImportProgress,
+): CourseBulkImportProgress {
   return {
     ...progress,
   };
@@ -126,9 +167,7 @@ async function runWithConcurrencyLimit<TItem>(
     }
   }
 
-  await Promise.all(
-    Array.from({ length: workerCount }, () => runWorker()),
-  );
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
 }
 
 export function findMissingLessonOrders(
@@ -234,6 +273,8 @@ export async function runCourseBulkImport<TItem>(
       }
 
       try {
+        const sanitizedChunk = sanitizeImportChunkItems(chunk);
+
         const result = await importLessonContent(
           options.contentType,
           {
@@ -242,7 +283,7 @@ export async function runCourseBulkImport<TItem>(
             lessonOrder: plan.lessonOrder,
             contentType: options.contentType,
             dryRun: false,
-            items: chunk,
+            items: sanitizedChunk,
           },
           options.accessToken,
         );
@@ -283,7 +324,10 @@ export async function runCourseBulkImport<TItem>(
   };
 
   if (options.executionMode === "parallel") {
-    const workerCount = Math.min(normalizedParallelism, lessonPlans.length || 1);
+    const workerCount = Math.min(
+      normalizedParallelism,
+      lessonPlans.length || 1,
+    );
     await runWithConcurrencyLimit(lessonPlans, workerCount, processLesson);
   } else {
     for (const lessonPlan of lessonPlans) {

@@ -316,6 +316,8 @@ export function RichTextEditor({
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         horizontalRule: {},
+        link: false,
+        underline: false,
       }),
       Underline,
       TextStyle,

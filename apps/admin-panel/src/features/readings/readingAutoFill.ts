@@ -151,7 +151,9 @@ function assertUniqueLessonOrders(lessons: ReadingCourseLessonDraft[]) {
 
   if (duplicates.length > 0) {
     throw new Error(
-      `Duplicate lessonOrder found: ${Array.from(new Set(duplicates)).sort((left, right) => left - right).join(", ")}`,
+      `Duplicate lessonOrder found: ${Array.from(new Set(duplicates))
+        .sort((left, right) => left - right)
+        .join(", ")}`,
     );
   }
 }
@@ -247,7 +249,8 @@ export function analyzeReadingCoursePasteText(
   );
   const lineCount = parsed.data.lessons.reduce(
     (sum, lesson) =>
-      sum + lesson.items.reduce((itemSum, item) => itemSum + item.lines.length, 0),
+      sum +
+      lesson.items.reduce((itemSum, item) => itemSum + item.lines.length, 0),
     0,
   );
 
