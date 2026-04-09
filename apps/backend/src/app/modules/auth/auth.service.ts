@@ -214,6 +214,7 @@ export class AuthService {
       return {
         accessToken,
         refreshToken: rotatedRefreshToken,
+        role: decoded.role,
       };
     } catch {
       throw new AppError(401, "Invalid or expired refresh token");

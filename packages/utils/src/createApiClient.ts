@@ -3,6 +3,10 @@ import type { AxiosInstance, AxiosRequestConfig } from "axios";
 
 const AUTH_EXPIRED_EVENT = "auth:expired";
 const AUTH_TOKEN_REFRESHED_EVENT = "auth:token-refreshed";
+const AUTH_ROLE_HEADER = "X-Auth-Role";
+const PROACTIVE_REFRESH_SKEW_MS = 60_000;
+const PROACTIVE_REFRESH_RETRY_DELAY_MS = 30_000;
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const ACCESS_TOKEN_STORAGE_KEYS = [
   "hsk-admin-token",
   "hsk_learner_access_token",
@@ -19,6 +23,8 @@ type RetryableRequestConfig = AxiosRequestConfig & {
   _skipAuthRefresh?: boolean;
 };
 
+type AuthRole = "admin" | "learner";
+
 type RefreshEnvelope = {
   data?: {
     accessToken?: string;
@@ -26,6 +32,73 @@ type RefreshEnvelope = {
 };
 
 let latestAccessToken: string | undefined;
+let latestAuthRole: AuthRole | undefined;
+
+function normalizeAuthRole(role: unknown): AuthRole | undefined {
+  if (role === "admin" || role === "learner") {
+    return role;
+  }
+
+  return undefined;
+}
+
+function decodeJwtPayload(token: string): Record<string, unknown> | undefined {
+  const normalizedToken = normalizeAccessToken(token);
+  if (!normalizedToken) {
+    return undefined;
+  }
+
+  const segments = normalizedToken.split(".");
+  if (segments.length < 2) {
+    return undefined;
+  }
+
+  const payloadSegmentRaw = segments[1];
+  if (!payloadSegmentRaw) {
+    return undefined;
+  }
+
+  const payloadSegment = payloadSegmentRaw
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(payloadSegmentRaw.length / 4) * 4, "=");
+
+  if (typeof atob !== "function") {
+    return undefined;
+  }
+
+  try {
+    const rawPayload = atob(payloadSegment);
+    const parsed = JSON.parse(rawPayload) as unknown;
+
+    if (!parsed || typeof parsed !== "object") {
+      return undefined;
+    }
+
+    return parsed as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+function extractRoleFromAccessToken(token: string): AuthRole | undefined {
+  const payload = decodeJwtPayload(token);
+  return normalizeAuthRole(payload?.role);
+}
+
+function extractExpiresAtFromAccessToken(token: string): number | undefined {
+  const payload = decodeJwtPayload(token);
+  if (!payload) {
+    return undefined;
+  }
+
+  const exp = payload.exp;
+  if (typeof exp !== "number" || !Number.isFinite(exp) || exp <= 0) {
+    return undefined;
+  }
+
+  return exp * 1000;
+}
 
 function normalizeAccessToken(token: unknown): string | undefined {
   if (typeof token !== "string") {
@@ -37,7 +110,18 @@ function normalizeAccessToken(token: unknown): string | undefined {
 }
 
 function rememberAccessToken(token: string | undefined): void {
-  latestAccessToken = normalizeAccessToken(token);
+  const normalizedToken = normalizeAccessToken(token);
+  latestAccessToken = normalizedToken;
+
+  if (!normalizedToken) {
+    latestAuthRole = undefined;
+    return;
+  }
+
+  const role = extractRoleFromAccessToken(normalizedToken);
+  if (role) {
+    latestAuthRole = role;
+  }
 }
 
 function readAccessTokenFromStorage(): string | undefined {
@@ -92,6 +176,21 @@ function extractBearerToken(headerValue: string): string | undefined {
   }
 
   return normalizeAccessToken(match[1]);
+}
+
+function extractRoleFromAuthorizationHeader(
+  headerValue: string | undefined,
+): AuthRole | undefined {
+  if (typeof headerValue !== "string") {
+    return undefined;
+  }
+
+  const token = extractBearerToken(headerValue);
+  if (!token) {
+    return undefined;
+  }
+
+  return extractRoleFromAccessToken(token);
 }
 
 function dispatchAuthExpired(): void {
@@ -210,6 +309,15 @@ function shouldDispatchExpired(config: RetryableRequestConfig): boolean {
   return Boolean(getCurrentAccessToken());
 }
 
+function isTerminalRefreshFailure(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) {
+    return false;
+  }
+
+  const status = error.response?.status;
+  return status === 401 || status === 403;
+}
+
 /**
  * Creates an axios API client with:
  * - Base URL from env or passed param
@@ -227,11 +335,66 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
   });
 
   let refreshInFlight: Promise<string> | null = null;
+  let proactiveRefreshTimerId: ReturnType<typeof window.setTimeout> | null =
+    null;
 
-  const requestAccessTokenRefresh = async (): Promise<string> => {
+  const clearProactiveRefreshTimer = () => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    if (proactiveRefreshTimerId !== null) {
+      window.clearTimeout(proactiveRefreshTimerId);
+      proactiveRefreshTimerId = null;
+    }
+  };
+
+  const syncSessionAccessToken = (token: string | undefined) => {
+    rememberAccessToken(token);
+    scheduleProactiveRefresh(token);
+  };
+
+  const resolveRefreshRoleHint = (
+    config?: AxiosRequestConfig,
+    fallbackToken?: string,
+  ): AuthRole | undefined => {
+    const roleFromHeader = extractRoleFromAuthorizationHeader(
+      config ? readAuthorizationHeader(config) : undefined,
+    );
+    if (roleFromHeader) {
+      return roleFromHeader;
+    }
+
+    if (fallbackToken) {
+      const roleFromToken = extractRoleFromAccessToken(fallbackToken);
+      if (roleFromToken) {
+        return roleFromToken;
+      }
+    }
+
+    if (latestAuthRole) {
+      return latestAuthRole;
+    }
+
+    const currentToken = getCurrentAccessToken();
+    if (!currentToken) {
+      return undefined;
+    }
+
+    return extractRoleFromAccessToken(currentToken);
+  };
+
+  const requestAccessTokenRefresh = async (
+    roleHint?: AuthRole,
+  ): Promise<string> => {
     if (!refreshInFlight) {
       const refreshConfig: RetryableRequestConfig = {
         _skipAuthRefresh: true,
+        headers: roleHint
+          ? {
+              [AUTH_ROLE_HEADER]: roleHint,
+            }
+          : undefined,
       };
 
       refreshInFlight = client
@@ -242,7 +405,7 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
             throw new Error("Refresh endpoint returned no access token");
           }
 
-          rememberAccessToken(accessToken);
+          syncSessionAccessToken(accessToken);
 
           return accessToken;
         })
@@ -253,6 +416,68 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
 
     return refreshInFlight;
   };
+
+  const runProactiveRefresh = async () => {
+    const currentAccessToken = getCurrentAccessToken();
+    if (!currentAccessToken) {
+      clearProactiveRefreshTimer();
+      return;
+    }
+
+    const roleHint = resolveRefreshRoleHint(undefined, currentAccessToken);
+
+    try {
+      const refreshedAccessToken = await requestAccessTokenRefresh(roleHint);
+      dispatchTokenRefreshed(refreshedAccessToken);
+    } catch (refreshError) {
+      if (isTerminalRefreshFailure(refreshError)) {
+        syncSessionAccessToken(undefined);
+        dispatchAuthExpired();
+        return;
+      }
+
+      clearProactiveRefreshTimer();
+      if (typeof window !== "undefined") {
+        proactiveRefreshTimerId = window.setTimeout(() => {
+          void runProactiveRefresh();
+        }, PROACTIVE_REFRESH_RETRY_DELAY_MS);
+      }
+    }
+  };
+
+  const scheduleProactiveRefresh = (token: string | undefined) => {
+    clearProactiveRefreshTimer();
+
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const normalizedToken = normalizeAccessToken(token);
+    if (!normalizedToken) {
+      return;
+    }
+
+    const expiresAtMs = extractExpiresAtFromAccessToken(normalizedToken);
+    if (!expiresAtMs) {
+      return;
+    }
+
+    const refreshInMs = expiresAtMs - Date.now() - PROACTIVE_REFRESH_SKEW_MS;
+
+    if (refreshInMs <= 0) {
+      void runProactiveRefresh();
+      return;
+    }
+
+    proactiveRefreshTimerId = window.setTimeout(
+      () => {
+        void runProactiveRefresh();
+      },
+      Math.min(refreshInMs, MAX_TIMER_DELAY_MS),
+    );
+  };
+
+  syncSessionAccessToken(getCurrentAccessToken());
 
   client.interceptors.request.use((requestConfig) => {
     const normalizedConfig = requestConfig as RetryableRequestConfig;
@@ -272,7 +497,7 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
     ) {
       const tokenFromHeader = extractBearerToken(existingAuthorization);
       if (tokenFromHeader) {
-        rememberAccessToken(tokenFromHeader);
+        syncSessionAccessToken(tokenFromHeader);
       }
       return requestConfig;
     }
@@ -280,6 +505,7 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
     const accessToken = getCurrentAccessToken();
     if (accessToken) {
       writeAuthorizationHeader(normalizedConfig, accessToken);
+      syncSessionAccessToken(accessToken);
     }
 
     return requestConfig;
@@ -305,7 +531,7 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
           isRefreshRequest(originalRequest) ||
           shouldDispatchExpired(originalRequest)
         ) {
-          rememberAccessToken(undefined);
+          syncSessionAccessToken(undefined);
           dispatchAuthExpired();
         }
 
@@ -321,15 +547,20 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
 
       originalRequest._retry = true;
 
+      const roleHint = resolveRefreshRoleHint(originalRequest);
+
       try {
-        const refreshedAccessToken = await requestAccessTokenRefresh();
+        const refreshedAccessToken = await requestAccessTokenRefresh(roleHint);
         writeAuthorizationHeader(originalRequest, refreshedAccessToken);
         dispatchTokenRefreshed(refreshedAccessToken);
 
         return client.request(originalRequest);
-      } catch {
-        rememberAccessToken(undefined);
-        dispatchAuthExpired();
+      } catch (refreshError) {
+        if (isTerminalRefreshFailure(refreshError)) {
+          syncSessionAccessToken(undefined);
+          dispatchAuthExpired();
+        }
+
         return Promise.reject(error);
       }
     },

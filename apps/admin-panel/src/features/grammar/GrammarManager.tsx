@@ -914,7 +914,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                   }
                 : {
                     items:
-                      courseLessonDraftItems && courseLessonDraftItems.length > 0
+                      courseLessonDraftItems &&
+                      courseLessonDraftItems.length > 0
                         ? courseLessonDraftItems
                         : [emptyGrammarItem],
                   }

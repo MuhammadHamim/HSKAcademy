@@ -21,6 +21,7 @@ export interface ILoginResult {
 export interface IRefreshResult {
   accessToken: string;
   refreshToken: string;
+  role: TAuthRole;
 }
 
 export interface IRegisterLearnerInput {

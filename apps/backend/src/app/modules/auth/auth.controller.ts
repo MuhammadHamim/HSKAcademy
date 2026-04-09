@@ -21,7 +21,14 @@ import {
   ILoginInput,
   IRegisterLearnerInput,
   IResetPasswordInput,
+  TAuthRole,
 } from "./auth.interface.js";
+import {
+  ADMIN_REFRESH_TOKEN_COOKIE,
+  LEARNER_REFRESH_TOKEN_COOKIE,
+  REFRESH_ROLE_HINT_HEADER,
+  REFRESH_TOKEN_COOKIE,
+} from "./auth.constant.js";
 
 const DEFAULT_REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -89,6 +96,91 @@ function buildRefreshCookieClearOptions() {
   } as const;
 }
 
+function normalizeRoleHint(roleHint: unknown): TAuthRole | undefined {
+  if (typeof roleHint !== "string") {
+    return undefined;
+  }
+
+  const normalized = roleHint.trim().toLowerCase();
+  if (normalized === "admin" || normalized === "learner") {
+    return normalized;
+  }
+
+  return undefined;
+}
+
+function resolveRoleRefreshCookieName(role: TAuthRole): string {
+  return role === "admin"
+    ? ADMIN_REFRESH_TOKEN_COOKIE
+    : LEARNER_REFRESH_TOKEN_COOKIE;
+}
+
+function setRefreshTokenCookies(
+  res: Response,
+  role: TAuthRole,
+  refreshToken: string,
+) {
+  const options = buildRefreshCookieOptions();
+  res.cookie(resolveRoleRefreshCookieName(role), refreshToken, options);
+  // Keep legacy cookie for compatibility while role-scoped cookies are adopted.
+  res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, options);
+}
+
+function clearRefreshTokenCookies(res: Response, role?: TAuthRole) {
+  const clearOptions = buildRefreshCookieClearOptions();
+
+  if (role) {
+    res.clearCookie(resolveRoleRefreshCookieName(role), clearOptions);
+  } else {
+    res.clearCookie(ADMIN_REFRESH_TOKEN_COOKIE, clearOptions);
+    res.clearCookie(LEARNER_REFRESH_TOKEN_COOKIE, clearOptions);
+  }
+
+  res.clearCookie(REFRESH_TOKEN_COOKIE, clearOptions);
+}
+
+function resolveRoleFromSafeUser(user: { role?: unknown }): TAuthRole {
+  return user.role === "admin" ? "admin" : "learner";
+}
+
+function readRefreshToken(
+  req: Request,
+  cookieName: string,
+): string | undefined {
+  const cookieValue = req.cookies?.[cookieName] as unknown;
+  if (typeof cookieValue !== "string") {
+    return undefined;
+  }
+
+  const normalized = cookieValue.trim();
+  return normalized.length > 0 ? normalized : undefined;
+}
+
+function collectRefreshTokenCandidates(
+  req: Request,
+  roleHint?: TAuthRole,
+): string[] {
+  const orderedCookieNames = [
+    roleHint ? resolveRoleRefreshCookieName(roleHint) : undefined,
+    ADMIN_REFRESH_TOKEN_COOKIE,
+    LEARNER_REFRESH_TOKEN_COOKIE,
+    REFRESH_TOKEN_COOKIE,
+  ].filter((value): value is string => Boolean(value));
+
+  const candidates: string[] = [];
+
+  for (const cookieName of orderedCookieNames) {
+    const token = readRefreshToken(req, cookieName);
+    if (!token || candidates.includes(token)) {
+      continue;
+    }
+
+    candidates.push(token);
+  }
+
+  return candidates;
+}
+
 @singleton()
 @Controller("/api/v1/auth")
 export class AuthController {
@@ -99,11 +191,10 @@ export class AuthController {
     const payload = req.body as ILoginInput;
     const result = await this.authService.login(payload);
 
-    // Use cross-origin-safe settings in production so refresh requests carry the cookie.
-    res.cookie(
-      "refreshToken",
+    setRefreshTokenCookies(
+      res,
+      resolveRoleFromSafeUser(result.user),
       result.refreshToken,
-      buildRefreshCookieOptions(),
     );
 
     sendResponse(res, {
@@ -118,11 +209,7 @@ export class AuthController {
     const payload = req.body as ILoginInput;
     const result = await this.authService.loginAdmin(payload);
 
-    res.cookie(
-      "refreshToken",
-      result.refreshToken,
-      buildRefreshCookieOptions(),
-    );
+    setRefreshTokenCookies(res, "admin", result.refreshToken);
 
     sendResponse(res, {
       statusCode: 200,
@@ -136,11 +223,7 @@ export class AuthController {
     const payload = req.body as ILoginInput;
     const result = await this.authService.loginLearner(payload);
 
-    res.cookie(
-      "refreshToken",
-      result.refreshToken,
-      buildRefreshCookieOptions(),
-    );
+    setRefreshTokenCookies(res, "learner", result.refreshToken);
 
     sendResponse(res, {
       statusCode: 200,
@@ -154,11 +237,7 @@ export class AuthController {
     const payload = req.body as IRegisterLearnerInput;
     const result = await this.authService.registerLearner(payload);
 
-    res.cookie(
-      "refreshToken",
-      result.refreshToken,
-      buildRefreshCookieOptions(),
-    );
+    setRefreshTokenCookies(res, "learner", result.refreshToken);
 
     sendResponse(res, {
       statusCode: 201,
@@ -196,31 +275,42 @@ export class AuthController {
 
   @Post("/refresh")
   async refresh(req: Request, res: Response) {
-    const refreshToken = req.cookies?.refreshToken as string | undefined;
-    if (!refreshToken) {
+    const roleHint = normalizeRoleHint(req.header(REFRESH_ROLE_HINT_HEADER));
+    const refreshTokenCandidates = collectRefreshTokenCandidates(req, roleHint);
+
+    if (refreshTokenCandidates.length === 0) {
       res
         .status(401)
         .json({ success: false, message: "Refresh token required" });
       return;
     }
-    const result = await this.authService.refresh(refreshToken);
 
-    // Rotate refresh token cookie on every refresh to keep active sessions alive.
-    res.cookie(
-      "refreshToken",
-      result.refreshToken,
-      buildRefreshCookieOptions(),
-    );
+    for (const refreshToken of refreshTokenCandidates) {
+      try {
+        const result = await this.authService.refresh(refreshToken);
 
-    sendResponse(res, {
-      statusCode: 200,
-      data: { accessToken: result.accessToken },
-    });
+        // Rotate refresh token cookie on every refresh to keep active sessions alive.
+        setRefreshTokenCookies(res, result.role, result.refreshToken);
+
+        sendResponse(res, {
+          statusCode: 200,
+          data: { accessToken: result.accessToken },
+        });
+        return;
+      } catch {
+        // Try next candidate token if available.
+      }
+    }
+
+    clearRefreshTokenCookies(res);
+    res
+      .status(401)
+      .json({ success: false, message: "Invalid or expired refresh token" });
   }
 
   @Post("/logout", [requireAuth])
-  async logout(_req: AuthRequest, res: Response) {
-    res.clearCookie("refreshToken", buildRefreshCookieClearOptions());
+  async logout(req: AuthRequest, res: Response) {
+    clearRefreshTokenCookies(res, req.user?.role);
     sendResponse(res, { statusCode: 200, message: "Logged out", data: null });
   }
 

@@ -82,7 +82,9 @@ export function CourseBulkUploadPanel({
         ) : lessonCount > 0 ? (
           <p className="mt-1 text-emerald-700">JSON looks valid.</p>
         ) : null}
-        <p className="mt-1">Upload speed and chunking are handled automatically.</p>
+        <p className="mt-1">
+          Upload speed and chunking are handled automatically.
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-2">

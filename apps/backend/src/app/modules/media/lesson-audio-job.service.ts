@@ -166,7 +166,10 @@ export class LessonAudioJobService {
 
     const record = this.jobs.get(normalizedJobId);
     if (!record) {
-      throw new AppError(404, "Lesson audio generation job not found.");
+      throw new AppError(
+        404,
+        "Lesson audio generation job not found. Jobs are stored in memory and can disappear after a serverless cold start/redeploy; start a new sync.",
+      );
     }
 
     return record;

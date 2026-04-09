@@ -4,9 +4,7 @@ import { FieldArray, GenericForm, SelectField, TextField } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
-  getVocabularyLessonAudioJob,
-  retryVocabularyLessonAudioJob,
-  startVocabularyLessonAudioJob,
+  generateVocabularyLessonAudio,
   updateAdminContent,
   useAdminListQuery,
   useCoursesQuery,
@@ -16,7 +14,7 @@ import type {
   ILesson,
   IReading,
   IVocabulary,
-  LessonAudioGenerationJob,
+  LessonAudioGenerationResult,
 } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
@@ -41,7 +39,6 @@ import {
 import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   findCourseById,
-  formatLessonAudioJobProgress,
   findLessonById,
   formatLessonAudioGenerationSummary,
   resolveContentScopeIds,
@@ -77,16 +74,42 @@ type VocabularyManagerProps = {
   accessToken: string;
 };
 
-const LESSON_AUDIO_JOB_POLL_INTERVAL_MS = 1500;
-const LESSON_AUDIO_JOB_MAX_POLLS = 600;
 const COURSE_BULK_BATCH_SIZE = 50;
 const COURSE_BULK_MAX_PARALLEL_LESSONS = 2;
 const COURSE_BULK_PARALLEL_THRESHOLD = 3;
 
-function sleep(milliseconds: number) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
+function createLessonAudioAggregate(
+  courseId: string,
+): LessonAudioGenerationResult {
+  return {
+    scope: "vocabulary",
+    courseId,
+    total: 0,
+    generated: 0,
+    reused: 0,
+    deduplicated: 0,
+    updated: 0,
+    skipped: 0,
+    failed: 0,
+    failures: [],
+  };
+}
+
+function mergeLessonAudioResults(
+  aggregate: LessonAudioGenerationResult,
+  result: LessonAudioGenerationResult,
+): LessonAudioGenerationResult {
+  return {
+    ...aggregate,
+    total: aggregate.total + result.total,
+    generated: aggregate.generated + result.generated,
+    reused: aggregate.reused + result.reused,
+    deduplicated: aggregate.deduplicated + result.deduplicated,
+    updated: aggregate.updated + result.updated,
+    skipped: aggregate.skipped + result.skipped,
+    failed: aggregate.failed + result.failed,
+    failures: [...aggregate.failures, ...result.failures],
+  };
 }
 
 export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
@@ -112,8 +135,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const [isGeneratingLessonAudio, setIsGeneratingLessonAudio] = useState(false);
   const [generateCourseAudio, setGenerateCourseAudio] = useState(false);
   const [forceRegenerateAudio, setForceRegenerateAudio] = useState(false);
-  const [activeAudioJob, setActiveAudioJob] =
-    useState<LessonAudioGenerationJob | null>(null);
   const [pendingDeleteVocabulary, setPendingDeleteVocabulary] =
     useState<IVocabulary | null>(null);
   const [isDeletingVocabulary, setIsDeletingVocabulary] = useState(false);
@@ -330,81 +351,117 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
     try {
       setIsGeneratingLessonAudio(true);
-      const startedJob = await startVocabularyLessonAudioJob(
-        {
-          course: selectedCourse._id,
-          ...(generateCourseAudio ? {} : { lesson: selectedLesson?._id }),
-          forceRegenerate: forceRegenerateAudio,
-        },
-        accessToken,
-      );
+      const targetLessons: ILesson[] = generateCourseAudio
+        ? [...lessons].sort((left, right) => left.order - right.order)
+        : selectedLesson
+          ? [selectedLesson]
+          : [];
+
+      if (targetLessons.length === 0) {
+        throw new Error(
+          generateCourseAudio
+            ? "No lessons found in this course. Create lessons first."
+            : "Select course and lesson first.",
+        );
+      }
 
       progressToast = createProgressToast({
-        id: `vocabulary-audio-${startedJob.jobId}`,
+        id: `vocabulary-audio-${selectedCourse._id}`,
         loadingTitle: generateCourseAudio
           ? "Vocabulary course audio sync in progress"
           : "Vocabulary lesson audio sync in progress",
       });
-      progressToast.update(formatLessonAudioJobProgress(startedJob));
+      let aggregate = createLessonAudioAggregate(selectedCourse._id);
+      const requestFailures: string[] = [];
 
-      setActiveAudioJob(startedJob);
-
-      let finalJob = startedJob;
-      for (
-        let pollCount = 0;
-        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
-        pollCount += 1
-      ) {
-        const latestJob = await getVocabularyLessonAudioJob(
-          startedJob.jobId,
-          accessToken,
-        );
-
-        finalJob = latestJob;
-        setActiveAudioJob(latestJob);
-        const progressMessage = formatLessonAudioJobProgress(latestJob);
-        setStatusMessage(progressMessage);
-        progressToast.update(progressMessage);
-
-        if (latestJob.status === "completed" || latestJob.status === "failed") {
-          break;
+      for (let index = 0; index < targetLessons.length; index += 1) {
+        const lesson = targetLessons[index];
+        if (!lesson) {
+          continue;
         }
 
-        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
+        const lessonLabel = `L${lesson.order} ${lesson.titleEn}`;
+        const inProgressMessage = generateCourseAudio
+          ? `Processing ${lessonLabel} (${index + 1}/${targetLessons.length})`
+          : `Processing ${lessonLabel}`;
+
+        setStatusMessage(inProgressMessage);
+        progressToast.update(inProgressMessage);
+
+        try {
+          const lessonResult = await generateVocabularyLessonAudio({
+            course: selectedCourse._id,
+            lesson: lesson._id,
+            forceRegenerate: forceRegenerateAudio,
+          });
+
+          aggregate = mergeLessonAudioResults(aggregate, lessonResult);
+
+          const processedMessage = generateCourseAudio
+            ? `Processed ${index + 1}/${targetLessons.length} lesson(s) • ${formatLessonAudioGenerationSummary(aggregate)}`
+            : formatLessonAudioGenerationSummary(aggregate);
+
+          setStatusMessage(processedMessage);
+          progressToast.update(processedMessage);
+        } catch (error) {
+          const reason = toErrorMessage(error);
+          const failureDetail = `${lessonLabel}: ${reason}`;
+          requestFailures.push(failureDetail);
+
+          if (!generateCourseAudio) {
+            throw error;
+          }
+
+          const continueMessage = `Failed ${lessonLabel}; continuing remaining lessons.`;
+          setStatusMessage(continueMessage);
+          progressToast.update(continueMessage);
+        }
       }
 
-      if (finalJob.status === "running" || finalJob.status === "queued") {
+      if (
+        generateCourseAudio &&
+        requestFailures.length === targetLessons.length
+      ) {
         throw new Error(
-          "Vocabulary audio generation job is taking too long. Please retry polling shortly.",
+          requestFailures[0] ??
+            "Vocabulary course audio sync failed for all lesson requests.",
         );
       }
 
-      if (finalJob.status === "failed") {
-        throw new Error(
-          finalJob.error ?? "Vocabulary audio generation job failed.",
-        );
+      if (requestFailures.length > 0) {
+        aggregate = {
+          ...aggregate,
+          failed: aggregate.failed + requestFailures.length,
+          failures: [
+            ...aggregate.failures,
+            ...requestFailures.map((reason, index) => ({
+              id: `lesson-request-${index + 1}`,
+              reason,
+            })),
+          ],
+        };
       }
 
-      if (!finalJob.result) {
-        throw new Error(
-          "Vocabulary audio generation job completed without a result payload.",
-        );
-      }
-
-      const result = finalJob.result;
+      const result = aggregate;
 
       const summary = formatLessonAudioGenerationSummary(result);
-      const message = `${generateCourseAudio ? "Vocabulary course audio sync" : "Vocabulary lesson audio sync"}: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
+      const lessonRequestSummary = generateCourseAudio
+        ? ` • ${targetLessons.length - requestFailures.length}/${targetLessons.length} lesson requests succeeded`
+        : "";
+      const message = `${generateCourseAudio ? "Vocabulary course audio sync" : "Vocabulary lesson audio sync"}: ${summary}${lessonRequestSummary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
       setStatusMessage(message);
 
       await queryClient.invalidateQueries({
         queryKey: ["admin", "vocabulary"],
       });
 
-      if (result.failed > 0) {
+      if (result.failed > 0 || requestFailures.length > 0) {
+        const firstFailure = requestFailures[0];
         progressToast?.error(
           `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync completed with issues`,
-          message,
+          firstFailure
+            ? `${message} • First request error: ${firstFailure}`
+            : message,
         );
       } else {
         progressToast?.success(
@@ -428,90 +485,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
           },
         );
       }
-    } finally {
-      setIsGeneratingLessonAudio(false);
-    }
-  };
-
-  const handleRetryFailedLessonAudio = async () => {
-    if (!activeAudioJob || !selectedCourse) {
-      return;
-    }
-
-    const progressToast = createProgressToast({
-      id: `vocabulary-retry-${activeAudioJob.jobId}`,
-      loadingTitle: "Vocabulary audio retry in progress",
-    });
-
-    try {
-      setIsGeneratingLessonAudio(true);
-
-      const retriedJob = await retryVocabularyLessonAudioJob(
-        activeAudioJob.jobId,
-        accessToken,
-      );
-
-      progressToast.update(formatLessonAudioJobProgress(retriedJob));
-
-      setActiveAudioJob(retriedJob);
-
-      let finalJob = retriedJob;
-      for (
-        let pollCount = 0;
-        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
-        pollCount += 1
-      ) {
-        const latestJob = await getVocabularyLessonAudioJob(
-          retriedJob.jobId,
-          accessToken,
-        );
-
-        finalJob = latestJob;
-        setActiveAudioJob(latestJob);
-        const progressMessage = formatLessonAudioJobProgress(latestJob);
-        setStatusMessage(progressMessage);
-        progressToast.update(progressMessage);
-
-        if (latestJob.status === "completed" || latestJob.status === "failed") {
-          break;
-        }
-
-        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
-      }
-
-      if (finalJob.status === "running" || finalJob.status === "queued") {
-        throw new Error(
-          "Vocabulary retry job is taking too long. Please retry polling shortly.",
-        );
-      }
-
-      if (finalJob.status === "failed") {
-        throw new Error(finalJob.error ?? "Vocabulary retry job failed.");
-      }
-
-      if (!finalJob.result) {
-        throw new Error(
-          "Vocabulary retry job completed without a result payload.",
-        );
-      }
-
-      const summary = formatLessonAudioGenerationSummary(finalJob.result);
-      const message = `Vocabulary failed-audio retry completed: ${summary}`;
-      setStatusMessage(message);
-
-      await queryClient.invalidateQueries({
-        queryKey: ["admin", "vocabulary"],
-      });
-
-      if (finalJob.result.failed > 0) {
-        progressToast.error("Vocabulary retry completed with issues", message);
-      } else {
-        progressToast.success("Vocabulary retry completed", message);
-      }
-    } catch (error) {
-      const message = toErrorMessage(error);
-      setStatusMessage(message);
-      progressToast.error("Vocabulary retry failed", message);
     } finally {
       setIsGeneratingLessonAudio(false);
     }
@@ -642,9 +615,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
         throw new Error(courseBulkPreview.errorMessage);
       }
 
-      const lessonItems = buildVocabularyCourseItemsFromPaste(
-        courseBulkPasteText,
-      );
+      const lessonItems =
+        buildVocabularyCourseItemsFromPaste(courseBulkPasteText);
       const matchedLesson = lessonItems.find(
         (entry) => entry.lessonOrder === selectedLesson.order,
       );
@@ -670,11 +642,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       setStatusMessage(toErrorMessage(error));
     }
   };
-
-  const hasRetriableAudioFailures =
-    Boolean(activeAudioJob) &&
-    activeAudioJob?.status === "completed" &&
-    (activeAudioJob.result?.failed ?? activeAudioJob.progress.failed) > 0;
 
   const handleStatusUpdate = (message: string) => {
     setStatusMessage(message);
@@ -728,7 +695,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               setCourseLessonDraftItems(null);
               setManageSearch("");
               setStatusMessage("");
-              setActiveAudioJob(null);
             }}
           />
         )
@@ -802,20 +768,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     ? "Generate Course Audio"
                     : "Generate Lesson Audio"}
               </button>
-              {hasRetriableAudioFailures ? (
-                <button
-                  type="button"
-                  className="admin-button"
-                  onClick={handleRetryFailedLessonAudio}
-                  disabled={
-                    isGeneratingLessonAudio ||
-                    isSubmitting ||
-                    isUploadingCourseBulk
-                  }
-                >
-                  Retry Failed Audio
-                </button>
-              ) : null}
               {editingVocabulary ? (
                 <button
                   type="button"
@@ -894,7 +846,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   }
                 : {
                     items:
-                      courseLessonDraftItems && courseLessonDraftItems.length > 0
+                      courseLessonDraftItems &&
+                      courseLessonDraftItems.length > 0
                         ? courseLessonDraftItems
                         : [
                             {

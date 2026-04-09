@@ -868,20 +868,23 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                         titlePinyin: editingReading.titlePinyin ?? "",
                         listeningUrl: editingReading.listeningUrl ?? "",
                         order: editingReading.order,
-                        content: editingReading.content?.map((block, index) => ({
-                          narrator: block.narrator ?? "",
-                          textZh: block.textZh,
-                          textEn: block.textEn ?? "",
-                          textPinyin: block.textPinyin ?? "",
-                          textAudio: block.textAudio ?? "",
-                          order: block.order ?? index + 1,
-                        })) ?? [emptyReadingItem.content[0]],
+                        content: editingReading.content?.map(
+                          (block, index) => ({
+                            narrator: block.narrator ?? "",
+                            textZh: block.textZh,
+                            textEn: block.textEn ?? "",
+                            textPinyin: block.textPinyin ?? "",
+                            textAudio: block.textAudio ?? "",
+                            order: block.order ?? index + 1,
+                          }),
+                        ) ?? [emptyReadingItem.content[0]],
                       },
                     ],
                   }
                 : {
                     items:
-                      courseLessonDraftItems && courseLessonDraftItems.length > 0
+                      courseLessonDraftItems &&
+                      courseLessonDraftItems.length > 0
                         ? courseLessonDraftItems
                         : [{ ...emptyReadingItem }],
                   }
