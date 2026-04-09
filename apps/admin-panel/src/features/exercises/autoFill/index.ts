@@ -29,6 +29,24 @@ const exerciseAutoFillJsonSchema = z
   })
   .strict();
 
+const lessonExerciseAutoFillItemSchema = z
+  .object({
+    type: z.custom<ExerciseType>((value) =>
+      typeof value === "string" ? SUPPORTED_EXERCISE_TYPES.has(value as ExerciseType) : false,
+    ),
+    titleZh: z.string().trim().min(1),
+    titleEn: z.string().trim().min(1),
+    payloadPatch: z.record(z.string(), z.unknown()),
+    summary: z.string().trim().optional(),
+  })
+  .strict();
+
+const lessonExerciseAutoFillJsonSchema = z
+  .object({
+    items: z.array(lessonExerciseAutoFillItemSchema).min(1),
+  })
+  .strict();
+
 const EXERCISE_JSON_TITLE_DEFAULTS: Partial<
   Record<ExerciseType, { titleZh: string; titleEn: string }>
 > = {
@@ -72,6 +90,14 @@ const EXERCISE_JSON_TITLE_DEFAULTS: Partial<
     titleZh: "第36-40题：连词成句",
     titleEn: "Questions 36-40: Rearrange words to form sentences.",
   },
+};
+
+export type LessonExerciseAutoFillItem = {
+  type: ExerciseType;
+  titleZh: string;
+  titleEn: string;
+  payloadPatch: Record<string, unknown>;
+  summary: string;
 };
 
 function isMissingPayloadValue(value: unknown) {
@@ -230,6 +256,41 @@ export function getExerciseAutoFillTemplate(type: ExerciseType) {
   });
 }
 
+export function getLessonExerciseAutoFillHint(types: ExerciseType[]) {
+  if (types.length === 0) {
+    return "Add exercise rows first, then paste strict JSON using { items: [{ type, titleZh, titleEn, payloadPatch }] }.";
+  }
+
+  const uniqueTypes = Array.from(new Set(types));
+  const requirements = uniqueTypes
+    .map((type) => {
+      const keys = EXERCISE_REQUIRED_PAYLOAD_KEYS[type] ?? [];
+      return `${type}: ${keys.join(", ")}`;
+    })
+    .join(" | ");
+
+  return `Paste strict JSON using { items: [{ type, titleZh, titleEn, payloadPatch }] }. Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.`;
+}
+
+export function getLessonExerciseAutoFillTemplate(types: ExerciseType[]) {
+  const effectiveTypes =
+    types.length > 0
+      ? types
+      : (["listen-choose-options"] as ExerciseType[]);
+
+  return stringifyPrettyJson({
+    items: effectiveTypes.map((type) => {
+      const template = parseJsonObject(getExerciseAutoFillTemplate(type));
+      return {
+        type,
+        titleZh: typeof template.titleZh === "string" ? template.titleZh : "",
+        titleEn: typeof template.titleEn === "string" ? template.titleEn : "",
+        payloadPatch: toRecord(template.payloadPatch),
+      };
+    }),
+  });
+}
+
 export async function parseExerciseAutoFillText(
   type: ExerciseType,
   input: string,
@@ -260,4 +321,33 @@ export async function parseExerciseAutoFillText(
     payloadPatch: normalizedPayloadPatch,
     summary,
   };
+}
+
+export async function parseLessonExerciseAutoFillText(
+  input: string,
+): Promise<LessonExerciseAutoFillItem[]> {
+  const parsed = parseAutoFillJsonInput(
+    input,
+    lessonExerciseAutoFillJsonSchema,
+    "Exercise lesson auto-fill",
+  );
+
+  return parsed.items.map((item) => {
+    if (!supportsExerciseAutoFill(item.type)) {
+      throw new Error(`Auto-fill is not available for "${item.type}" yet.`);
+    }
+
+    const normalizedPayloadPatch = normalizeExamplesPayload(item.payloadPatch);
+    validatePayloadPatch(item.type, normalizedPayloadPatch);
+
+    return {
+      type: item.type,
+      titleZh: item.titleZh,
+      titleEn: item.titleEn,
+      payloadPatch: normalizedPayloadPatch,
+      summary:
+        item.summary ??
+        `Auto-filled ${item.type} from lesson combined payloadPatch.`,
+    };
+  });
 }

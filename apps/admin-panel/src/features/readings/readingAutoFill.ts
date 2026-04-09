@@ -3,6 +3,7 @@ import {
   parseAutoFillJsonInput,
   safeParseAutoFillJsonInput,
 } from "@/features/content/shared/autoFillJson";
+import type { CourseBulkLessonItems } from "@/features/content/shared/courseBulkImport";
 import {
   stringifyPrettyJson,
   toPinyin,
@@ -53,6 +54,28 @@ const readingAutoFillJsonSchema = z
   })
   .strict();
 
+const readingCourseLessonSchema = z
+  .object({
+    lessonOrder: z.coerce.number().int().min(1),
+    items: z.array(readingAutoFillItemSchema).min(1),
+  })
+  .strict();
+
+const readingCourseAutoFillJsonSchema = z
+  .object({
+    lessons: z.array(readingCourseLessonSchema).min(1),
+  })
+  .strict();
+
+type ReadingCourseLessonDraft = z.infer<typeof readingCourseLessonSchema>;
+
+export type ReadingCourseParseResult = {
+  lessons: ReadingCourseLessonDraft[];
+  itemCount: number;
+  lineCount: number;
+  errorMessage: string | null;
+};
+
 export const READING_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
   items: [
     {
@@ -75,12 +98,82 @@ export const READING_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
   ],
 });
 
+export const READING_COURSE_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
+  lessons: [
+    {
+      lessonOrder: 1,
+      items: [
+        {
+          titleZh: "课文 1 谈周末的打算",
+          titleEn: "Talking about plans for the weekend",
+          lines: [
+            {
+              narrator: "小丽",
+              textZh: "周末你有什么打算?",
+              textEn: "What are your plans for the weekend?",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      lessonOrder: 2,
+      items: [
+        {
+          titleZh: "课文 2 去图书馆",
+          titleEn: "Going to the library",
+          lines: [
+            {
+              narrator: "小王",
+              textZh: "我们一起去图书馆吧。",
+              textEn: "Let's go to the library together.",
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+function assertUniqueLessonOrders(lessons: ReadingCourseLessonDraft[]) {
+  const seen = new Set<number>();
+  const duplicates: number[] = [];
+
+  for (const lesson of lessons) {
+    const order = Math.trunc(lesson.lessonOrder);
+    if (seen.has(order)) {
+      duplicates.push(order);
+      continue;
+    }
+
+    seen.add(order);
+  }
+
+  if (duplicates.length > 0) {
+    throw new Error(
+      `Duplicate lessonOrder found: ${Array.from(new Set(duplicates)).sort((left, right) => left - right).join(", ")}`,
+    );
+  }
+}
+
 export function parseReadingPasteText(input: string): ReadingSectionDraft[] {
   return parseAutoFillJsonInput(
     input,
     readingAutoFillJsonSchema,
     "Reading auto-fill",
   ).items;
+}
+
+export function parseReadingCoursePasteText(input: string) {
+  const parsed = parseAutoFillJsonInput(
+    input,
+    readingCourseAutoFillJsonSchema,
+    "Reading course auto-fill",
+  );
+
+  assertUniqueLessonOrders(parsed.lessons);
+
+  return parsed.lessons;
 }
 
 export function analyzeReadingPasteText(input: string) {
@@ -110,6 +203,62 @@ export function analyzeReadingPasteText(input: string) {
   };
 }
 
+export function analyzeReadingCoursePasteText(
+  input: string,
+): ReadingCourseParseResult {
+  if (!input.trim()) {
+    return {
+      lessons: [],
+      itemCount: 0,
+      lineCount: 0,
+      errorMessage: null,
+    };
+  }
+
+  const parsed = safeParseAutoFillJsonInput(
+    input,
+    readingCourseAutoFillJsonSchema,
+    "Reading course auto-fill",
+  );
+
+  if (!parsed.ok) {
+    return {
+      lessons: [],
+      itemCount: 0,
+      lineCount: 0,
+      errorMessage: parsed.error,
+    };
+  }
+
+  try {
+    assertUniqueLessonOrders(parsed.data.lessons);
+  } catch (error) {
+    return {
+      lessons: [],
+      itemCount: 0,
+      lineCount: 0,
+      errorMessage: error instanceof Error ? error.message : "Invalid payload",
+    };
+  }
+
+  const itemCount = parsed.data.lessons.reduce(
+    (sum, lesson) => sum + lesson.items.length,
+    0,
+  );
+  const lineCount = parsed.data.lessons.reduce(
+    (sum, lesson) =>
+      sum + lesson.items.reduce((itemSum, item) => itemSum + item.lines.length, 0),
+    0,
+  );
+
+  return {
+    lessons: parsed.data.lessons,
+    itemCount,
+    lineCount,
+    errorMessage: null,
+  };
+}
+
 export function buildReadingItemsFromPaste(
   input: string,
 ): CreateReadingsValues["items"] {
@@ -130,6 +279,34 @@ export function buildReadingItemsFromPaste(
       order: lineIndex + 1,
     })),
   }));
+}
+
+export function buildReadingCourseItemsFromPaste(
+  input: string,
+): Array<CourseBulkLessonItems<CreateReadingsValues["items"][number]>> {
+  const lessons = parseReadingCoursePasteText(input);
+
+  return lessons
+    .slice()
+    .sort((left, right) => left.lessonOrder - right.lessonOrder)
+    .map((lesson) => ({
+      lessonOrder: lesson.lessonOrder,
+      items: lesson.items.map((section, sectionIndex) => ({
+        titleZh: section.titleZh,
+        titleEn: section.titleEn ?? "",
+        titlePinyin: section.titlePinyin?.trim() || toPinyin(section.titleZh),
+        listeningUrl: section.listeningUrl ?? "",
+        order: sectionIndex + 1,
+        content: section.lines.map((line, lineIndex) => ({
+          narrator: line.narrator ?? "",
+          textZh: line.textZh,
+          textEn: line.textEn ?? "",
+          textPinyin: line.textPinyin?.trim() || toPinyin(line.textZh),
+          textAudio: line.textAudio ?? "",
+          order: lineIndex + 1,
+        })),
+      })),
+    }));
 }
 
 export function countMissingDraftFields(values: CreateReadingsValues) {

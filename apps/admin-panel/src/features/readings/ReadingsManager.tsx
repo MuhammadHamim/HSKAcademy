@@ -24,9 +24,17 @@ import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
+import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LessonContentSummaryCard } from "@/features/content/shared/LessonContentSummaryCard";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
+import {
+  findMissingLessonOrders,
+  formatCourseBulkImportProgress,
+  formatCourseBulkImportSummary,
+  runCourseBulkImport,
+  type BulkExecutionMode,
+} from "@/features/content/shared/courseBulkImport";
 import {
   ManageFilterPanel,
   ParentScopeBadges,
@@ -44,6 +52,11 @@ import {
   toErrorMessage,
   toLessonOptions,
 } from "@/features/content/shared/helpers";
+import {
+  analyzeReadingCoursePasteText,
+  buildReadingCourseItemsFromPaste,
+  READING_COURSE_JSON_FORMAT_EXAMPLE,
+} from "@/features/readings/readingAutoFill";
 import {
   LiveReadingBlockPinyinSync,
   ReadingAutoFillPanel,
@@ -78,6 +91,19 @@ function sleep(milliseconds: number) {
   });
 }
 
+function normalizePositiveInteger(value: number, fallback: number) {
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
+
+  const normalized = Math.trunc(value);
+  if (normalized < 1) {
+    return fallback;
+  }
+
+  return normalized;
+}
+
 export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -101,6 +127,13 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const [pendingDeleteReading, setPendingDeleteReading] =
     useState<IReading | null>(null);
   const [isDeletingReading, setIsDeletingReading] = useState(false);
+  const [courseBulkPasteText, setCourseBulkPasteText] = useState("");
+  const [courseBulkExecutionMode, setCourseBulkExecutionMode] =
+    useState<BulkExecutionMode>("parallel");
+  const [courseBulkBatchSize, setCourseBulkBatchSize] = useState(50);
+  const [courseBulkParallelLessons, setCourseBulkParallelLessons] =
+    useState(2);
+  const [isUploadingCourseBulk, setIsUploadingCourseBulk] = useState(false);
 
   const coursesQuery = useCoursesQuery(
     { sort: "order" },
@@ -217,6 +250,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
         label: `#${item.order} ${item.titleEn || item.titleZh}`,
       })),
     [readings],
+  );
+
+  const courseBulkPreview = useMemo(
+    () => analyzeReadingCoursePasteText(courseBulkPasteText),
+    [courseBulkPasteText],
   );
 
   const requestedMode = searchParams.get("mode");
@@ -471,6 +509,117 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     }
   };
 
+  const handleCourseBulkUpload = async () => {
+    let progressToast: ReturnType<typeof createProgressToast> | null = null;
+
+    if (!selectedCourse) {
+      const message = "Select course first.";
+      setStatusMessage(message);
+      toast.error("Reading course upload blocked", {
+        description: message,
+      });
+      return;
+    }
+
+    try {
+      if (!courseBulkPasteText.trim()) {
+        throw new Error("Paste course JSON first.");
+      }
+
+      if (courseBulkPreview.errorMessage) {
+        throw new Error(courseBulkPreview.errorMessage);
+      }
+
+      if (lessons.length === 0) {
+        throw new Error(
+          "No lessons found in this course. Create lessons first, then upload readings.",
+        );
+      }
+
+      const lessonItems = buildReadingCourseItemsFromPaste(courseBulkPasteText);
+      if (lessonItems.length === 0) {
+        throw new Error("No lesson items found in pasted course JSON.");
+      }
+
+      const missingLessonOrders = findMissingLessonOrders(
+        lessons,
+        lessonItems.map((entry) => entry.lessonOrder),
+      );
+
+      if (missingLessonOrders.length > 0) {
+        throw new Error(
+          `Create all referenced lessons before upload. Missing lesson order(s): ${missingLessonOrders.join(", ")}.`,
+        );
+      }
+
+      setIsUploadingCourseBulk(true);
+
+      const normalizedBatchSize = normalizePositiveInteger(
+        courseBulkBatchSize,
+        50,
+      );
+      const normalizedParallelLessons = normalizePositiveInteger(
+        courseBulkParallelLessons,
+        2,
+      );
+
+      progressToast = createProgressToast({
+        id: `reading-course-bulk-${selectedCourse._id}`,
+        loadingTitle: "Reading course upload in progress",
+      });
+
+      progressToast.update(
+        `Preparing ${lessonItems.length} lesson(s) for chunked upload...`,
+      );
+
+      const result = await runCourseBulkImport({
+        contentType: "reading",
+        course: selectedCourse,
+        lessonItems,
+        batchSize: normalizedBatchSize,
+        executionMode: courseBulkExecutionMode,
+        maxParallelLessons: normalizedParallelLessons,
+        accessToken,
+        onProgress: (progress) => {
+          progressToast?.update(
+            formatCourseBulkImportProgress("Reading", progress),
+          );
+        },
+      });
+
+      const summary = formatCourseBulkImportSummary(result);
+
+      if (result.failedRequests > 0 || result.itemErrors > 0) {
+        progressToast.error(
+          "Reading course upload completed with issues",
+          summary,
+        );
+      } else {
+        progressToast.success("Reading course upload completed", summary);
+      }
+
+      setStatusMessage(`Reading course upload completed. ${summary}`);
+      setCourseBulkPasteText("");
+
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "readings"],
+      });
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+
+      if (progressToast) {
+        progressToast.error("Reading course upload failed", message);
+      } else {
+        toast.error("Reading course upload failed", {
+          description: message,
+        });
+      }
+    } finally {
+      setIsUploadingCourseBulk(false);
+    }
+  };
+
   const hasRetriableAudioFailures =
     Boolean(activeAudioJob) &&
     activeAudioJob?.status === "completed" &&
@@ -554,7 +703,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   onChange={(event) => {
                     setGenerateCourseAudio(event.target.checked);
                   }}
-                  disabled={isSubmitting || isGeneratingLessonAudio}
+                  disabled={
+                    isSubmitting ||
+                    isGeneratingLessonAudio ||
+                    isUploadingCourseBulk
+                  }
                 />
                 All lessons in course
               </label>
@@ -566,7 +719,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   onChange={(event) => {
                     setForceRegenerateAudio(event.target.checked);
                   }}
-                  disabled={isSubmitting || isGeneratingLessonAudio}
+                  disabled={
+                    isSubmitting ||
+                    isGeneratingLessonAudio ||
+                    isUploadingCourseBulk
+                  }
                 />
                 Force regenerate
               </label>
@@ -577,7 +734,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 disabled={
                   !canGenerateReadingAudio ||
                   isSubmitting ||
-                  isGeneratingLessonAudio
+                  isGeneratingLessonAudio ||
+                  isUploadingCourseBulk
                 }
               >
                 {isGeneratingLessonAudio
@@ -593,7 +751,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   type="button"
                   className="admin-button"
                   onClick={handleRetryFailedLessonLineAudio}
-                  disabled={isGeneratingLessonAudio || isSubmitting}
+                  disabled={
+                    isGeneratingLessonAudio ||
+                    isSubmitting ||
+                    isUploadingCourseBulk
+                  }
                 >
                   Retry Failed Audio
                 </button>
@@ -606,7 +768,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     setEditingReading(null);
                     setActiveView(editReturnViewRef.current);
                   }}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isUploadingCourseBulk}
                 >
                   Cancel Update
                 </button>
@@ -619,6 +781,53 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
+
+          {editingReading ? null : (
+            <>
+              {selectedCourse && lessons.length === 0 ? (
+                <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  Create all lessons in this course first. Course-level reading
+                  upload maps data by lesson order.
+                </p>
+              ) : null}
+
+              <CourseBulkUploadPanel
+                title="Course Bulk Upload (Reading JSON)"
+                description="Paste lesson-mapped JSON to upload readings for multiple lessons with chunked requests and progress tracking."
+                formatModalTitle="Reading Course JSON Format"
+                formatModalDescription="Use strict JSON with lessons[].lessonOrder and lessons[].items[] to upload one full course."
+                formatExample={READING_COURSE_JSON_FORMAT_EXAMPLE}
+                value={courseBulkPasteText}
+                onValueChange={setCourseBulkPasteText}
+                lessonCount={courseBulkPreview.lessons.length}
+                itemCount={courseBulkPreview.itemCount}
+                extraPreviewLabel="dialogue line(s)"
+                extraPreviewCount={courseBulkPreview.lineCount}
+                previewError={courseBulkPreview.errorMessage}
+                executionMode={courseBulkExecutionMode}
+                onExecutionModeChange={setCourseBulkExecutionMode}
+                batchSize={courseBulkBatchSize}
+                onBatchSizeChange={(value) =>
+                  setCourseBulkBatchSize(normalizePositiveInteger(value, 50))
+                }
+                maxParallelLessons={courseBulkParallelLessons}
+                onMaxParallelLessonsChange={(value) =>
+                  setCourseBulkParallelLessons(
+                    normalizePositiveInteger(value, 2),
+                  )
+                }
+                actionLabel="Upload Readings For Course"
+                disabled={
+                  !selectedCourse ||
+                  isSubmitting ||
+                  isGeneratingLessonAudio ||
+                  isUploadingCourseBulk
+                }
+                isUploading={isUploadingCourseBulk}
+                onUpload={handleCourseBulkUpload}
+              />
+            </>
+          )}
 
           <LessonContentSummaryCard
             title="Existing readings for this lesson"
@@ -764,7 +973,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           >
             {editingReading ? null : (
               <ReadingAutoFillPanel
-                disabled={!canSubmitReading || isSubmitting}
+                disabled={
+                  !canSubmitReading ||
+                  isSubmitting ||
+                  isUploadingCourseBulk
+                }
                 onStatus={handleStatusUpdate}
               />
             )}
@@ -789,6 +1002,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                           onClick={() => readingArray.remove(readingIndex)}
                           disabled={
                             isSubmitting ||
+                            isUploadingCourseBulk ||
                             editingReading !== null ||
                             readingArray.fields.length === 1
                           }
@@ -864,6 +1078,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                         }
                                         disabled={
                                           isSubmitting ||
+                                          isUploadingCourseBulk ||
                                           editingReading !== null ||
                                           contentArray.fields.length === 1
                                         }
@@ -941,7 +1156,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                 type="button"
                                 className="admin-button w-full gap-2"
                                 disabled={
-                                  editingReading !== null || isSubmitting
+                                  editingReading !== null ||
+                                  isSubmitting ||
+                                  isUploadingCourseBulk
                                 }
                                 onClick={() => {
                                   contentArray.append({
@@ -974,7 +1191,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                             order: readingArray.fields.length + 1,
                           });
                         }}
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || isUploadingCourseBulk}
                       >
                         <Plus size={14} /> Add Reading Item
                       </button>
@@ -982,7 +1199,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     <button
                       type="submit"
                       className="admin-button admin-button-primary"
-                      disabled={!canSubmitReading || isSubmitting}
+                      disabled={
+                        !canSubmitReading ||
+                        isSubmitting ||
+                        isUploadingCourseBulk
+                      }
                     >
                       {isSubmitting
                         ? editingReading

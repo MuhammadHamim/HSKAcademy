@@ -25,8 +25,16 @@ import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
+import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
+import {
+  findMissingLessonOrders,
+  formatCourseBulkImportProgress,
+  formatCourseBulkImportSummary,
+  runCourseBulkImport,
+  type BulkExecutionMode,
+} from "@/features/content/shared/courseBulkImport";
 import {
   ManageFilterPanel,
   ParentScopeBadges,
@@ -44,6 +52,11 @@ import {
   toLessonOptions,
   toReadingOptions,
 } from "@/features/content/shared/helpers";
+import {
+  analyzeVocabularyCoursePasteText,
+  buildVocabularyCourseItemsFromPaste,
+  VOCABULARY_COURSE_JSON_FORMAT_EXAMPLE,
+} from "@/features/vocabulary/vocabularyAutoFill";
 import {
   createVocabularySchema,
   emptyVocabularyItem,
@@ -74,6 +87,19 @@ function sleep(milliseconds: number) {
   });
 }
 
+function normalizePositiveInteger(value: number, fallback: number) {
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
+
+  const normalized = Math.trunc(value);
+  if (normalized < 1) {
+    return fallback;
+  }
+
+  return normalized;
+}
+
 export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -102,6 +128,13 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const [pendingDeleteVocabulary, setPendingDeleteVocabulary] =
     useState<IVocabulary | null>(null);
   const [isDeletingVocabulary, setIsDeletingVocabulary] = useState(false);
+  const [courseBulkPasteText, setCourseBulkPasteText] = useState("");
+  const [courseBulkExecutionMode, setCourseBulkExecutionMode] =
+    useState<BulkExecutionMode>("parallel");
+  const [courseBulkBatchSize, setCourseBulkBatchSize] = useState(50);
+  const [courseBulkParallelLessons, setCourseBulkParallelLessons] =
+    useState(2);
+  const [isUploadingCourseBulk, setIsUploadingCourseBulk] = useState(false);
 
   const coursesQuery = useCoursesQuery(
     { sort: "order" },
@@ -233,6 +266,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       return haystack.includes(keyword);
     });
   }, [manageSearch, vocabulary]);
+
+  const courseBulkPreview = useMemo(
+    () => analyzeVocabularyCoursePasteText(courseBulkPasteText),
+    [courseBulkPasteText],
+  );
 
   const canSubmitVocabulary = Boolean(selectedCourse && selectedLesson);
   const canGenerateVocabularyAudio = Boolean(
@@ -492,6 +530,120 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     }
   };
 
+  const handleCourseBulkUpload = async () => {
+    let progressToast: ReturnType<typeof createProgressToast> | null = null;
+
+    if (!selectedCourse) {
+      const message = "Select course first.";
+      setStatusMessage(message);
+      toast.error("Vocabulary course upload blocked", {
+        description: message,
+      });
+      return;
+    }
+
+    try {
+      if (!courseBulkPasteText.trim()) {
+        throw new Error("Paste course JSON first.");
+      }
+
+      if (courseBulkPreview.errorMessage) {
+        throw new Error(courseBulkPreview.errorMessage);
+      }
+
+      if (lessons.length === 0) {
+        throw new Error(
+          "No lessons found in this course. Create lessons first, then upload vocabulary.",
+        );
+      }
+
+      const lessonItems = buildVocabularyCourseItemsFromPaste(
+        courseBulkPasteText,
+      );
+
+      if (lessonItems.length === 0) {
+        throw new Error("No lesson items found in pasted course JSON.");
+      }
+
+      const missingLessonOrders = findMissingLessonOrders(
+        lessons,
+        lessonItems.map((entry) => entry.lessonOrder),
+      );
+
+      if (missingLessonOrders.length > 0) {
+        throw new Error(
+          `Create all referenced lessons before upload. Missing lesson order(s): ${missingLessonOrders.join(", ")}.`,
+        );
+      }
+
+      setIsUploadingCourseBulk(true);
+
+      const normalizedBatchSize = normalizePositiveInteger(
+        courseBulkBatchSize,
+        50,
+      );
+      const normalizedParallelLessons = normalizePositiveInteger(
+        courseBulkParallelLessons,
+        2,
+      );
+
+      progressToast = createProgressToast({
+        id: `vocabulary-course-bulk-${selectedCourse._id}`,
+        loadingTitle: "Vocabulary course upload in progress",
+      });
+
+      progressToast.update(
+        `Preparing ${lessonItems.length} lesson(s) for chunked upload...`,
+      );
+
+      const result = await runCourseBulkImport({
+        contentType: "vocabulary",
+        course: selectedCourse,
+        lessonItems,
+        batchSize: normalizedBatchSize,
+        executionMode: courseBulkExecutionMode,
+        maxParallelLessons: normalizedParallelLessons,
+        accessToken,
+        onProgress: (progress) => {
+          progressToast?.update(
+            formatCourseBulkImportProgress("Vocabulary", progress),
+          );
+        },
+      });
+
+      const summary = formatCourseBulkImportSummary(result);
+
+      if (result.failedRequests > 0 || result.itemErrors > 0) {
+        progressToast.error(
+          "Vocabulary course upload completed with issues",
+          summary,
+        );
+      } else {
+        progressToast.success("Vocabulary course upload completed", summary);
+      }
+
+      setStatusMessage(`Vocabulary course upload completed. ${summary}`);
+      setCourseBulkPasteText("");
+
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", "vocabulary"],
+      });
+    } catch (error) {
+      const message = toErrorMessage(error);
+      setStatusMessage(message);
+
+      if (progressToast) {
+        progressToast.error("Vocabulary course upload failed", message);
+      } else {
+        toast.error("Vocabulary course upload failed", {
+          description: message,
+        });
+      }
+    } finally {
+      setIsUploadingCourseBulk(false);
+    }
+  };
+
   const hasRetriableAudioFailures =
     Boolean(activeAudioJob) &&
     activeAudioJob?.status === "completed" &&
@@ -579,7 +731,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   onChange={(event) => {
                     setGenerateCourseAudio(event.target.checked);
                   }}
-                  disabled={isSubmitting || isGeneratingLessonAudio}
+                  disabled={
+                    isSubmitting ||
+                    isGeneratingLessonAudio ||
+                    isUploadingCourseBulk
+                  }
                 />
                 All lessons in course
               </label>
@@ -591,7 +747,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   onChange={(event) => {
                     setForceRegenerateAudio(event.target.checked);
                   }}
-                  disabled={isSubmitting || isGeneratingLessonAudio}
+                  disabled={
+                    isSubmitting ||
+                    isGeneratingLessonAudio ||
+                    isUploadingCourseBulk
+                  }
                 />
                 Force regenerate
               </label>
@@ -602,7 +762,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                 disabled={
                   !canGenerateVocabularyAudio ||
                   isSubmitting ||
-                  isGeneratingLessonAudio
+                  isGeneratingLessonAudio ||
+                  isUploadingCourseBulk
                 }
               >
                 {isGeneratingLessonAudio
@@ -618,7 +779,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   type="button"
                   className="admin-button"
                   onClick={handleRetryFailedLessonAudio}
-                  disabled={isGeneratingLessonAudio || isSubmitting}
+                  disabled={
+                    isGeneratingLessonAudio ||
+                    isSubmitting ||
+                    isUploadingCourseBulk
+                  }
                 >
                   Retry Failed Audio
                 </button>
@@ -631,7 +796,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     setEditingVocabulary(null);
                     setActiveView(editReturnViewRef.current);
                   }}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isUploadingCourseBulk}
                 >
                   Cancel Update
                 </button>
@@ -644,6 +809,51 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               Select course and lesson from the scope card first.
             </p>
           ) : null}
+
+          {editingVocabulary ? null : (
+            <>
+              {selectedCourse && lessons.length === 0 ? (
+                <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  Create all lessons in this course first. Course-level vocabulary
+                  upload maps data by lesson order.
+                </p>
+              ) : null}
+
+              <CourseBulkUploadPanel
+                title="Course Bulk Upload (Vocabulary JSON)"
+                description="Paste lesson-mapped JSON to upload vocabulary for multiple lessons with chunked requests and progress tracking."
+                formatModalTitle="Vocabulary Course JSON Format"
+                formatModalDescription="Use strict JSON with lessons[].lessonOrder and lessons[].items[] to upload one full course."
+                formatExample={VOCABULARY_COURSE_JSON_FORMAT_EXAMPLE}
+                value={courseBulkPasteText}
+                onValueChange={setCourseBulkPasteText}
+                lessonCount={courseBulkPreview.lessons.length}
+                itemCount={courseBulkPreview.itemCount}
+                previewError={courseBulkPreview.errorMessage}
+                executionMode={courseBulkExecutionMode}
+                onExecutionModeChange={setCourseBulkExecutionMode}
+                batchSize={courseBulkBatchSize}
+                onBatchSizeChange={(value) =>
+                  setCourseBulkBatchSize(normalizePositiveInteger(value, 50))
+                }
+                maxParallelLessons={courseBulkParallelLessons}
+                onMaxParallelLessonsChange={(value) =>
+                  setCourseBulkParallelLessons(
+                    normalizePositiveInteger(value, 2),
+                  )
+                }
+                actionLabel="Upload Vocabulary For Course"
+                disabled={
+                  !selectedCourse ||
+                  isSubmitting ||
+                  isGeneratingLessonAudio ||
+                  isUploadingCourseBulk
+                }
+                isUploading={isUploadingCourseBulk}
+                onUpload={handleCourseBulkUpload}
+              />
+            </>
+          )}
 
           <GenericForm<CreateVocabularyValues>
             key={`vocabulary-form-${manualFormSeed}-${editingVocabulary?._id ?? "create"}`}
@@ -767,7 +977,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
           >
             {editingVocabulary ? null : (
               <VocabularyAutoFillPanel
-                disabled={!canSubmitVocabulary || isSubmitting}
+                disabled={
+                  !canSubmitVocabulary ||
+                  isSubmitting ||
+                  isUploadingCourseBulk
+                }
                 defaultReading={scopeReadingId}
                 onStatus={handleStatusUpdate}
               />
@@ -791,6 +1005,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           onClick={() => vocabularyArray.remove(index)}
                           disabled={
                             isSubmitting ||
+                            isUploadingCourseBulk ||
                             editingVocabulary !== null ||
                             vocabularyArray.fields.length === 1
                           }
@@ -869,7 +1084,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                             order: vocabularyArray.fields.length + 1,
                           });
                         }}
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || isUploadingCourseBulk}
                       >
                         <Plus size={14} /> Add Vocabulary Row
                       </button>
@@ -877,7 +1092,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     <button
                       type="submit"
                       className="admin-button admin-button-primary"
-                      disabled={!canSubmitVocabulary || isSubmitting}
+                      disabled={
+                        !canSubmitVocabulary ||
+                        isSubmitting ||
+                        isUploadingCourseBulk
+                      }
                     >
                       {isSubmitting
                         ? editingVocabulary

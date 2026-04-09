@@ -38,6 +38,7 @@ import {
   formatPayloadValidationErrors,
   validateExercisePayload,
 } from "@/features/exercises/payloadValidation";
+import { ExerciseLessonAutoFillPanel } from "@/features/exercises/components/ExerciseLessonAutoFillPanel";
 import {
   createExercisesSchema,
   emptyExerciseItem,
@@ -502,6 +503,13 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
               }
             }}
           >
+            {editingExercise ? null : (
+              <ExerciseLessonAutoFillPanel
+                disabled={!canSubmitExercises || isSubmitting}
+                onStatus={handleStatusUpdate}
+              />
+            )}
+
             <FieldArray<CreateExercisesValues> name={"items" as const}>
               {(exerciseArray) => (
                 <div className="space-y-4">
