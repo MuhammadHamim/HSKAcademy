@@ -13,6 +13,7 @@ import {
 } from "@/stores/exerciseProgress.store";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
+import { SESSION_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
 type UseExerciseProgressArgs = {
   courseId: string;
@@ -35,6 +36,7 @@ export function useExerciseProgress({
   const lastSyncErrorAtRef = useRef(0);
 
   const rawAccessToken = useLearnerAuthStore((state) => state.accessToken);
+  const authUserId = useLearnerAuthStore((state) => state.user?._id ?? "guest");
   const accessToken = rawAccessToken.trim() ? rawAccessToken : undefined;
   const scopeKey = useMemo(
     () => getExerciseProgressScopeKey(courseId, lessonId),
@@ -68,11 +70,11 @@ export function useExerciseProgress({
       "exercise-progress-detail",
       courseId,
       lessonId,
-      accessToken ?? "anonymous",
+      authUserId,
     ],
     queryFn: () => fetchLessonProgressDetail(courseId, lessonId, accessToken),
     enabled: Boolean(accessToken),
-    staleTime: 90_000,
+    staleTime: SESSION_QUERY_STALE_TIME_MS,
   });
 
   const trackBatchMutation = useMutation({

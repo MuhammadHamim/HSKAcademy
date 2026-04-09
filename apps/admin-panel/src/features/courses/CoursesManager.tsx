@@ -19,6 +19,7 @@ import type { ICourse } from "@repo/types";
 import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import { toErrorMessage } from "@/features/content/shared/helpers";
 import { ADMIN_COURSES_STALE_TIME_MS } from "@/lib/query-stale-times";
+import { runCrudActionToast } from "@/lib/toast-feedback";
 
 type CoursesManagerProps = {
   accessToken: string;
@@ -101,28 +102,46 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             try {
               setIsSubmitting(true);
 
+              const isEditing = Boolean(editingCourse);
+              const successMessage = isEditing
+                ? "Course updated successfully"
+                : "Course created successfully";
+
               if (editingCourse) {
-                await updateCourse(editingCourse._id, values, accessToken);
+                await runCrudActionToast(
+                  () => updateCourse(editingCourse._id, values, accessToken),
+                  {
+                    action: "update",
+                    loadingTitle: "Updating course",
+                    loadingDescription: "Saving course changes...",
+                    successTitle: "Course updated",
+                    successDescription: "Course updated successfully.",
+                    errorTitle: "Course save failed",
+                    errorDescription: (error) => toErrorMessage(error),
+                  },
+                );
                 setEditingCourse(null);
-                setStatusMessage("Course updated successfully");
-                toast.success("Course updated", {
-                  description: "Course updated successfully.",
-                });
               } else {
-                await createCourse(values, accessToken);
-                setStatusMessage("Course created successfully");
-                toast.success("Course created", {
-                  description: "Course created successfully.",
-                });
+                await runCrudActionToast(
+                  () => createCourse(values, accessToken),
+                  {
+                    action: "create",
+                    loadingTitle: "Creating course",
+                    loadingDescription: "Adding a new course...",
+                    successTitle: "Course created",
+                    successDescription: "Course created successfully.",
+                    errorTitle: "Course save failed",
+                    errorDescription: (error) => toErrorMessage(error),
+                  },
+                );
               }
+
+              setStatusMessage(successMessage);
 
               await refresh();
             } catch (error) {
               const message = toErrorMessage(error);
               setStatusMessage(message);
-              toast.error("Course save failed", {
-                description: message,
-              });
             } finally {
               setIsSubmitting(false);
             }
@@ -284,11 +303,19 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
 
           try {
             setIsDeletingCourse(true);
-            await deleteCourse(pendingDeleteCourse._id, accessToken);
+            await runCrudActionToast(
+              () => deleteCourse(pendingDeleteCourse._id, accessToken),
+              {
+                action: "delete",
+                loadingTitle: "Deleting course",
+                loadingDescription: "Removing course permanently...",
+                successTitle: "Course deleted",
+                successDescription: "Course deleted successfully.",
+                errorTitle: "Delete failed",
+                errorDescription: (error) => toErrorMessage(error),
+              },
+            );
             setStatusMessage("Course deleted successfully");
-            toast.success("Course deleted", {
-              description: "Course deleted successfully.",
-            });
             setPendingDeleteCourse(null);
             if (editingCourse?._id === pendingDeleteCourse._id) {
               setEditingCourse(null);
@@ -297,9 +324,6 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
           } catch (error) {
             const message = toErrorMessage(error);
             setStatusMessage(message);
-            toast.error("Delete failed", {
-              description: message,
-            });
           } finally {
             setIsDeletingCourse(false);
           }

@@ -1492,12 +1492,14 @@ export type UploadMediaOptions = {
   mediaType?: UploadMediaType;
   source?: string;
   purpose?: string;
+  scopeKey?: string;
 };
 
 export type FindUploadedAudioParams = {
   fileName: string;
   source?: string;
   purpose?: string;
+  scopeKey?: string;
 };
 
 export type UploadMediaResponse = {
@@ -1537,6 +1539,7 @@ export async function uploadMedia(
   if (mediaType) formData.append("mediaType", mediaType);
   if (options?.source) formData.append("source", options.source);
   if (options?.purpose) formData.append("purpose", options.purpose);
+  if (options?.scopeKey) formData.append("scopeKey", options.scopeKey);
 
   const uploadPurposeHint = options?.purpose?.trim();
   const uploadQuery = toQueryParams({
@@ -1573,6 +1576,7 @@ export async function findUploadedAudio(
     fileName,
     source: params.source,
     purpose: params.purpose,
+    scopeKey: params.scopeKey,
   }).toString();
 
   const response = await apiClient.get<ApiResponse<UploadMediaResponse | null>>(

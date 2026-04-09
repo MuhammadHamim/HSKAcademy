@@ -63,7 +63,11 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
-import { createProgressToast, toastStatusUpdate } from "@/lib/toast-feedback";
+import {
+  createProgressToast,
+  runCrudActionToast,
+  toastStatusUpdate,
+} from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type GrammarManagerProps = {
@@ -687,6 +691,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               try {
                 setIsSubmitting(true);
 
+                const successMessage = editingGrammar
+                  ? "Grammar item updated successfully."
+                  : `${values.items.length} grammar point(s) created successfully.`;
+
                 if (!selectedCourse || !selectedLesson) {
                   throw new Error("Please select course and lesson first");
                 }
@@ -697,66 +705,83 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                     throw new Error("Grammar form row is missing");
                   }
 
-                  await updateAdminContent(
-                    "grammar",
-                    editingGrammar._id,
+                  await runCrudActionToast(
+                    () =>
+                      updateAdminContent(
+                        "grammar",
+                        editingGrammar._id,
+                        {
+                          course: selectedCourse._id,
+                          lesson: selectedLesson._id,
+                          reading: item.reading || undefined,
+                          title: item.title,
+                          order: item.order,
+                          explanation: item.explanation,
+                          structure: item.structure,
+                          examples: item.examples.map((example) => ({
+                            textZh: example.textZh,
+                            textEn: example.textEn,
+                            textPinyin: example.textPinyin,
+                            textAudio: example.textAudio.trim() || undefined,
+                            order: example.order,
+                          })),
+                        },
+                        accessToken,
+                      ),
                     {
-                      course: selectedCourse._id,
-                      lesson: selectedLesson._id,
-                      reading: item.reading || undefined,
-                      title: item.title,
-                      order: item.order,
-                      explanation: item.explanation,
-                      structure: item.structure,
-                      examples: item.examples.map((example) => ({
-                        textZh: example.textZh,
-                        textEn: example.textEn,
-                        textPinyin: example.textPinyin,
-                        textAudio: example.textAudio.trim() || undefined,
-                        order: example.order,
-                      })),
+                      action: "update",
+                      loadingTitle: "Updating grammar",
+                      loadingDescription: "Saving grammar changes...",
+                      successTitle: "Grammar updated",
+                      successDescription: "Grammar item updated successfully.",
+                      errorTitle: "Grammar save failed",
+                      errorDescription: (error) => toErrorMessage(error),
                     },
-                    accessToken,
                   );
 
-                  setStatusMessage("Grammar item updated successfully.");
-                  toast.success("Grammar updated", {
-                    description: "Grammar item updated successfully.",
-                  });
                   setEditingGrammar(null);
                   setActiveView(editReturnViewRef.current);
                 } else {
-                  for (const item of values.items) {
-                    await createAdminContent(
-                      "grammar",
-                      {
-                        course: selectedCourse._id,
-                        lesson: selectedLesson._id,
-                        reading: item.reading || undefined,
-                        title: item.title,
-                        order: item.order,
-                        explanation: item.explanation,
-                        structure: item.structure,
-                        examples: item.examples.map((example) => ({
-                          textZh: example.textZh,
-                          textEn: example.textEn,
-                          textPinyin: example.textPinyin,
-                          textAudio: example.textAudio.trim() || undefined,
-                          order: example.order,
-                        })),
-                      },
-                      accessToken,
-                    );
-                  }
-
-                  setStatusMessage(
-                    `${values.items.length} grammar point(s) created successfully.`,
+                  await runCrudActionToast(
+                    async () => {
+                      for (const item of values.items) {
+                        await createAdminContent(
+                          "grammar",
+                          {
+                            course: selectedCourse._id,
+                            lesson: selectedLesson._id,
+                            reading: item.reading || undefined,
+                            title: item.title,
+                            order: item.order,
+                            explanation: item.explanation,
+                            structure: item.structure,
+                            examples: item.examples.map((example) => ({
+                              textZh: example.textZh,
+                              textEn: example.textEn,
+                              textPinyin: example.textPinyin,
+                              textAudio: example.textAudio.trim() || undefined,
+                              order: example.order,
+                            })),
+                          },
+                          accessToken,
+                        );
+                      }
+                    },
+                    {
+                      action: "create",
+                      loadingTitle: "Creating grammar points",
+                      loadingDescription: "Saving grammar items...",
+                      successTitle: "Grammar created",
+                      successDescription: `${values.items.length} grammar point(s) created successfully.`,
+                      errorTitle: "Grammar save failed",
+                      errorDescription: (error) => toErrorMessage(error),
+                    },
                   );
-                  toast.success("Grammar created", {
-                    description: `${values.items.length} grammar point(s) created successfully.`,
-                  });
+
                   setManualFormSeed((seed) => seed + 1);
                 }
+
+                setStatusMessage(successMessage);
 
                 await queryClient.invalidateQueries({
                   queryKey: ["admin", "grammar"],
@@ -764,9 +789,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               } catch (error) {
                 const message = toErrorMessage(error);
                 setStatusMessage(message);
-                toast.error("Grammar save failed", {
-                  description: message,
-                });
               } finally {
                 setIsSubmitting(false);
               }
@@ -1176,10 +1198,22 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
 
           try {
             setIsDeletingGrammar(true);
-            await deleteAdminContent(
-              "grammar",
-              pendingDeleteGrammar._id,
-              accessToken,
+            await runCrudActionToast(
+              () =>
+                deleteAdminContent(
+                  "grammar",
+                  pendingDeleteGrammar._id,
+                  accessToken,
+                ),
+              {
+                action: "delete",
+                loadingTitle: "Deleting grammar point",
+                loadingDescription: "Removing grammar item permanently...",
+                successTitle: "Grammar deleted",
+                successDescription: "Grammar item deleted successfully.",
+                errorTitle: "Delete failed",
+                errorDescription: (error) => toErrorMessage(error),
+              },
             );
 
             await queryClient.invalidateQueries({
@@ -1191,16 +1225,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
             }
 
             setStatusMessage("Grammar item deleted successfully.");
-            toast.success("Grammar deleted", {
-              description: "Grammar item deleted successfully.",
-            });
             setPendingDeleteGrammar(null);
           } catch (error) {
             const message = toErrorMessage(error);
             setStatusMessage(message);
-            toast.error("Delete failed", {
-              description: message,
-            });
           } finally {
             setIsDeletingGrammar(false);
           }

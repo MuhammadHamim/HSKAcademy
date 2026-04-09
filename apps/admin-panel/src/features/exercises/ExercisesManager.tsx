@@ -49,7 +49,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
-import { toastStatusUpdate } from "@/lib/toast-feedback";
+import { runCrudActionToast, toastStatusUpdate } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type ExercisesManagerProps = {
@@ -374,110 +374,129 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
               try {
                 setIsSubmitting(true);
 
+                const isEditing = Boolean(editingExercise);
+                const successMessage = isEditing
+                  ? "Exercise item updated successfully."
+                  : `${values.items.length} exercise item(s) created successfully.`;
+
                 if (!selectedCourse || !selectedLesson) {
                   throw new Error("Please select course and lesson first");
                 }
 
-                const rows = editingExercise
-                  ? values.items.slice(0, 1)
-                  : values.items;
+                await runCrudActionToast(
+                  async () => {
+                    const rows = editingExercise
+                      ? values.items.slice(0, 1)
+                      : values.items;
 
-                for (const [index, item] of rows.entries()) {
-                  const effectiveType = editingExercise
-                    ? editingExercise.type
-                    : item.type;
-                  const parsedPayload = parseJsonObject(item.payloadJson);
+                    for (const [index, item] of rows.entries()) {
+                      const effectiveType = editingExercise
+                        ? editingExercise.type
+                        : item.type;
+                      const parsedPayload = parseJsonObject(item.payloadJson);
 
-                  const audioFromField = item.audioUrl.trim();
-                  const audioFromPayload =
-                    typeof parsedPayload.audio === "string"
-                      ? parsedPayload.audio.trim()
-                      : typeof parsedPayload.audioUrl === "string"
-                        ? parsedPayload.audioUrl.trim()
-                        : "";
+                      const audioFromField = item.audioUrl.trim();
+                      const audioFromPayload =
+                        typeof parsedPayload.audio === "string"
+                          ? parsedPayload.audio.trim()
+                          : typeof parsedPayload.audioUrl === "string"
+                            ? parsedPayload.audioUrl.trim()
+                            : "";
 
-                  const resolvedAudio = audioFromField || audioFromPayload;
-                  if (resolvedAudio) {
-                    parsedPayload.audio = resolvedAudio;
-                    delete parsedPayload.audioUrl;
-                  }
+                      const resolvedAudio = audioFromField || audioFromPayload;
+                      if (resolvedAudio) {
+                        parsedPayload.audio = resolvedAudio;
+                        delete parsedPayload.audioUrl;
+                      }
 
-                  const missingKeys = EXERCISE_REQUIRED_PAYLOAD_KEYS[
-                    effectiveType
-                  ].filter((key) => {
-                    const value = parsedPayload[key];
-                    if (value == null) return true;
-                    if (typeof value === "string" && !value.trim()) return true;
-                    return false;
-                  });
+                      const missingKeys = EXERCISE_REQUIRED_PAYLOAD_KEYS[
+                        effectiveType
+                      ].filter((key) => {
+                        const value = parsedPayload[key];
+                        if (value == null) return true;
+                        if (typeof value === "string" && !value.trim()) {
+                          return true;
+                        }
+                        return false;
+                      });
 
-                  if (missingKeys.length > 0) {
-                    throw new Error(
-                      `Exercise #${index + 1} (${item.type}) missing payload keys: ${missingKeys.join(", ")}`,
-                    );
-                  }
+                      if (missingKeys.length > 0) {
+                        throw new Error(
+                          `Exercise #${index + 1} (${item.type}) missing payload keys: ${missingKeys.join(", ")}`,
+                        );
+                      }
 
-                  const validation = validateExercisePayload(
-                    effectiveType,
-                    parsedPayload,
-                  );
-                  if (validation.errors.length > 0) {
-                    throw new Error(
-                      `Exercise #${index + 1} (${effectiveType}) ${formatPayloadValidationErrors(validation.errors)}`,
-                    );
-                  }
+                      const validation = validateExercisePayload(
+                        effectiveType,
+                        parsedPayload,
+                      );
+                      if (validation.errors.length > 0) {
+                        throw new Error(
+                          `Exercise #${index + 1} (${effectiveType}) ${formatPayloadValidationErrors(validation.errors)}`,
+                        );
+                      }
 
-                  const payload = {
-                    ...parsedPayload,
-                    course: selectedCourse._id,
-                    lesson: selectedLesson._id,
-                    type: effectiveType,
-                    section: item.section,
-                    title: {
-                      zh: item.titleZh,
-                      en: item.titleEn,
-                    },
-                    order: item.order,
-                  };
+                      const payload = {
+                        ...parsedPayload,
+                        course: selectedCourse._id,
+                        lesson: selectedLesson._id,
+                        type: effectiveType,
+                        section: item.section,
+                        title: {
+                          zh: item.titleZh,
+                          en: item.titleEn,
+                        },
+                        order: item.order,
+                      };
 
-                  if (editingExercise) {
-                    await updateAdminContent(
-                      "exercises",
-                      editingExercise._id,
-                      payload,
-                      accessToken,
-                    );
-                  } else {
-                    await createAdminContent("exercises", payload, accessToken);
-                  }
-                }
+                      if (editingExercise) {
+                        await updateAdminContent(
+                          "exercises",
+                          editingExercise._id,
+                          payload,
+                          accessToken,
+                        );
+                      } else {
+                        await createAdminContent(
+                          "exercises",
+                          payload,
+                          accessToken,
+                        );
+                      }
+                    }
+                  },
+                  {
+                    action: isEditing ? "update" : "create",
+                    loadingTitle: isEditing
+                      ? "Updating exercise"
+                      : "Creating exercises",
+                    loadingDescription: isEditing
+                      ? "Saving exercise changes..."
+                      : "Saving exercise items...",
+                    successTitle: isEditing
+                      ? "Exercise updated"
+                      : "Exercises created",
+                    successDescription: successMessage,
+                    errorTitle: "Exercise save failed",
+                    errorDescription: (error) => toErrorMessage(error),
+                  },
+                );
 
                 await queryClient.invalidateQueries({
                   queryKey: ["admin", "exercises"],
                 });
 
                 if (editingExercise) {
-                  setStatusMessage("Exercise item updated successfully.");
-                  toast.success("Exercise updated", {
-                    description: "Exercise item updated successfully.",
-                  });
+                  setStatusMessage(successMessage);
                   setEditingExercise(null);
                   setActiveView(editReturnViewRef.current);
                 } else {
-                  setStatusMessage(
-                    `${values.items.length} exercise item(s) created successfully.`,
-                  );
-                  toast.success("Exercises created", {
-                    description: `${values.items.length} exercise item(s) created successfully.`,
-                  });
+                  setStatusMessage(successMessage);
                   setManualFormSeed((seed) => seed + 1);
                 }
               } catch (error) {
                 const message = toErrorMessage(error);
                 setStatusMessage(message);
-                toast.error("Exercise save failed", {
-                  description: message,
-                });
               } finally {
                 setIsSubmitting(false);
               }
@@ -642,7 +661,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                         #{item.order} {item.title.en}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {item.type} · {item.section}
+                        {item.type} - {item.section}
                       </p>
                       <ParentScopeBadges
                         items={[
@@ -721,10 +740,22 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
 
           try {
             setIsDeletingExercise(true);
-            await deleteAdminContent(
-              "exercises",
-              pendingDeleteExercise._id,
-              accessToken,
+            await runCrudActionToast(
+              () =>
+                deleteAdminContent(
+                  "exercises",
+                  pendingDeleteExercise._id,
+                  accessToken,
+                ),
+              {
+                action: "delete",
+                loadingTitle: "Deleting exercise",
+                loadingDescription: "Removing exercise item permanently...",
+                successTitle: "Exercise deleted",
+                successDescription: "Exercise item deleted successfully.",
+                errorTitle: "Delete failed",
+                errorDescription: (error) => toErrorMessage(error),
+              },
             );
 
             await queryClient.invalidateQueries({
@@ -736,16 +767,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             }
 
             setStatusMessage("Exercise item deleted successfully.");
-            toast.success("Exercise deleted", {
-              description: "Exercise item deleted successfully.",
-            });
             setPendingDeleteExercise(null);
           } catch (error) {
             const message = toErrorMessage(error);
             setStatusMessage(message);
-            toast.error("Delete failed", {
-              description: message,
-            });
           } finally {
             setIsDeletingExercise(false);
           }

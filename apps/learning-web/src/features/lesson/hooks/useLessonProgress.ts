@@ -8,6 +8,7 @@ import {
 import type { StandardTab } from "@/stores/lessonPreferences.store";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
+import { SESSION_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import {
   getLessonProgressScopeKey,
   useLessonProgressStore,
@@ -56,6 +57,7 @@ export function useLessonProgress({
   const toastSuccess = useLearnerToastStore((state) => state.success);
   const toastError = useLearnerToastStore((state) => state.error);
   const rawAccessToken = useLearnerAuthStore((state) => state.accessToken);
+  const authUserId = useLearnerAuthStore((state) => state.user?._id ?? "guest");
   const accessToken = rawAccessToken.trim() ? rawAccessToken : undefined;
   const scopeKey = useMemo(
     () => getLessonProgressScopeKey(courseId, lessonId),
@@ -80,10 +82,10 @@ export function useLessonProgress({
   }, [courseId, hydrateScope, lessonId]);
 
   const progressQuery = useQuery({
-    queryKey: ["lesson-progress-summary", courseId, accessToken ?? "anonymous"],
+    queryKey: ["lesson-progress-summary", courseId, authUserId],
     queryFn: () => fetchCourseProgressSummary(courseId, accessToken),
     enabled: Boolean(accessToken),
-    staleTime: 90_000,
+    staleTime: SESSION_QUERY_STALE_TIME_MS,
   });
 
   const trackProgressMutation = useMutation({

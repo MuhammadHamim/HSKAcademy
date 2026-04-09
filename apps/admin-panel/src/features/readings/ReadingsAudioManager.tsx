@@ -46,6 +46,8 @@ type UploadedAudioDraft = {
   fileName: string;
   size: number;
   url: string;
+  publicId: string;
+  uploadScopeKey: string;
   readingId: string;
   detectedLessonOrder: number | null;
   detectedReadingOrder: number | null;
@@ -117,6 +119,63 @@ function parseLessonReadingFromFileName(
     lessonOrder,
     readingOrder,
   };
+}
+
+function padOrderForScope(order: number): string {
+  return String(order).padStart(2, "0");
+}
+
+function buildReadingAudioScopeKey(params: {
+  courseId: string;
+  lessonOrder: number | null;
+  readingOrder: number | null;
+}): string {
+  const normalizedCourseId = params.courseId.trim().toLowerCase();
+  if (!normalizedCourseId) {
+    return "";
+  }
+
+  const scopeParts = [`c${normalizedCourseId}`];
+
+  if (
+    typeof params.lessonOrder === "number" &&
+    Number.isFinite(params.lessonOrder) &&
+    params.lessonOrder > 0
+  ) {
+    scopeParts.push(`l${padOrderForScope(params.lessonOrder)}`);
+  }
+
+  if (
+    typeof params.readingOrder === "number" &&
+    Number.isFinite(params.readingOrder) &&
+    params.readingOrder > 0
+  ) {
+    scopeParts.push(`r${padOrderForScope(params.readingOrder)}`);
+  }
+
+  return scopeParts.join("-");
+}
+
+function resolveReadingAudioUploadScope(params: {
+  fileName: string;
+  courseId: string;
+  assignmentMode: AssignmentMode;
+  selectedLessonOrder?: number;
+}): string {
+  const parsed = parseLessonReadingFromFileName(params.fileName);
+
+  const lessonOrder =
+    parsed?.lessonOrder ??
+    (params.assignmentMode === "lesson"
+      ? (params.selectedLessonOrder ?? null)
+      : null);
+  const readingOrder = parsed?.readingOrder ?? null;
+
+  return buildReadingAudioScopeKey({
+    courseId: params.courseId,
+    lessonOrder,
+    readingOrder,
+  });
 }
 
 async function mapWithConcurrency<TInput, TResult>(
@@ -287,6 +346,9 @@ export function ReadingsAudioManager({
   }, [courseReadings, lessonOrderById]);
   const activeReadingOptions =
     assignmentMode === "course" ? courseReadingOptions : readingOptions;
+  const readingById = useMemo(() => {
+    return new Map(readings.map((reading) => [reading._id, reading]));
+  }, [readings]);
 
   const selectedCourse = findCourseById(courses, scopeCourseId);
   const selectedLesson = findLessonById(lessons, scopeLessonId);
@@ -501,6 +563,12 @@ export function ReadingsAudioManager({
         pendingUploads,
         AUDIO_UPLOAD_CONCURRENCY,
         async (pending) => {
+          const uploadScopeKey = resolveReadingAudioUploadScope({
+            fileName: pending.file.name,
+            courseId: scopeCourseId,
+            assignmentMode,
+            selectedLessonOrder: selectedLesson?.order,
+          });
           let uploadSucceeded = false;
 
           try {
@@ -512,6 +580,7 @@ export function ReadingsAudioManager({
                   fileName: pending.file.name,
                   source: READING_AUDIO_UPLOAD_SOURCE,
                   purpose: READING_AUDIO_UPLOAD_PURPOSE,
+                  scopeKey: uploadScopeKey || undefined,
                 },
                 accessToken,
               );
@@ -527,6 +596,7 @@ export function ReadingsAudioManager({
                 ok: true as const,
                 response: existingUploadedAudio,
                 reusedExistingUpload: true,
+                uploadScopeKey,
               };
             }
 
@@ -534,6 +604,7 @@ export function ReadingsAudioManager({
               mediaType: "audio",
               source: READING_AUDIO_UPLOAD_SOURCE,
               purpose: READING_AUDIO_UPLOAD_PURPOSE,
+              scopeKey: uploadScopeKey || undefined,
             });
             uploadSucceeded = true;
 
@@ -542,6 +613,7 @@ export function ReadingsAudioManager({
               ok: true as const,
               response,
               reusedExistingUpload: false,
+              uploadScopeKey,
             };
           } catch (error) {
             return {
@@ -580,6 +652,8 @@ export function ReadingsAudioManager({
             fileName: result.pending.file.name,
             size: result.pending.file.size,
             url: result.response.url,
+            publicId: result.response.publicId,
+            uploadScopeKey: result.uploadScopeKey,
             readingId: "",
             detectedLessonOrder: null,
             detectedReadingOrder: null,
@@ -707,11 +781,36 @@ export function ReadingsAudioManager({
           let saveSucceeded = false;
 
           try {
+            const assignedReading = readingById.get(draft.readingId);
+            const assignedLessonId = assignedReading
+              ? resolveLinkedId(assignedReading.lesson) ||
+                String(assignedReading.lesson || "")
+              : "";
+            const assignedLessonOrder =
+              (assignedLessonId
+                ? lessonOrderById.get(assignedLessonId)
+                : undefined) ??
+              draft.detectedLessonOrder ??
+              undefined;
+            const assignedReadingOrder =
+              assignedReading?.order ?? draft.detectedReadingOrder ?? undefined;
+
             await updateAdminContent(
               "reading",
               draft.readingId,
               {
                 listeningUrl: draft.url,
+                listeningAudioMeta: {
+                  sourceFileName: draft.fileName,
+                  source: READING_AUDIO_UPLOAD_SOURCE,
+                  purpose: READING_AUDIO_UPLOAD_PURPOSE,
+                  uploadScopeKey: draft.uploadScopeKey || undefined,
+                  courseId: scopeCourseId || undefined,
+                  lessonOrder: assignedLessonOrder,
+                  readingOrder: assignedReadingOrder,
+                  cloudinaryPublicId: draft.publicId || undefined,
+                  assignedAt: new Date().toISOString(),
+                },
               },
               accessToken,
             );

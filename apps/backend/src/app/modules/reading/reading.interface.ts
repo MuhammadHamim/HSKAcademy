@@ -9,6 +9,18 @@ export interface IReadingContentBlock {
   order: number;
 }
 
+export interface IReadingListeningAudioMeta {
+  sourceFileName?: string;
+  source?: string;
+  purpose?: string;
+  uploadScopeKey?: string;
+  courseId?: string;
+  lessonOrder?: number;
+  readingOrder?: number;
+  cloudinaryPublicId?: string;
+  assignedAt?: Date;
+}
+
 export interface IReading {
   course: Types.ObjectId;
   lesson: Types.ObjectId;
@@ -16,6 +28,7 @@ export interface IReading {
   titleEn: string;
   titlePinyin: string;
   listeningUrl?: string;
+  listeningAudioMeta?: IReadingListeningAudioMeta;
   order: number;
   content: IReadingContentBlock[];
 }

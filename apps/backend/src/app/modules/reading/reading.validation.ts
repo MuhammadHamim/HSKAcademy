@@ -9,6 +9,18 @@ export const ReadingContentBlockSchema = z.object({
   order: z.number().int().min(0),
 });
 
+export const ReadingListeningAudioMetaSchema = z.object({
+  sourceFileName: z.string().min(1).optional(),
+  source: z.string().min(1).optional(),
+  purpose: z.string().min(1).optional(),
+  uploadScopeKey: z.string().min(1).optional(),
+  courseId: z.string().min(1).optional(),
+  lessonOrder: z.number().int().min(1).optional(),
+  readingOrder: z.number().int().min(1).optional(),
+  cloudinaryPublicId: z.string().min(1).optional(),
+  assignedAt: z.string().datetime().optional(),
+});
+
 export const ReadingBodySchema = z.object({
   course: z.string().min(1),
   lesson: z.string().min(1),
@@ -16,6 +28,7 @@ export const ReadingBodySchema = z.object({
   titleEn: z.string().default(""),
   titlePinyin: z.string().default(""),
   listeningUrl: z.string().url().optional(),
+  listeningAudioMeta: ReadingListeningAudioMetaSchema.optional(),
   order: z.number().int().min(0),
   content: z.array(ReadingContentBlockSchema).default([]),
 });

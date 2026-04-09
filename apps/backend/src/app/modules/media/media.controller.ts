@@ -149,6 +149,7 @@ function buildPublicId(params: {
   originalFileName: string;
   source?: string;
   purpose?: string;
+  scopeKey?: string;
 }): string {
   const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const randomSuffix = randomBytes(3).toString("hex");
@@ -157,8 +158,9 @@ function buildPublicId(params: {
     params.mediaType;
   const source = sanitizeNamePart(params.source ?? "");
   const purpose = sanitizeNamePart(params.purpose ?? "");
+  const scopeKey = sanitizeNamePart(params.scopeKey ?? "");
 
-  return [source, purpose, `${dateStamp}-${baseName}-${randomSuffix}`]
+  return [source, purpose, scopeKey, `${dateStamp}-${baseName}-${randomSuffix}`]
     .filter(Boolean)
     .join("_");
 }
@@ -266,6 +268,8 @@ export class MediaController {
       typeof req.query?.source === "string" ? req.query.source : undefined;
     const purpose =
       typeof req.query?.purpose === "string" ? req.query.purpose : undefined;
+    const scopeKey =
+      typeof req.query?.scopeKey === "string" ? req.query.scopeKey : undefined;
 
     if (!fileName.trim()) {
       throw new AppError(400, "fileName query is required");
@@ -275,6 +279,7 @@ export class MediaController {
       originalFileName: fileName,
       source,
       purpose,
+      scopeKey,
     });
 
     sendResponse(res, {
@@ -326,17 +331,22 @@ export class MediaController {
     const source = typeof req.body?.source === "string" ? req.body.source : "";
     const purpose =
       typeof req.body?.purpose === "string" ? req.body.purpose : "";
+    const scopeKey =
+      typeof req.body?.scopeKey === "string" ? req.body.scopeKey : "";
     const publicId = buildPublicId({
       mediaType,
       originalFileName: file.originalname,
       source,
       purpose,
+      scopeKey,
     });
+    const normalizedScopeKey = sanitizeNamePart(scopeKey);
     const tags = [
       "HSKAcademy",
       mediaType,
       sanitizeNamePart(source),
       sanitizeNamePart(purpose),
+      normalizedScopeKey ? `scope-${normalizedScopeKey}` : "",
     ].filter(Boolean);
 
     configureCloudinary();

@@ -29,7 +29,7 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
-import { toastStatusUpdate } from "@/lib/toast-feedback";
+import { runCrudActionToast, toastStatusUpdate } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type LessonsManagerProps = {
@@ -197,6 +197,11 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             try {
               setIsSubmitting(true);
 
+              const isEditing = Boolean(editingLesson);
+              const successMessage = isEditing
+                ? "Lesson updated successfully"
+                : "Lesson created successfully";
+
               const listeningAudioUrl = values.listeningAudioUrl.trim();
               const payload: Partial<LessonValues> = {
                 ...values,
@@ -207,28 +212,41 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
               }
 
               if (editingLesson) {
-                await updateLesson(editingLesson._id, payload, accessToken);
-                setStatusMessage("Lesson updated successfully");
-                toast.success("Lesson updated", {
-                  description: "Lesson updated successfully.",
-                });
+                await runCrudActionToast(
+                  () => updateLesson(editingLesson._id, payload, accessToken),
+                  {
+                    action: "update",
+                    loadingTitle: "Updating lesson",
+                    loadingDescription: "Saving lesson changes...",
+                    successTitle: "Lesson updated",
+                    successDescription: "Lesson updated successfully.",
+                    errorTitle: "Lesson save failed",
+                    errorDescription: (error) => toErrorMessage(error),
+                  },
+                );
                 setEditingLesson(null);
               } else {
-                await createLesson(payload, accessToken);
-                setStatusMessage("Lesson created successfully");
-                toast.success("Lesson created", {
-                  description: "Lesson created successfully.",
-                });
+                await runCrudActionToast(
+                  () => createLesson(payload, accessToken),
+                  {
+                    action: "create",
+                    loadingTitle: "Creating lesson",
+                    loadingDescription: "Adding a new lesson...",
+                    successTitle: "Lesson created",
+                    successDescription: "Lesson created successfully.",
+                    errorTitle: "Lesson save failed",
+                    errorDescription: (error) => toErrorMessage(error),
+                  },
+                );
               }
+
+              setStatusMessage(successMessage);
 
               await refresh();
               setFilterFormSeed((seed) => seed + 1);
             } catch (error) {
               const message = toErrorMessage(error);
               setStatusMessage(message);
-              toast.error("Lesson save failed", {
-                description: message,
-              });
             } finally {
               setIsSubmitting(false);
             }
@@ -327,10 +345,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             courseOptions={courseOptions}
             disabled={isSubmitting || isDeletingLesson}
             onStatus={handleStatusUpdate}
-            onCreated={async (createdCount) => {
-              toast.success("Lessons created", {
-                description: `${createdCount} lesson(s) created successfully.`,
-              });
+            onCreated={async (_createdCount) => {
               await refresh();
               setFilterFormSeed((seed) => seed + 1);
             }}
@@ -446,11 +461,19 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
 
           try {
             setIsDeletingLesson(true);
-            await deleteLesson(pendingDeleteLesson._id, accessToken);
+            await runCrudActionToast(
+              () => deleteLesson(pendingDeleteLesson._id, accessToken),
+              {
+                action: "delete",
+                loadingTitle: "Deleting lesson",
+                loadingDescription: "Removing lesson permanently...",
+                successTitle: "Lesson deleted",
+                successDescription: "Lesson deleted successfully.",
+                errorTitle: "Delete failed",
+                errorDescription: (error) => toErrorMessage(error),
+              },
+            );
             setStatusMessage("Lesson deleted successfully");
-            toast.success("Lesson deleted", {
-              description: "Lesson deleted successfully.",
-            });
             if (editingLesson?._id === pendingDeleteLesson._id) {
               setEditingLesson(null);
             }
@@ -459,9 +482,6 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
           } catch (error) {
             const message = toErrorMessage(error);
             setStatusMessage(message);
-            toast.error("Delete failed", {
-              description: message,
-            });
           } finally {
             setIsDeletingLesson(false);
           }

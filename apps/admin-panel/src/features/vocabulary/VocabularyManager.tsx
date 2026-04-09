@@ -54,7 +54,11 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
-import { createProgressToast, toastStatusUpdate } from "@/lib/toast-feedback";
+import {
+  createProgressToast,
+  runCrudActionToast,
+  toastStatusUpdate,
+} from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type VocabularyManagerProps = {
@@ -666,6 +670,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               try {
                 setIsSubmitting(true);
 
+                const successMessage = editingVocabulary
+                  ? "Vocabulary item updated successfully."
+                  : `${values.items.length} vocabulary item(s) created successfully.`;
+
                 if (!selectedCourse || !selectedLesson) {
                   throw new Error("Please select course and lesson first");
                 }
@@ -676,56 +684,75 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     throw new Error("Vocabulary form row is missing");
                   }
 
-                  await updateAdminContent(
-                    "vocabulary",
-                    editingVocabulary._id,
+                  await runCrudActionToast(
+                    () =>
+                      updateAdminContent(
+                        "vocabulary",
+                        editingVocabulary._id,
+                        {
+                          course: selectedCourse._id,
+                          lesson: selectedLesson._id,
+                          reading: item.reading || scopeReadingId || undefined,
+                          titleZh: item.titleZh,
+                          pinyin: item.pinyin,
+                          titleEn: item.titleEn,
+                          partsOfSpeech: item.partsOfSpeech,
+                          audioUrl: item.audioUrl.trim() || undefined,
+                          order: item.order,
+                        },
+                        accessToken,
+                      ),
                     {
-                      course: selectedCourse._id,
-                      lesson: selectedLesson._id,
-                      reading: item.reading || scopeReadingId || undefined,
-                      titleZh: item.titleZh,
-                      pinyin: item.pinyin,
-                      titleEn: item.titleEn,
-                      partsOfSpeech: item.partsOfSpeech,
-                      audioUrl: item.audioUrl.trim() || undefined,
-                      order: item.order,
+                      action: "update",
+                      loadingTitle: "Updating vocabulary",
+                      loadingDescription: "Saving vocabulary changes...",
+                      successTitle: "Vocabulary updated",
+                      successDescription:
+                        "Vocabulary item updated successfully.",
+                      errorTitle: "Vocabulary save failed",
+                      errorDescription: (error) => toErrorMessage(error),
                     },
-                    accessToken,
                   );
 
-                  setStatusMessage("Vocabulary item updated successfully.");
-                  toast.success("Vocabulary updated", {
-                    description: "Vocabulary item updated successfully.",
-                  });
                   setEditingVocabulary(null);
                   setActiveView(editReturnViewRef.current);
                 } else {
-                  for (const item of values.items) {
-                    await createAdminContent(
-                      "vocabulary",
-                      {
-                        course: selectedCourse._id,
-                        lesson: selectedLesson._id,
-                        reading: item.reading || scopeReadingId || undefined,
-                        titleZh: item.titleZh,
-                        pinyin: item.pinyin,
-                        titleEn: item.titleEn,
-                        partsOfSpeech: item.partsOfSpeech,
-                        audioUrl: item.audioUrl.trim() || undefined,
-                        order: item.order,
-                      },
-                      accessToken,
-                    );
-                  }
-
-                  setStatusMessage(
-                    `${values.items.length} vocabulary item(s) created successfully.`,
+                  await runCrudActionToast(
+                    async () => {
+                      for (const item of values.items) {
+                        await createAdminContent(
+                          "vocabulary",
+                          {
+                            course: selectedCourse._id,
+                            lesson: selectedLesson._id,
+                            reading:
+                              item.reading || scopeReadingId || undefined,
+                            titleZh: item.titleZh,
+                            pinyin: item.pinyin,
+                            titleEn: item.titleEn,
+                            partsOfSpeech: item.partsOfSpeech,
+                            audioUrl: item.audioUrl.trim() || undefined,
+                            order: item.order,
+                          },
+                          accessToken,
+                        );
+                      }
+                    },
+                    {
+                      action: "create",
+                      loadingTitle: "Creating vocabulary",
+                      loadingDescription: "Saving vocabulary items...",
+                      successTitle: "Vocabulary created",
+                      successDescription: `${values.items.length} vocabulary item(s) created successfully.`,
+                      errorTitle: "Vocabulary save failed",
+                      errorDescription: (error) => toErrorMessage(error),
+                    },
                   );
-                  toast.success("Vocabulary created", {
-                    description: `${values.items.length} vocabulary item(s) created successfully.`,
-                  });
+
                   setManualFormSeed((seed) => seed + 1);
                 }
+
+                setStatusMessage(successMessage);
 
                 await queryClient.invalidateQueries({
                   queryKey: ["admin", "vocabulary"],
@@ -733,9 +760,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               } catch (error) {
                 const message = toErrorMessage(error);
                 setStatusMessage(message);
-                toast.error("Vocabulary save failed", {
-                  description: message,
-                });
               } finally {
                 setIsSubmitting(false);
               }
@@ -1046,10 +1070,22 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
           try {
             setIsDeletingVocabulary(true);
-            await deleteAdminContent(
-              "vocabulary",
-              pendingDeleteVocabulary._id,
-              accessToken,
+            await runCrudActionToast(
+              () =>
+                deleteAdminContent(
+                  "vocabulary",
+                  pendingDeleteVocabulary._id,
+                  accessToken,
+                ),
+              {
+                action: "delete",
+                loadingTitle: "Deleting vocabulary",
+                loadingDescription: "Removing vocabulary item permanently...",
+                successTitle: "Vocabulary deleted",
+                successDescription: "Vocabulary item deleted successfully.",
+                errorTitle: "Delete failed",
+                errorDescription: (error) => toErrorMessage(error),
+              },
             );
 
             await queryClient.invalidateQueries({
@@ -1061,16 +1097,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
             }
 
             setStatusMessage("Vocabulary item deleted successfully.");
-            toast.success("Vocabulary deleted", {
-              description: "Vocabulary item deleted successfully.",
-            });
             setPendingDeleteVocabulary(null);
           } catch (error) {
             const message = toErrorMessage(error);
             setStatusMessage(message);
-            toast.error("Delete failed", {
-              description: message,
-            });
           } finally {
             setIsDeletingVocabulary(false);
           }

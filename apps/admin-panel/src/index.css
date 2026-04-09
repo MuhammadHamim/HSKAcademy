@@ -110,6 +110,18 @@
     @apply border-sky-300 bg-sky-50 text-sky-900;
   }
 
+  .admin-sonner-action-create {
+    @apply border-emerald-300 bg-emerald-50 text-emerald-900;
+  }
+
+  .admin-sonner-action-update {
+    @apply border-sky-300 bg-sky-50 text-sky-900;
+  }
+
+  .admin-sonner-action-delete {
+    @apply border-red-300 bg-red-50 text-red-900;
+  }
+
   .admin-sonner-description {
     @apply opacity-90;
   }

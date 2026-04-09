@@ -78,6 +78,7 @@ type FindUploadedAudioByFileNameParams = {
   originalFileName: string;
   source?: string;
   purpose?: string;
+  scopeKey?: string;
 };
 
 let cloudinaryConfigured = false;
@@ -401,7 +402,8 @@ export class TtsAudioService {
 
     const source = sanitizeNamePart(params.source ?? "");
     const purpose = sanitizeNamePart(params.purpose ?? "");
-    const idPrefixParts = [source, purpose].filter(Boolean);
+    const scopeKey = sanitizeNamePart(params.scopeKey ?? "");
+    const idPrefixParts = [source, purpose, scopeKey].filter(Boolean);
 
     if (idPrefixParts.length === 0) {
       return null;

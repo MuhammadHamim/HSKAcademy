@@ -9,6 +9,7 @@ import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import type { SelectOption } from "@/features/content/shared/helpers";
 import { toErrorMessage } from "@/features/content/shared/helpers";
+import { runCrudActionToast } from "@/lib/toast-feedback";
 import {
   analyzeLessonBulkPasteJson,
   buildLessonBulkItemsFromJson,
@@ -185,20 +186,33 @@ export function LessonBulkCreatePanel({
       }}
       onSubmit={async (values) => {
         try {
-          for (const item of values.items) {
-            const payload = {
-              course: item.course,
-              slug: item.slug,
-              type: item.type,
-              titleZh: item.titleZh,
-              titleEn: item.titleEn,
-              titlePinyin: item.titlePinyin,
-              listeningAudioUrl: item.listeningAudioUrl.trim() || undefined,
-              order: item.order,
-            };
+          await runCrudActionToast(
+            async () => {
+              for (const item of values.items) {
+                const payload = {
+                  course: item.course,
+                  slug: item.slug,
+                  type: item.type,
+                  titleZh: item.titleZh,
+                  titleEn: item.titleEn,
+                  titlePinyin: item.titlePinyin,
+                  listeningAudioUrl: item.listeningAudioUrl.trim() || undefined,
+                  order: item.order,
+                };
 
-            await createLesson(payload, accessToken);
-          }
+                await createLesson(payload, accessToken);
+              }
+            },
+            {
+              action: "create",
+              loadingTitle: "Creating lessons",
+              loadingDescription: "Creating lesson rows in bulk...",
+              successTitle: "Lessons created",
+              successDescription: `${values.items.length} lesson(s) created successfully.`,
+              errorTitle: "Lesson bulk create failed",
+              errorDescription: (error) => toErrorMessage(error),
+            },
+          );
 
           await onCreated(values.items.length);
           onStatus(`${values.items.length} lesson(s) created successfully.`);

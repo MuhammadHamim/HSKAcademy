@@ -10,6 +10,21 @@ const ContentBlockSchema = new Schema({
   order: { type: Number, required: true },
 });
 
+const ListeningAudioMetaSchema = new Schema(
+  {
+    sourceFileName: { type: String, trim: true },
+    source: { type: String, trim: true },
+    purpose: { type: String, trim: true },
+    uploadScopeKey: { type: String, trim: true },
+    courseId: { type: String, trim: true },
+    lessonOrder: { type: Number },
+    readingOrder: { type: Number },
+    cloudinaryPublicId: { type: String, trim: true },
+    assignedAt: { type: Date },
+  },
+  { _id: false },
+);
+
 const ReadingSchema = new Schema<IReadingDocument>(
   {
     course: { type: Schema.Types.ObjectId, ref: "Course", required: true },
@@ -18,6 +33,7 @@ const ReadingSchema = new Schema<IReadingDocument>(
     titleEn: { type: String, default: "" },
     titlePinyin: { type: String, default: "" },
     listeningUrl: { type: String },
+    listeningAudioMeta: { type: ListeningAudioMetaSchema },
     order: { type: Number, required: true },
     content: [ContentBlockSchema],
   },

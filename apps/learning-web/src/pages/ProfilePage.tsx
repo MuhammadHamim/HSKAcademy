@@ -8,32 +8,34 @@ import {
 } from "@repo/queries";
 import { ProfileProgressPanel } from "@/features/profile/components/ProfileProgressPanel";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
+import { SESSION_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
 export default function ProfilePage() {
   const accessToken = useLearnerAuthStore((state) => state.accessToken);
   const storedUser = useLearnerAuthStore((state) => state.user);
+  const authScopeKey = storedUser?._id ?? "guest";
 
   const meQuery = useQuery({
-    queryKey: ["learner-me", accessToken],
+    queryKey: ["learner-me", authScopeKey],
     queryFn: () => fetchAuthMe(accessToken),
     enabled: Boolean(accessToken),
-    staleTime: 120_000,
+    staleTime: SESSION_QUERY_STALE_TIME_MS,
   });
 
   const coursesQuery = useCoursesQuery(
     { sort: "order" },
     {
       enabled: Boolean(accessToken),
-      staleTime: 120_000,
+      staleTime: SESSION_QUERY_STALE_TIME_MS,
     },
   );
 
   const progressQueries = useQueries({
     queries: (coursesQuery.data ?? []).map((course) => ({
-      queryKey: ["profile-course-progress", course._id, accessToken],
+      queryKey: ["profile-course-progress", course._id, authScopeKey],
       queryFn: () => fetchCourseProgressSummary(course._id, accessToken),
       enabled: Boolean(accessToken),
-      staleTime: 90_000,
+      staleTime: SESSION_QUERY_STALE_TIME_MS,
     })),
   });
 

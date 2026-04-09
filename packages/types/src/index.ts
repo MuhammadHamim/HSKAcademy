@@ -91,6 +91,18 @@ export interface IContentBlock {
   order: number;
 }
 
+export interface IReadingListeningAudioMeta {
+  sourceFileName?: string;
+  source?: string;
+  purpose?: string;
+  uploadScopeKey?: string;
+  courseId?: ID;
+  lessonOrder?: number;
+  readingOrder?: number;
+  cloudinaryPublicId?: string;
+  assignedAt?: string;
+}
+
 // ─── Reading ──────────────────────────────────────────────────
 export interface IReading {
   _id: ID;
@@ -100,6 +112,7 @@ export interface IReading {
   titleEn: string;
   titlePinyin: string;
   listeningUrl?: string;
+  listeningAudioMeta?: IReadingListeningAudioMeta;
   order: number;
   content: IContentBlock[];
   createdAt: string;

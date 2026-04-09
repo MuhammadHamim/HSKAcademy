@@ -58,7 +58,11 @@ import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
 } from "@/lib/query-stale-times";
-import { createProgressToast, toastStatusUpdate } from "@/lib/toast-feedback";
+import {
+  createProgressToast,
+  runCrudActionToast,
+  toastStatusUpdate,
+} from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 
 type ReadingsManagerProps = {
@@ -341,7 +345,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
       const result = finalJob.result;
 
       const summary = formatLessonAudioGenerationSummary(result);
-      const message = `${generateCourseAudio ? "Reading line course audio sync" : "Reading line audio sync"}: ${summary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
+      const message = `${generateCourseAudio ? "Reading line course audio sync" : "Reading line audio sync"}: ${summary}${forceRegenerateAudio ? " - force regenerate on" : ""}`;
       setStatusMessage(message);
 
       await queryClient.invalidateQueries({
@@ -653,6 +657,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               try {
                 setIsSubmitting(true);
 
+                const successMessage = editingReading
+                  ? "Reading item updated successfully."
+                  : `${values.items.length} reading item(s) saved successfully.`;
+
                 if (!selectedCourse || !selectedLesson) {
                   throw new Error("Please select course and lesson first");
                 }
@@ -663,68 +671,85 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     throw new Error("Reading form row is missing");
                   }
 
-                  await updateAdminContent(
-                    "reading",
-                    editingReading._id,
+                  await runCrudActionToast(
+                    () =>
+                      updateAdminContent(
+                        "reading",
+                        editingReading._id,
+                        {
+                          course: selectedCourse._id,
+                          lesson: selectedLesson._id,
+                          titleZh: item.titleZh,
+                          titleEn: item.titleEn,
+                          titlePinyin: item.titlePinyin,
+                          listeningUrl: item.listeningUrl.trim() || undefined,
+                          order: item.order,
+                          content: item.content.map((block) => ({
+                            narrator: block.narrator.trim() || undefined,
+                            textZh: block.textZh,
+                            textEn: block.textEn,
+                            textPinyin: block.textPinyin,
+                            textAudio: block.textAudio.trim() || undefined,
+                            order: block.order,
+                          })),
+                        },
+                        accessToken,
+                      ),
                     {
-                      course: selectedCourse._id,
-                      lesson: selectedLesson._id,
-                      titleZh: item.titleZh,
-                      titleEn: item.titleEn,
-                      titlePinyin: item.titlePinyin,
-                      listeningUrl: item.listeningUrl.trim() || undefined,
-                      order: item.order,
-                      content: item.content.map((block) => ({
-                        narrator: block.narrator.trim() || undefined,
-                        textZh: block.textZh,
-                        textEn: block.textEn,
-                        textPinyin: block.textPinyin,
-                        textAudio: block.textAudio.trim() || undefined,
-                        order: block.order,
-                      })),
+                      action: "update",
+                      loadingTitle: "Updating reading",
+                      loadingDescription: "Saving reading changes...",
+                      successTitle: "Reading updated",
+                      successDescription: "Reading item updated successfully.",
+                      errorTitle: "Reading save failed",
+                      errorDescription: (error) => toErrorMessage(error),
                     },
-                    accessToken,
                   );
 
-                  setStatusMessage("Reading item updated successfully.");
-                  toast.success("Reading updated", {
-                    description: "Reading item updated successfully.",
-                  });
                   setEditingReading(null);
                   setActiveView(editReturnViewRef.current);
                 } else {
-                  for (const item of values.items) {
-                    await createAdminContent(
-                      "reading",
-                      {
-                        course: selectedCourse._id,
-                        lesson: selectedLesson._id,
-                        titleZh: item.titleZh,
-                        titleEn: item.titleEn,
-                        titlePinyin: item.titlePinyin,
-                        listeningUrl: item.listeningUrl.trim() || undefined,
-                        order: item.order,
-                        content: item.content.map((block) => ({
-                          narrator: block.narrator.trim() || undefined,
-                          textZh: block.textZh,
-                          textEn: block.textEn,
-                          textPinyin: block.textPinyin,
-                          textAudio: block.textAudio.trim() || undefined,
-                          order: block.order,
-                        })),
-                      },
-                      accessToken,
-                    );
-                  }
-
-                  setStatusMessage(
-                    `${values.items.length} reading item(s) saved successfully.`,
+                  await runCrudActionToast(
+                    async () => {
+                      for (const item of values.items) {
+                        await createAdminContent(
+                          "reading",
+                          {
+                            course: selectedCourse._id,
+                            lesson: selectedLesson._id,
+                            titleZh: item.titleZh,
+                            titleEn: item.titleEn,
+                            titlePinyin: item.titlePinyin,
+                            listeningUrl: item.listeningUrl.trim() || undefined,
+                            order: item.order,
+                            content: item.content.map((block) => ({
+                              narrator: block.narrator.trim() || undefined,
+                              textZh: block.textZh,
+                              textEn: block.textEn,
+                              textPinyin: block.textPinyin,
+                              textAudio: block.textAudio.trim() || undefined,
+                              order: block.order,
+                            })),
+                          },
+                          accessToken,
+                        );
+                      }
+                    },
+                    {
+                      action: "create",
+                      loadingTitle: "Creating readings",
+                      loadingDescription: "Saving reading items...",
+                      successTitle: "Readings saved",
+                      successDescription: `${values.items.length} reading item(s) saved successfully.`,
+                      errorTitle: "Reading save failed",
+                      errorDescription: (error) => toErrorMessage(error),
+                    },
                   );
-                  toast.success("Readings saved", {
-                    description: `${values.items.length} reading item(s) saved successfully.`,
-                  });
+
                   setManualFormSeed((seed) => seed + 1);
                 }
+
+                setStatusMessage(successMessage);
 
                 await queryClient.invalidateQueries({
                   queryKey: ["admin", "readings"],
@@ -732,9 +757,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               } catch (error) {
                 const message = toErrorMessage(error);
                 setStatusMessage(message);
-                toast.error("Reading save failed", {
-                  description: message,
-                });
               } finally {
                 setIsSubmitting(false);
               }
@@ -1194,10 +1216,22 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
           try {
             setIsDeletingReading(true);
-            await deleteAdminContent(
-              "reading",
-              pendingDeleteReading._id,
-              accessToken,
+            await runCrudActionToast(
+              () =>
+                deleteAdminContent(
+                  "reading",
+                  pendingDeleteReading._id,
+                  accessToken,
+                ),
+              {
+                action: "delete",
+                loadingTitle: "Deleting reading",
+                loadingDescription: "Removing reading item permanently...",
+                successTitle: "Reading deleted",
+                successDescription: "Reading item deleted successfully.",
+                errorTitle: "Delete failed",
+                errorDescription: (error) => toErrorMessage(error),
+              },
             );
 
             await queryClient.invalidateQueries({
@@ -1209,16 +1243,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             }
 
             setStatusMessage("Reading item deleted successfully.");
-            toast.success("Reading deleted", {
-              description: "Reading item deleted successfully.",
-            });
             setPendingDeleteReading(null);
           } catch (error) {
             const message = toErrorMessage(error);
             setStatusMessage(message);
-            toast.error("Delete failed", {
-              description: message,
-            });
           } finally {
             setIsDeletingReading(false);
           }
