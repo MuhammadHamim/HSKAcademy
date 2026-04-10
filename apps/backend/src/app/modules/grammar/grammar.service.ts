@@ -19,7 +19,7 @@ import type {
 } from "./grammar.interface.js";
 import { GrammarRepository } from "./grammar.repository.js";
 
-const LESSON_AUDIO_CONCURRENCY = 2;
+const LESSON_AUDIO_CONCURRENCY = 4;
 
 type GrammarLessonAudioGenerationInput = {
   course: string;
@@ -41,6 +41,22 @@ type GrammarAudioCandidate = {
   lesson: Types.ObjectId;
   order: number;
   examples: GrammarExampleCandidate[];
+};
+
+type GrammarAudioMutation = {
+  candidateId: Types.ObjectId;
+  lessonId: string;
+  grammarId: string;
+  nextExamples: GrammarExampleCandidate[];
+  changed: boolean;
+};
+
+type GrammarExampleAudioTask = {
+  mutation: GrammarAudioMutation;
+  exampleIndex: number;
+  exampleOrder: number;
+  exampleKey: string;
+  text: string;
 };
 
 function normalizeChineseTextKey(text: string): string {
@@ -282,12 +298,41 @@ export class GrammarService extends BaseService<
           ? new Set(retryFailureSet)
           : null;
 
+      const candidateMutations: GrammarAudioMutation[] = candidates.map(
+        (candidate) => ({
+          candidateId: candidate._id,
+          lessonId: candidate.lesson.toString(),
+          grammarId: candidate._id.toString(),
+          nextExamples: (candidate.examples ?? []).map((example) => ({
+            ...example,
+          })),
+          changed: false,
+        }),
+      );
+
+      const exampleTasks: GrammarExampleAudioTask[] = [];
+      for (const mutation of candidateMutations) {
+        mutation.nextExamples.forEach((example, exampleIndex) => {
+          const exampleOrder = example.order;
+          const exampleKey = `${mutation.grammarId}:${exampleOrder}`;
+
+          if (retryFailureSet && !retryFailureSet.has(exampleKey)) {
+            return;
+          }
+
+          exampleTasks.push({
+            mutation,
+            exampleIndex,
+            exampleOrder,
+            exampleKey,
+            text: example.textZh?.trim() ?? "",
+          });
+        });
+      }
+
       let totalExamples = retryFailureSet
         ? retryFailureSet.size
-        : candidates.reduce(
-            (sum, candidate) => sum + (candidate.examples?.length ?? 0),
-            0,
-          );
+        : exampleTasks.length;
       let generated = 0;
       let reused = 0;
       let deduplicated = 0;
@@ -319,122 +364,116 @@ export class GrammarService extends BaseService<
       }> = [];
 
       await mapWithConcurrency(
-        candidates,
+        exampleTasks,
         LESSON_AUDIO_CONCURRENCY,
-        async (candidate) => {
-          const grammarId = candidate._id.toString();
-          const candidateLessonId = candidate.lesson.toString();
-          const nextExamples = (candidate.examples ?? []).map((example) => ({
-            ...example,
-          }));
+        async (task) => {
+          const { mutation, exampleIndex, exampleOrder, exampleKey, text } =
+            task;
+          const targetExample = mutation.nextExamples[exampleIndex];
 
-          let changed = false;
-
-          for (const example of nextExamples) {
-            const text = example.textZh?.trim() ?? "";
-            const exampleOrder = example.order;
-            const exampleKey = `${grammarId}:${exampleOrder}`;
-
-            if (retryFailureSet && !retryFailureSet.has(exampleKey)) {
-              continue;
-            }
-
-            unresolvedRetryIds?.delete(exampleKey);
-
-            if (!text) {
-              skipped += 1;
-              processed += 1;
-              reportProgress();
-              continue;
-            }
-
-            const textKey = normalizeChineseTextKey(text);
-            const dedupAudioUrl = dedupAudioByText.get(textKey);
-
-            if (dedupAudioUrl) {
-              deduplicated += 1;
-              reused += 1;
-
-              const currentUrl = example.textAudio?.trim() ?? "";
-              if (dedupAudioUrl !== currentUrl) {
-                example.textAudio = dedupAudioUrl;
-                changed = true;
-              }
-
-              processed += 1;
-              reportProgress();
-              continue;
-            }
-
-            const expectedPublicId = this.buildGrammarExampleAudioPublicId({
-              lessonId: candidateLessonId,
-              grammarId,
-              exampleOrder,
-            });
-
-            try {
-              const ensured = await this.ttsAudioService.ensureAudioForText({
-                text,
-                existingAudioUrl: example.textAudio,
-                expectedPublicId,
-                forceRegenerate: Boolean(payload.forceRegenerate),
-                source: "admin-batch-grammar",
-                purpose: `lesson-${candidateLessonId}-grammar-example-audio`,
-                voice: payload.voice,
-                tags: [
-                  "HSKAcademy",
-                  "audio",
-                  "tts",
-                  "grammar",
-                  "grammar-example",
-                  `lesson-${candidateLessonId}`,
-                ],
-                cache: cloudResourceCache,
-              });
-
-              if (ensured.action === "generated") {
-                generated += 1;
-              } else {
-                reused += 1;
-              }
-
-              const nextUrl = ensured.response.url.trim();
-              const currentUrl = example.textAudio?.trim() ?? "";
-
-              if (nextUrl) {
-                dedupAudioByText.set(textKey, nextUrl);
-              }
-
-              if (nextUrl && nextUrl !== currentUrl) {
-                example.textAudio = nextUrl;
-                changed = true;
-              }
-            } catch (error) {
-              const reason = getErrorMessage(error);
-              failures.push({
-                id: exampleKey,
-                reason,
-              });
-            } finally {
-              processed += 1;
-              reportProgress();
-            }
+          if (!targetExample) {
+            return;
           }
 
-          if (changed) {
-            updates.push({
-              updateOne: {
-                filter: { _id: candidate._id },
-                update: {
-                  $set: {
-                    examples: nextExamples,
-                  },
-                },
-              },
+          unresolvedRetryIds?.delete(exampleKey);
+
+          if (!text) {
+            skipped += 1;
+            processed += 1;
+            reportProgress();
+            return;
+          }
+
+          const textKey = normalizeChineseTextKey(text);
+          const dedupAudioUrl = dedupAudioByText.get(textKey);
+
+          if (dedupAudioUrl) {
+            deduplicated += 1;
+            reused += 1;
+
+            const currentUrl = targetExample.textAudio?.trim() ?? "";
+            if (dedupAudioUrl !== currentUrl) {
+              targetExample.textAudio = dedupAudioUrl;
+              mutation.changed = true;
+            }
+
+            processed += 1;
+            reportProgress();
+            return;
+          }
+
+          const expectedPublicId = this.buildGrammarExampleAudioPublicId({
+            lessonId: mutation.lessonId,
+            grammarId: mutation.grammarId,
+            exampleOrder,
+          });
+
+          try {
+            const ensured = await this.ttsAudioService.ensureAudioForText({
+              text,
+              existingAudioUrl: targetExample.textAudio,
+              expectedPublicId,
+              forceRegenerate: Boolean(payload.forceRegenerate),
+              source: "admin-batch-grammar",
+              purpose: `lesson-${mutation.lessonId}-grammar-example-audio`,
+              voice: payload.voice,
+              tags: [
+                "HSKAcademy",
+                "audio",
+                "tts",
+                "grammar",
+                "grammar-example",
+                `lesson-${mutation.lessonId}`,
+              ],
+              cache: cloudResourceCache,
             });
+
+            if (ensured.action === "generated") {
+              generated += 1;
+            } else {
+              reused += 1;
+            }
+
+            const nextUrl = ensured.response.url.trim();
+            const currentUrl = targetExample.textAudio?.trim() ?? "";
+
+            if (nextUrl) {
+              dedupAudioByText.set(textKey, nextUrl);
+            }
+
+            if (nextUrl && nextUrl !== currentUrl) {
+              targetExample.textAudio = nextUrl;
+              mutation.changed = true;
+            }
+          } catch (error) {
+            const reason = getErrorMessage(error);
+            failures.push({
+              id: exampleKey,
+              reason,
+            });
+          } finally {
+            processed += 1;
+            reportProgress();
           }
         },
       );
+
+      for (const mutation of candidateMutations) {
+        if (!mutation.changed) {
+          continue;
+        }
+
+        updates.push({
+          updateOne: {
+            filter: { _id: mutation.candidateId },
+            update: {
+              $set: {
+                examples: mutation.nextExamples,
+              },
+            },
+          },
+        });
+      }
 
       if (unresolvedRetryIds && unresolvedRetryIds.size > 0) {
         for (const retryId of unresolvedRetryIds) {

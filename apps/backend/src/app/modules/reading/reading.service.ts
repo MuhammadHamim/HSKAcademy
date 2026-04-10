@@ -19,7 +19,7 @@ import type {
 } from "./reading.interface.js";
 import { ReadingRepository } from "./reading.repository.js";
 
-const LESSON_AUDIO_CONCURRENCY = 2;
+const LESSON_AUDIO_CONCURRENCY = 4;
 
 type ReadingLessonAudioGenerationInput = {
   course: string;
@@ -42,6 +42,22 @@ type ReadingAudioCandidate = {
   lesson: Types.ObjectId;
   order: number;
   content: ReadingContentCandidate[];
+};
+
+type ReadingAudioMutation = {
+  candidateId: Types.ObjectId;
+  lessonId: string;
+  readingId: string;
+  nextContent: ReadingContentCandidate[];
+  changed: boolean;
+};
+
+type ReadingLineAudioTask = {
+  mutation: ReadingAudioMutation;
+  blockIndex: number;
+  lineOrder: number;
+  lineKey: string;
+  text: string;
 };
 
 function normalizeChineseTextKey(text: string): string {
@@ -293,12 +309,37 @@ export class ReadingService extends BaseService<
           ? new Set(retryFailureSet)
           : null;
 
-      let totalLines = retryFailureSet
-        ? retryFailureSet.size
-        : candidates.reduce(
-            (sum, candidate) => sum + (candidate.content?.length ?? 0),
-            0,
-          );
+      const candidateMutations: ReadingAudioMutation[] = candidates.map(
+        (candidate) => ({
+          candidateId: candidate._id,
+          lessonId: candidate.lesson.toString(),
+          readingId: candidate._id.toString(),
+          nextContent: (candidate.content ?? []).map((block) => ({ ...block })),
+          changed: false,
+        }),
+      );
+
+      const lineTasks: ReadingLineAudioTask[] = [];
+      for (const mutation of candidateMutations) {
+        mutation.nextContent.forEach((block, blockIndex) => {
+          const lineOrder = block.order;
+          const lineKey = `${mutation.readingId}:${lineOrder}`;
+
+          if (retryFailureSet && !retryFailureSet.has(lineKey)) {
+            return;
+          }
+
+          lineTasks.push({
+            mutation,
+            blockIndex,
+            lineOrder,
+            lineKey,
+            text: block.textZh?.trim() ?? "",
+          });
+        });
+      }
+
+      let totalLines = retryFailureSet ? retryFailureSet.size : lineTasks.length;
       let generated = 0;
       let reused = 0;
       let deduplicated = 0;
@@ -330,122 +371,115 @@ export class ReadingService extends BaseService<
       }> = [];
 
       await mapWithConcurrency(
-        candidates,
+        lineTasks,
         LESSON_AUDIO_CONCURRENCY,
-        async (candidate) => {
-          const readingId = candidate._id.toString();
-          const candidateLessonId = candidate.lesson.toString();
-          const nextContent = (candidate.content ?? []).map((block) => ({
-            ...block,
-          }));
+        async (task) => {
+          const { mutation, blockIndex, lineOrder, lineKey, text } = task;
+          const targetBlock = mutation.nextContent[blockIndex];
 
-          let changed = false;
-
-          for (const block of nextContent) {
-            const text = block.textZh?.trim() ?? "";
-            const lineOrder = block.order;
-            const lineKey = `${readingId}:${lineOrder}`;
-
-            if (retryFailureSet && !retryFailureSet.has(lineKey)) {
-              continue;
-            }
-
-            unresolvedRetryIds?.delete(lineKey);
-
-            if (!text) {
-              skipped += 1;
-              processed += 1;
-              reportProgress();
-              continue;
-            }
-
-            const textKey = normalizeChineseTextKey(text);
-            const dedupAudioUrl = dedupAudioByText.get(textKey);
-
-            if (dedupAudioUrl) {
-              deduplicated += 1;
-              reused += 1;
-
-              const currentUrl = block.textAudio?.trim() ?? "";
-              if (dedupAudioUrl !== currentUrl) {
-                block.textAudio = dedupAudioUrl;
-                changed = true;
-              }
-
-              processed += 1;
-              reportProgress();
-              continue;
-            }
-
-            const expectedPublicId = this.buildReadingLineAudioPublicId({
-              lessonId: candidateLessonId,
-              readingId,
-              lineOrder,
-            });
-
-            try {
-              const ensured = await this.ttsAudioService.ensureAudioForText({
-                text,
-                existingAudioUrl: block.textAudio,
-                expectedPublicId,
-                forceRegenerate: Boolean(payload.forceRegenerate),
-                source: "admin-batch-reading",
-                purpose: `lesson-${candidateLessonId}-reading-line-audio`,
-                voice: payload.voice,
-                tags: [
-                  "HSKAcademy",
-                  "audio",
-                  "tts",
-                  "reading",
-                  "reading-line",
-                  `lesson-${candidateLessonId}`,
-                ],
-                cache: cloudResourceCache,
-              });
-
-              if (ensured.action === "generated") {
-                generated += 1;
-              } else {
-                reused += 1;
-              }
-
-              const nextUrl = ensured.response.url.trim();
-              const currentUrl = block.textAudio?.trim() ?? "";
-
-              if (nextUrl) {
-                dedupAudioByText.set(textKey, nextUrl);
-              }
-
-              if (nextUrl && nextUrl !== currentUrl) {
-                block.textAudio = nextUrl;
-                changed = true;
-              }
-            } catch (error) {
-              const reason = getErrorMessage(error);
-              failures.push({
-                id: lineKey,
-                reason,
-              });
-            } finally {
-              processed += 1;
-              reportProgress();
-            }
+          if (!targetBlock) {
+            return;
           }
 
-          if (changed) {
-            updates.push({
-              updateOne: {
-                filter: { _id: candidate._id },
-                update: {
-                  $set: {
-                    content: nextContent,
-                  },
-                },
-              },
+          unresolvedRetryIds?.delete(lineKey);
+
+          if (!text) {
+            skipped += 1;
+            processed += 1;
+            reportProgress();
+            return;
+          }
+
+          const textKey = normalizeChineseTextKey(text);
+          const dedupAudioUrl = dedupAudioByText.get(textKey);
+
+          if (dedupAudioUrl) {
+            deduplicated += 1;
+            reused += 1;
+
+            const currentUrl = targetBlock.textAudio?.trim() ?? "";
+            if (dedupAudioUrl !== currentUrl) {
+              targetBlock.textAudio = dedupAudioUrl;
+              mutation.changed = true;
+            }
+
+            processed += 1;
+            reportProgress();
+            return;
+          }
+
+          const expectedPublicId = this.buildReadingLineAudioPublicId({
+            lessonId: mutation.lessonId,
+            readingId: mutation.readingId,
+            lineOrder,
+          });
+
+          try {
+            const ensured = await this.ttsAudioService.ensureAudioForText({
+              text,
+              existingAudioUrl: targetBlock.textAudio,
+              expectedPublicId,
+              forceRegenerate: Boolean(payload.forceRegenerate),
+              source: "admin-batch-reading",
+              purpose: `lesson-${mutation.lessonId}-reading-line-audio`,
+              voice: payload.voice,
+              tags: [
+                "HSKAcademy",
+                "audio",
+                "tts",
+                "reading",
+                "reading-line",
+                `lesson-${mutation.lessonId}`,
+              ],
+              cache: cloudResourceCache,
             });
+
+            if (ensured.action === "generated") {
+              generated += 1;
+            } else {
+              reused += 1;
+            }
+
+            const nextUrl = ensured.response.url.trim();
+            const currentUrl = targetBlock.textAudio?.trim() ?? "";
+
+            if (nextUrl) {
+              dedupAudioByText.set(textKey, nextUrl);
+            }
+
+            if (nextUrl && nextUrl !== currentUrl) {
+              targetBlock.textAudio = nextUrl;
+              mutation.changed = true;
+            }
+          } catch (error) {
+            const reason = getErrorMessage(error);
+            failures.push({
+              id: lineKey,
+              reason,
+            });
+          } finally {
+            processed += 1;
+            reportProgress();
           }
         },
       );
+
+      for (const mutation of candidateMutations) {
+        if (!mutation.changed) {
+          continue;
+        }
+
+        updates.push({
+          updateOne: {
+            filter: { _id: mutation.candidateId },
+            update: {
+              $set: {
+                content: mutation.nextContent,
+              },
+            },
+          },
+        });
+      }
 
       if (unresolvedRetryIds && unresolvedRetryIds.size > 0) {
         for (const retryId of unresolvedRetryIds) {
