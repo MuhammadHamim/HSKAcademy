@@ -42,6 +42,7 @@ import {
   toErrorMessage,
   toLessonOptions,
 } from "@/features/content/shared/helpers";
+import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import {
   analyzeReadingCoursePasteText,
   buildReadingCourseItemsFromPaste,
@@ -699,6 +700,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     items: [
                       {
                         titleZh: editingReading.titleZh,
+                        titlePinyin: editingReading.titlePinyin ?? "",
                         titleEn: editingReading.titleEn ?? "",
                         listeningUrl: editingReading.listeningUrl ?? "",
                         order: editingReading.order,
@@ -706,6 +708,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                           (block, index) => ({
                             narrator: block.narrator ?? "",
                             textZh: block.textZh,
+                            textPinyin: block.textPinyin ?? "",
                             textEn: block.textEn ?? "",
                             textAudio: block.textAudio ?? "",
                             order: block.order ?? index + 1,
@@ -749,12 +752,14 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                           course: selectedCourse._id,
                           lesson: selectedLesson._id,
                           titleZh: item.titleZh,
+                          titlePinyin: item.titlePinyin,
                           titleEn: item.titleEn,
                           listeningUrl: item.listeningUrl.trim() || undefined,
                           order: item.order,
                           content: item.content.map((block) => ({
                             narrator: block.narrator.trim() || undefined,
                             textZh: block.textZh,
+                            textPinyin: block.textPinyin,
                             textEn: block.textEn,
                             textAudio: block.textAudio.trim() || undefined,
                             order: block.order,
@@ -785,12 +790,14 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                             course: selectedCourse._id,
                             lesson: selectedLesson._id,
                             titleZh: item.titleZh,
+                            titlePinyin: item.titlePinyin,
                             titleEn: item.titleEn,
                             listeningUrl: item.listeningUrl.trim() || undefined,
                             order: item.order,
                             content: item.content.map((block) => ({
                               narrator: block.narrator.trim() || undefined,
                               textZh: block.textZh,
+                              textPinyin: block.textPinyin,
                               textEn: block.textEn,
                               textAudio: block.textAudio.trim() || undefined,
                               order: block.order,
@@ -877,6 +884,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                           label="Title ZH"
                           className="xl:col-span-4"
                         />
+                        <TextField<CreateReadingsValues>
+                          name={`items.${readingIndex}.titlePinyin` as never}
+                          label="Title Pinyin"
+                          className="xl:col-span-4"
+                        />
                         <AudioUrlField<CreateReadingsValues>
                           name={`items.${readingIndex}.listeningUrl` as never}
                           label="Listening Audio"
@@ -890,6 +902,13 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                           className="xl:col-span-4"
                         />
                       </div>
+
+                      <LivePinyinAutoFill<CreateReadingsValues>
+                        sourceName={`items.${readingIndex}.titleZh` as never}
+                        targetName={
+                          `items.${readingIndex}.titlePinyin` as never
+                        }
+                      />
 
                       <div className="mt-4 space-y-3 rounded-md border border-border/40 bg-muted/20 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -965,6 +984,13 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                         rows={2}
                                         className="md:col-span-2"
                                       />
+                                      <TextField<CreateReadingsValues>
+                                        name={
+                                          `items.${readingIndex}.content.${contentIndex}.textPinyin` as never
+                                        }
+                                        label="Text Pinyin"
+                                        className="md:col-span-2"
+                                      />
                                       <TextareaField<CreateReadingsValues>
                                         name={
                                           `items.${readingIndex}.content.${contentIndex}.textEn` as never
@@ -974,6 +1000,15 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                         className="md:col-span-2"
                                       />
                                     </div>
+
+                                    <LivePinyinAutoFill<CreateReadingsValues>
+                                      sourceName={
+                                        `items.${readingIndex}.content.${contentIndex}.textZh` as never
+                                      }
+                                      targetName={
+                                        `items.${readingIndex}.content.${contentIndex}.textPinyin` as never
+                                      }
+                                    />
                                   </div>
                                 ),
                               )}
@@ -990,6 +1025,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                   contentArray.append({
                                     narrator: "",
                                     textZh: "",
+                                    textPinyin: "",
                                     textEn: "",
                                     textAudio: "",
                                     order: contentArray.fields.length + 1,

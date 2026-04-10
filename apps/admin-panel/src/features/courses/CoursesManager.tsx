@@ -4,6 +4,7 @@ import { GenericForm, TextField, TextareaField } from "@repo/forms";
 import { z } from "zod";
 import { toast } from "sonner";
 import { PageScaffold, AdminCard } from "@/components/admin/PageScaffold";
+import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
@@ -29,6 +30,7 @@ const courseSchema = z.object({
   slug: z.string().min(1),
   level: z.coerce.number().int().min(1).max(9),
   titleZh: z.string().min(1),
+  titlePinyin: z.string().default(""),
   titleEn: z.string().min(1),
   description: z.string().default(""),
   order: z.coerce.number().int().default(0),
@@ -91,6 +93,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             slug: editingCourse?.slug ?? "",
             level: editingCourse?.level ?? 1,
             titleZh: editingCourse?.titleZh ?? "",
+            titlePinyin: editingCourse?.titlePinyin ?? "",
             titleEn: editingCourse?.titleEn ?? "",
             description: editingCourse?.description ?? "",
             order: editingCourse?.order ?? 0,
@@ -163,10 +166,18 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             <div className="xl:col-span-4">
               <TextField name="titleZh" label="Title ZH" />
             </div>
+            <div className="xl:col-span-4">
+              <TextField name="titlePinyin" label="Title Pinyin" />
+            </div>
             <div className="xl:col-span-12">
               <TextareaField name="description" label="Description" rows={3} />
             </div>
           </div>
+
+          <LivePinyinAutoFill
+            sourceName={"titleZh"}
+            targetName={"titlePinyin"}
+          />
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button

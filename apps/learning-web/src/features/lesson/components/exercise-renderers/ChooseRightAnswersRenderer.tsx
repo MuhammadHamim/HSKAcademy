@@ -184,8 +184,7 @@ function resolveQuestions(exercise: IExercise): ChooseRightAnswersQuestion[] {
         });
       })
       .filter(
-        (question): question is ChooseRightAnswersQuestion =>
-          question !== null,
+        (question): question is ChooseRightAnswersQuestion => question !== null,
       )
       .sort((left, right) => left.order - right.order);
 
@@ -214,17 +213,15 @@ function resolveQuestions(exercise: IExercise): ChooseRightAnswersQuestion[] {
   const hasAnyContent =
     Boolean(
       fallbackQuestion.passageZh ||
-        fallbackQuestion.passageEnglish ||
-        fallbackQuestion.promptZh ||
-        fallbackQuestion.promptEnglish,
+      fallbackQuestion.passageEnglish ||
+      fallbackQuestion.promptZh ||
+      fallbackQuestion.promptEnglish,
     ) || fallbackOptions.length > 0;
 
   return hasAnyContent ? [fallbackQuestion] : [];
 }
 
-function resolveExample(
-  exercise: IExercise,
-): {
+function resolveExample(exercise: IExercise): {
   exampleQuestion?: ChooseRightAnswersQuestion;
   exampleAnswerOptionId?: string;
 } {

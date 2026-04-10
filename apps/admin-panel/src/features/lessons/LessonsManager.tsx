@@ -19,6 +19,7 @@ import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
+import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import {
   toCourseOptions,
   toErrorMessage,
@@ -40,6 +41,7 @@ const lessonSchema = z.object({
   slug: z.string().min(1),
   type: z.enum(["standard", "workbook"]).default("standard"),
   titleZh: z.string().min(1),
+  titlePinyin: z.string().default(""),
   titleEn: z.string().min(1),
   listeningAudioUrl: z.string().trim().url().or(z.literal("")).default(""),
   order: z.coerce.number().int().min(1),
@@ -186,6 +188,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             slug: editingLesson?.slug ?? "",
             type: editingLesson?.type ?? "standard",
             titleZh: editingLesson?.titleZh ?? "",
+            titlePinyin: editingLesson?.titlePinyin ?? "",
             titleEn: editingLesson?.titleEn ?? "",
             listeningAudioUrl: editingLesson?.listeningAudioUrl ?? "",
             order: editingLesson?.order ?? 1,
@@ -287,6 +290,11 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
               label="Title ZH"
               className="xl:col-span-4"
             />
+            <TextField<LessonValues>
+              name="titlePinyin"
+              label="Title Pinyin"
+              className="xl:col-span-4"
+            />
             <AudioUrlField<LessonValues>
               name="listeningAudioUrl"
               label="Listening Audio (Lesson-wide)"
@@ -295,6 +303,11 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
               description="Upload once and reuse in learner Listening exercises for this lesson."
             />
           </div>
+
+          <LivePinyinAutoFill<LessonValues>
+            sourceName={"titleZh"}
+            targetName={"titlePinyin"}
+          />
 
           <div className="mt-4">
             <button

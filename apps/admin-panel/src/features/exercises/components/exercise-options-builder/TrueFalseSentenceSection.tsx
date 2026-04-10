@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import {
+  autofillPinyinFromZh,
   createDefaultTrueFalseSentenceExample,
   createDefaultTrueFalseSentenceQuestion,
 } from "./helpers";
@@ -107,7 +108,7 @@ export function TrueFalseSentenceSection({
             </div>
 
             {showSentenceFields ? (
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                 <label className="space-y-1 text-xs text-muted-foreground">
                   Sentence ZH
                   <input
@@ -117,6 +118,10 @@ export function TrueFalseSentenceSection({
                       updateExampleAt(exampleIndex, (prev) => ({
                         ...prev,
                         sentenceZh: value,
+                        sentencePinyin: autofillPinyinFromZh(
+                          value,
+                          prev.sentencePinyin,
+                        ),
                       }));
                     }}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -136,10 +141,24 @@ export function TrueFalseSentenceSection({
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                   />
                 </label>
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Sentence Pinyin
+                  <input
+                    value={example.sentencePinyin}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      updateExampleAt(exampleIndex, (prev) => ({
+                        ...prev,
+                        sentencePinyin: value,
+                      }));
+                    }}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </label>
               </div>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Question ZH
                 <input
@@ -149,6 +168,7 @@ export function TrueFalseSentenceSection({
                     updateExampleAt(exampleIndex, (prev) => ({
                       ...prev,
                       zh: value,
+                      pinyin: autofillPinyinFromZh(value, prev.pinyin),
                     }));
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -163,6 +183,20 @@ export function TrueFalseSentenceSection({
                     updateExampleAt(exampleIndex, (prev) => ({
                       ...prev,
                       en: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Question Pinyin
+                <input
+                  value={example.pinyin}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      pinyin: value,
                     }));
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -231,7 +265,7 @@ export function TrueFalseSentenceSection({
           </span>
 
           {showSentenceFields ? (
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Sentence ZH
                 <input
@@ -241,7 +275,14 @@ export function TrueFalseSentenceSection({
                     setQuestions((prev) =>
                       prev.map((entry, index) =>
                         index === questionIndex
-                          ? { ...entry, sentenceZh: value }
+                          ? {
+                              ...entry,
+                              sentenceZh: value,
+                              sentencePinyin: autofillPinyinFromZh(
+                                value,
+                                entry.sentencePinyin,
+                              ),
+                            }
                           : entry,
                       ),
                     );
@@ -266,10 +307,27 @@ export function TrueFalseSentenceSection({
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Sentence Pinyin
+                <input
+                  value={question.sentencePinyin}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setQuestions((prev) =>
+                      prev.map((entry, index) =>
+                        index === questionIndex
+                          ? { ...entry, sentencePinyin: value }
+                          : entry,
+                      ),
+                    );
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
             <label className="space-y-1 text-xs text-muted-foreground">
               Question ZH
               <input
@@ -278,7 +336,13 @@ export function TrueFalseSentenceSection({
                   const value = event.target.value;
                   setQuestions((prev) =>
                     prev.map((entry, index) =>
-                      index === questionIndex ? { ...entry, zh: value } : entry,
+                      index === questionIndex
+                        ? {
+                            ...entry,
+                            zh: value,
+                            pinyin: autofillPinyinFromZh(value, entry.pinyin),
+                          }
+                        : entry,
                     ),
                   );
                 }}
@@ -294,6 +358,23 @@ export function TrueFalseSentenceSection({
                   setQuestions((prev) =>
                     prev.map((entry, index) =>
                       index === questionIndex ? { ...entry, en: value } : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Question Pinyin
+              <input
+                value={question.pinyin}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex
+                        ? { ...entry, pinyin: value }
+                        : entry,
                     ),
                   );
                 }}

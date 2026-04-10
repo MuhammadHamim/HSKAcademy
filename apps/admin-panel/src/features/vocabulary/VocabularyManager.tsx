@@ -41,6 +41,7 @@ import {
   toLessonOptions,
   toReadingOptions,
 } from "@/features/content/shared/helpers";
+import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import {
   analyzeVocabularyCoursePasteText,
   buildVocabularyCourseItemsFromPaste,
@@ -726,6 +727,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                       {
                         reading: editingVocabulary.reading ?? scopeReadingId,
                         titleZh: editingVocabulary.titleZh,
+                        pinyin: editingVocabulary.pinyin ?? "",
                         titleEn: editingVocabulary.titleEn,
                         partsOfSpeech: editingVocabulary.partsOfSpeech,
                         audioUrl: editingVocabulary.audioUrl ?? "",
@@ -774,6 +776,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           lesson: selectedLesson._id,
                           reading: item.reading || scopeReadingId || undefined,
                           titleZh: item.titleZh,
+                          pinyin: item.pinyin,
                           titleEn: item.titleEn,
                           partsOfSpeech: item.partsOfSpeech,
                           audioUrl: item.audioUrl.trim() || undefined,
@@ -807,6 +810,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                             reading:
                               item.reading || scopeReadingId || undefined,
                             titleZh: item.titleZh,
+                            pinyin: item.pinyin,
                             titleEn: item.titleEn,
                             partsOfSpeech: item.partsOfSpeech,
                             audioUrl: item.audioUrl.trim() || undefined,
@@ -900,6 +904,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           className="xl:col-span-3"
                         />
                         <TextField<CreateVocabularyValues>
+                          name={`items.${index}.pinyin` as never}
+                          label="Word Pinyin"
+                          className="xl:col-span-3"
+                        />
+                        <TextField<CreateVocabularyValues>
                           name={`items.${index}.order` as never}
                           type="number"
                           label="Order"
@@ -926,6 +935,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           className="xl:col-span-4"
                         />
                       </div>
+
+                      <LivePinyinAutoFill<CreateVocabularyValues>
+                        sourceName={`items.${index}.titleZh` as never}
+                        targetName={`items.${index}.pinyin` as never}
+                      />
                     </div>
                   ))}
 

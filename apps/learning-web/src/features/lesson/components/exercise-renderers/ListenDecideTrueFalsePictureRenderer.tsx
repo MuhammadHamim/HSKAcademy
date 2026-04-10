@@ -65,13 +65,15 @@ function hasRenderableQuestion(
 ): boolean {
   return Boolean(
     question.imageUrl ||
-      question.statementZh ||
-      question.statementPinyin ||
-      question.statementEnglish,
+    question.statementZh ||
+    question.statementPinyin ||
+    question.statementEnglish,
   );
 }
 
-function resolveQuestions(exercise: IExercise): ListenDecideTrueFalsePictureQuestion[] {
+function resolveQuestions(
+  exercise: IExercise,
+): ListenDecideTrueFalsePictureQuestion[] {
   const payload = exercise as unknown as GenericRecord;
 
   if (Array.isArray(payload.questions) && payload.questions.length > 0) {
@@ -104,7 +106,9 @@ function resolveQuestions(exercise: IExercise): ListenDecideTrueFalsePictureQues
     imageUrl: toText(payload.picture ?? payload.imageUrl ?? payload.image),
     statementZh: toText(payload.statement ?? payload.question ?? payload.zh),
     statementPinyin: toText(payload.questionPinyin ?? payload.pinyin),
-    statementEnglish: toText(payload.en ?? payload.questionEn ?? payload.meaning),
+    statementEnglish: toText(
+      payload.en ?? payload.questionEn ?? payload.meaning,
+    ),
     correctChoiceId: toTrueFalseChoiceId(
       payload.isTrue ?? payload.answer ?? payload.correctAnswer,
     ),

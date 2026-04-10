@@ -50,6 +50,7 @@ import {
   toLessonOptions,
   toReadingOptions,
 } from "@/features/content/shared/helpers";
+import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import { GrammarAutoFillPanel } from "@/features/grammar/GrammarFormAutomation";
 import {
   analyzeGrammarCoursePasteText,
@@ -743,6 +744,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                         examples: editingGrammar.examples?.map(
                           (example, index) => ({
                             textZh: example.textZh,
+                            textPinyin: example.textPinyin ?? "",
                             textEn: example.textEn,
                             textAudio: example.textAudio ?? "",
                             order: example.order ?? index + 1,
@@ -792,6 +794,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                           structure: item.structure,
                           examples: item.examples.map((example) => ({
                             textZh: example.textZh,
+                            textPinyin: example.textPinyin,
                             textEn: example.textEn,
                             textAudio: example.textAudio.trim() || undefined,
                             order: example.order,
@@ -828,6 +831,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                             structure: item.structure,
                             examples: item.examples.map((example) => ({
                               textZh: example.textZh,
+                              textPinyin: example.textPinyin,
                               textEn: example.textEn,
                               textAudio: example.textAudio.trim() || undefined,
                               order: example.order,
@@ -1006,6 +1010,13 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                         rows={2}
                                         className="md:col-span-2"
                                       />
+                                      <TextField<CreateGrammarValues>
+                                        name={
+                                          `items.${grammarIndex}.examples.${exampleIndex}.textPinyin` as never
+                                        }
+                                        label="Example Pinyin"
+                                        className="md:col-span-2"
+                                      />
                                       <TextareaField<CreateGrammarValues>
                                         name={
                                           `items.${grammarIndex}.examples.${exampleIndex}.textEn` as never
@@ -1015,6 +1026,15 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                         className="md:col-span-2"
                                       />
                                     </div>
+
+                                    <LivePinyinAutoFill<CreateGrammarValues>
+                                      sourceName={
+                                        `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never
+                                      }
+                                      targetName={
+                                        `items.${grammarIndex}.examples.${exampleIndex}.textPinyin` as never
+                                      }
+                                    />
                                   </div>
                                 ),
                               )}
@@ -1030,6 +1050,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                 onClick={() => {
                                   exampleArray.append({
                                     textZh: "",
+                                    textPinyin: "",
                                     textEn: "",
                                     textAudio: "",
                                     order: exampleArray.fields.length + 1,

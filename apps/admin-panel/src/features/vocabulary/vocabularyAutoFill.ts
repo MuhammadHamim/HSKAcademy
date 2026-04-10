@@ -222,6 +222,7 @@ export function buildVocabularyItemsFromPaste(
   return drafts.map((draft, index) => ({
     reading: draft.reading ?? options?.defaultReading ?? "",
     titleZh: draft.titleZh,
+    pinyin: draft.pinyin ?? "",
     titleEn: draft.titleEn,
     partsOfSpeech: draft.partsOfSpeech,
     audioUrl: draft.audioUrl ?? "",
@@ -242,6 +243,7 @@ export function buildVocabularyCourseItemsFromPaste(
       items: lesson.items.map((draft, index) => ({
         reading: draft.reading ?? "",
         titleZh: draft.titleZh,
+        pinyin: draft.pinyin ?? "",
         titleEn: draft.titleEn,
         partsOfSpeech: draft.partsOfSpeech,
         audioUrl: draft.audioUrl ?? "",

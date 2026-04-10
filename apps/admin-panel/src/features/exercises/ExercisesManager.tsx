@@ -262,34 +262,6 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const toExerciseFormItem = (
     item: IAdminExercise,
   ): CreateExercisesValues["items"][number] => {
-    const stripLegacyPinyinFields = (value: unknown): unknown => {
-      if (Array.isArray(value)) {
-        return value.map((entry) => stripLegacyPinyinFields(entry));
-      }
-
-      if (!value || typeof value !== "object") {
-        return value;
-      }
-
-      const record = value as Record<string, unknown>;
-      const nextRecord: Record<string, unknown> = {};
-
-      for (const [key, entryValue] of Object.entries(record)) {
-        if (
-          key === "pinyin" ||
-          key === "passagePinyin" ||
-          key === "questionPinyin" ||
-          key === "sentencePinyin"
-        ) {
-          continue;
-        }
-
-        nextRecord[key] = stripLegacyPinyinFields(entryValue);
-      }
-
-      return nextRecord;
-    };
-
     const payload = sanitizeAdminContentPayload(item as unknown) as Record<
       string,
       unknown
@@ -314,9 +286,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
           : typeof payload.audioUrl === "string"
             ? payload.audioUrl
             : "",
-      payloadJson: stringifyPrettyJson(
-        stripLegacyPinyinFields(payload) as Record<string, unknown>,
-      ),
+      payloadJson: stringifyPrettyJson(payload),
     };
   };
 
@@ -561,25 +531,8 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             <FieldArray<CreateExercisesValues> name={"items" as const}>
               {(exerciseArray) => (
                 <div className="space-y-4">
-                  {exerciseArray.fields.map((field, index) => (
-                    <ExerciseRowCard
-                      key={field.id}
-                      index={index}
-                      editorMode="guided"
-                      isEditing={editingExercise !== null}
-                      canRemove={
-                        editingExercise === null &&
-                        exerciseArray.fields.length > 1 &&
-                        !isSubmitting
-                      }
-                      accessToken={accessToken}
-                      onRemove={() => exerciseArray.remove(index)}
-                      onStatus={handleStatusUpdate}
-                    />
-                  ))}
-
-                  <div className="flex flex-wrap gap-2">
-                    {editingExercise ? null : (
+                  {editingExercise ? null : (
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         className="admin-button"
@@ -604,7 +557,27 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                       >
                         Add HSK3 Exercise Set
                       </button>
-                    )}
+                    </div>
+                  )}
+
+                  {exerciseArray.fields.map((field, index) => (
+                    <ExerciseRowCard
+                      key={field.id}
+                      index={index}
+                      editorMode="guided"
+                      isEditing={editingExercise !== null}
+                      canRemove={
+                        editingExercise === null &&
+                        exerciseArray.fields.length > 1 &&
+                        !isSubmitting
+                      }
+                      accessToken={accessToken}
+                      onRemove={() => exerciseArray.remove(index)}
+                      onStatus={handleStatusUpdate}
+                    />
+                  ))}
+
+                  <div className="flex flex-wrap gap-2">
                     {editingExercise ? null : (
                       <button
                         type="button"

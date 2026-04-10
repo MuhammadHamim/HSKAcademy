@@ -23,6 +23,22 @@ type ExerciseLessonAutoFillPanelProps = {
   onStatus: (message: string) => void;
 };
 
+function getSectionByOrder(order: number, fallbackType: ExerciseType) {
+  if (order >= 1 && order <= 4) {
+    return "Listening";
+  }
+
+  if (order >= 5 && order <= 7) {
+    return "Reading";
+  }
+
+  if (order === 8) {
+    return "Writing";
+  }
+
+  return getDefaultExerciseSection(fallbackType);
+}
+
 export function ExerciseLessonAutoFillPanel({
   disabled = false,
   onStatus,
@@ -73,12 +89,16 @@ export function ExerciseLessonAutoFillPanel({
         throw new Error("No exercise items found in pasted JSON.");
       }
 
+      const sortedItems = [...parsedItems].sort(
+        (left, right) => left.order - right.order,
+      );
+
       const currentRows = getValues("items") ?? [];
       if (currentRows.length === 0) {
         throw new Error("Add exercise rows first.");
       }
 
-      const rowsToApply = Math.min(currentRows.length, parsedItems.length);
+      const rowsToApply = Math.min(currentRows.length, sortedItems.length);
       let appliedRows = 0;
 
       const nextRows = currentRows.map((row, index) => {
@@ -86,7 +106,7 @@ export function ExerciseLessonAutoFillPanel({
           return row;
         }
 
-        const nextAutoFill = parsedItems[index];
+        const nextAutoFill = sortedItems[index];
         if (!row || !nextAutoFill) {
           return row;
         }
@@ -95,10 +115,6 @@ export function ExerciseLessonAutoFillPanel({
         const nextPayload: Record<string, unknown> = {
           ...nextAutoFill.payloadPatch,
         };
-
-        if (Array.isArray(nextPayload.examples)) {
-          delete nextPayload.example;
-        }
 
         const audioFromField = String(row.audioUrl ?? "").trim();
         if (audioFromField) {
@@ -124,7 +140,8 @@ export function ExerciseLessonAutoFillPanel({
         return {
           ...row,
           type: nextAutoFill.type,
-          section: getDefaultExerciseSection(nextAutoFill.type),
+          section: getSectionByOrder(nextAutoFill.order, nextAutoFill.type),
+          order: nextAutoFill.order,
           titleZh: nextAutoFill.titleZh,
           titleEn: nextAutoFill.titleEn,
           payloadJson: stringifyPrettyJson(nextPayload),

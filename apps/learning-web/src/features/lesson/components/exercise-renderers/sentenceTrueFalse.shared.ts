@@ -29,7 +29,8 @@ function toQuestion(args: {
   const { exercise, questionRecord, index, idPrefix } = args;
 
   return {
-    id: toText(questionRecord.id) ?? `${exercise._id}-${idPrefix}-q-${index + 1}`,
+    id:
+      toText(questionRecord.id) ?? `${exercise._id}-${idPrefix}-q-${index + 1}`,
     order: toPositiveOrder(questionRecord.order, index + 1),
     statementZh: toText(
       questionRecord.zh ??
@@ -70,11 +71,11 @@ function toQuestion(args: {
 function hasAnyQuestionText(question: SentenceTrueFalseQuestion): boolean {
   return Boolean(
     question.statementZh ||
-      question.statementPinyin ||
-      question.statementEnglish ||
-      question.sentenceZh ||
-      question.sentencePinyin ||
-      question.sentenceEnglish,
+    question.statementPinyin ||
+    question.statementEnglish ||
+    question.sentenceZh ||
+    question.sentencePinyin ||
+    question.sentenceEnglish,
   );
 }
 
@@ -119,7 +120,9 @@ export function resolveSentenceTrueFalseQuestions(
     order: 1,
     statementZh: toText(payload.statement ?? payload.question ?? payload.zh),
     statementPinyin: toText(payload.questionPinyin ?? payload.pinyin),
-    statementEnglish: toText(payload.en ?? payload.questionEn ?? payload.meaning),
+    statementEnglish: toText(
+      payload.en ?? payload.questionEn ?? payload.meaning,
+    ),
     sentenceZh: toText(payload.sentenceZh ?? payload.sentence),
     sentencePinyin: toText(payload.sentencePinyin),
     sentenceEnglish: toText(payload.sentenceEn ?? payload.sentenceEnglish),

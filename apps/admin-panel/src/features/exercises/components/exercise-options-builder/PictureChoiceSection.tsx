@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import {
+  autofillPinyinFromZh,
   createDefaultPictureChoiceExample,
   createDefaultPicture,
   createDefaultPictureChoiceQuestion,
@@ -204,7 +205,7 @@ export function PictureChoiceSection({
               Question {questionIndex + 1}
             </span>
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Question ZH
                 <input
@@ -214,7 +215,11 @@ export function PictureChoiceSection({
                     setPictureChoiceQuestions((prev) =>
                       prev.map((entry, index) =>
                         index === questionIndex
-                          ? { ...entry, zh: value }
+                          ? {
+                              ...entry,
+                              zh: value,
+                              pinyin: autofillPinyinFromZh(value, entry.pinyin),
+                            }
                           : entry,
                       ),
                     );
@@ -232,6 +237,23 @@ export function PictureChoiceSection({
                       prev.map((entry, index) =>
                         index === questionIndex
                           ? { ...entry, en: value }
+                          : entry,
+                      ),
+                    );
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Pinyin
+                <input
+                  value={question.pinyin}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setPictureChoiceQuestions((prev) =>
+                      prev.map((entry, index) =>
+                        index === questionIndex
+                          ? { ...entry, pinyin: value }
                           : entry,
                       ),
                     );
@@ -325,7 +347,7 @@ export function PictureChoiceSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Example ZH
                 <input
@@ -335,6 +357,7 @@ export function PictureChoiceSection({
                     updateExampleAt(exampleIndex, (prev) => ({
                       ...prev,
                       zh: value,
+                      pinyin: autofillPinyinFromZh(value, prev.pinyin),
                     }));
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -350,6 +373,21 @@ export function PictureChoiceSection({
                     updateExampleAt(exampleIndex, (prev) => ({
                       ...prev,
                       en: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Example Pinyin
+                <input
+                  value={example.pinyin}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      pinyin: value,
                     }));
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"

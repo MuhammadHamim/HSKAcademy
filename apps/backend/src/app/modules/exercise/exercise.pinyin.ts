@@ -60,7 +60,10 @@ function updateGeneratedPinyin(params: {
   return true;
 }
 
-function normalizeOptionPinyin(options: unknown): boolean {
+function normalizeOptionPinyin(
+  options: unknown,
+  mode: "existing-only" | "ensure" = "existing-only",
+): boolean {
   if (!Array.isArray(options)) {
     return false;
   }
@@ -75,8 +78,9 @@ function normalizeOptionPinyin(options: unknown): boolean {
     const optionRecord = option as Record<string, unknown>;
     const hasPinyin = hasOwn(optionRecord, "pinyin");
     const hasTextPinyin = hasOwn(optionRecord, "textPinyin");
+    const shouldEnsurePinyin = mode === "ensure";
 
-    if (!hasPinyin && !hasTextPinyin) {
+    if (!shouldEnsurePinyin && !hasPinyin && !hasTextPinyin) {
       continue;
     }
 
@@ -85,16 +89,18 @@ function normalizeOptionPinyin(options: unknown): boolean {
         record: optionRecord,
         sourceKeys: ["zh", "text", "question", "sentenceZh", "sentence"],
         targetKey: "pinyin",
-        forceTargetKey: hasPinyin,
+        forceTargetKey: shouldEnsurePinyin || hasPinyin,
       }) || changed;
 
-    changed =
-      updateGeneratedPinyin({
-        record: optionRecord,
-        sourceKeys: ["zh", "text", "question", "sentenceZh", "sentence"],
-        targetKey: "textPinyin",
-        forceTargetKey: hasTextPinyin,
-      }) || changed;
+    if (hasTextPinyin) {
+      changed =
+        updateGeneratedPinyin({
+          record: optionRecord,
+          sourceKeys: ["zh", "text", "question", "sentenceZh", "sentence"],
+          targetKey: "textPinyin",
+          forceTargetKey: true,
+        }) || changed;
+    }
   }
 
   return changed;
@@ -172,7 +178,7 @@ function normalizeQuestionLikePinyin(params: {
       forceTargetKey: forceQuestionPinyin,
     }) || changed;
 
-  changed = normalizeOptionPinyin(question.options) || changed;
+  changed = normalizeOptionPinyin(question.options, "ensure") || changed;
   changed = normalizeRearrangeWordPinyin(question.words) || changed;
 
   return changed;
@@ -206,10 +212,15 @@ export function normalizeExercisePayloadPinyin(
   type: string,
 ) {
   const forceQuestionPinyin = type === "choose-right-answers";
+  const ensureRootOptionPinyin = type === "match-sentences";
 
   let changed = false;
 
-  changed = normalizeOptionPinyin(payload.options) || changed;
+  changed =
+    normalizeOptionPinyin(
+      payload.options,
+      ensureRootOptionPinyin ? "ensure" : "existing-only",
+    ) || changed;
   changed = normalizeEntries(payload.questions, forceQuestionPinyin) || changed;
   changed = normalizeEntries(payload.examples, forceQuestionPinyin) || changed;
 

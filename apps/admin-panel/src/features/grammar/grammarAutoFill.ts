@@ -255,6 +255,7 @@ export function buildGrammarItemsFromPaste(
     structure: draft.structure,
     examples: draft.examples.map((example, lineIndex) => ({
       textZh: example.textZh,
+      textPinyin: example.textPinyin ?? "",
       textEn: example.textEn,
       textAudio: example.textAudio ?? "",
       order: lineIndex + 1,
@@ -280,6 +281,7 @@ export function buildGrammarCourseItemsFromPaste(
         structure: draft.structure,
         examples: draft.examples.map((example, lineIndex) => ({
           textZh: example.textZh,
+          textPinyin: example.textPinyin ?? "",
           textEn: example.textEn,
           textAudio: example.textAudio ?? "",
           order: lineIndex + 1,

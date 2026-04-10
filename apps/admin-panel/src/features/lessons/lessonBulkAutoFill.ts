@@ -10,6 +10,7 @@ const lessonBulkItemSchema = z
     slug: z.string().trim().min(1),
     type: z.enum(["standard", "workbook"]).optional().default("standard"),
     titleZh: z.string().trim().min(1),
+    titlePinyin: z.string().trim().optional(),
     titleEn: z.string().trim().min(1),
     listeningAudioUrl: z.string().trim().optional(),
     order: z.coerce.number().int().min(1),
@@ -29,6 +30,7 @@ export type LessonBulkFormItem = {
   slug: string;
   type: "standard" | "workbook";
   titleZh: string;
+  titlePinyin: string;
   titleEn: string;
   listeningAudioUrl: string;
   order: number;
@@ -45,6 +47,7 @@ export const LESSON_BULK_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
       slug: "hsk1-lesson-01",
       type: "standard",
       titleZh: "你好",
+      titlePinyin: "ni hao",
       titleEn: "Hello",
       order: 1,
     },
@@ -52,6 +55,7 @@ export const LESSON_BULK_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
       slug: "hsk1-lesson-02",
       type: "standard",
       titleZh: "你叫什么名字",
+      titlePinyin: "ni jiao shen me ming zi",
       titleEn: "What Is Your Name",
       order: 2,
     },
@@ -106,6 +110,7 @@ export function buildLessonBulkItemsFromJson(
     slug: draft.slug,
     type: draft.type,
     titleZh: draft.titleZh,
+    titlePinyin: draft.titlePinyin ?? "",
     titleEn: draft.titleEn,
     listeningAudioUrl: draft.listeningAudioUrl ?? "",
     order: Number.isFinite(draft.order) ? draft.order : index + 1,

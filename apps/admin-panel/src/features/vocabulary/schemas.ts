@@ -3,6 +3,7 @@ import { z } from "zod";
 export const vocabularyItemSchema = z.object({
   reading: z.string().default(""),
   titleZh: z.string().min(1),
+  pinyin: z.string().default(""),
   titleEn: z.string().min(1),
   partsOfSpeech: z.string().min(1),
   audioUrl: z.string().default(""),
@@ -29,6 +30,7 @@ export type ImportVocabularyValues = z.infer<typeof importVocabularySchema>;
 export const emptyVocabularyItem: CreateVocabularyValues["items"][number] = {
   reading: "",
   titleZh: "",
+  pinyin: "",
   titleEn: "",
   partsOfSpeech: "",
   audioUrl: "",

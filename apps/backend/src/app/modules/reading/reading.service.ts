@@ -339,7 +339,9 @@ export class ReadingService extends BaseService<
         });
       }
 
-      let totalLines = retryFailureSet ? retryFailureSet.size : lineTasks.length;
+      let totalLines = retryFailureSet
+        ? retryFailureSet.size
+        : lineTasks.length;
       let generated = 0;
       let reused = 0;
       let deduplicated = 0;

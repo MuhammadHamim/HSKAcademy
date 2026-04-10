@@ -827,11 +827,7 @@ export function getExercisePayloadTemplate(type: ExerciseType) {
     normalizedExamples.push(directExample);
   }
 
-  if (normalizedExamples.length > 0) {
-    normalizedPayload.examples = normalizedExamples;
-  } else {
-    delete normalizedPayload.examples;
-  }
+  normalizedPayload.examples = normalizedExamples;
 
   delete normalizedPayload.example;
 

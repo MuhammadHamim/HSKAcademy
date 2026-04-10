@@ -244,7 +244,10 @@ function buildQuestionFromLearnerRecord(args: {
   const sentenceZh =
     toText(questionRecord.sentenceZh) ??
     correctTokenIds
-      .map((tokenId) => orderedTokens.find((token) => token.id === tokenId)?.textZh)
+      .map(
+        (tokenId) =>
+          orderedTokens.find((token) => token.id === tokenId)?.textZh,
+      )
       .filter((text): text is string => Boolean(text))
       .join("");
 
@@ -253,7 +256,9 @@ function buildQuestionFromLearnerRecord(args: {
     order: toPositiveOrder(questionRecord.order, questionIndex + 1),
     sentenceZh,
     sentencePinyin: toText(questionRecord.sentencePinyin),
-    sentenceEnglish: toText(questionRecord.sentenceEn ?? questionRecord.sentenceEnglish),
+    sentenceEnglish: toText(
+      questionRecord.sentenceEn ?? questionRecord.sentenceEnglish,
+    ),
     tokens,
     correctTokenIds,
   };
@@ -289,7 +294,9 @@ function buildQuestionFromCanonicalRecord(args: {
     order: toPositiveOrder(questionRecord.order, questionIndex + 1),
     sentenceZh,
     sentencePinyin: toText(questionRecord.sentencePinyin),
-    sentenceEnglish: toText(questionRecord.sentenceEn ?? questionRecord.sentenceEnglish),
+    sentenceEnglish: toText(
+      questionRecord.sentenceEn ?? questionRecord.sentenceEnglish,
+    ),
     tokens: toShuffledArray(tokens),
     correctTokenIds: orderedTokens.map((token) => token.id),
   };
@@ -333,7 +340,10 @@ function buildFallbackLegacyQuestion(
   const sentenceZh =
     toText(payload.sentenceZh ?? payload.sentence) ??
     correctTokenIds
-      .map((tokenId) => orderedTokens.find((token) => token.id === tokenId)?.textZh)
+      .map(
+        (tokenId) =>
+          orderedTokens.find((token) => token.id === tokenId)?.textZh,
+      )
       .filter((text): text is string => Boolean(text))
       .join("");
 
@@ -365,7 +375,10 @@ export function resolveRearrangeWordsQuestions(
 ): RearrangeWordsQuestion[] {
   const payload = exercise as unknown as GenericRecord;
 
-  if (Array.isArray(payload.rearrangeQuestions) && payload.rearrangeQuestions.length > 0) {
+  if (
+    Array.isArray(payload.rearrangeQuestions) &&
+    payload.rearrangeQuestions.length > 0
+  ) {
     const mapped = payload.rearrangeQuestions
       .map((questionEntry, index) => {
         const questionRecord = toRecord(questionEntry);
@@ -417,7 +430,11 @@ export function resolveRearrangeWordsQuestions(
     }
   }
 
-  const fallbackQuestion = buildFallbackLegacyQuestion(exercise, payload, idPrefix);
+  const fallbackQuestion = buildFallbackLegacyQuestion(
+    exercise,
+    payload,
+    idPrefix,
+  );
   return fallbackQuestion ? [fallbackQuestion] : [];
 }
 

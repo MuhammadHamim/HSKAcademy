@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import {
+  autofillPinyinFromZh,
   createDefaultCanonicalOption,
   createDefaultQuestionWithOptionsExample,
   createDefaultQuestionWithOptions,
@@ -22,6 +23,7 @@ type QuestionOptionsSectionProps = {
     SetStateAction<QuestionWithOptionsExampleDraft[]>
   >;
   includePassageFields: boolean;
+  useQuestionPinyinField: boolean;
 };
 
 export function QuestionOptionsSection({
@@ -30,6 +32,7 @@ export function QuestionOptionsSection({
   questionOptionsExamples,
   setQuestionOptionsExamples,
   includePassageFields,
+  useQuestionPinyinField,
 }: QuestionOptionsSectionProps) {
   const actionButtonClass =
     "admin-button border border-blue-500/70 text-blue-700 hover:bg-blue-50";
@@ -109,7 +112,7 @@ export function QuestionOptionsSection({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
             <label className="space-y-1 text-xs text-muted-foreground">
               Question ZH
               <input
@@ -118,7 +121,21 @@ export function QuestionOptionsSection({
                   const value = event.target.value;
                   setQuestionsWithOptions((prev) =>
                     prev.map((entry, index) =>
-                      index === questionIndex ? { ...entry, zh: value } : entry,
+                      index === questionIndex
+                        ? {
+                            ...entry,
+                            zh: value,
+                            pinyin: useQuestionPinyinField
+                              ? entry.pinyin
+                              : autofillPinyinFromZh(value, entry.pinyin),
+                            questionPinyin: useQuestionPinyinField
+                              ? autofillPinyinFromZh(
+                                  value,
+                                  entry.questionPinyin,
+                                )
+                              : entry.questionPinyin,
+                          }
+                        : entry,
                     ),
                   );
                 }}
@@ -134,6 +151,29 @@ export function QuestionOptionsSection({
                   setQuestionsWithOptions((prev) =>
                     prev.map((entry, index) =>
                       index === questionIndex ? { ...entry, en: value } : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Question Pinyin
+              <input
+                value={
+                  useQuestionPinyinField
+                    ? question.questionPinyin
+                    : question.pinyin
+                }
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setQuestionsWithOptions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex
+                        ? useQuestionPinyinField
+                          ? { ...entry, questionPinyin: value }
+                          : { ...entry, pinyin: value }
+                        : entry,
                     ),
                   );
                 }}
@@ -160,7 +200,7 @@ export function QuestionOptionsSection({
           </div>
 
           {includePassageFields ? (
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Passage ZH
                 <textarea
@@ -171,7 +211,14 @@ export function QuestionOptionsSection({
                     setQuestionsWithOptions((prev) =>
                       prev.map((entry, index) =>
                         index === questionIndex
-                          ? { ...entry, passageZh: value }
+                          ? {
+                              ...entry,
+                              passageZh: value,
+                              passagePinyin: autofillPinyinFromZh(
+                                value,
+                                entry.passagePinyin,
+                              ),
+                            }
                           : entry,
                       ),
                     );
@@ -197,6 +244,24 @@ export function QuestionOptionsSection({
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Passage Pinyin
+                <textarea
+                  rows={2}
+                  value={question.passagePinyin}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setQuestionsWithOptions((prev) =>
+                      prev.map((entry, index) =>
+                        index === questionIndex
+                          ? { ...entry, passagePinyin: value }
+                          : entry,
+                      ),
+                    );
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
             </div>
           ) : null}
 
@@ -204,7 +269,7 @@ export function QuestionOptionsSection({
             {question.options.map((option, optionIndex) => (
               <div
                 key={`option-${questionIndex}-${optionIndex}`}
-                className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-4"
+                className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
               >
                 <label className="space-y-1 text-xs text-muted-foreground">
                   Option Order
@@ -242,7 +307,14 @@ export function QuestionOptionsSection({
                             ...entry,
                             options: entry.options.map((item, oIndex) =>
                               oIndex === optionIndex
-                                ? { ...item, zh: value }
+                                ? {
+                                    ...item,
+                                    zh: value,
+                                    pinyin: autofillPinyinFromZh(
+                                      value,
+                                      item.pinyin,
+                                    ),
+                                  }
                                 : item,
                             ),
                           };
@@ -266,6 +338,29 @@ export function QuestionOptionsSection({
                             options: entry.options.map((item, oIndex) =>
                               oIndex === optionIndex
                                 ? { ...item, en: value }
+                                : item,
+                            ),
+                          };
+                        }),
+                      );
+                    }}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Option Pinyin
+                  <input
+                    value={option.pinyin}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setQuestionsWithOptions((prev) =>
+                        prev.map((entry, qIndex) => {
+                          if (qIndex !== questionIndex) return entry;
+                          return {
+                            ...entry,
+                            options: entry.options.map((item, oIndex) =>
+                              oIndex === optionIndex
+                                ? { ...item, pinyin: value }
                                 : item,
                             ),
                           };
@@ -372,7 +467,7 @@ export function QuestionOptionsSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Question ZH
                 <input
@@ -382,6 +477,12 @@ export function QuestionOptionsSection({
                     updateExampleAt(exampleIndex, (prev) => ({
                       ...prev,
                       zh: value,
+                      pinyin: useQuestionPinyinField
+                        ? prev.pinyin
+                        : autofillPinyinFromZh(value, prev.pinyin),
+                      questionPinyin: useQuestionPinyinField
+                        ? autofillPinyinFromZh(value, prev.questionPinyin)
+                        : prev.questionPinyin,
                     }));
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -397,6 +498,25 @@ export function QuestionOptionsSection({
                       ...prev,
                       en: value,
                     }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Question Pinyin
+                <input
+                  value={
+                    useQuestionPinyinField
+                      ? example.questionPinyin
+                      : example.pinyin
+                  }
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) =>
+                      useQuestionPinyinField
+                        ? { ...prev, questionPinyin: value }
+                        : { ...prev, pinyin: value },
+                    );
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
@@ -418,7 +538,7 @@ export function QuestionOptionsSection({
             </div>
 
             {includePassageFields ? (
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                 <label className="space-y-1 text-xs text-muted-foreground">
                   Passage ZH
                   <textarea
@@ -429,6 +549,10 @@ export function QuestionOptionsSection({
                       updateExampleAt(exampleIndex, (prev) => ({
                         ...prev,
                         passageZh: value,
+                        passagePinyin: autofillPinyinFromZh(
+                          value,
+                          prev.passagePinyin,
+                        ),
                       }));
                     }}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -449,6 +573,21 @@ export function QuestionOptionsSection({
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                   />
                 </label>
+                <label className="space-y-1 text-xs text-muted-foreground">
+                  Passage Pinyin
+                  <textarea
+                    rows={2}
+                    value={example.passagePinyin}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      updateExampleAt(exampleIndex, (prev) => ({
+                        ...prev,
+                        passagePinyin: value,
+                      }));
+                    }}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </label>
               </div>
             ) : null}
 
@@ -456,7 +595,7 @@ export function QuestionOptionsSection({
               {example.options.map((option, optionIndex) => (
                 <div
                   key={`example-option-${exampleIndex}-${optionIndex}`}
-                  className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-4"
+                  className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
                 >
                   <label className="space-y-1 text-xs text-muted-foreground">
                     Option Order
@@ -486,7 +625,14 @@ export function QuestionOptionsSection({
                           ...prev,
                           options: prev.options.map((item, index) =>
                             index === optionIndex
-                              ? { ...item, zh: value }
+                              ? {
+                                  ...item,
+                                  zh: value,
+                                  pinyin: autofillPinyinFromZh(
+                                    value,
+                                    item.pinyin,
+                                  ),
+                                }
                               : item,
                           ),
                         }));
@@ -505,6 +651,24 @@ export function QuestionOptionsSection({
                           options: prev.options.map((item, index) =>
                             index === optionIndex
                               ? { ...item, en: value }
+                              : item,
+                          ),
+                        }));
+                      }}
+                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs text-muted-foreground">
+                    Option Pinyin
+                    <input
+                      value={option.pinyin}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        updateExampleAt(exampleIndex, (prev) => ({
+                          ...prev,
+                          options: prev.options.map((item, index) =>
+                            index === optionIndex
+                              ? { ...item, pinyin: value }
                               : item,
                           ),
                         }));

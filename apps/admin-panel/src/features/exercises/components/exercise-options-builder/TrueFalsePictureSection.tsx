@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import {
+  autofillPinyinFromZh,
   createDefaultTrueFalsePictureExample,
   createDefaultTrueFalsePictureQuestion,
 } from "./helpers";
@@ -113,7 +114,7 @@ export function TrueFalsePictureSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Question ZH
                 <input
@@ -123,6 +124,7 @@ export function TrueFalsePictureSection({
                     updateExampleAt(exampleIndex, (prev) => ({
                       ...prev,
                       zh: value,
+                      pinyin: autofillPinyinFromZh(value, prev.pinyin),
                     }));
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -137,6 +139,20 @@ export function TrueFalsePictureSection({
                     updateExampleAt(exampleIndex, (prev) => ({
                       ...prev,
                       en: value,
+                    }));
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </label>
+              <label className="space-y-1 text-xs text-muted-foreground">
+                Question Pinyin
+                <input
+                  value={example.pinyin}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateExampleAt(exampleIndex, (prev) => ({
+                      ...prev,
+                      pinyin: value,
                     }));
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -247,7 +263,7 @@ export function TrueFalsePictureSection({
             Question {questionIndex + 1}
           </span>
 
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
             <label className="space-y-1 text-xs text-muted-foreground">
               Question ZH
               <input
@@ -256,7 +272,13 @@ export function TrueFalsePictureSection({
                   const value = event.target.value;
                   setQuestions((prev) =>
                     prev.map((entry, index) =>
-                      index === questionIndex ? { ...entry, zh: value } : entry,
+                      index === questionIndex
+                        ? {
+                            ...entry,
+                            zh: value,
+                            pinyin: autofillPinyinFromZh(value, entry.pinyin),
+                          }
+                        : entry,
                     ),
                   );
                 }}
@@ -272,6 +294,23 @@ export function TrueFalsePictureSection({
                   setQuestions((prev) =>
                     prev.map((entry, index) =>
                       index === questionIndex ? { ...entry, en: value } : entry,
+                    ),
+                  );
+                }}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted-foreground">
+              Question Pinyin
+              <input
+                value={question.pinyin}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setQuestions((prev) =>
+                    prev.map((entry, index) =>
+                      index === questionIndex
+                        ? { ...entry, pinyin: value }
+                        : entry,
                     ),
                   );
                 }}

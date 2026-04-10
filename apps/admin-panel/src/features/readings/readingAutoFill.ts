@@ -10,12 +10,14 @@ import type { CreateReadingsValues } from "./schemas";
 type ReadingLineDraft = {
   narrator?: string;
   textZh: string;
+  textPinyin?: string;
   textEn?: string;
   textAudio?: string;
 };
 
 type ReadingSectionDraft = {
   titleZh: string;
+  titlePinyin?: string;
   titleEn?: string;
   listeningUrl?: string;
   lines: ReadingLineDraft[];
@@ -25,6 +27,7 @@ const readingAutoFillLineSchema = z
   .object({
     narrator: z.string().trim().optional(),
     textZh: z.string().trim().min(1),
+    textPinyin: z.string().trim().optional(),
     textEn: z.string().trim().optional(),
     textAudio: z.string().trim().optional(),
     order: z.coerce.number().int().min(1).optional(),
@@ -34,6 +37,7 @@ const readingAutoFillLineSchema = z
 const readingAutoFillItemSchema = z
   .object({
     titleZh: z.string().trim().min(1),
+    titlePinyin: z.string().trim().optional(),
     titleEn: z.string().trim().optional(),
     listeningUrl: z.string().trim().optional(),
     lines: z.array(readingAutoFillLineSchema).min(1),
@@ -262,12 +266,14 @@ export function buildReadingItemsFromPaste(
 
   return sections.map((section, sectionIndex) => ({
     titleZh: section.titleZh,
+    titlePinyin: section.titlePinyin ?? "",
     titleEn: section.titleEn ?? "",
     listeningUrl: section.listeningUrl ?? "",
     order: sectionIndex + 1,
     content: section.lines.map((line, lineIndex) => ({
       narrator: line.narrator ?? "",
       textZh: line.textZh,
+      textPinyin: line.textPinyin ?? "",
       textEn: line.textEn ?? "",
       textAudio: line.textAudio ?? "",
       order: lineIndex + 1,
@@ -287,12 +293,14 @@ export function buildReadingCourseItemsFromPaste(
       lessonOrder: lesson.lessonOrder,
       items: lesson.items.map((section, sectionIndex) => ({
         titleZh: section.titleZh,
+        titlePinyin: section.titlePinyin ?? "",
         titleEn: section.titleEn ?? "",
         listeningUrl: section.listeningUrl ?? "",
         order: sectionIndex + 1,
         content: section.lines.map((line, lineIndex) => ({
           narrator: line.narrator ?? "",
           textZh: line.textZh,
+          textPinyin: line.textPinyin ?? "",
           textEn: line.textEn ?? "",
           textAudio: line.textAudio ?? "",
           order: lineIndex + 1,

@@ -167,9 +167,7 @@ function resolveQuestions(exercise: IExercise): ListenChooseOptionsQuestion[] {
             question.statement,
         ),
         promptPinyin: toText(
-          question.questionPinyin ??
-            question.sentencePinyin ??
-            question.pinyin,
+          question.questionPinyin ?? question.sentencePinyin ?? question.pinyin,
         ),
         promptEnglish: toText(
           question.en ??

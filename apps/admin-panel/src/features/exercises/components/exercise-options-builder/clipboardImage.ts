@@ -38,5 +38,7 @@ export function getImageFilesFromClipboard(
     .map((item) => item.getAsFile())
     .filter((file): file is File => file instanceof File);
 
-  return imageFiles.map((file, index) => withFallbackClipboardName(file, index));
+  return imageFiles.map((file, index) =>
+    withFallbackClipboardName(file, index),
+  );
 }

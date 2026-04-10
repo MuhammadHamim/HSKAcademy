@@ -1,3 +1,4 @@
+import { pinyin } from "pinyin-pro";
 import type {
   BankOptionsExampleDraft,
   CanonicalOptionDraft,
@@ -18,6 +19,29 @@ import type {
 const ORDER_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 const ANSWER_ORDER_PATTERN = /\b([A-F])\b/i;
+
+export function toTonePinyin(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return "";
+  }
+
+  return pinyin(trimmed, {
+    toneType: "symbol",
+    type: "array",
+    nonZh: "consecutive",
+  })
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function autofillPinyinFromZh(
+  zh: string,
+  existingPinyin: string,
+): string {
+  return existingPinyin.trim() ? existingPinyin : toTonePinyin(zh);
+}
 
 export function toOrderLetter(index: number) {
   return ORDER_LETTERS[index] ?? `X${index + 1}`;
@@ -88,7 +112,7 @@ function normalizeOptionDraft(
     return {
       zh: text,
       en: text,
-      pinyin: "",
+      pinyin: toTonePinyin(text),
       order: toOrderLetter(index),
     };
   }
@@ -100,7 +124,7 @@ function normalizeOptionDraft(
 
   const zh = toStringValue(source.zh || source.text || source.en).trim();
   const en = toStringValue(source.en || source.text || source.zh).trim();
-  const pinyin = toStringValue(source.pinyin).trim();
+  const pinyin = toStringValue(source.pinyin).trim() || toTonePinyin(zh);
 
   return {
     zh,
@@ -154,7 +178,7 @@ function createOptionsFromPairs(
     options.push({
       zh: right,
       en: right,
-      pinyin: "",
+      pinyin: toTonePinyin(right),
       order: toOrderLetter(options.length),
     });
   });
@@ -347,23 +371,29 @@ export function readQuestionsWithOptions(
   const mapped = questionRecords.map((question, index) => {
     const source = toRecord(question);
     const options = normalizeOptions(source.options);
+    const questionZh = toStringValue(source.zh);
+    const questionPinyin =
+      toStringValue(source.questionPinyin || source.pinyin) ||
+      toTonePinyin(questionZh);
+    const passageZh = includePassageFields
+      ? toStringValue(source.passageZh)
+      : "";
+    const passagePinyin = includePassageFields
+      ? toStringValue(source.passagePinyin) || toTonePinyin(passageZh)
+      : "";
 
     return {
-      zh: toStringValue(source.zh),
+      zh: questionZh,
       en: toStringValue(source.en),
       pinyin: useQuestionPinyinField
-        ? ""
-        : toStringValue(source.pinyin || source.questionPinyin),
+        ? toStringValue(source.pinyin)
+        : questionPinyin,
       order: toNumberValue(source.order, index + 1),
       answer: toStringValue(source.answer) || options[0]?.order || "A",
-      passageZh: includePassageFields ? toStringValue(source.passageZh) : "",
+      passageZh,
       passageEn: includePassageFields ? toStringValue(source.passageEn) : "",
-      passagePinyin: includePassageFields
-        ? toStringValue(source.passagePinyin)
-        : "",
-      questionPinyin: useQuestionPinyinField
-        ? toStringValue(source.questionPinyin || source.pinyin)
-        : "",
+      passagePinyin,
+      questionPinyin: useQuestionPinyinField ? questionPinyin : "",
       options,
     };
   });
@@ -394,23 +424,27 @@ export function readQuestionOptionsExample(
   }
 
   const options = normalizeOptions(source.options);
+  const questionZh = toStringValue(source.zh);
+  const questionPinyin =
+    toStringValue(source.questionPinyin || source.pinyin) ||
+    toTonePinyin(questionZh);
+  const passageZh = includePassageFields ? toStringValue(source.passageZh) : "";
+  const passagePinyin = includePassageFields
+    ? toStringValue(source.passagePinyin) || toTonePinyin(passageZh)
+    : "";
 
   return {
-    zh: toStringValue(source.zh),
+    zh: questionZh,
     en: toStringValue(source.en),
     pinyin: useQuestionPinyinField
-      ? ""
-      : toStringValue(source.pinyin || source.questionPinyin),
+      ? toStringValue(source.pinyin)
+      : questionPinyin,
     order: toNumberValue(source.order, 0),
     answer: toStringValue(source.answer) || options[0]?.order || "A",
-    passageZh: includePassageFields ? toStringValue(source.passageZh) : "",
+    passageZh,
     passageEn: includePassageFields ? toStringValue(source.passageEn) : "",
-    passagePinyin: includePassageFields
-      ? toStringValue(source.passagePinyin)
-      : "",
-    questionPinyin: useQuestionPinyinField
-      ? toStringValue(source.questionPinyin || source.pinyin)
-      : "",
+    passagePinyin,
+    questionPinyin: useQuestionPinyinField ? questionPinyin : "",
     options,
   };
 }
@@ -450,11 +484,12 @@ export function readQuestionsWithAnswers(
   const mapped = questionRecords.map((question, index) => {
     const source = toRecord(question);
     const rawAnswer = toStringValue(source.answer);
+    const zh = toStringValue(source.zh);
 
     return {
-      zh: toStringValue(source.zh),
+      zh,
       en: toStringValue(source.en),
-      pinyin: toStringValue(source.pinyin),
+      pinyin: toStringValue(source.pinyin) || toTonePinyin(zh),
       order: toNumberValue(source.order, index + 1),
       answer: resolveLegacyAnswerOrder(rawAnswer, optionBank, defaultAnswer),
     };
@@ -471,7 +506,7 @@ export function readQuestionsWithAnswers(
       {
         zh: sentence,
         en: sentence,
-        pinyin: "",
+        pinyin: toTonePinyin(sentence),
         order: 1,
         answer: resolveLegacyAnswerOrder(
           correctAnswer,
@@ -497,7 +532,7 @@ export function readQuestionsWithAnswers(
         return {
           zh: left,
           en: left,
-          pinyin: "",
+          pinyin: toTonePinyin(left),
           order: index + 1,
           answer: resolveLegacyAnswerOrder(right, optionBank, defaultAnswer),
         };
@@ -531,10 +566,12 @@ export function readBankOptionsExample(
     return createDefaultBankOptionsExample();
   }
 
+  const zh = toStringValue(source.zh);
+
   return {
-    zh: toStringValue(source.zh),
+    zh,
     en: toStringValue(source.en),
-    pinyin: toStringValue(source.pinyin),
+    pinyin: toStringValue(source.pinyin) || toTonePinyin(zh),
     order: toNumberValue(source.order, 0),
     answer: (toStringValue(source.answer) || "A").toUpperCase(),
   };
@@ -561,10 +598,12 @@ export function readPictureChoiceQuestions(
   const records = Array.isArray(payload.questions) ? payload.questions : [];
   const mapped = records.map((question, index) => {
     const source = toRecord(question);
+    const zh = toStringValue(source.zh);
+
     return {
-      zh: toStringValue(source.zh),
+      zh,
       en: toStringValue(source.en),
-      pinyin: toStringValue(source.pinyin),
+      pinyin: toStringValue(source.pinyin) || toTonePinyin(zh),
       order: toNumberValue(source.order, index + 1),
       answer: (toStringValue(source.answer) || "A").toUpperCase(),
     };
@@ -582,10 +621,12 @@ export function readPictureChoiceExample(
     return createDefaultPictureChoiceExample();
   }
 
+  const zh = toStringValue(source.zh);
+
   return {
-    zh: toStringValue(source.zh),
+    zh,
     en: toStringValue(source.en),
-    pinyin: toStringValue(source.pinyin),
+    pinyin: toStringValue(source.pinyin) || toTonePinyin(zh),
     order: toNumberValue(source.order, 0),
     answer: (toStringValue(source.answer) || "A").toUpperCase(),
   };
@@ -597,13 +638,17 @@ export function readTrueFalseSentenceQuestions(
   const records = Array.isArray(payload.questions) ? payload.questions : [];
   const mapped = records.map((question, index) => {
     const source = toRecord(question);
+    const sentenceZh = toStringValue(source.sentenceZh);
+    const zh = toStringValue(source.zh);
+
     return {
-      sentenceZh: toStringValue(source.sentenceZh),
+      sentenceZh,
       sentenceEn: toStringValue(source.sentenceEn),
-      sentencePinyin: toStringValue(source.sentencePinyin),
-      zh: toStringValue(source.zh),
+      sentencePinyin:
+        toStringValue(source.sentencePinyin) || toTonePinyin(sentenceZh),
+      zh,
       en: toStringValue(source.en),
-      pinyin: toStringValue(source.pinyin),
+      pinyin: toStringValue(source.pinyin) || toTonePinyin(zh),
       order: toNumberValue(source.order, index + 1),
       answer: toBooleanValue(source.answer, true),
     };
@@ -634,13 +679,17 @@ export function readTrueFalseSentenceExample(
     return createDefaultTrueFalseSentenceExample();
   }
 
+  const sentenceZh = toStringValue(source.sentenceZh);
+  const zh = toStringValue(source.zh);
+
   return {
-    sentenceZh: toStringValue(source.sentenceZh),
+    sentenceZh,
     sentenceEn: toStringValue(source.sentenceEn),
-    sentencePinyin: toStringValue(source.sentencePinyin),
-    zh: toStringValue(source.zh),
+    sentencePinyin:
+      toStringValue(source.sentencePinyin) || toTonePinyin(sentenceZh),
+    zh,
     en: toStringValue(source.en),
-    pinyin: toStringValue(source.pinyin),
+    pinyin: toStringValue(source.pinyin) || toTonePinyin(zh),
     order: toNumberValue(source.order, 0),
     answer: toBooleanValue(source.answer, true),
   };
@@ -652,10 +701,12 @@ export function readTrueFalsePictureQuestions(
   const records = Array.isArray(payload.questions) ? payload.questions : [];
   const mapped = records.map((question, index) => {
     const source = toRecord(question);
+    const zh = toStringValue(source.zh);
+
     return {
-      zh: toStringValue(source.zh),
+      zh,
       en: toStringValue(source.en),
-      pinyin: toStringValue(source.pinyin),
+      pinyin: toStringValue(source.pinyin) || toTonePinyin(zh),
       order: toNumberValue(source.order, index + 1),
       picture: toStringValue(source.picture),
       answer: toBooleanValue(source.answer, true),
@@ -687,10 +738,12 @@ export function readTrueFalsePictureExample(
     return createDefaultTrueFalsePictureExample();
   }
 
+  const zh = toStringValue(source.zh);
+
   return {
-    zh: toStringValue(source.zh),
+    zh,
     en: toStringValue(source.en),
-    pinyin: toStringValue(source.pinyin),
+    pinyin: toStringValue(source.pinyin) || toTonePinyin(zh),
     order: toNumberValue(source.order, 0),
     answer: toBooleanValue(source.answer, true),
     picture: toStringValue(source.picture),
@@ -706,10 +759,12 @@ export function readRearrangeQuestions(
     const wordRecords = Array.isArray(source.words) ? source.words : [];
     const words = wordRecords.map((word, wordIndex) => {
       const wordSource = toRecord(word);
+      const zh = toStringValue(wordSource.zh);
+
       return {
-        zh: toStringValue(wordSource.zh),
+        zh,
         en: toStringValue(wordSource.en),
-        pinyin: toStringValue(wordSource.pinyin),
+        pinyin: toStringValue(wordSource.pinyin) || toTonePinyin(zh),
         order: toNumberValue(wordSource.order, wordIndex + 1),
       };
     });
@@ -724,7 +779,9 @@ export function readRearrangeQuestions(
       order: toNumberValue(source.order, questionIndex + 1),
       sentenceZh: toStringValue(source.sentenceZh) || fallbackSentenceZh,
       sentenceEn: toStringValue(source.sentenceEn),
-      sentencePinyin: toStringValue(source.sentencePinyin),
+      sentencePinyin:
+        toStringValue(source.sentencePinyin) ||
+        toTonePinyin(toStringValue(source.sentenceZh) || fallbackSentenceZh),
       words:
         words.length > 0
           ? words

@@ -1,4 +1,4 @@
-import type { ExerciseType } from "@repo/types";
+import type { ExerciseSection, ExerciseType } from "@repo/types";
 import { z } from "zod";
 import { parseAutoFillJsonInput } from "@/features/content/shared/autoFillJson";
 import {
@@ -38,6 +38,7 @@ const lessonExerciseAutoFillItemSchema = z
     ),
     titleZh: z.string().trim().min(1),
     titleEn: z.string().trim().min(1),
+    order: z.coerce.number().int().min(1).optional(),
     payloadPatch: z.record(z.string(), z.unknown()),
     summary: z.string().trim().optional(),
   })
@@ -48,6 +49,93 @@ const lessonExerciseAutoFillJsonSchema = z
     items: z.array(lessonExerciseAutoFillItemSchema).min(1),
   })
   .strict();
+
+const HSK3_EXERCISE_ORDER_SEQUENCE: ReadonlyArray<{
+  order: number;
+  type: ExerciseType;
+  section: ExerciseSection;
+}> = [
+  { order: 1, type: "listen-choose-picture", section: "Listening" },
+  {
+    order: 2,
+    type: "listen-decide-true-false-sentence",
+    section: "Listening",
+  },
+  { order: 3, type: "listen-choose-options", section: "Listening" },
+  { order: 4, type: "listen-choose-options", section: "Listening" },
+  { order: 5, type: "match-sentences", section: "Reading" },
+  { order: 6, type: "fill-the-blanks", section: "Reading" },
+  { order: 7, type: "choose-right-answers", section: "Reading" },
+  { order: 8, type: "rearrange-words", section: "Writing" },
+];
+
+const CANONICAL_ORDERS_BY_TYPE = HSK3_EXERCISE_ORDER_SEQUENCE.reduce(
+  (acc, entry) => {
+    const existing = acc.get(entry.type) ?? [];
+    existing.push(entry.order);
+    acc.set(entry.type, existing);
+    return acc;
+  },
+  new Map<ExerciseType, number[]>(),
+);
+
+function resolveCanonicalOrderByTypeOccurrence(
+  type: ExerciseType,
+  occurrence: number,
+) {
+  const orders = CANONICAL_ORDERS_BY_TYPE.get(type) ?? [];
+  return orders[occurrence];
+}
+
+function normalizeLessonItemOrders(
+  items: Array<z.infer<typeof lessonExerciseAutoFillItemSchema>>,
+) {
+  const occurrenceByType = new Map<ExerciseType, number>();
+
+  return items.map((item, index) => {
+    const occurrence = occurrenceByType.get(item.type) ?? 0;
+    occurrenceByType.set(item.type, occurrence + 1);
+
+    const explicitOrder =
+      typeof item.order === "number" && Number.isFinite(item.order)
+        ? Math.trunc(item.order)
+        : undefined;
+    const canonicalOrder = resolveCanonicalOrderByTypeOccurrence(
+      item.type,
+      occurrence,
+    );
+    const fallbackOrder = canonicalOrder ?? index + 1;
+
+    return {
+      ...item,
+      order: explicitOrder ?? fallbackOrder,
+    };
+  });
+}
+
+function assertUniqueLessonExerciseOrders(
+  items: Array<{ order: number; type: ExerciseType }>,
+) {
+  const seen = new Set<number>();
+  const duplicates: number[] = [];
+
+  for (const item of items) {
+    if (seen.has(item.order)) {
+      duplicates.push(item.order);
+      continue;
+    }
+
+    seen.add(item.order);
+  }
+
+  if (duplicates.length > 0) {
+    throw new Error(
+      `Duplicate exercise order found: ${Array.from(new Set(duplicates))
+        .sort((left, right) => left - right)
+        .join(", ")}`,
+    );
+  }
+}
 
 const EXERCISE_JSON_TITLE_DEFAULTS: Partial<
   Record<ExerciseType, { titleZh: string; titleEn: string }>
@@ -96,6 +184,7 @@ const EXERCISE_JSON_TITLE_DEFAULTS: Partial<
 
 export type LessonExerciseAutoFillItem = {
   type: ExerciseType;
+  order: number;
   titleZh: string;
   titleEn: string;
   payloadPatch: Record<string, unknown>;
@@ -163,35 +252,19 @@ function normalizeExamplesPayload(payloadPatch: Record<string, unknown>) {
     ...payloadPatch,
   };
 
-  const questions = toObjectArray(payloadPatch.questions);
-  const firstQuestion = questions[0] ?? null;
-
   const directExamples = toObjectArray(payloadPatch.examples).map(
-    (example, index) =>
-      normalizeExampleByQuestionShape(example, firstQuestion, index),
+    (example, index) => normalizeExampleByQuestionShape(example, null, index),
   );
   const directExample = toRecord(payloadPatch.example);
-
-  const fallbackExample = questions[0]
-    ? normalizeExampleByQuestionShape(questions[0], firstQuestion, 0)
-    : null;
 
   const normalizedExamples =
     directExamples.length > 0
       ? directExamples
       : Object.keys(directExample).length > 0
-        ? [normalizeExampleByQuestionShape(directExample, firstQuestion, 0)]
-        : fallbackExample
-          ? [fallbackExample]
-          : [];
+        ? [normalizeExampleByQuestionShape(directExample, null, 0)]
+        : [];
 
-  if (normalizedExamples.length > 0) {
-    normalizedPayload.examples = normalizedExamples;
-  } else {
-    delete normalizedPayload.examples;
-  }
-
-  // Canonicalize to examples[] only to avoid duplicate source-of-truth fields.
+  normalizedPayload.examples = normalizedExamples;
   delete normalizedPayload.example;
 
   return normalizedPayload;
@@ -207,6 +280,10 @@ function toPayloadPatchTemplate(type: ExerciseType) {
       !Array.isArray(payloadTemplate.examples)
     ) {
       payloadTemplate.examples = [exampleTemplate];
+    }
+
+    if (!Array.isArray(payloadTemplate.examples)) {
+      payloadTemplate.examples = [];
     }
 
     delete payloadTemplate.example;
@@ -265,7 +342,7 @@ export function getExerciseAutoFillTemplate(type: ExerciseType) {
 
 export function getLessonExerciseAutoFillHint(types: ExerciseType[]) {
   if (types.length === 0) {
-    return "Add exercise rows first, then paste strict JSON using { items: [{ type, titleZh, titleEn, payloadPatch }] }.";
+    return "Add exercise rows first, then paste strict JSON using { items: [{ type, order, titleZh, titleEn, payloadPatch }] }.";
   }
 
   const uniqueTypes = Array.from(new Set(types));
@@ -276,18 +353,28 @@ export function getLessonExerciseAutoFillHint(types: ExerciseType[]) {
     })
     .join(" | ");
 
-  return `Paste strict JSON using { items: [{ type, titleZh, titleEn, payloadPatch }] }. Items are applied top-to-bottom to current rows and each row type is updated from item.type. Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.`;
+  return `Paste strict JSON using { items: [{ type, order, titleZh, titleEn, payloadPatch }] }. Items are normalized and applied by order (1-4 Listening, 5-7 Reading, 8 Writing). Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.`;
 }
 
 export function getLessonExerciseAutoFillTemplate(types: ExerciseType[]) {
   const effectiveTypes =
     types.length > 0 ? types : (["listen-choose-options"] as ExerciseType[]);
 
+  const occurrenceByType = new Map<ExerciseType, number>();
+
   return stringifyPrettyJson({
     items: effectiveTypes.map((type) => {
+      const occurrence = occurrenceByType.get(type) ?? 0;
+      occurrenceByType.set(type, occurrence + 1);
+
+      const normalizedOrder =
+        resolveCanonicalOrderByTypeOccurrence(type, occurrence) ??
+        occurrence + 1;
+
       const template = parseJsonObject(getExerciseAutoFillTemplate(type));
       return {
         type,
+        order: normalizedOrder,
         titleZh: typeof template.titleZh === "string" ? template.titleZh : "",
         titleEn: typeof template.titleEn === "string" ? template.titleEn : "",
         payloadPatch: toRecord(template.payloadPatch),
@@ -337,7 +424,13 @@ export async function parseLessonExerciseAutoFillText(
     "Exercise lesson auto-fill",
   );
 
-  return parsed.items.map((item) => {
+  const normalizedOrderedItems = normalizeLessonItemOrders(parsed.items)
+    .slice()
+    .sort((left, right) => left.order - right.order);
+
+  assertUniqueLessonExerciseOrders(normalizedOrderedItems);
+
+  return normalizedOrderedItems.map((item) => {
     if (!supportsExerciseAutoFill(item.type)) {
       throw new Error(`Auto-fill is not available for "${item.type}" yet.`);
     }
@@ -347,6 +440,7 @@ export async function parseLessonExerciseAutoFillText(
 
     return {
       type: item.type,
+      order: item.order,
       titleZh: item.titleZh,
       titleEn: item.titleEn,
       payloadPatch: normalizedPayloadPatch,
