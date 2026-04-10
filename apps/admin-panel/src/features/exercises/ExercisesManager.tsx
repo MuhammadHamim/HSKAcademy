@@ -8,7 +8,7 @@ import {
   useAdminListQuery,
   useCoursesQuery,
 } from "@repo/queries";
-import type { IAdminExercise, ICourse, ILesson } from "@repo/types";
+import type { ExerciseType, IAdminExercise, ICourse, ILesson } from "@repo/types";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -24,6 +24,7 @@ import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   findCourseById,
   findLessonById,
+  getExercisePayloadTemplate,
   parseJsonObject,
   resolveContentScopeIds,
   resolveLinkedId,
@@ -43,6 +44,7 @@ import {
   createExercisesSchema,
   emptyExerciseItem,
   EXERCISE_REQUIRED_PAYLOAD_KEYS,
+  getDefaultExerciseSection,
   normalizeExerciseSection,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
@@ -56,6 +58,17 @@ import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
 type ExercisesManagerProps = {
   accessToken: string;
 };
+
+const HSK3_EXERCISE_ROW_SEQUENCE: readonly ExerciseType[] = [
+  "listen-choose-picture",
+  "listen-decide-true-false-sentence",
+  "listen-choose-options",
+  "listen-choose-options",
+  "match-sentences",
+  "fill-the-blanks",
+  "choose-right-answers",
+  "rearrange-words",
+];
 
 export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const queryClient = useQueryClient();
@@ -531,6 +544,41 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                   ))}
 
                   <div className="flex flex-wrap gap-2">
+                    {editingExercise ? null : (
+                      <button
+                        type="button"
+                        className="admin-button"
+                        onClick={() => {
+                          const highestDraftOrder = exerciseArray.fields.reduce(
+                            (max, field) => {
+                              const current = Number(field.order);
+                              if (!Number.isFinite(current)) {
+                                return max;
+                              }
+                              return Math.max(max, current);
+                            },
+                            nextLessonExerciseOrder - 1,
+                          );
+
+                          HSK3_EXERCISE_ROW_SEQUENCE.forEach((type, offset) => {
+                            exerciseArray.append({
+                              ...emptyExerciseItem,
+                              type,
+                              section: getDefaultExerciseSection(type),
+                              order: highestDraftOrder + offset + 1,
+                              payloadJson: getExercisePayloadTemplate(type),
+                            });
+                          });
+
+                          handleStatusUpdate(
+                            "Added HSK3 exercise row set in the required 8-row order.",
+                          );
+                        }}
+                        disabled={isSubmitting}
+                      >
+                        Add HSK3 Exercise Set
+                      </button>
+                    )}
                     {editingExercise ? null : (
                       <button
                         type="button"
