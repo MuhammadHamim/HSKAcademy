@@ -71,11 +71,11 @@ function mapQuestion(
       record?.zh ?? record?.textZh ?? record?.question ?? record?.left,
     ),
     textPinyin: toText(
-      record?.pinyin ??
-        record?.textPinyin ??
+      record?.textPinyin ??
         record?.questionPinyin ??
         record?.leftPinyin ??
-        record?.pinyinZh,
+        record?.pinyinZh ??
+        record?.pinyin,
     ),
     textEnglish: toText(
       record?.en ??
@@ -119,11 +119,11 @@ function mapOption(value: unknown, index: number): MatchSentencesOption {
         record?.en,
     ),
     textPinyin: toText(
-      record?.pinyin ??
-        record?.textPinyin ??
-        record?.zhPinyin ??
+      record?.textPinyin ??
         record?.rightPinyin ??
-        record?.pinyinZh,
+        record?.zhPinyin ??
+        record?.pinyinZh ??
+        record?.pinyin,
     ),
     textEnglish: toText(
       record?.en ??
@@ -192,7 +192,7 @@ function resolveCanonicalOrLegacyPayload(exercise: IExercise): {
       id: `${exercise._id}-match-pair-q-${index + 1}`,
       order: index + 1,
       textZh: toText(pair.left ?? pair.leftZh ?? pair.zh),
-      textPinyin: toText(pair.leftPinyin ?? pair.pinyin ?? pair.zhPinyin),
+      textPinyin: toText(pair.leftPinyin ?? pair.zhPinyin ?? pair.pinyin),
       textEnglish: toText(
         pair.leftEn ?? pair.leftEnglish ?? pair.textEnglish ?? pair.meaning,
       ),
@@ -236,7 +236,7 @@ function resolveExplicitExample(exercise: IExercise): {
         example.zh ?? example.textZh ?? example.question ?? example.left,
       ),
       textPinyin: toText(
-        example.pinyin ?? example.textPinyin ?? example.questionPinyin,
+        example.textPinyin ?? example.questionPinyin ?? example.pinyin,
       ),
       textEnglish: toText(
         example.en ??

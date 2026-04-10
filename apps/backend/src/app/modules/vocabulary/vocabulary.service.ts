@@ -5,6 +5,7 @@ import { QueryBuilder } from "@/lib/core/QueryBuilder.js";
 import AppError from "@/lib/errors/AppError.js";
 import { mapWithConcurrency } from "@/lib/utils/asyncPool.js";
 import { getErrorMessage } from "@/lib/utils/errorMessage.js";
+import { toPinyinOrSelf } from "@/lib/utils/pinyin.js";
 import { TtsAudioService } from "@/app/modules/media/tts-audio.service.js";
 import { LessonAudioJobService } from "@/app/modules/media/lesson-audio-job.service.js";
 import type {
@@ -62,6 +63,14 @@ export class VocabularyService extends BaseService<
     super(repository);
   }
 
+  private toTrimmedString(value: unknown) {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  private hasOwn(payload: Record<string, unknown>, key: string) {
+    return Object.prototype.hasOwnProperty.call(payload, key);
+  }
+
   startLessonAudioJob(payload: VocabularyLessonAudioGenerationInput) {
     return this.lessonAudioJobService.startJob({
       scope: "vocabulary",
@@ -95,6 +104,7 @@ export class VocabularyService extends BaseService<
       }
 
       const titleZh = data.titleZh.trim();
+      const pinyin = toPinyinOrSelf(titleZh);
       const duplicate = await this.repository.checkExists({
         lesson: lessonId,
         titleZh,
@@ -109,10 +119,10 @@ export class VocabularyService extends BaseService<
 
       const createPayload: Partial<IVocabularyDocument> = {
         titleZh,
-        pinyin: data.pinyin,
-        titleEn: data.titleEn,
-        partsOfSpeech: data.partsOfSpeech,
-        audioUrl: data.audioUrl,
+        pinyin,
+        titleEn: this.toTrimmedString(data.titleEn),
+        partsOfSpeech: this.toTrimmedString(data.partsOfSpeech),
+        audioUrl: this.toTrimmedString(data.audioUrl),
         order: data.order,
         course: toObjectId(data.course, "course"),
         lesson: toObjectId(data.lesson, "lesson"),
@@ -125,6 +135,52 @@ export class VocabularyService extends BaseService<
     } catch (error) {
       this.handleError(error);
     }
+  }
+
+  async update(id: string, data: unknown) {
+    return this.catchError(async () => {
+      const existingVocabulary = await this.repository.findById(id);
+      if (!existingVocabulary) {
+        throw new AppError(404, "Vocabulary not found");
+      }
+
+      const payload =
+        data && typeof data === "object"
+          ? ({ ...(data as Record<string, unknown>) } as Record<
+              string,
+              unknown
+            >)
+          : {};
+
+      const hasTitleZhUpdate = this.hasOwn(payload, "titleZh");
+      const hasPinyinUpdate = this.hasOwn(payload, "pinyin");
+
+      if (hasTitleZhUpdate) {
+        payload.titleZh = this.toTrimmedString(payload.titleZh);
+      }
+
+      if (hasTitleZhUpdate || hasPinyinUpdate) {
+        const nextTitleZh = hasTitleZhUpdate
+          ? this.toTrimmedString(payload.titleZh)
+          : this.toTrimmedString(existingVocabulary.titleZh);
+
+        payload.pinyin = nextTitleZh ? toPinyinOrSelf(nextTitleZh) : "";
+      }
+
+      if (this.hasOwn(payload, "titleEn")) {
+        payload.titleEn = this.toTrimmedString(payload.titleEn);
+      }
+
+      if (this.hasOwn(payload, "partsOfSpeech")) {
+        payload.partsOfSpeech = this.toTrimmedString(payload.partsOfSpeech);
+      }
+
+      if (this.hasOwn(payload, "audioUrl")) {
+        payload.audioUrl = this.toTrimmedString(payload.audioUrl);
+      }
+
+      return super.update(id, payload);
+    });
   }
 
   async listByLesson(lessonId: string) {

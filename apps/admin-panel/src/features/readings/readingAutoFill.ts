@@ -4,24 +4,19 @@ import {
   safeParseAutoFillJsonInput,
 } from "@/features/content/shared/autoFillJson";
 import type { CourseBulkLessonItems } from "@/features/content/shared/courseBulkImport";
-import {
-  stringifyPrettyJson,
-  toPinyin,
-} from "@/features/content/shared/helpers";
+import { stringifyPrettyJson } from "@/features/content/shared/helpers";
 import type { CreateReadingsValues } from "./schemas";
 
 type ReadingLineDraft = {
   narrator?: string;
   textZh: string;
   textEn?: string;
-  textPinyin?: string;
   textAudio?: string;
 };
 
 type ReadingSectionDraft = {
   titleZh: string;
   titleEn?: string;
-  titlePinyin?: string;
   listeningUrl?: string;
   lines: ReadingLineDraft[];
 };
@@ -31,7 +26,6 @@ const readingAutoFillLineSchema = z
     narrator: z.string().trim().optional(),
     textZh: z.string().trim().min(1),
     textEn: z.string().trim().optional(),
-    textPinyin: z.string().trim().optional(),
     textAudio: z.string().trim().optional(),
     order: z.coerce.number().int().min(1).optional(),
   })
@@ -41,7 +35,6 @@ const readingAutoFillItemSchema = z
   .object({
     titleZh: z.string().trim().min(1),
     titleEn: z.string().trim().optional(),
-    titlePinyin: z.string().trim().optional(),
     listeningUrl: z.string().trim().optional(),
     lines: z.array(readingAutoFillLineSchema).min(1),
     order: z.coerce.number().int().min(1).optional(),
@@ -270,14 +263,12 @@ export function buildReadingItemsFromPaste(
   return sections.map((section, sectionIndex) => ({
     titleZh: section.titleZh,
     titleEn: section.titleEn ?? "",
-    titlePinyin: section.titlePinyin?.trim() || toPinyin(section.titleZh),
     listeningUrl: section.listeningUrl ?? "",
     order: sectionIndex + 1,
     content: section.lines.map((line, lineIndex) => ({
       narrator: line.narrator ?? "",
       textZh: line.textZh,
       textEn: line.textEn ?? "",
-      textPinyin: line.textPinyin?.trim() || toPinyin(line.textZh),
       textAudio: line.textAudio ?? "",
       order: lineIndex + 1,
     })),
@@ -297,14 +288,12 @@ export function buildReadingCourseItemsFromPaste(
       items: lesson.items.map((section, sectionIndex) => ({
         titleZh: section.titleZh,
         titleEn: section.titleEn ?? "",
-        titlePinyin: section.titlePinyin?.trim() || toPinyin(section.titleZh),
         listeningUrl: section.listeningUrl ?? "",
         order: sectionIndex + 1,
         content: section.lines.map((line, lineIndex) => ({
           narrator: line.narrator ?? "",
           textZh: line.textZh,
           textEn: line.textEn ?? "",
-          textPinyin: line.textPinyin?.trim() || toPinyin(line.textZh),
           textAudio: line.textAudio ?? "",
           order: lineIndex + 1,
         })),
@@ -314,26 +303,19 @@ export function buildReadingCourseItemsFromPaste(
 
 export function countMissingDraftFields(values: CreateReadingsValues) {
   let missingTitleEn = 0;
-  let missingTitlePinyin = 0;
   let missingTextEn = 0;
-  let missingTextPinyin = 0;
 
   for (const item of values.items) {
     if (!item.titleEn.trim()) missingTitleEn += 1;
-    if (!item.titlePinyin.trim()) missingTitlePinyin += 1;
 
     for (const block of item.content) {
       if (!block.textEn.trim()) missingTextEn += 1;
-      if (!block.textPinyin.trim()) missingTextPinyin += 1;
     }
   }
 
   return {
     missingTitleEn,
-    missingTitlePinyin,
     missingTextEn,
-    missingTextPinyin,
-    totalMissing:
-      missingTitleEn + missingTitlePinyin + missingTextEn + missingTextPinyin,
+    totalMissing: missingTitleEn + missingTextEn,
   };
 }

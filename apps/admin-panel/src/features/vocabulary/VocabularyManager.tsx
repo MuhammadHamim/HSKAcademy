@@ -19,7 +19,6 @@ import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDial
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
-import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   findMissingLessonOrders,
   formatCourseBulkImportProgress,
@@ -545,7 +544,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   return (
     <PageScaffold
       title="Vocabulary Studio"
-      description="Paste strict JSON and auto-fill structured rows with pinyin and ordering."
+      description="Paste strict JSON and auto-fill structured rows with ordering."
       actions={
         <span className="admin-pill">
           {vocabulary.length} vocabulary loaded
@@ -727,7 +726,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                       {
                         reading: editingVocabulary.reading ?? scopeReadingId,
                         titleZh: editingVocabulary.titleZh,
-                        pinyin: editingVocabulary.pinyin,
                         titleEn: editingVocabulary.titleEn,
                         partsOfSpeech: editingVocabulary.partsOfSpeech,
                         audioUrl: editingVocabulary.audioUrl ?? "",
@@ -776,7 +774,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           lesson: selectedLesson._id,
                           reading: item.reading || scopeReadingId || undefined,
                           titleZh: item.titleZh,
-                          pinyin: item.pinyin,
                           titleEn: item.titleEn,
                           partsOfSpeech: item.partsOfSpeech,
                           audioUrl: item.audioUrl.trim() || undefined,
@@ -810,7 +807,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                             reading:
                               item.reading || scopeReadingId || undefined,
                             titleZh: item.titleZh,
-                            pinyin: item.pinyin,
                             titleEn: item.titleEn,
                             partsOfSpeech: item.partsOfSpeech,
                             audioUrl: item.audioUrl.trim() || undefined,
@@ -886,11 +882,6 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                       </div>
 
                       <div className="admin-form-grid">
-                        <LivePinyinSync<CreateVocabularyValues>
-                          sourceName={`items.${index}.titleZh` as never}
-                          targetName={`items.${index}.pinyin` as never}
-                        />
-
                         <SelectField<CreateVocabularyValues>
                           name={`items.${index}.reading` as never}
                           label="Reading (Optional)"
@@ -909,15 +900,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                           className="xl:col-span-3"
                         />
                         <TextField<CreateVocabularyValues>
-                          name={`items.${index}.pinyin` as never}
-                          label="Pinyin"
-                          className="xl:col-span-3"
-                        />
-                        <TextField<CreateVocabularyValues>
                           name={`items.${index}.order` as never}
                           type="number"
                           label="Order"
-                          className="xl:col-span-2"
+                          className="xl:col-span-3"
                         />
                         <TextField<CreateVocabularyValues>
                           name={`items.${index}.titleEn` as never}

@@ -84,7 +84,7 @@ function resolveOptionsFromUnknown(
     optionById.set(id, {
       id,
       textZh: toText(option.zh ?? option.text ?? option.en),
-      textPinyin: toText(option.pinyin ?? option.textPinyin),
+      textPinyin: toText(option.textPinyin ?? option.pinyin),
       textEnglish: toText(
         option.en ??
           option.textEn ??
@@ -167,7 +167,9 @@ function resolveQuestions(exercise: IExercise): ListenChooseOptionsQuestion[] {
             question.statement,
         ),
         promptPinyin: toText(
-          question.questionPinyin ?? question.pinyin ?? question.sentencePinyin,
+          question.questionPinyin ??
+            question.sentencePinyin ??
+            question.pinyin,
         ),
         promptEnglish: toText(
           question.en ??
@@ -189,7 +191,9 @@ function resolveQuestions(exercise: IExercise): ListenChooseOptionsQuestion[] {
   }
 
   const fallbackPromptZh = toText(payload.question ?? payload.zh);
-  const fallbackPromptPinyin = toText(payload.questionPinyin ?? payload.pinyin);
+  const fallbackPromptPinyin = toText(
+    payload.questionPinyin ?? payload.sentencePinyin ?? payload.pinyin,
+  );
   const fallbackPromptEnglish = toText(payload.questionEn ?? payload.en);
   if (!fallbackPromptZh && !fallbackPromptEnglish && rootOptions.length === 0) {
     return [];
@@ -256,7 +260,7 @@ function resolveExample(
           example.statement,
       ),
       promptPinyin: toText(
-        example.questionPinyin ?? example.pinyin ?? example.sentencePinyin,
+        example.questionPinyin ?? example.sentencePinyin ?? example.pinyin,
       ),
       promptEnglish: toText(
         example.en ??

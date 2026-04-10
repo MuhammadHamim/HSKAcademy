@@ -77,7 +77,7 @@ export function RearrangeSection({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2">
             <label className="space-y-1 text-xs text-muted-foreground">
               Correct Sentence (ZH)
               <input
@@ -118,33 +118,13 @@ export function RearrangeSection({
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Sentence Pinyin
-              <input
-                value={question.sentencePinyin}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setRearrangeQuestions((prev) =>
-                    prev.map((entry, index) =>
-                      index === questionIndex
-                        ? {
-                            ...entry,
-                            sentencePinyin: value,
-                          }
-                        : entry,
-                    ),
-                  );
-                }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </label>
           </div>
 
           <div className="space-y-2">
             {question.words.map((word, wordIndex) => (
               <div
                 key={`rearrange-word-${questionIndex}-${wordIndex}`}
-                className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
+                className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-4"
               >
                 <label className="space-y-1 text-xs text-muted-foreground">
                   Word Order
@@ -212,29 +192,6 @@ export function RearrangeSection({
                             words: entry.words.map((item, wIndex) =>
                               wIndex === wordIndex
                                 ? { ...item, en: value }
-                                : item,
-                            ),
-                          };
-                        }),
-                      );
-                    }}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                  />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">
-                  Word Pinyin
-                  <input
-                    value={word.pinyin}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setRearrangeQuestions((prev) =>
-                        prev.map((entry, qIndex) => {
-                          if (qIndex !== questionIndex) return entry;
-                          return {
-                            ...entry,
-                            words: entry.words.map((item, wIndex) =>
-                              wIndex === wordIndex
-                                ? { ...item, pinyin: value }
                                 : item,
                             ),
                           };

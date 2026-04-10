@@ -87,7 +87,7 @@ function resolveOptionsFromUnknown(value: unknown): ChooseRightAnswersOption[] {
     optionById.set(id, {
       id,
       textZh: toText(option.zh ?? option.text ?? option.en),
-      textPinyin: toText(option.pinyin ?? option.textPinyin),
+      textPinyin: toText(option.textPinyin ?? option.pinyin),
       textEnglish: toText(
         option.en ??
           option.textEn ??
@@ -151,7 +151,7 @@ function mapQuestionFromRecord(args: {
       record.zh ?? record.question ?? record.questionZh ?? record.textZh,
     ),
     promptPinyin: toText(
-      record.questionPinyin ?? record.pinyin ?? record.textPinyin,
+      record.questionPinyin ?? record.textPinyin ?? record.pinyin,
     ),
     promptEnglish: toText(
       record.en ??

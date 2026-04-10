@@ -3,10 +3,7 @@ import {
   parseAutoFillJsonInput,
   safeParseAutoFillJsonInput,
 } from "@/features/content/shared/autoFillJson";
-import {
-  stringifyPrettyJson,
-  toPinyin,
-} from "@/features/content/shared/helpers";
+import { stringifyPrettyJson } from "@/features/content/shared/helpers";
 
 const lessonBulkItemSchema = z
   .object({
@@ -14,7 +11,6 @@ const lessonBulkItemSchema = z
     type: z.enum(["standard", "workbook"]).optional().default("standard"),
     titleZh: z.string().trim().min(1),
     titleEn: z.string().trim().min(1),
-    titlePinyin: z.string().trim().optional(),
     listeningAudioUrl: z.string().trim().optional(),
     order: z.coerce.number().int().min(1),
   })
@@ -34,7 +30,6 @@ export type LessonBulkFormItem = {
   type: "standard" | "workbook";
   titleZh: string;
   titleEn: string;
-  titlePinyin: string;
   listeningAudioUrl: string;
   order: number;
 };
@@ -112,7 +107,6 @@ export function buildLessonBulkItemsFromJson(
     type: draft.type,
     titleZh: draft.titleZh,
     titleEn: draft.titleEn,
-    titlePinyin: draft.titlePinyin?.trim() || toPinyin(draft.titleZh),
     listeningAudioUrl: draft.listeningAudioUrl ?? "",
     order: Number.isFinite(draft.order) ? draft.order : index + 1,
   }));

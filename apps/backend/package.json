@@ -13,6 +13,7 @@
     "test": "vitest run",
     "migrate:cloudinary": "tsx scripts/migrate-cloudinary-media.ts",
     "db:repair-reading-audio-scope": "tsx scripts/repair-reading-audio-scope-assignment.ts",
+    "db:backfill-hsk3-exercise-pinyin": "tsx scripts/backfill-hsk3-exercise-pinyin.ts",
     "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts",
     "db:drop-dictionary-collection": "tsx scripts/drop-dictionary-collection.ts",
     "dictionary:reindex:redis": "tsx scripts/reindex-dictionary-redis.ts"

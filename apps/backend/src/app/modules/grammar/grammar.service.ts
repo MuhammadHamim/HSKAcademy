@@ -5,6 +5,7 @@ import { QueryBuilder } from "@/lib/core/QueryBuilder.js";
 import AppError from "@/lib/errors/AppError.js";
 import { mapWithConcurrency } from "@/lib/utils/asyncPool.js";
 import { getErrorMessage } from "@/lib/utils/errorMessage.js";
+import { toPinyinOrSelf } from "@/lib/utils/pinyin.js";
 import { TtsAudioService } from "@/app/modules/media/tts-audio.service.js";
 import { LessonAudioJobService } from "@/app/modules/media/lesson-audio-job.service.js";
 import type {
@@ -69,6 +70,44 @@ export class GrammarService extends BaseService<
     super(repository);
   }
 
+  private toTrimmedString(value: unknown) {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  private hasOwn(payload: Record<string, unknown>, key: string) {
+    return Object.prototype.hasOwnProperty.call(payload, key);
+  }
+
+  private normalizeExamples(
+    examples: unknown,
+    fallbackExamples: GrammarExampleCandidate[] = [],
+  ) {
+    const rawExamples = Array.isArray(examples)
+      ? examples
+      : (fallbackExamples as unknown[]);
+
+    return rawExamples.map((example, index) => {
+      const source =
+        example && typeof example === "object" && !Array.isArray(example)
+          ? (example as Record<string, unknown>)
+          : {};
+
+      const textZh = this.toTrimmedString(source.textZh);
+      const generatedPinyin = textZh ? toPinyinOrSelf(textZh) : "";
+
+      return {
+        textZh,
+        textEn: this.toTrimmedString(source.textEn),
+        textPinyin: generatedPinyin,
+        textAudio: this.toTrimmedString(source.textAudio),
+        order:
+          typeof source.order === "number" && Number.isFinite(source.order)
+            ? Math.trunc(source.order)
+            : index,
+      };
+    });
+  }
+
   startLessonAudioJob(payload: GrammarLessonAudioGenerationInput) {
     return this.lessonAudioJobService.startJob({
       scope: "grammar-example",
@@ -102,6 +141,7 @@ export class GrammarService extends BaseService<
       }
 
       const structure = data.structure.trim();
+      const examples = this.normalizeExamples(data.examples);
       const duplicate = await this.repository.checkExists({
         lesson: lessonId,
         structure,
@@ -115,11 +155,11 @@ export class GrammarService extends BaseService<
       }
 
       const createPayload: Partial<IGrammarDocument> = {
-        title: data.title,
+        title: this.toTrimmedString(data.title),
         order: data.order,
-        explanation: data.explanation,
+        explanation: this.toTrimmedString(data.explanation),
         structure,
-        examples: data.examples,
+        examples,
         course: toObjectId(data.course, "course"),
         lesson: toObjectId(data.lesson, "lesson"),
         ...(data.reading
@@ -131,6 +171,41 @@ export class GrammarService extends BaseService<
     } catch (error) {
       this.handleError(error);
     }
+  }
+
+  async update(id: string, data: unknown) {
+    return this.catchError(async () => {
+      const existingGrammar = await this.repository.findById(id);
+      if (!existingGrammar) {
+        throw new AppError(404, "Grammar not found");
+      }
+
+      const payload =
+        data && typeof data === "object"
+          ? ({ ...(data as Record<string, unknown>) } as Record<
+              string,
+              unknown
+            >)
+          : {};
+
+      if (this.hasOwn(payload, "title")) {
+        payload.title = this.toTrimmedString(payload.title);
+      }
+
+      if (this.hasOwn(payload, "explanation")) {
+        payload.explanation = this.toTrimmedString(payload.explanation);
+      }
+
+      if (this.hasOwn(payload, "structure")) {
+        payload.structure = this.toTrimmedString(payload.structure);
+      }
+
+      if (this.hasOwn(payload, "examples")) {
+        payload.examples = this.normalizeExamples(payload.examples);
+      }
+
+      return super.update(id, payload);
+    });
   }
 
   async listByLesson(lessonId: string) {

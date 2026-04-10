@@ -73,7 +73,7 @@ function validateQuestionBase(
   question: Record<string, unknown>,
   path: string,
   errors: string[],
-  requirePinyin = true,
+  requirePinyin = false,
 ) {
   validateRequiredString(question.zh, `${path}.zh`, errors, "ZH text");
   validateRequiredString(question.en, `${path}.en`, errors, "EN text");
@@ -93,6 +93,7 @@ function validateOptionArray(
   min: number,
   max: number,
   answerSet?: Set<string>,
+  requirePinyin = false,
 ) {
   const options = toArray(value);
   if (options.length < min || options.length > max) {
@@ -115,12 +116,14 @@ function validateOptionArray(
       errors,
       "Option EN",
     );
-    validateRequiredString(
-      optionRecord.pinyin,
-      `${optionPath}.pinyin`,
-      errors,
-      "Option pinyin",
-    );
+    if (requirePinyin) {
+      validateRequiredString(
+        optionRecord.pinyin,
+        `${optionPath}.pinyin`,
+        errors,
+        "Option pinyin",
+      );
+    }
     validateRequiredString(
       optionRecord.order,
       `${optionPath}.order`,
@@ -229,15 +232,10 @@ function validateChooseOptionsPayload(
   errors: string[],
   options: {
     requirePassageFields: boolean;
-    requireQuestionPinyin: boolean;
     allowPassageFields?: boolean;
   },
 ) {
-  const {
-    requirePassageFields,
-    requireQuestionPinyin,
-    allowPassageFields = false,
-  } = options;
+  const { requirePassageFields, allowPassageFields = false } = options;
 
   const questions = validateQuestionsArray(
     payload.questions,
@@ -248,12 +246,7 @@ function validateChooseOptionsPayload(
   questions.forEach((question, index) => {
     const questionPath = `questions[${index}]`;
     const questionRecord = toRecord(question);
-    validateQuestionBase(
-      questionRecord,
-      questionPath,
-      errors,
-      !requireQuestionPinyin,
-    );
+    validateQuestionBase(questionRecord, questionPath, errors, false);
 
     const hasAnyPassageField =
       isNonEmptyString(questionRecord.passageZh) ||
@@ -274,21 +267,6 @@ function validateChooseOptionsPayload(
         `${questionPath}.passageEn`,
         errors,
         "Passage EN",
-      );
-      validateRequiredString(
-        questionRecord.passagePinyin,
-        `${questionPath}.passagePinyin`,
-        errors,
-        "Passage pinyin",
-      );
-    }
-
-    if (requireQuestionPinyin) {
-      validateRequiredString(
-        questionRecord.questionPinyin,
-        `${questionPath}.questionPinyin`,
-        errors,
-        "Question pinyin",
       );
     }
 
@@ -329,12 +307,7 @@ function validateChooseOptionsPayload(
     const validateExamplePassageFields =
       requirePassageFields || (allowPassageFields && hasAnyExamplePassageField);
 
-    validateQuestionBase(
-      exampleRecord,
-      examplePath,
-      errors,
-      !requireQuestionPinyin,
-    );
+    validateQuestionBase(exampleRecord, examplePath, errors, false);
 
     if (validateExamplePassageFields) {
       validateRequiredString(
@@ -348,21 +321,6 @@ function validateChooseOptionsPayload(
         `${examplePath}.passageEn`,
         errors,
         "Passage EN",
-      );
-      validateRequiredString(
-        exampleRecord.passagePinyin,
-        `${examplePath}.passagePinyin`,
-        errors,
-        "Passage pinyin",
-      );
-    }
-
-    if (requireQuestionPinyin) {
-      validateRequiredString(
-        exampleRecord.questionPinyin,
-        `${examplePath}.questionPinyin`,
-        errors,
-        "Question pinyin",
       );
     }
 
@@ -414,7 +372,7 @@ function validatePictureChoicePayload(
   questions.forEach((question, index) => {
     const questionPath = `questions[${index}]`;
     const questionRecord = toRecord(question);
-    validateQuestionBase(questionRecord, questionPath, errors, true);
+    validateQuestionBase(questionRecord, questionPath, errors, false);
 
     if (!isNonEmptyString(questionRecord.answer)) {
       errors.push(`${questionPath}.answer: is required.`);
@@ -438,7 +396,7 @@ function validatePictureChoicePayload(
   for (const entry of exampleEntries) {
     const { path: examplePath, record: exampleRecord } = entry;
 
-    validateQuestionBase(exampleRecord, examplePath, errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, false);
 
     if (!isNonEmptyString(exampleRecord.answer)) {
       errors.push(`${examplePath}.answer: is required.`);
@@ -473,7 +431,7 @@ function validateTrueFalseSentencePayload(
   questions.forEach((question, index) => {
     const questionPath = `questions[${index}]`;
     const questionRecord = toRecord(question);
-    validateQuestionBase(questionRecord, questionPath, errors, true);
+    validateQuestionBase(questionRecord, questionPath, errors, false);
 
     const hasAnySentenceContextField =
       isNonEmptyString(questionRecord.sentenceZh) ||
@@ -493,12 +451,6 @@ function validateTrueFalseSentencePayload(
         errors,
         "Sentence EN",
       );
-      validateRequiredString(
-        questionRecord.sentencePinyin,
-        `${questionPath}.sentencePinyin`,
-        errors,
-        "Sentence pinyin",
-      );
     }
 
     if (typeof questionRecord.answer !== "boolean") {
@@ -510,7 +462,7 @@ function validateTrueFalseSentencePayload(
   for (const entry of exampleEntries) {
     const { path: examplePath, record: exampleRecord } = entry;
 
-    validateQuestionBase(exampleRecord, examplePath, errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, false);
 
     const hasAnySentenceContextField =
       isNonEmptyString(exampleRecord.sentenceZh) ||
@@ -529,12 +481,6 @@ function validateTrueFalseSentencePayload(
         `${examplePath}.sentenceEn`,
         errors,
         "Sentence EN",
-      );
-      validateRequiredString(
-        exampleRecord.sentencePinyin,
-        `${examplePath}.sentencePinyin`,
-        errors,
-        "Sentence pinyin",
       );
     }
 
@@ -557,7 +503,7 @@ function validateTrueFalsePicturePayload(
   questions.forEach((question, index) => {
     const questionPath = `questions[${index}]`;
     const questionRecord = toRecord(question);
-    validateQuestionBase(questionRecord, questionPath, errors, true);
+    validateQuestionBase(questionRecord, questionPath, errors, false);
 
     const pictureValue = isNonEmptyString(questionRecord.picture)
       ? questionRecord.picture.trim()
@@ -577,7 +523,7 @@ function validateTrueFalsePicturePayload(
   for (const entry of exampleEntries) {
     const { path: examplePath, record: exampleRecord } = entry;
 
-    validateQuestionBase(exampleRecord, examplePath, errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, false);
 
     const examplePictureValue = isNonEmptyString(exampleRecord.picture)
       ? exampleRecord.picture.trim()
@@ -625,12 +571,6 @@ function validateRearrangeWordsPayload(
         errors,
         "Word ZH",
       );
-      validateRequiredString(
-        wordRecord.pinyin,
-        `${wordPath}.pinyin`,
-        errors,
-        "Word pinyin",
-      );
 
       if (!isPositiveInteger(wordRecord.order)) {
         errors.push(`${wordPath}.order: order must be an integer >= 1.`);
@@ -671,12 +611,6 @@ function validateRearrangeWordsPayload(
         errors,
         "Word ZH",
       );
-      validateRequiredString(
-        wordRecord.pinyin,
-        `${wordPath}.pinyin`,
-        errors,
-        "Word pinyin",
-      );
 
       if (!isPositiveInteger(wordRecord.order)) {
         errors.push(`${wordPath}.order: order must be an integer >= 1.`);
@@ -705,6 +639,7 @@ function validateFillTheBlanksPayload(
     1,
     6,
     ANSWER_A_TO_F,
+    false,
   );
 
   const questions = validateQuestionsArray(
@@ -715,7 +650,7 @@ function validateFillTheBlanksPayload(
   questions.forEach((question, index) => {
     const questionPath = `questions[${index}]`;
     const questionRecord = toRecord(question);
-    validateQuestionBase(questionRecord, questionPath, errors, true);
+    validateQuestionBase(questionRecord, questionPath, errors, false);
 
     if (!isNonEmptyString(questionRecord.answer)) {
       errors.push(`${questionPath}.answer: is required.`);
@@ -739,7 +674,7 @@ function validateFillTheBlanksPayload(
   for (const entry of exampleEntries) {
     const { path: examplePath, record: exampleRecord } = entry;
 
-    validateQuestionBase(exampleRecord, examplePath, errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, false);
 
     if (!isNonEmptyString(exampleRecord.answer)) {
       errors.push(`${examplePath}.answer: is required.`);
@@ -771,6 +706,7 @@ function validateMatchSentencesPayload(
     2,
     6,
     ANSWER_A_TO_F,
+    false,
   );
 
   const questions = validateQuestionsArray(
@@ -781,7 +717,7 @@ function validateMatchSentencesPayload(
   questions.forEach((question, index) => {
     const questionPath = `questions[${index}]`;
     const questionRecord = toRecord(question);
-    validateQuestionBase(questionRecord, questionPath, errors, true);
+    validateQuestionBase(questionRecord, questionPath, errors, false);
 
     if (!isNonEmptyString(questionRecord.answer)) {
       errors.push(`${questionPath}.answer: is required.`);
@@ -805,7 +741,7 @@ function validateMatchSentencesPayload(
   for (const entry of exampleEntries) {
     const { path: examplePath, record: exampleRecord } = entry;
 
-    validateQuestionBase(exampleRecord, examplePath, errors, true);
+    validateQuestionBase(exampleRecord, examplePath, errors, false);
 
     if (!isNonEmptyString(exampleRecord.answer)) {
       errors.push(`${examplePath}.answer: is required.`);
@@ -837,14 +773,12 @@ export function validateExercisePayload(
     case "read-choose-options":
       validateChooseOptionsPayload(payload, errors, {
         requirePassageFields: false,
-        requireQuestionPinyin: false,
         allowPassageFields: true,
       });
       break;
     case "choose-right-answers":
       validateChooseOptionsPayload(payload, errors, {
         requirePassageFields: true,
-        requireQuestionPinyin: true,
         allowPassageFields: true,
       });
       break;

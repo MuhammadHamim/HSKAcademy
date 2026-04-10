@@ -6,7 +6,6 @@ export const lessonSchema = z.object({
   type: z.enum(["standard", "workbook"]).default("standard"),
   titleZh: z.string().min(1),
   titleEn: z.string().min(1),
-  titlePinyin: z.string().min(1),
   order: z.coerce.number().int().min(1),
 });
 

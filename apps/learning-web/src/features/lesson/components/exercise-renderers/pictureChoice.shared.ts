@@ -45,9 +45,9 @@ function toQuestion(
         questionRecord.questionZh,
     ),
     promptPinyin: toText(
-      questionRecord.pinyin ??
-        questionRecord.questionPinyin ??
-        questionRecord.sentencePinyin,
+      questionRecord.questionPinyin ??
+        questionRecord.sentencePinyin ??
+        questionRecord.pinyin,
     ),
     promptEnglish: toText(
       questionRecord.en ??
@@ -94,7 +94,7 @@ export function resolvePictureChoiceOptions(
         id,
         imageUrl: toText(option.imageUrl ?? option.url),
         label: toText(option.text ?? option.zh ?? option.en) ?? `Option ${id}`,
-        textPinyin: toText(option.pinyin ?? option.textPinyin),
+        textPinyin: toText(option.textPinyin ?? option.pinyin),
         textEnglish: toText(
           option.en ?? option.textEn ?? option.textEnglish ?? option.english,
         ),
@@ -156,7 +156,9 @@ export function resolvePictureChoiceQuestions(
       id: `${exercise._id}-picture-choice-q-1`,
       order: 1,
       promptZh: toText(payload.question ?? example?.zh),
-      promptPinyin: toText(example?.pinyin ?? example?.questionPinyin),
+      promptPinyin: toText(
+        example?.questionPinyin ?? example?.sentencePinyin ?? example?.pinyin,
+      ),
       promptEnglish: toText(example?.en),
       correctOptionId: toChoiceId(payload.correctOptionId ?? example?.answer),
     },

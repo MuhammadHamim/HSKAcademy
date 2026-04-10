@@ -40,9 +40,9 @@ function toQuestion(
         questionRecord.questionZh,
     ),
     statementPinyin: toText(
-      questionRecord.pinyin ??
-        questionRecord.questionPinyin ??
-        questionRecord.statementPinyin,
+      questionRecord.questionPinyin ??
+        questionRecord.statementPinyin ??
+        questionRecord.pinyin,
     ),
     statementEnglish: toText(
       questionRecord.en ??
@@ -103,7 +103,7 @@ function resolveQuestions(exercise: IExercise): ListenDecideTrueFalsePictureQues
     order: 1,
     imageUrl: toText(payload.picture ?? payload.imageUrl ?? payload.image),
     statementZh: toText(payload.statement ?? payload.question ?? payload.zh),
-    statementPinyin: toText(payload.pinyin ?? payload.questionPinyin),
+    statementPinyin: toText(payload.questionPinyin ?? payload.pinyin),
     statementEnglish: toText(payload.en ?? payload.questionEn ?? payload.meaning),
     correctChoiceId: toTrueFalseChoiceId(
       payload.isTrue ?? payload.answer ?? payload.correctAnswer,

@@ -5,6 +5,7 @@ import { QueryBuilder } from "@/lib/core/QueryBuilder.js";
 import AppError from "@/lib/errors/AppError.js";
 import { mapWithConcurrency } from "@/lib/utils/asyncPool.js";
 import { getErrorMessage } from "@/lib/utils/errorMessage.js";
+import { toPinyinOrSelf } from "@/lib/utils/pinyin.js";
 import { TtsAudioService } from "@/app/modules/media/tts-audio.service.js";
 import { LessonAudioJobService } from "@/app/modules/media/lesson-audio-job.service.js";
 import type {
@@ -70,6 +71,44 @@ export class ReadingService extends BaseService<
     super(repository);
   }
 
+  private toTrimmedString(value: unknown) {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  private hasOwn(payload: Record<string, unknown>, key: string) {
+    return Object.prototype.hasOwnProperty.call(payload, key);
+  }
+
+  private normalizeContentBlocks(
+    content: unknown,
+    fallbackContent: ReadingContentCandidate[] = [],
+  ) {
+    const rawContent = Array.isArray(content)
+      ? content
+      : (fallbackContent as unknown[]);
+
+    return rawContent.map((block, index) => {
+      const source =
+        block && typeof block === "object" && !Array.isArray(block)
+          ? (block as Record<string, unknown>)
+          : {};
+
+      const textZh = this.toTrimmedString(source.textZh);
+
+      return {
+        narrator: this.toTrimmedString(source.narrator),
+        textZh,
+        textEn: this.toTrimmedString(source.textEn),
+        textPinyin: textZh ? toPinyinOrSelf(textZh) : "",
+        textAudio: this.toTrimmedString(source.textAudio),
+        order:
+          typeof source.order === "number" && Number.isFinite(source.order)
+            ? Math.trunc(source.order)
+            : index,
+      };
+    });
+  }
+
   startLessonAudioJob(payload: ReadingLessonAudioGenerationInput) {
     return this.lessonAudioJobService.startJob({
       scope: "reading-line",
@@ -114,8 +153,16 @@ export class ReadingService extends BaseService<
         );
       }
 
+      const titleZh = this.toTrimmedString(data.titleZh);
+      const content = this.normalizeContentBlocks(data.content);
+
       const createPayload = {
         ...data,
+        titleZh,
+        titleEn: this.toTrimmedString(data.titleEn),
+        titlePinyin: titleZh ? toPinyinOrSelf(titleZh) : "",
+        listeningUrl: this.toTrimmedString(data.listeningUrl),
+        content,
         course: toObjectId(data.course, "course"),
         lesson: toObjectId(data.lesson, "lesson"),
       };
@@ -124,6 +171,52 @@ export class ReadingService extends BaseService<
     } catch (error) {
       this.handleError(error);
     }
+  }
+
+  async update(id: string, data: unknown) {
+    return this.catchError(async () => {
+      const existingReading = await this.repository.findById(id);
+      if (!existingReading) {
+        throw new AppError(404, "Reading not found");
+      }
+
+      const payload =
+        data && typeof data === "object"
+          ? ({ ...(data as Record<string, unknown>) } as Record<
+              string,
+              unknown
+            >)
+          : {};
+
+      const hasTitleZhUpdate = this.hasOwn(payload, "titleZh");
+      const hasTitlePinyinUpdate = this.hasOwn(payload, "titlePinyin");
+
+      if (hasTitleZhUpdate) {
+        payload.titleZh = this.toTrimmedString(payload.titleZh);
+      }
+
+      if (hasTitleZhUpdate || hasTitlePinyinUpdate) {
+        const nextTitleZh = hasTitleZhUpdate
+          ? this.toTrimmedString(payload.titleZh)
+          : this.toTrimmedString(existingReading.titleZh);
+
+        payload.titlePinyin = nextTitleZh ? toPinyinOrSelf(nextTitleZh) : "";
+      }
+
+      if (this.hasOwn(payload, "titleEn")) {
+        payload.titleEn = this.toTrimmedString(payload.titleEn);
+      }
+
+      if (this.hasOwn(payload, "listeningUrl")) {
+        payload.listeningUrl = this.toTrimmedString(payload.listeningUrl);
+      }
+
+      if (this.hasOwn(payload, "content")) {
+        payload.content = this.normalizeContentBlocks(payload.content);
+      }
+
+      return super.update(id, payload);
+    });
   }
 
   async listByLesson(lessonId: string) {

@@ -398,7 +398,6 @@ export function ExerciseOptionsBuilder({
       basePayload,
       type,
       includePassageFields,
-      useQuestionPinyinField,
       supportsQuestionOptions,
       supportsBankOptions,
       supportsPictureChoice,
@@ -564,7 +563,6 @@ export function ExerciseOptionsBuilder({
           questionOptionsExamples={questionOptionsExamples}
           setQuestionOptionsExamples={setQuestionOptionsExamples}
           includePassageFields={includePassageFields}
-          useQuestionPinyinField={useQuestionPinyinField}
         />
       ) : null}
 

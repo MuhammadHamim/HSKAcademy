@@ -16,7 +16,6 @@ import {
   useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse } from "@repo/types";
-import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import { toErrorMessage } from "@/features/content/shared/helpers";
 import { ADMIN_COURSES_STALE_TIME_MS } from "@/lib/query-stale-times";
 import { runCrudActionToast } from "@/lib/toast-feedback";
@@ -31,7 +30,6 @@ const courseSchema = z.object({
   level: z.coerce.number().int().min(1).max(9),
   titleZh: z.string().min(1),
   titleEn: z.string().min(1),
-  titlePinyin: z.string().min(1),
   description: z.string().default(""),
   order: z.coerce.number().int().default(0),
 });
@@ -94,7 +92,6 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             level: editingCourse?.level ?? 1,
             titleZh: editingCourse?.titleZh ?? "",
             titleEn: editingCourse?.titleEn ?? "",
-            titlePinyin: editingCourse?.titlePinyin ?? "",
             description: editingCourse?.description ?? "",
             order: editingCourse?.order ?? 0,
           }}
@@ -147,8 +144,6 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             }
           }}
         >
-          <LivePinyinSync sourceName="titleZh" targetName="titlePinyin" />
-
           <div className="admin-form-grid">
             <div className="xl:col-span-3">
               <TextField name="name" label="Name" />
@@ -167,9 +162,6 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             </div>
             <div className="xl:col-span-4">
               <TextField name="titleZh" label="Title ZH" />
-            </div>
-            <div className="xl:col-span-4">
-              <TextField name="titlePinyin" label="Pinyin" />
             </div>
             <div className="xl:col-span-12">
               <TextareaField name="description" label="Description" rows={3} />

@@ -94,20 +94,20 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
   "listen-decide-true-false-picture":
     "Uses lesson Listening audio; requires questions with picture URL + boolean answer.",
   "listen-decide-true-false-sentence":
-    "Uses lesson Listening audio; requires questions with sentenceZh/sentenceEn/sentencePinyin plus question zh/en/pinyin and boolean answer.",
+    "Uses lesson Listening audio; requires questions with sentenceZh/sentenceEn plus question zh/en and boolean answer. Pinyin is generated automatically.",
   "listen-choose-options":
-    "Uses lesson Listening audio; requires questions with 2-3 options and answer A-C. Passage fields (passageZh/passageEn/passagePinyin) are supported.",
+    "Uses lesson Listening audio; requires questions with 2-3 options and answer A-C. Passage fields (passageZh/passageEn) are supported; pinyin is generated automatically.",
   "read-choose-picture":
     "Requires pictures (2-6) and questions with answer A-F.",
   "read-decide-true-false-sentence":
-    "Requires questions with sentenceZh/sentenceEn/sentencePinyin plus question zh/en/pinyin and boolean answer.",
+    "Requires questions with sentenceZh/sentenceEn plus question zh/en and boolean answer. Pinyin is generated automatically.",
   "read-choose-options": "Requires questions with 2-3 options and answer A-C.",
   "fill-the-blanks":
     "Requires options with order A-F and questions where answer is one of those order letters.",
   "match-sentences":
     "Requires options with order A-F and questions with answer A-F.",
   "rearrange-words":
-    "Requires questions with ordered words array; sentenceZh/sentenceEn/sentencePinyin are supported for learner feedback.",
+    "Requires questions with ordered words array; sentenceZh/sentenceEn are supported for learner feedback and pinyin is generated automatically.",
   "choose-right-answers":
     "Requires passage fields and questions with 2-3 options and answer A-C.",
 };

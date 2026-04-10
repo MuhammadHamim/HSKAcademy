@@ -13,7 +13,7 @@ const LessonBody = z.object({
   type: z.enum(["standard", "workbook"]).default("standard"),
   titleZh: z.string().min(1),
   titleEn: z.string().min(1),
-  titlePinyin: z.string().min(1),
+  titlePinyin: z.string().trim().optional(),
   listeningAudioUrl: OptionalListeningAudioUrlSchema,
   order: z.number().int().min(1),
   isPublished: z.boolean().default(false),

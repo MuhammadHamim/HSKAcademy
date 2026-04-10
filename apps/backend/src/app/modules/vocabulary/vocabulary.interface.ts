@@ -19,11 +19,12 @@ export interface IVocabularyDocument extends Document, IVocabulary {
 
 export interface ICreateVocabularyInput extends Omit<
   IVocabulary,
-  "course" | "lesson" | "reading"
+  "course" | "lesson" | "reading" | "pinyin"
 > {
   course: string;
   lesson: string;
   reading?: string;
+  pinyin?: string;
 }
 
 export type IUpdateVocabularyInput = Partial<ICreateVocabularyInput>;

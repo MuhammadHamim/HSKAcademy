@@ -5,7 +5,7 @@ export const VocabularyBodySchema = z.object({
   lesson: z.string().min(1),
   reading: z.string().min(1).optional(),
   titleZh: z.string().min(1),
-  pinyin: z.string().min(1),
+  pinyin: z.string().trim().optional(),
   titleEn: z.string().min(1),
   partsOfSpeech: z.string().min(1),
   audioUrl: z.string().url().optional(),

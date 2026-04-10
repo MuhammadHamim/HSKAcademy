@@ -3,7 +3,6 @@ import { z } from "zod";
 export const grammarExampleSchema = z.object({
   textZh: z.string().min(1),
   textEn: z.string().min(1),
-  textPinyin: z.string().min(1),
   textAudio: z.string().default(""),
   order: z.coerce.number().int().min(0),
 });
@@ -44,7 +43,6 @@ export const emptyGrammarItem: CreateGrammarValues["items"][number] = {
     {
       textZh: "",
       textEn: "",
-      textPinyin: "",
       textAudio: "",
       order: 1,
     },

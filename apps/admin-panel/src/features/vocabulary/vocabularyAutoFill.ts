@@ -4,10 +4,7 @@ import {
   safeParseAutoFillJsonInput,
 } from "@/features/content/shared/autoFillJson";
 import type { CourseBulkLessonItems } from "@/features/content/shared/courseBulkImport";
-import {
-  stringifyPrettyJson,
-  toPinyin,
-} from "@/features/content/shared/helpers";
+import { stringifyPrettyJson } from "@/features/content/shared/helpers";
 import type { CreateVocabularyValues } from "./schemas";
 
 const vocabularyAutoFillItemSchema = z
@@ -225,7 +222,6 @@ export function buildVocabularyItemsFromPaste(
   return drafts.map((draft, index) => ({
     reading: draft.reading ?? options?.defaultReading ?? "",
     titleZh: draft.titleZh,
-    pinyin: draft.pinyin?.trim() || toPinyin(draft.titleZh),
     titleEn: draft.titleEn,
     partsOfSpeech: draft.partsOfSpeech,
     audioUrl: draft.audioUrl ?? "",
@@ -246,7 +242,6 @@ export function buildVocabularyCourseItemsFromPaste(
       items: lesson.items.map((draft, index) => ({
         reading: draft.reading ?? "",
         titleZh: draft.titleZh,
-        pinyin: draft.pinyin?.trim() || toPinyin(draft.titleZh),
         titleEn: draft.titleEn,
         partsOfSpeech: draft.partsOfSpeech,
         audioUrl: draft.audioUrl ?? "",

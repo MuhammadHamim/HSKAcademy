@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { FieldPath, FieldValues } from "react-hook-form";
+import { useMemo, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { toErrorMessage, toPinyin } from "@/features/content/shared/helpers";
+import { toErrorMessage } from "@/features/content/shared/helpers";
 import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import type { CreateReadingsValues } from "./schemas";
 import {
@@ -161,47 +160,16 @@ export function ReadingDraftMissingNotice({
       <p
         className={`admin-status-banner admin-status-banner-success ${className}`}
       >
-        No missing translation/pinyin fields. Ready for final publish workflow.
+        No missing translation fields. Ready for final publish workflow.
       </p>
     );
   }
 
   return (
     <p className={`admin-status-banner admin-status-banner-error ${className}`}>
-      Draft warning: {missing.missingTitleEn} title EN missing,{" "}
-      {missing.missingTitlePinyin} title pinyin missing, {missing.missingTextEn}{" "}
-      line EN missing, {missing.missingTextPinyin} line pinyin missing. You can
-      still save and complete later.
+      Draft warning: {missing.missingTitleEn} title EN missing and{" "}
+      {missing.missingTextEn} line EN missing. You can still save and complete
+      later.
     </p>
   );
-}
-
-type LiveReadingBlockPinyinSyncProps<TValues extends FieldValues> = {
-  sourceName: FieldPath<TValues>;
-  targetName: FieldPath<TValues>;
-};
-
-export function LiveReadingBlockPinyinSync<TValues extends FieldValues>({
-  sourceName,
-  targetName,
-}: LiveReadingBlockPinyinSyncProps<TValues>) {
-  const { control, setValue } = useFormContext<TValues>();
-  const sourceValue = useWatch({ control, name: sourceName });
-  const lastGenerated = useRef<string>("");
-
-  useEffect(() => {
-    const zh = typeof sourceValue === "string" ? sourceValue : "";
-    const nextPinyin = toPinyin(zh);
-
-    if (nextPinyin === lastGenerated.current) return;
-    lastGenerated.current = nextPinyin;
-
-    setValue(targetName, nextPinyin as TValues[FieldPath<TValues>], {
-      shouldDirty: true,
-      shouldValidate: false,
-      shouldTouch: false,
-    });
-  }, [sourceValue, setValue, targetName]);
-
-  return null;
 }

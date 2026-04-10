@@ -38,9 +38,9 @@ function toQuestion(args: {
         questionRecord.questionZh,
     ),
     statementPinyin: toText(
-      questionRecord.pinyin ??
-        questionRecord.questionPinyin ??
-        questionRecord.statementPinyin,
+      questionRecord.questionPinyin ??
+        questionRecord.statementPinyin ??
+        questionRecord.pinyin,
     ),
     statementEnglish: toText(
       questionRecord.en ??
@@ -118,7 +118,7 @@ export function resolveSentenceTrueFalseQuestions(
     id: `${exercise._id}-${idPrefix}-q-1`,
     order: 1,
     statementZh: toText(payload.statement ?? payload.question ?? payload.zh),
-    statementPinyin: toText(payload.pinyin ?? payload.questionPinyin),
+    statementPinyin: toText(payload.questionPinyin ?? payload.pinyin),
     statementEnglish: toText(payload.en ?? payload.questionEn ?? payload.meaning),
     sentenceZh: toText(payload.sentenceZh ?? payload.sentence),
     sentencePinyin: toText(payload.sentencePinyin),

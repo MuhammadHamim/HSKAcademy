@@ -12,7 +12,7 @@ const OptionalMediaUrlSchema = z.string().min(1).or(z.literal("")).optional();
 const TrilingualSchema = z.object({
   zh: z.string().min(1),
   en: z.string().min(1),
-  pinyin: z.string().min(1),
+  pinyin: z.string().optional(),
 });
 
 const OptionItemSchema = TrilingualSchema.extend({
@@ -45,7 +45,7 @@ const TrueFalseSentenceWithContextQuestionSchema =
   TrueFalseSentenceQuestionSchema.extend({
     sentenceZh: z.string().min(1),
     sentenceEn: z.string().min(1),
-    sentencePinyin: z.string().min(1),
+    sentencePinyin: z.string().optional(),
   });
 
 const ChooseOptionsQuestionSchema = QuestionBaseSchema.extend({
@@ -53,8 +53,8 @@ const ChooseOptionsQuestionSchema = QuestionBaseSchema.extend({
   answer: z.enum(["A", "B", "C"]),
   passageZh: z.string().min(1).optional(),
   passageEn: z.string().min(1).optional(),
-  passagePinyin: z.string().min(1).optional(),
-  questionPinyin: z.string().min(1).optional(),
+  passagePinyin: z.string().optional(),
+  questionPinyin: z.string().optional(),
 });
 
 const FillTheBlankQuestionSchema = QuestionBaseSchema.extend({
@@ -85,13 +85,13 @@ const RearrangeWordsQuestionSchema = z.object({
   order: z.number().int().min(0),
   sentenceZh: z.string().min(1).optional(),
   sentenceEn: z.string().min(1).optional(),
-  sentencePinyin: z.string().min(1).optional(),
+  sentencePinyin: z.string().optional(),
   words: z
     .array(
       z.object({
         zh: z.string().min(1),
         en: z.string().optional(),
-        pinyin: z.string().min(1),
+        pinyin: z.string().optional(),
         order: z.number().int().min(1),
       }),
     )
@@ -101,8 +101,8 @@ const RearrangeWordsQuestionSchema = z.object({
 const ChooseRightAnswersQuestionSchema = z.object({
   passageZh: z.string().min(1),
   passageEn: z.string().min(1),
-  passagePinyin: z.string().min(1),
-  questionPinyin: z.string().min(1),
+  passagePinyin: z.string().optional(),
+  questionPinyin: z.string().optional(),
   zh: z.string().min(1),
   en: z.string().min(1),
   options: z.array(OptionItemSchema).min(2).max(3),

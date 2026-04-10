@@ -4,7 +4,7 @@ export const ReadingContentBlockSchema = z.object({
   narrator: z.string().optional(),
   textZh: z.string().min(1),
   textEn: z.string().default(""),
-  textPinyin: z.string().default(""),
+  textPinyin: z.string().trim().optional(),
   textAudio: z.string().url().optional(),
   order: z.number().int().min(0),
 });
@@ -26,7 +26,7 @@ export const ReadingBodySchema = z.object({
   lesson: z.string().min(1),
   titleZh: z.string().min(1),
   titleEn: z.string().default(""),
-  titlePinyin: z.string().default(""),
+  titlePinyin: z.string().trim().optional(),
   listeningUrl: z.string().url().optional(),
   listeningAudioMeta: ReadingListeningAudioMetaSchema.optional(),
   order: z.number().int().min(0),

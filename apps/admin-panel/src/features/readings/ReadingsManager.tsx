@@ -20,7 +20,6 @@ import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoading
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LessonContentSummaryCard } from "@/features/content/shared/LessonContentSummaryCard";
-import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   findMissingLessonOrders,
   formatCourseBulkImportProgress,
@@ -49,7 +48,6 @@ import {
   READING_COURSE_JSON_FORMAT_EXAMPLE,
 } from "@/features/readings/readingAutoFill";
 import {
-  LiveReadingBlockPinyinSync,
   ReadingAutoFillPanel,
   ReadingDraftMissingNotice,
 } from "@/features/readings/ReadingFormAutomation";
@@ -200,12 +198,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     }
 
     return readings.filter((item) => {
-      const haystack = [
-        item.titleEn,
-        item.titleZh,
-        item.titlePinyin,
-        String(item.order),
-      ]
+      const haystack = [item.titleEn, item.titleZh, String(item.order)]
         .join(" ")
         .toLowerCase();
 
@@ -707,7 +700,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                       {
                         titleZh: editingReading.titleZh,
                         titleEn: editingReading.titleEn ?? "",
-                        titlePinyin: editingReading.titlePinyin ?? "",
                         listeningUrl: editingReading.listeningUrl ?? "",
                         order: editingReading.order,
                         content: editingReading.content?.map(
@@ -715,7 +707,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                             narrator: block.narrator ?? "",
                             textZh: block.textZh,
                             textEn: block.textEn ?? "",
-                            textPinyin: block.textPinyin ?? "",
                             textAudio: block.textAudio ?? "",
                             order: block.order ?? index + 1,
                           }),
@@ -759,14 +750,12 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                           lesson: selectedLesson._id,
                           titleZh: item.titleZh,
                           titleEn: item.titleEn,
-                          titlePinyin: item.titlePinyin,
                           listeningUrl: item.listeningUrl.trim() || undefined,
                           order: item.order,
                           content: item.content.map((block) => ({
                             narrator: block.narrator.trim() || undefined,
                             textZh: block.textZh,
                             textEn: block.textEn,
-                            textPinyin: block.textPinyin,
                             textAudio: block.textAudio.trim() || undefined,
                             order: block.order,
                           })),
@@ -797,14 +786,12 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                             lesson: selectedLesson._id,
                             titleZh: item.titleZh,
                             titleEn: item.titleEn,
-                            titlePinyin: item.titlePinyin,
                             listeningUrl: item.listeningUrl.trim() || undefined,
                             order: item.order,
                             content: item.content.map((block) => ({
                               narrator: block.narrator.trim() || undefined,
                               textZh: block.textZh,
                               textEn: block.textEn,
-                              textPinyin: block.textPinyin,
                               textAudio: block.textAudio.trim() || undefined,
                               order: block.order,
                             })),
@@ -880,13 +867,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                       </div>
 
                       <div className="admin-form-grid">
-                        <LivePinyinSync<CreateReadingsValues>
-                          sourceName={`items.${readingIndex}.titleZh` as never}
-                          targetName={
-                            `items.${readingIndex}.titlePinyin` as never
-                          }
-                        />
-
                         <TextField<CreateReadingsValues>
                           name={`items.${readingIndex}.titleEn` as never}
                           label="Title EN"
@@ -895,11 +875,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                         <TextField<CreateReadingsValues>
                           name={`items.${readingIndex}.titleZh` as never}
                           label="Title ZH"
-                          className="xl:col-span-4"
-                        />
-                        <TextField<CreateReadingsValues>
-                          name={`items.${readingIndex}.titlePinyin` as never}
-                          label="Title Pinyin"
                           className="xl:col-span-4"
                         />
                         <AudioUrlField<CreateReadingsValues>
@@ -956,15 +931,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                     </div>
 
                                     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                      <LiveReadingBlockPinyinSync<CreateReadingsValues>
-                                        sourceName={
-                                          `items.${readingIndex}.content.${contentIndex}.textZh` as never
-                                        }
-                                        targetName={
-                                          `items.${readingIndex}.content.${contentIndex}.textPinyin` as never
-                                        }
-                                      />
-
                                       <TextField<CreateReadingsValues>
                                         name={
                                           `items.${readingIndex}.content.${contentIndex}.narrator` as never
@@ -1007,14 +973,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                         rows={2}
                                         className="md:col-span-2"
                                       />
-                                      <TextareaField<CreateReadingsValues>
-                                        name={
-                                          `items.${readingIndex}.content.${contentIndex}.textPinyin` as never
-                                        }
-                                        label="Text Pinyin"
-                                        rows={2}
-                                        className="md:col-span-2"
-                                      />
                                     </div>
                                   </div>
                                 ),
@@ -1033,7 +991,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                                     narrator: "",
                                     textZh: "",
                                     textEn: "",
-                                    textPinyin: "",
                                     textAudio: "",
                                     order: contentArray.fields.length + 1,
                                   });
@@ -1103,7 +1060,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             onSearchChange={setManageSearch}
             resultCount={filteredReadings.length}
             totalCount={readings.length}
-            placeholder="Search reading title, pinyin, or order..."
+            placeholder="Search reading title or order..."
             beforeSearch={
               <label className="block">
                 <span className="mb-1 inline-block text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">

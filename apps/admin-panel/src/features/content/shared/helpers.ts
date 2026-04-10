@@ -779,6 +779,34 @@ export function getExercisePayloadTemplate(type: ExerciseType) {
     ...payload,
   };
 
+  const stripLegacyPinyinFields = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      return value.map((entry) => stripLegacyPinyinFields(entry));
+    }
+
+    if (!value || typeof value !== "object") {
+      return value;
+    }
+
+    const record = value as Record<string, unknown>;
+    const nextRecord: Record<string, unknown> = {};
+
+    for (const [key, entryValue] of Object.entries(record)) {
+      if (
+        key === "pinyin" ||
+        key === "passagePinyin" ||
+        key === "questionPinyin" ||
+        key === "sentencePinyin"
+      ) {
+        continue;
+      }
+
+      nextRecord[key] = stripLegacyPinyinFields(entryValue);
+    }
+
+    return nextRecord;
+  };
+
   const normalizedExamples = Array.isArray(payload.examples)
     ? payload.examples
         .filter((entry) => entry && typeof entry === "object")
@@ -807,7 +835,9 @@ export function getExercisePayloadTemplate(type: ExerciseType) {
 
   delete normalizedPayload.example;
 
-  return stringifyPrettyJson(normalizedPayload);
+  return stringifyPrettyJson(
+    stripLegacyPinyinFields(normalizedPayload) as Record<string, unknown>,
+  );
 }
 
 export function getExerciseItemTemplate(type: ExerciseType) {

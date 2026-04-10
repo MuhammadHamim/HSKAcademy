@@ -19,7 +19,6 @@ import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
-import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   toCourseOptions,
   toErrorMessage,
@@ -42,7 +41,6 @@ const lessonSchema = z.object({
   type: z.enum(["standard", "workbook"]).default("standard"),
   titleZh: z.string().min(1),
   titleEn: z.string().min(1),
-  titlePinyin: z.string().min(1),
   listeningAudioUrl: z.string().trim().url().or(z.literal("")).default(""),
   order: z.coerce.number().int().min(1),
 });
@@ -189,7 +187,6 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             type: editingLesson?.type ?? "standard",
             titleZh: editingLesson?.titleZh ?? "",
             titleEn: editingLesson?.titleEn ?? "",
-            titlePinyin: editingLesson?.titlePinyin ?? "",
             listeningAudioUrl: editingLesson?.listeningAudioUrl ?? "",
             order: editingLesson?.order ?? 1,
           }}
@@ -252,11 +249,6 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             }
           }}
         >
-          <LivePinyinSync<LessonValues>
-            sourceName="titleZh"
-            targetName="titlePinyin"
-          />
-
           <div className="admin-form-grid">
             <SelectField<LessonValues>
               name="course"
@@ -293,11 +285,6 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             <TextField<LessonValues>
               name="titleZh"
               label="Title ZH"
-              className="xl:col-span-4"
-            />
-            <TextField<LessonValues>
-              name="titlePinyin"
-              label="Pinyin"
               className="xl:col-span-4"
             />
             <AudioUrlField<LessonValues>

@@ -83,7 +83,7 @@ export function BankOptionsSection({
         {optionBank.map((option, optionIndex) => (
           <div
             key={`bank-option-${optionIndex}`}
-            className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
+            className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-4"
           >
             <label className="space-y-1 text-xs text-muted-foreground">
               Order
@@ -126,23 +126,6 @@ export function BankOptionsSection({
                   setOptionBank((prev) =>
                     prev.map((entry, index) =>
                       index === optionIndex ? { ...entry, en: value } : entry,
-                    ),
-                  );
-                }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">
-              Pinyin
-              <input
-                value={option.pinyin}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setOptionBank((prev) =>
-                    prev.map((entry, index) =>
-                      index === optionIndex
-                        ? { ...entry, pinyin: value }
-                        : entry,
                     ),
                   );
                 }}
@@ -193,7 +176,7 @@ export function BankOptionsSection({
               Question {questionIndex + 1}
             </span>
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Question ZH
                 <input
@@ -221,23 +204,6 @@ export function BankOptionsSection({
                       prev.map((entry, index) =>
                         index === questionIndex
                           ? { ...entry, en: value }
-                          : entry,
-                      ),
-                    );
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Question Pinyin
-                <input
-                  value={question.pinyin}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setQuestionsWithAnswers((prev) =>
-                      prev.map((entry, index) =>
-                        index === questionIndex
-                          ? { ...entry, pinyin: value }
                           : entry,
                       ),
                     );
@@ -331,7 +297,7 @@ export function BankOptionsSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Example ZH
                 <input
@@ -356,21 +322,6 @@ export function BankOptionsSection({
                     updateExampleAt(exampleIndex, (prev) => ({
                       ...prev,
                       en: value,
-                    }));
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
-
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Example Pinyin
-                <input
-                  value={example.pinyin}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    updateExampleAt(exampleIndex, (prev) => ({
-                      ...prev,
-                      pinyin: value,
                     }));
                   }}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"

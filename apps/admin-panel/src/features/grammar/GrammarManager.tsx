@@ -26,7 +26,6 @@ import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoading
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LessonContentSummaryCard } from "@/features/content/shared/LessonContentSummaryCard";
-import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   findMissingLessonOrders,
   formatCourseBulkImportProgress,
@@ -745,7 +744,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                           (example, index) => ({
                             textZh: example.textZh,
                             textEn: example.textEn,
-                            textPinyin: example.textPinyin,
                             textAudio: example.textAudio ?? "",
                             order: example.order ?? index + 1,
                           }),
@@ -795,7 +793,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                           examples: item.examples.map((example) => ({
                             textZh: example.textZh,
                             textEn: example.textEn,
-                            textPinyin: example.textPinyin,
                             textAudio: example.textAudio.trim() || undefined,
                             order: example.order,
                           })),
@@ -832,7 +829,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                             examples: item.examples.map((example) => ({
                               textZh: example.textZh,
                               textEn: example.textEn,
-                              textPinyin: example.textPinyin,
                               textAudio: example.textAudio.trim() || undefined,
                               order: example.order,
                             })),
@@ -982,15 +978,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                     </div>
 
                                     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                      <LivePinyinSync<CreateGrammarValues>
-                                        sourceName={
-                                          `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never
-                                        }
-                                        targetName={
-                                          `items.${grammarIndex}.examples.${exampleIndex}.textPinyin` as never
-                                        }
-                                      />
-
                                       <TextField<CreateGrammarValues>
                                         name={
                                           `items.${grammarIndex}.examples.${exampleIndex}.order` as never
@@ -1027,14 +1014,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                         rows={2}
                                         className="md:col-span-2"
                                       />
-                                      <TextareaField<CreateGrammarValues>
-                                        name={
-                                          `items.${grammarIndex}.examples.${exampleIndex}.textPinyin` as never
-                                        }
-                                        label="Example Pinyin"
-                                        rows={2}
-                                        className="md:col-span-2"
-                                      />
                                     </div>
                                   </div>
                                 ),
@@ -1052,7 +1031,6 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                                   exampleArray.append({
                                     textZh: "",
                                     textEn: "",
-                                    textPinyin: "",
                                     textAudio: "",
                                     order: exampleArray.fields.length + 1,
                                   });

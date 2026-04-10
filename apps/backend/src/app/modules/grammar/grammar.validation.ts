@@ -3,7 +3,7 @@ import { z } from "zod";
 export const GrammarExampleSchema = z.object({
   textZh: z.string().min(1),
   textEn: z.string().min(1),
-  textPinyin: z.string().min(1),
+  textPinyin: z.string().trim().optional(),
   textAudio: z.string().url().optional(),
   order: z.number().int().min(0),
 });

@@ -4,10 +4,7 @@ import {
   safeParseAutoFillJsonInput,
 } from "@/features/content/shared/autoFillJson";
 import type { CourseBulkLessonItems } from "@/features/content/shared/courseBulkImport";
-import {
-  stringifyPrettyJson,
-  toPinyin,
-} from "@/features/content/shared/helpers";
+import { stringifyPrettyJson } from "@/features/content/shared/helpers";
 import type { CreateGrammarValues } from "./schemas";
 
 const grammarAutoFillExampleSchema = z
@@ -259,7 +256,6 @@ export function buildGrammarItemsFromPaste(
     examples: draft.examples.map((example, lineIndex) => ({
       textZh: example.textZh,
       textEn: example.textEn,
-      textPinyin: example.textPinyin?.trim() || toPinyin(example.textZh),
       textAudio: example.textAudio ?? "",
       order: lineIndex + 1,
     })),
@@ -285,7 +281,6 @@ export function buildGrammarCourseItemsFromPaste(
         examples: draft.examples.map((example, lineIndex) => ({
           textZh: example.textZh,
           textEn: example.textEn,
-          textPinyin: example.textPinyin?.trim() || toPinyin(example.textZh),
           textAudio: example.textAudio ?? "",
           order: lineIndex + 1,
         })),

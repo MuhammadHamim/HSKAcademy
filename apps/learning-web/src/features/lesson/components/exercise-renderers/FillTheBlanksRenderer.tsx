@@ -82,7 +82,7 @@ function resolveOptions(exercise: IExercise): FillTheBlanksOption[] {
       optionById.set(id, {
         id,
         textZh: toText(option.zh ?? option.text ?? option.en),
-        textPinyin: toText(option.pinyin ?? option.textPinyin),
+        textPinyin: toText(option.textPinyin ?? option.pinyin),
         textEnglish: toText(
           option.en ??
             option.textEn ??
@@ -149,10 +149,10 @@ function resolveQuestions(
         order,
         sentenceZh: toText(question.zh ?? question.sentence ?? question.textZh),
         sentencePinyin: toText(
-          question.pinyin ??
-            question.textPinyin ??
+          question.sentencePinyin ??
             question.questionPinyin ??
-            question.sentencePinyin,
+            question.textPinyin ??
+            question.pinyin,
         ),
         sentenceEnglish: toText(
           question.en ??
@@ -181,7 +181,9 @@ function resolveQuestions(
       id: `${exercise._id}-fill-q-1`,
       order: 1,
       sentenceZh: toText(payload.sentence ?? example?.zh),
-      sentencePinyin: toText(payload.sentencePinyin ?? example?.pinyin),
+      sentencePinyin: toText(
+        payload.sentencePinyin ?? example?.sentencePinyin ?? example?.pinyin,
+      ),
       sentenceEnglish: toText(example?.en),
       correctOptionId: resolveCorrectOptionId(rawAnswer, options),
     },
@@ -216,7 +218,7 @@ function resolveExample(
       order: 0,
       sentenceZh: toText(example.zh ?? example.sentence ?? payload.sentence),
       sentencePinyin: toText(
-        example.pinyin ?? example.sentencePinyin ?? payload.sentencePinyin,
+        example.sentencePinyin ?? example.pinyin ?? payload.sentencePinyin,
       ),
       sentenceEnglish: toText(
         example.en ??

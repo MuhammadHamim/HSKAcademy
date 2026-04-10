@@ -136,7 +136,7 @@ function resolveTokensFromWords(args: {
     tokens.push({
       id,
       textZh,
-      textPinyin: toText(wordRecord.pinyin ?? wordRecord.textPinyin),
+      textPinyin: toText(wordRecord.textPinyin ?? wordRecord.pinyin),
       textEnglish: toText(
         wordRecord.en ??
           wordRecord.textEn ??

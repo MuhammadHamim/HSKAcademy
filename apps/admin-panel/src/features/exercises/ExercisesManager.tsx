@@ -8,7 +8,12 @@ import {
   useAdminListQuery,
   useCoursesQuery,
 } from "@repo/queries";
-import type { ExerciseType, IAdminExercise, ICourse, ILesson } from "@repo/types";
+import type {
+  ExerciseType,
+  IAdminExercise,
+  ICourse,
+  ILesson,
+} from "@repo/types";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -257,6 +262,34 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
   const toExerciseFormItem = (
     item: IAdminExercise,
   ): CreateExercisesValues["items"][number] => {
+    const stripLegacyPinyinFields = (value: unknown): unknown => {
+      if (Array.isArray(value)) {
+        return value.map((entry) => stripLegacyPinyinFields(entry));
+      }
+
+      if (!value || typeof value !== "object") {
+        return value;
+      }
+
+      const record = value as Record<string, unknown>;
+      const nextRecord: Record<string, unknown> = {};
+
+      for (const [key, entryValue] of Object.entries(record)) {
+        if (
+          key === "pinyin" ||
+          key === "passagePinyin" ||
+          key === "questionPinyin" ||
+          key === "sentencePinyin"
+        ) {
+          continue;
+        }
+
+        nextRecord[key] = stripLegacyPinyinFields(entryValue);
+      }
+
+      return nextRecord;
+    };
+
     const payload = sanitizeAdminContentPayload(item as unknown) as Record<
       string,
       unknown
@@ -281,7 +314,9 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
           : typeof payload.audioUrl === "string"
             ? payload.audioUrl
             : "",
-      payloadJson: stringifyPrettyJson(payload),
+      payloadJson: stringifyPrettyJson(
+        stripLegacyPinyinFields(payload) as Record<string, unknown>,
+      ),
     };
   };
 

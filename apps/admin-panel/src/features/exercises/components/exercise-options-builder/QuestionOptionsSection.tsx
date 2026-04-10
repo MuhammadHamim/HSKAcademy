@@ -22,7 +22,6 @@ type QuestionOptionsSectionProps = {
     SetStateAction<QuestionWithOptionsExampleDraft[]>
   >;
   includePassageFields: boolean;
-  useQuestionPinyinField: boolean;
 };
 
 export function QuestionOptionsSection({
@@ -31,7 +30,6 @@ export function QuestionOptionsSection({
   questionOptionsExamples,
   setQuestionOptionsExamples,
   includePassageFields,
-  useQuestionPinyinField,
 }: QuestionOptionsSectionProps) {
   const actionButtonClass =
     "admin-button border border-blue-500/70 text-blue-700 hover:bg-blue-50";
@@ -111,7 +109,7 @@ export function QuestionOptionsSection({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             <label className="space-y-1 text-xs text-muted-foreground">
               Question ZH
               <input
@@ -142,43 +140,6 @@ export function QuestionOptionsSection({
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </label>
-            {!useQuestionPinyinField ? (
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Question Pinyin
-                <input
-                  value={question.pinyin}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setQuestionsWithOptions((prev) =>
-                      prev.map((entry, index) =>
-                        index === questionIndex
-                          ? { ...entry, pinyin: value }
-                          : entry,
-                      ),
-                    );
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
-            ) : (
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Question Pinyin
-                <input
-                  value={question.questionPinyin}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setQuestionsWithOptions((prev) =>
-                      prev.map((entry, index) =>
-                        index === questionIndex
-                          ? { ...entry, questionPinyin: value }
-                          : entry,
-                      ),
-                    );
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
-            )}
             <label className="space-y-1 text-xs text-muted-foreground">
               Answer (A/B/C)
               <input
@@ -199,7 +160,7 @@ export function QuestionOptionsSection({
           </div>
 
           {includePassageFields ? (
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-2">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Passage ZH
                 <textarea
@@ -236,24 +197,6 @@ export function QuestionOptionsSection({
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </label>
-              <label className="space-y-1 text-xs text-muted-foreground">
-                Passage Pinyin
-                <textarea
-                  rows={2}
-                  value={question.passagePinyin}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setQuestionsWithOptions((prev) =>
-                      prev.map((entry, index) =>
-                        index === questionIndex
-                          ? { ...entry, passagePinyin: value }
-                          : entry,
-                      ),
-                    );
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </label>
             </div>
           ) : null}
 
@@ -261,7 +204,7 @@ export function QuestionOptionsSection({
             {question.options.map((option, optionIndex) => (
               <div
                 key={`option-${questionIndex}-${optionIndex}`}
-                className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
+                className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-4"
               >
                 <label className="space-y-1 text-xs text-muted-foreground">
                   Option Order
@@ -323,29 +266,6 @@ export function QuestionOptionsSection({
                             options: entry.options.map((item, oIndex) =>
                               oIndex === optionIndex
                                 ? { ...item, en: value }
-                                : item,
-                            ),
-                          };
-                        }),
-                      );
-                    }}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                  />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">
-                  Option Pinyin
-                  <input
-                    value={option.pinyin}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setQuestionsWithOptions((prev) =>
-                        prev.map((entry, qIndex) => {
-                          if (qIndex !== questionIndex) return entry;
-                          return {
-                            ...entry,
-                            options: entry.options.map((item, oIndex) =>
-                              oIndex === optionIndex
-                                ? { ...item, pinyin: value }
                                 : item,
                             ),
                           };
@@ -452,7 +372,7 @@ export function QuestionOptionsSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
               <label className="space-y-1 text-xs text-muted-foreground">
                 Question ZH
                 <input
@@ -481,37 +401,6 @@ export function QuestionOptionsSection({
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </label>
-              {!useQuestionPinyinField ? (
-                <label className="space-y-1 text-xs text-muted-foreground">
-                  Question Pinyin
-                  <input
-                    value={example.pinyin}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      updateExampleAt(exampleIndex, (prev) => ({
-                        ...prev,
-                        pinyin: value,
-                      }));
-                    }}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                  />
-                </label>
-              ) : (
-                <label className="space-y-1 text-xs text-muted-foreground">
-                  Question Pinyin
-                  <input
-                    value={example.questionPinyin}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      updateExampleAt(exampleIndex, (prev) => ({
-                        ...prev,
-                        questionPinyin: value,
-                      }));
-                    }}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                  />
-                </label>
-              )}
               <label className="space-y-1 text-xs text-muted-foreground">
                 Answer (A/B/C)
                 <input
@@ -529,7 +418,7 @@ export function QuestionOptionsSection({
             </div>
 
             {includePassageFields ? (
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-2">
                 <label className="space-y-1 text-xs text-muted-foreground">
                   Passage ZH
                   <textarea
@@ -560,21 +449,6 @@ export function QuestionOptionsSection({
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                   />
                 </label>
-                <label className="space-y-1 text-xs text-muted-foreground">
-                  Passage Pinyin
-                  <textarea
-                    rows={2}
-                    value={example.passagePinyin}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      updateExampleAt(exampleIndex, (prev) => ({
-                        ...prev,
-                        passagePinyin: value,
-                      }));
-                    }}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                  />
-                </label>
               </div>
             ) : null}
 
@@ -582,7 +456,7 @@ export function QuestionOptionsSection({
               {example.options.map((option, optionIndex) => (
                 <div
                   key={`example-option-${exampleIndex}-${optionIndex}`}
-                  className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-5"
+                  className="grid grid-cols-1 gap-2 rounded-md border border-border/50 bg-background p-2 md:grid-cols-2 xl:grid-cols-4"
                 >
                   <label className="space-y-1 text-xs text-muted-foreground">
                     Option Order
@@ -631,24 +505,6 @@ export function QuestionOptionsSection({
                           options: prev.options.map((item, index) =>
                             index === optionIndex
                               ? { ...item, en: value }
-                              : item,
-                          ),
-                        }));
-                      }}
-                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                    />
-                  </label>
-                  <label className="space-y-1 text-xs text-muted-foreground">
-                    Option Pinyin
-                    <input
-                      value={option.pinyin}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        updateExampleAt(exampleIndex, (prev) => ({
-                          ...prev,
-                          options: prev.options.map((item, index) =>
-                            index === optionIndex
-                              ? { ...item, pinyin: value }
                               : item,
                           ),
                         }));

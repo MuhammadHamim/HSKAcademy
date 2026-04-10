@@ -1,12 +1,13 @@
 import { injectable, inject } from "tsyringe";
 import nodejieba from "nodejieba";
-import { pinyin } from "pinyin-pro";
 import { BaseService } from "@/lib/core/BaseService.js";
 import { QueryBuilder } from "@/lib/core/QueryBuilder.js";
 import AppError from "@/lib/errors/AppError.js";
+import { toPinyinOrSelf } from "@/lib/utils/pinyin.js";
 import { IExerciseDocument } from "./exercise.interface.js";
 import { ExerciseRepository } from "./exercise.repository.js";
 import { EXERCISE_TYPE_LABELS } from "./exercise.constant.js";
+import { normalizeExercisePayloadPinyin } from "./exercise.pinyin.js";
 
 @injectable()
 export class ExerciseService extends BaseService<
@@ -43,14 +44,7 @@ export class ExerciseService extends BaseService<
       return "";
     }
 
-    return pinyin(trimmed, {
-      toneType: "symbol",
-      type: "array",
-      nonZh: "consecutive",
-    })
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
+    return toPinyinOrSelf(trimmed);
   }
 
   private sanitizeRearrangeToken(token: string) {
@@ -851,6 +845,12 @@ export class ExerciseService extends BaseService<
 
   async create(data: unknown) {
     const payload = this.normalizeInputPayload(data);
+    const exerciseType = this.toNonEmptyString(payload.type);
+
+    if (exerciseType) {
+      normalizeExercisePayloadPinyin(payload, exerciseType);
+    }
+
     const lessonId = this.toIdString(payload.lesson);
     if (!lessonId) {
       throw new AppError(400, "Lesson is required for exercise creation.");
@@ -879,6 +879,13 @@ export class ExerciseService extends BaseService<
   async update(id: string, data: unknown) {
     const existing = await this.findById(id);
     const payload = this.normalizeInputPayload(data, existing);
+    const exerciseType =
+      this.toNonEmptyString(payload.type) ||
+      this.toNonEmptyString(existing.type);
+
+    if (exerciseType) {
+      normalizeExercisePayloadPinyin(payload, exerciseType);
+    }
 
     const lessonUpdated = Object.prototype.hasOwnProperty.call(
       payload,
