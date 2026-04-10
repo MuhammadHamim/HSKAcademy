@@ -549,29 +549,20 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                         type="button"
                         className="admin-button"
                         onClick={() => {
-                          const highestDraftOrder = exerciseArray.fields.reduce(
-                            (max, field) => {
-                              const current = Number(field.order);
-                              if (!Number.isFinite(current)) {
-                                return max;
-                              }
-                              return Math.max(max, current);
-                            },
-                            nextLessonExerciseOrder - 1,
-                          );
-
-                          HSK3_EXERCISE_ROW_SEQUENCE.forEach((type, offset) => {
-                            exerciseArray.append({
+                          const hsk3Rows = HSK3_EXERCISE_ROW_SEQUENCE.map(
+                            (type, offset) => ({
                               ...emptyExerciseItem,
                               type,
                               section: getDefaultExerciseSection(type),
-                              order: highestDraftOrder + offset + 1,
+                              order: nextLessonExerciseOrder + offset,
                               payloadJson: getExercisePayloadTemplate(type),
-                            });
-                          });
+                            }),
+                          );
+
+                          exerciseArray.replace(hsk3Rows);
 
                           handleStatusUpdate(
-                            "Added HSK3 exercise row set in the required 8-row order.",
+                            "Loaded HSK3 exercise row set in the required 8-row order.",
                           );
                         }}
                         disabled={isSubmitting}
