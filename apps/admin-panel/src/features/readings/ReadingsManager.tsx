@@ -4,9 +4,7 @@ import { FieldArray, GenericForm, TextField, TextareaField } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
-  getReadingLessonAudioJob,
-  retryReadingLessonAudioJob,
-  startReadingLessonAudioJob,
+  generateReadingLessonAudio,
   updateAdminContent,
   useAdminListQuery,
   useCoursesQuery,
@@ -15,7 +13,6 @@ import type {
   ICourse,
   ILesson,
   IReading,
-  LessonAudioGenerationJob,
 } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
@@ -42,7 +39,6 @@ import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   copyText,
   findCourseById,
-  formatLessonAudioJobProgress,
   findLessonById,
   formatLessonAudioGenerationSummary,
   resolveContentScopeIds,
@@ -76,22 +72,15 @@ import {
   toastStatusUpdate,
 } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
+import { runLessonAudioSync } from "@/features/content/shared/lessonAudioSync";
 
 type ReadingsManagerProps = {
   accessToken: string;
 };
 
-const LESSON_AUDIO_JOB_POLL_INTERVAL_MS = 1500;
-const LESSON_AUDIO_JOB_MAX_POLLS = 600;
 const COURSE_BULK_BATCH_SIZE = 50;
 const COURSE_BULK_MAX_PARALLEL_LESSONS = 2;
 const COURSE_BULK_PARALLEL_THRESHOLD = 3;
-
-function sleep(milliseconds: number) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
-}
 
 export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const queryClient = useQueryClient();
@@ -111,8 +100,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const [isGeneratingLessonAudio, setIsGeneratingLessonAudio] = useState(false);
   const [generateCourseAudio, setGenerateCourseAudio] = useState(false);
   const [forceRegenerateAudio, setForceRegenerateAudio] = useState(false);
-  const [activeAudioJob, setActiveAudioJob] =
-    useState<LessonAudioGenerationJob | null>(null);
   const [pendingDeleteReading, setPendingDeleteReading] =
     useState<IReading | null>(null);
   const [isDeletingReading, setIsDeletingReading] = useState(false);
@@ -306,81 +293,45 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
     try {
       setIsGeneratingLessonAudio(true);
-      const startedJob = await startReadingLessonAudioJob(
-        {
-          course: selectedCourse._id,
-          ...(generateCourseAudio ? {} : { lesson: selectedLesson?._id }),
-          forceRegenerate: forceRegenerateAudio,
-        },
-        accessToken,
-      );
-
       progressToast = createProgressToast({
-        id: `reading-line-audio-${startedJob.jobId}`,
+        id: `reading-line-audio-${selectedCourse._id}`,
         loadingTitle: generateCourseAudio
           ? "Reading line course audio sync in progress"
           : "Reading line audio sync in progress",
       });
-      progressToast.update(formatLessonAudioJobProgress(startedJob));
-
-      setActiveAudioJob(startedJob);
-
-      let finalJob = startedJob;
-      for (
-        let pollCount = 0;
-        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
-        pollCount += 1
-      ) {
-        const latestJob = await getReadingLessonAudioJob(
-          startedJob.jobId,
-          accessToken,
-        );
-
-        finalJob = latestJob;
-        setActiveAudioJob(latestJob);
-        const progressMessage = formatLessonAudioJobProgress(latestJob);
-        setStatusMessage(progressMessage);
-        progressToast.update(progressMessage);
-
-        if (latestJob.status === "completed" || latestJob.status === "failed") {
-          break;
-        }
-
-        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
-      }
-
-      if (finalJob.status === "running" || finalJob.status === "queued") {
-        throw new Error(
-          "Reading line audio generation job is taking too long. Please retry polling shortly.",
-        );
-      }
-
-      if (finalJob.status === "failed") {
-        throw new Error(
-          finalJob.error ?? "Reading line audio generation job failed.",
-        );
-      }
-
-      if (!finalJob.result) {
-        throw new Error(
-          "Reading line audio generation job completed without a result payload.",
-        );
-      }
-
-      const result = finalJob.result;
+      const { result, targetLessons, requestFailures } =
+        await runLessonAudioSync({
+          scope: "reading-line",
+          courseId: selectedCourse._id,
+          lessons,
+          selectedLesson: selectedLesson ?? undefined,
+          generateCourseAudio,
+          forceRegenerateAudio,
+          runLessonAudio: (payload) => generateReadingLessonAudio(payload),
+          onStatus: setStatusMessage,
+          onProgress: (message) => {
+            progressToast?.update(message);
+          },
+          courseFailureMessage:
+            "Reading line course audio sync failed for all lesson requests.",
+        });
 
       const summary = formatLessonAudioGenerationSummary(result);
-      const message = `${generateCourseAudio ? "Reading line course audio sync" : "Reading line audio sync"}: ${summary}${forceRegenerateAudio ? " - force regenerate on" : ""}`;
+      const lessonRequestSummary = generateCourseAudio
+        ? ` • ${targetLessons.length - requestFailures.length}/${targetLessons.length} lesson requests succeeded`
+        : "";
+      const message = `${generateCourseAudio ? "Reading line course audio sync" : "Reading line audio sync"}: ${summary}${lessonRequestSummary}${forceRegenerateAudio ? " • force regenerate on" : ""}`;
       setStatusMessage(message);
 
       await queryClient.invalidateQueries({
         queryKey: ["admin", "readings"],
       });
 
-      if (result.failed > 0) {
+      if (result.failed > 0 || requestFailures.length > 0) {
+        const firstFailure = requestFailures[0];
         progressToast?.error(
           `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync completed with issues`,
-          message,
+          firstFailure ? `${message} • First request error: ${firstFailure}` : message,
         );
       } else {
         progressToast?.success(
@@ -404,93 +355,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           },
         );
       }
-    } finally {
-      setIsGeneratingLessonAudio(false);
-    }
-  };
-
-  const handleRetryFailedLessonLineAudio = async () => {
-    if (!activeAudioJob || !selectedCourse) {
-      return;
-    }
-
-    const progressToast = createProgressToast({
-      id: `reading-line-retry-${activeAudioJob.jobId}`,
-      loadingTitle: "Reading line retry in progress",
-    });
-
-    try {
-      setIsGeneratingLessonAudio(true);
-
-      const retriedJob = await retryReadingLessonAudioJob(
-        activeAudioJob.jobId,
-        accessToken,
-      );
-
-      progressToast.update(formatLessonAudioJobProgress(retriedJob));
-
-      setActiveAudioJob(retriedJob);
-
-      let finalJob = retriedJob;
-      for (
-        let pollCount = 0;
-        pollCount < LESSON_AUDIO_JOB_MAX_POLLS;
-        pollCount += 1
-      ) {
-        const latestJob = await getReadingLessonAudioJob(
-          retriedJob.jobId,
-          accessToken,
-        );
-
-        finalJob = latestJob;
-        setActiveAudioJob(latestJob);
-        const progressMessage = formatLessonAudioJobProgress(latestJob);
-        setStatusMessage(progressMessage);
-        progressToast.update(progressMessage);
-
-        if (latestJob.status === "completed" || latestJob.status === "failed") {
-          break;
-        }
-
-        await sleep(LESSON_AUDIO_JOB_POLL_INTERVAL_MS);
-      }
-
-      if (finalJob.status === "running" || finalJob.status === "queued") {
-        throw new Error(
-          "Reading line retry job is taking too long. Please retry polling shortly.",
-        );
-      }
-
-      if (finalJob.status === "failed") {
-        throw new Error(finalJob.error ?? "Reading line retry job failed.");
-      }
-
-      if (!finalJob.result) {
-        throw new Error(
-          "Reading line retry job completed without a result payload.",
-        );
-      }
-
-      const summary = formatLessonAudioGenerationSummary(finalJob.result);
-      const message = `Reading line failed-audio retry completed: ${summary}`;
-      setStatusMessage(message);
-
-      await queryClient.invalidateQueries({
-        queryKey: ["admin", "readings"],
-      });
-
-      if (finalJob.result.failed > 0) {
-        progressToast.error(
-          "Reading line retry completed with issues",
-          message,
-        );
-      } else {
-        progressToast.success("Reading line retry completed", message);
-      }
-    } catch (error) {
-      const message = toErrorMessage(error);
-      setStatusMessage(message);
-      progressToast.error("Reading line retry failed", message);
     } finally {
       setIsGeneratingLessonAudio(false);
     }
@@ -645,11 +509,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     }
   };
 
-  const hasRetriableAudioFailures =
-    Boolean(activeAudioJob) &&
-    activeAudioJob?.status === "completed" &&
-    (activeAudioJob.result?.failed ?? activeAudioJob.progress.failed) > 0;
-
   const handleStatusUpdate = (message: string) => {
     setStatusMessage(message);
     toastStatusUpdate(message, {
@@ -698,7 +557,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
               setCourseLessonDraftItems(null);
               setManageSearch("");
               setStatusMessage("");
-              setActiveAudioJob(null);
             }}
           />
         )
@@ -772,20 +630,6 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                     ? "Generate Course Line Audio"
                     : "Generate Lesson Line Audio"}
               </button>
-              {hasRetriableAudioFailures ? (
-                <button
-                  type="button"
-                  className="admin-button"
-                  onClick={handleRetryFailedLessonLineAudio}
-                  disabled={
-                    isGeneratingLessonAudio ||
-                    isSubmitting ||
-                    isUploadingCourseBulk
-                  }
-                >
-                  Retry Failed Audio
-                </button>
-              ) : null}
               {editingReading ? (
                 <button
                   type="button"

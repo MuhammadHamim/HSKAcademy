@@ -14,7 +14,6 @@ import type {
   ILesson,
   IReading,
   IVocabulary,
-  LessonAudioGenerationResult,
 } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
@@ -69,6 +68,7 @@ import {
   toastStatusUpdate,
 } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
+import { runLessonAudioSync } from "@/features/content/shared/lessonAudioSync";
 
 type VocabularyManagerProps = {
   accessToken: string;
@@ -77,40 +77,6 @@ type VocabularyManagerProps = {
 const COURSE_BULK_BATCH_SIZE = 50;
 const COURSE_BULK_MAX_PARALLEL_LESSONS = 2;
 const COURSE_BULK_PARALLEL_THRESHOLD = 3;
-
-function createLessonAudioAggregate(
-  courseId: string,
-): LessonAudioGenerationResult {
-  return {
-    scope: "vocabulary",
-    courseId,
-    total: 0,
-    generated: 0,
-    reused: 0,
-    deduplicated: 0,
-    updated: 0,
-    skipped: 0,
-    failed: 0,
-    failures: [],
-  };
-}
-
-function mergeLessonAudioResults(
-  aggregate: LessonAudioGenerationResult,
-  result: LessonAudioGenerationResult,
-): LessonAudioGenerationResult {
-  return {
-    ...aggregate,
-    total: aggregate.total + result.total,
-    generated: aggregate.generated + result.generated,
-    reused: aggregate.reused + result.reused,
-    deduplicated: aggregate.deduplicated + result.deduplicated,
-    updated: aggregate.updated + result.updated,
-    skipped: aggregate.skipped + result.skipped,
-    failed: aggregate.failed + result.failed,
-    failures: [...aggregate.failures, ...result.failures],
-  };
-}
 
 export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const queryClient = useQueryClient();
@@ -351,98 +317,28 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
     try {
       setIsGeneratingLessonAudio(true);
-      const targetLessons: ILesson[] = generateCourseAudio
-        ? [...lessons].sort((left, right) => left.order - right.order)
-        : selectedLesson
-          ? [selectedLesson]
-          : [];
-
-      if (targetLessons.length === 0) {
-        throw new Error(
-          generateCourseAudio
-            ? "No lessons found in this course. Create lessons first."
-            : "Select course and lesson first.",
-        );
-      }
-
       progressToast = createProgressToast({
         id: `vocabulary-audio-${selectedCourse._id}`,
         loadingTitle: generateCourseAudio
           ? "Vocabulary course audio sync in progress"
           : "Vocabulary lesson audio sync in progress",
       });
-      let aggregate = createLessonAudioAggregate(selectedCourse._id);
-      const requestFailures: string[] = [];
-
-      for (let index = 0; index < targetLessons.length; index += 1) {
-        const lesson = targetLessons[index];
-        if (!lesson) {
-          continue;
-        }
-
-        const lessonLabel = `L${lesson.order} ${lesson.titleEn}`;
-        const inProgressMessage = generateCourseAudio
-          ? `Processing ${lessonLabel} (${index + 1}/${targetLessons.length})`
-          : `Processing ${lessonLabel}`;
-
-        setStatusMessage(inProgressMessage);
-        progressToast.update(inProgressMessage);
-
-        try {
-          const lessonResult = await generateVocabularyLessonAudio({
-            course: selectedCourse._id,
-            lesson: lesson._id,
-            forceRegenerate: forceRegenerateAudio,
-          });
-
-          aggregate = mergeLessonAudioResults(aggregate, lessonResult);
-
-          const processedMessage = generateCourseAudio
-            ? `Processed ${index + 1}/${targetLessons.length} lesson(s) • ${formatLessonAudioGenerationSummary(aggregate)}`
-            : formatLessonAudioGenerationSummary(aggregate);
-
-          setStatusMessage(processedMessage);
-          progressToast.update(processedMessage);
-        } catch (error) {
-          const reason = toErrorMessage(error);
-          const failureDetail = `${lessonLabel}: ${reason}`;
-          requestFailures.push(failureDetail);
-
-          if (!generateCourseAudio) {
-            throw error;
-          }
-
-          const continueMessage = `Failed ${lessonLabel}; continuing remaining lessons.`;
-          setStatusMessage(continueMessage);
-          progressToast.update(continueMessage);
-        }
-      }
-
-      if (
-        generateCourseAudio &&
-        requestFailures.length === targetLessons.length
-      ) {
-        throw new Error(
-          requestFailures[0] ??
+      const { result, targetLessons, requestFailures } =
+        await runLessonAudioSync({
+          scope: "vocabulary",
+          courseId: selectedCourse._id,
+          lessons,
+          selectedLesson: selectedLesson ?? undefined,
+          generateCourseAudio,
+          forceRegenerateAudio,
+          runLessonAudio: (payload) => generateVocabularyLessonAudio(payload),
+          onStatus: setStatusMessage,
+          onProgress: (message) => {
+            progressToast?.update(message);
+          },
+          courseFailureMessage:
             "Vocabulary course audio sync failed for all lesson requests.",
-        );
-      }
-
-      if (requestFailures.length > 0) {
-        aggregate = {
-          ...aggregate,
-          failed: aggregate.failed + requestFailures.length,
-          failures: [
-            ...aggregate.failures,
-            ...requestFailures.map((reason, index) => ({
-              id: `lesson-request-${index + 1}`,
-              reason,
-            })),
-          ],
-        };
-      }
-
-      const result = aggregate;
+        });
 
       const summary = formatLessonAudioGenerationSummary(result);
       const lessonRequestSummary = generateCourseAudio
@@ -459,9 +355,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
         const firstFailure = requestFailures[0];
         progressToast?.error(
           `${generateCourseAudio ? "Vocabulary course audio" : "Vocabulary audio"} sync completed with issues`,
-          firstFailure
-            ? `${message} • First request error: ${firstFailure}`
-            : message,
+          firstFailure ? `${message} • First request error: ${firstFailure}` : message,
         );
       } else {
         progressToast?.success(
