@@ -9,11 +9,7 @@ import {
   useAdminListQuery,
   useCoursesQuery,
 } from "@repo/queries";
-import type {
-  ICourse,
-  ILesson,
-  IReading,
-} from "@repo/types";
+import type { ICourse, ILesson, IReading } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -331,7 +327,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
         const firstFailure = requestFailures[0];
         progressToast?.error(
           `${generateCourseAudio ? "Reading line course audio" : "Reading line audio"} sync completed with issues`,
-          firstFailure ? `${message} • First request error: ${firstFailure}` : message,
+          firstFailure
+            ? `${message} • First request error: ${firstFailure}`
+            : message,
         );
       } else {
         progressToast?.success(

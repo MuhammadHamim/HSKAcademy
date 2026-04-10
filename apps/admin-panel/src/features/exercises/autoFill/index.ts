@@ -176,20 +176,23 @@ function normalizeExamplesPayload(payloadPatch: Record<string, unknown>) {
     ? normalizeExampleByQuestionShape(questions[0], firstQuestion, 0)
     : null;
 
-  const normalizedExample =
-    Object.keys(directExample).length > 0
-      ? normalizeExampleByQuestionShape(directExample, firstQuestion, 0)
-      : directExamples[0]
-        ? normalizeExampleByQuestionShape(directExamples[0], firstQuestion, 0)
-        : fallbackExample;
+  const normalizedExamples =
+    directExamples.length > 0
+      ? directExamples
+      : Object.keys(directExample).length > 0
+        ? [normalizeExampleByQuestionShape(directExample, firstQuestion, 0)]
+        : fallbackExample
+          ? [fallbackExample]
+          : [];
 
-  if (directExamples.length > 0) {
-    normalizedPayload.examples = directExamples;
+  if (normalizedExamples.length > 0) {
+    normalizedPayload.examples = normalizedExamples;
+  } else {
+    delete normalizedPayload.examples;
   }
 
-  if (normalizedExample) {
-    normalizedPayload.example = normalizedExample;
-  }
+  // Canonicalize to examples[] only to avoid duplicate source-of-truth fields.
+  delete normalizedPayload.example;
 
   return normalizedPayload;
 }
@@ -205,6 +208,8 @@ function toPayloadPatchTemplate(type: ExerciseType) {
     ) {
       payloadTemplate.examples = [exampleTemplate];
     }
+
+    delete payloadTemplate.example;
 
     return payloadTemplate;
   } catch {
@@ -242,7 +247,7 @@ export function supportsExerciseAutoFill(type: ExerciseType) {
 
 export function getExerciseAutoFillHint(type: ExerciseType) {
   const requiredKeys = EXERCISE_REQUIRED_PAYLOAD_KEYS[type] ?? [];
-  return `Paste strict JSON using { titleZh, titleEn, payloadPatch }. payloadPatch must include valid exercise payload for ${type}. You can provide either example or examples[] (array). Required keys: ${requiredKeys.join(", ")}.`;
+  return `Paste strict JSON using { titleZh, titleEn, payloadPatch }. payloadPatch must include valid exercise payload for ${type}. Use examples[] (array). If example is provided, it will be converted to examples[]. Required keys: ${requiredKeys.join(", ")}.`;
 }
 
 export function getExerciseAutoFillTemplate(type: ExerciseType) {
@@ -271,7 +276,7 @@ export function getLessonExerciseAutoFillHint(types: ExerciseType[]) {
     })
     .join(" | ");
 
-  return `Paste strict JSON using { items: [{ type, titleZh, titleEn, payloadPatch }] }. Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.`;
+  return `Paste strict JSON using { items: [{ type, titleZh, titleEn, payloadPatch }] }. Items are applied top-to-bottom to current rows and each row type is updated from item.type. Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.`;
 }
 
 export function getLessonExerciseAutoFillTemplate(types: ExerciseType[]) {

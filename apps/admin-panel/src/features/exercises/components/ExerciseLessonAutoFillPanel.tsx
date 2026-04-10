@@ -13,6 +13,7 @@ import {
   parseLessonExerciseAutoFillText,
 } from "@/features/exercises/autoFill";
 import {
+  getDefaultExerciseSection,
   defaultExerciseType,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
@@ -51,6 +52,14 @@ export function ExerciseLessonAutoFillPanel({
     [rowTypes],
   );
 
+  const safeParsePayload = (value: unknown) => {
+    try {
+      return parseJsonObject(String(value ?? "{}"));
+    } catch {
+      return {} as Record<string, unknown>;
+    }
+  };
+
   const handleApply = async () => {
     try {
       setIsApplying(true);
@@ -69,37 +78,27 @@ export function ExerciseLessonAutoFillPanel({
         throw new Error("Add exercise rows first.");
       }
 
-      const queueByType = new Map<ExerciseType, typeof parsedItems>();
-      for (const parsedItem of parsedItems) {
-        const queue = queueByType.get(parsedItem.type);
-        if (queue) {
-          queue.push(parsedItem);
-          continue;
-        }
-
-        queueByType.set(parsedItem.type, [parsedItem]);
-      }
-
+      const rowsToApply = Math.min(currentRows.length, parsedItems.length);
       let appliedRows = 0;
-      const missingRows: number[] = [];
 
-      for (const [index, row] of currentRows.entries()) {
-        const rowType = (row?.type ?? defaultExerciseType) as ExerciseType;
-        const queue = queueByType.get(rowType);
-        const nextAutoFill = queue?.shift();
-
-        if (!nextAutoFill) {
-          missingRows.push(index + 1);
-          continue;
+      const nextRows = currentRows.map((row, index) => {
+        if (index >= rowsToApply) {
+          return row;
         }
 
-        const existingPayload = parseJsonObject(
-          String(row.payloadJson ?? "{}"),
-        );
+        const nextAutoFill = parsedItems[index];
+        if (!row || !nextAutoFill) {
+          return row;
+        }
+
+        const existingPayload = safeParsePayload(row.payloadJson);
         const nextPayload: Record<string, unknown> = {
-          ...existingPayload,
           ...nextAutoFill.payloadPatch,
         };
+
+        if (Array.isArray(nextPayload.examples)) {
+          delete nextPayload.example;
+        }
 
         const audioFromField = String(row.audioUrl ?? "").trim();
         if (audioFromField) {
@@ -120,40 +119,33 @@ export function ExerciseLessonAutoFillPanel({
           delete nextPayload.audioUrl;
         }
 
-        setValue(
-          `items.${index}.titleZh` as never,
-          nextAutoFill.titleZh as never,
-          {
-            shouldDirty: true,
-          },
-        );
-        setValue(
-          `items.${index}.titleEn` as never,
-          nextAutoFill.titleEn as never,
-          {
-            shouldDirty: true,
-          },
-        );
-        setValue(
-          `items.${index}.payloadJson` as never,
-          stringifyPrettyJson(nextPayload) as never,
-          {
-            shouldDirty: true,
-          },
-        );
-
         appliedRows += 1;
-      }
 
-      const unusedItems = Array.from(queueByType.values()).reduce(
-        (sum, queue) => sum + queue.length,
-        0,
-      );
+        return {
+          ...row,
+          type: nextAutoFill.type,
+          section: getDefaultExerciseSection(nextAutoFill.type),
+          titleZh: nextAutoFill.titleZh,
+          titleEn: nextAutoFill.titleEn,
+          payloadJson: stringifyPrettyJson(nextPayload),
+        };
+      });
+
+      setValue("items" as never, nextRows as never, {
+        shouldDirty: true,
+      });
+
+      const missingRows =
+        currentRows.length > rowsToApply
+          ? Array.from(
+              { length: currentRows.length - rowsToApply },
+              (_, offset) => rowsToApply + offset + 1,
+            )
+          : [];
+      const unusedItems = Math.max(0, parsedItems.length - rowsToApply);
 
       if (appliedRows === 0) {
-        throw new Error(
-          "No rows were matched. Ensure JSON item.type values match your current row exercise types.",
-        );
+        throw new Error("No rows were updated. Add rows and try again.");
       }
 
       const statusParts = [
@@ -162,12 +154,14 @@ export function ExerciseLessonAutoFillPanel({
 
       if (missingRows.length > 0) {
         statusParts.push(
-          `No JSON entry for row(s): ${missingRows.join(", ")}.`,
+          `No JSON entry for row(s): ${missingRows.join(", ")}. Add more items to fill them.`,
         );
       }
 
       if (unusedItems > 0) {
-        statusParts.push(`${unusedItems} pasted item(s) were not used.`);
+        statusParts.push(
+          `${unusedItems} pasted item(s) were not used because there are fewer rows than items.`,
+        );
       }
 
       onStatus(statusParts.join(" "));

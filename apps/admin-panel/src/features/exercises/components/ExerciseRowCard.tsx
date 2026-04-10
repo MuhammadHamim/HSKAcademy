@@ -170,6 +170,10 @@ export function ExerciseRowCard({
         ...parsedAutoFill.payloadPatch,
       };
 
+      if (Array.isArray(nextPayload.examples)) {
+        delete nextPayload.example;
+      }
+
       const audioFromField = String(selectedAudioUrl ?? "").trim();
       if (audioFromField) {
         nextPayload.audio = audioFromField;

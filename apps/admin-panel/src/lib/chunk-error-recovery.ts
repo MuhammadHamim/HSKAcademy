@@ -46,7 +46,9 @@ function attemptSingleRecoveryReload(reason: string): void {
   }
 
   window.sessionStorage.setItem(CHUNK_RECOVERY_FLAG_KEY, "1");
-  console.warn(`[chunk-recovery] Reloading page after chunk load failure: ${reason}`);
+  console.warn(
+    `[chunk-recovery] Reloading page after chunk load failure: ${reason}`,
+  );
   window.location.reload();
 }
 

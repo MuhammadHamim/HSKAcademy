@@ -15,12 +15,7 @@ import {
   useAdminListQuery,
   useCoursesQuery,
 } from "@repo/queries";
-import type {
-  ICourse,
-  IGrammar,
-  ILesson,
-  IReading,
-} from "@repo/types";
+import type { ICourse, IGrammar, ILesson, IReading } from "@repo/types";
 import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -367,7 +362,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
         const firstFailure = requestFailures[0];
         progressToast?.error(
           `${generateCourseAudio ? "Grammar example course audio" : "Grammar example audio"} sync completed with issues`,
-          firstFailure ? `${message} • First request error: ${firstFailure}` : message,
+          firstFailure
+            ? `${message} • First request error: ${firstFailure}`
+            : message,
         );
       } else {
         progressToast?.success(

@@ -91,10 +91,7 @@ export function buildExercisePayloadFromDraft({
       return;
     }
 
-    payload.example = {
-      ...normalizedExamples[0],
-      order: toNumberValue(normalizedExamples[0]?.order, 0),
-    };
+    delete payload.example;
     payload.examples = normalizedExamples;
   };
 

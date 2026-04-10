@@ -472,6 +472,20 @@ export function ExerciseOptionsBuilder({
   ]);
 
   useEffect(() => {
+    if (!supportsBuilder || !builderHydrated) {
+      return;
+    }
+
+    // External payload updates (lesson/single auto-fill) must hydrate local
+    // draft state first, otherwise the builder can overwrite fresh data.
+    if (payloadText === lastAutoSyncedPayloadRef.current) {
+      return;
+    }
+
+    hydrateFromPayload(false);
+  }, [builderHydrated, payloadText, supportsBuilder]);
+
+  useEffect(() => {
     if (!supportsBuilder) {
       hydratedTypeRef.current = null;
       setBuilderHydrated(false);

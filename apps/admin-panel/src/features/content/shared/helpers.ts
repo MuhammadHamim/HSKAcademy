@@ -774,10 +774,45 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
 };
 
 export function getExercisePayloadTemplate(type: ExerciseType) {
-  return stringifyPrettyJson(exercisePayloadByType[type]);
+  const payload = exercisePayloadByType[type];
+  const normalizedPayload: Record<string, unknown> = {
+    ...payload,
+  };
+
+  const normalizedExamples = Array.isArray(payload.examples)
+    ? payload.examples
+        .filter((entry) => entry && typeof entry === "object")
+        .map((entry) => ({ ...(entry as Record<string, unknown>) }))
+    : [];
+  const directExample =
+    payload.example && typeof payload.example === "object"
+      ? ({ ...(payload.example as Record<string, unknown>) } as Record<
+          string,
+          unknown
+        >)
+      : {};
+
+  if (
+    normalizedExamples.length === 0 &&
+    Object.keys(directExample).length > 0
+  ) {
+    normalizedExamples.push(directExample);
+  }
+
+  if (normalizedExamples.length > 0) {
+    normalizedPayload.examples = normalizedExamples;
+  } else {
+    delete normalizedPayload.examples;
+  }
+
+  delete normalizedPayload.example;
+
+  return stringifyPrettyJson(normalizedPayload);
 }
 
 export function getExerciseItemTemplate(type: ExerciseType) {
+  const payloadTemplate = parseJsonObject(getExercisePayloadTemplate(type));
+
   return {
     type,
     section: getExerciseSectionByType(type),
@@ -786,7 +821,7 @@ export function getExerciseItemTemplate(type: ExerciseType) {
       en: "Sample Exercise",
     },
     order: 1,
-    ...exercisePayloadByType[type],
+    ...payloadTemplate,
   };
 }
 

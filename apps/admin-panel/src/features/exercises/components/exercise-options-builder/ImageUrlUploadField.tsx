@@ -1,7 +1,13 @@
-import { useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ClipboardEvent,
+} from "react";
 import { uploadMedia } from "@repo/queries";
 import { UploadCloud } from "lucide-react";
 import { toast } from "sonner";
+import { getImageFilesFromClipboard } from "./clipboardImage";
 import {
   formatFileSize,
   toErrorMessage,
@@ -24,9 +30,79 @@ export function ImageUrlUploadField({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
+  const [selectedPreviewUrl, setSelectedPreviewUrl] = useState("");
+
+  useEffect(() => {
+    if (!(selectedFile instanceof File)) {
+      setSelectedPreviewUrl("");
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(selectedFile);
+    setSelectedPreviewUrl(objectUrl);
+
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [selectedFile]);
+
+  const imagePreviewUrl = useMemo(() => {
+    if (selectedPreviewUrl) {
+      return selectedPreviewUrl;
+    }
+
+    const trimmedValue = value.trim();
+    return trimmedValue || "";
+  }, [selectedPreviewUrl, value]);
+
+  const hasBoundImage = value.trim().length > 0;
+
+  const clearSelectedFile = () => {
+    setSelectedFile(null);
+    setFileInputKey((seed) => seed + 1);
+    setUploadError("");
+  };
+
+  const clearBoundUrl = () => {
+    onChange("");
+    setUploadError("");
+  };
+
+  const handlePaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (isUploading) {
+      return;
+    }
+
+    const clipboardImages = getImageFilesFromClipboard(event);
+    if (clipboardImages.length === 0) {
+      return;
+    }
+
+    event.preventDefault();
+    const firstImage = clipboardImages[0] ?? null;
+    if (!(firstImage instanceof File)) {
+      return;
+    }
+
+    setSelectedFile(firstImage);
+    setFileInputKey((seed) => seed + 1);
+    setUploadError("");
+
+    const description =
+      clipboardImages.length > 1
+        ? `${clipboardImages.length} image(s) found. Using ${firstImage.name} (${formatFileSize(firstImage.size)}).`
+        : `${firstImage.name} (${formatFileSize(firstImage.size)}) ready to upload.`;
+
+    toast.success("Clipboard image selected", {
+      description,
+    });
+  };
 
   return (
-    <div className="space-y-1 text-xs text-muted-foreground">
+    <div
+      className="space-y-1 text-xs text-muted-foreground"
+      onPaste={handlePaste}
+    >
       <span>{label}</span>
       <input
         type="url"
@@ -93,6 +169,48 @@ export function ImageUrlUploadField({
           {isUploading ? "Uploading..." : "Upload image"}
         </button>
       </div>
+      <p>
+        Tip: focus this field and press Ctrl+V (Cmd+V on Mac) to paste a copied
+        image.
+      </p>
+      {imagePreviewUrl ? (
+        <div className="rounded-md border border-border/50 bg-muted/20 p-2">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            Preview
+          </p>
+          <img
+            src={imagePreviewUrl}
+            alt={`${label} preview`}
+            className="h-14 w-14 rounded-md border border-border/60 object-cover"
+            loading="lazy"
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {selectedFile ? (
+              <button
+                type="button"
+                className="admin-button h-8 px-2"
+                disabled={isUploading}
+                onClick={clearSelectedFile}
+              >
+                Remove selected
+              </button>
+            ) : null}
+            {hasBoundImage ? (
+              <button
+                type="button"
+                className="admin-button h-8 px-2"
+                disabled={isUploading}
+                onClick={clearBoundUrl}
+              >
+                Clear uploaded
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {selectedFile ? (
+        <p>{`${selectedFile.name} • ${formatFileSize(selectedFile.size)}`}</p>
+      ) : null}
       {uploadError ? (
         <p className="text-xs text-destructive">{uploadError}</p>
       ) : null}
