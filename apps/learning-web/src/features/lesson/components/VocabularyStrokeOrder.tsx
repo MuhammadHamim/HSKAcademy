@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PencilLine, RefreshCcw, RotateCcw } from "lucide-react";
+import { Eraser, PencilLine, RefreshCcw, RotateCcw } from "lucide-react";
 import { useTheme } from "@/app/theme/useTheme";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import {
@@ -18,9 +18,16 @@ type HanziWriterQuizOptions = {
   showHintAfterMisses?: number | false;
   drawingFadeDuration?: number;
   highlightOnComplete?: boolean;
-  onMistake?: () => void;
-  onCorrectStroke?: () => void;
+  quizStartStrokeNum?: number;
+  onMistake?: (event: HanziQuizStrokeEvent) => void;
+  onCorrectStroke?: (event: HanziQuizStrokeEvent) => void;
   onComplete?: () => void;
+};
+
+type HanziQuizStrokeEvent = {
+  strokeNum: number;
+  strokesRemaining: number;
+  isBackwards?: boolean;
 };
 
 type HanziWriterInstance = {
@@ -79,6 +86,7 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
   const writerContainerRef = useRef<HTMLDivElement | null>(null);
   const writerInstanceRef = useRef<HanziWriterInstance | null>(null);
   const showCharacterGuideRef = useRef(false);
+  const resumeStrokeIndexRef = useRef(0);
   const [writerReady, setWriterReady] = useState(true);
   const [practiceMode, setPracticeMode] = useState(false);
   const [showCharacterGuide, setShowCharacterGuide] = useState(false);
@@ -113,14 +121,29 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
     }
 
     let isDisposed = false;
+    let frameId = 0;
     const container = writerContainerRef.current;
-    container.innerHTML = "";
-    writerInstanceRef.current = null;
-    setWriterReady(true);
-    setPracticeMode(false);
-    setShowCharacterGuide(false);
 
     const createWriter = async () => {
+      const width = Math.round(container.clientWidth);
+      const height = Math.round(container.clientHeight);
+
+      if (width <= 0 || height <= 0) {
+        frameId = window.requestAnimationFrame(() => {
+          if (!isDisposed) {
+            void createWriter();
+          }
+        });
+        return;
+      }
+
+      container.innerHTML = "";
+      writerInstanceRef.current = null;
+      resumeStrokeIndexRef.current = 0;
+      setWriterReady(true);
+      setPracticeMode(false);
+      setShowCharacterGuide(false);
+
       try {
         const { default: HanziWriter } =
           (await import("hanzi-writer")) as HanziWriterModule;
@@ -130,8 +153,8 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
         }
 
         const writer = HanziWriter.create(container, char, {
-          width: 160,
-          height: 160,
+          width,
+          height,
           padding: 6,
           showOutline: true,
           strokeAnimationSpeed: 1.6,
@@ -156,25 +179,33 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
       }
     };
 
-    void createWriter();
+    frameId = window.requestAnimationFrame(() => {
+      if (!isDisposed) {
+        void createWriter();
+      }
+    });
 
     return () => {
       isDisposed = true;
+      window.cancelAnimationFrame(frameId);
       writerInstanceRef.current?.cancelQuiz();
       container.innerHTML = "";
       writerInstanceRef.current = null;
     };
   }, [char, isVisible, writerPalette]);
 
-  const enterPracticeMode = () => {
+  const enterPracticeMode = (startStrokeIndex = 0) => {
     const writer = writerInstanceRef.current;
     if (!writer) {
       return;
     }
 
+    const normalizedStartStrokeIndex = Math.max(0, startStrokeIndex);
+
     setPracticeMode(true);
     setShowCharacterGuide(false);
     showCharacterGuideRef.current = false;
+    resumeStrokeIndexRef.current = normalizedStartStrokeIndex;
     writer.cancelQuiz();
     void writer.updateColor("strokeColor", "rgba(0,0,0,0)", { duration: 0 });
     void writer.updateColor("radicalColor", "rgba(0,0,0,0)", {
@@ -183,6 +214,7 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
     void writer.hideCharacter({ duration: 80 });
     void writer.hideOutline({ duration: 80 });
     void writer.quiz({
+      quizStartStrokeNum: normalizedStartStrokeIndex,
       leniency: 1.1,
       averageDistanceThreshold: 360,
       showHintAfterMisses: false,
@@ -196,7 +228,16 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
         void writer.hideCharacter({ duration: 80 });
         void writer.hideOutline({ duration: 80 });
       },
-      onCorrectStroke: () => {
+      onCorrectStroke: (payload) => {
+        const maxStrokeIndex = Math.max(
+          0,
+          payload.strokeNum + payload.strokesRemaining,
+        );
+        resumeStrokeIndexRef.current = Math.min(
+          maxStrokeIndex,
+          payload.strokeNum + 1,
+        );
+
         if (showCharacterGuideRef.current) {
           return;
         }
@@ -205,6 +246,8 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
         void writer.hideOutline({ duration: 80 });
       },
       onComplete: () => {
+        resumeStrokeIndexRef.current = 0;
+
         if (showCharacterGuideRef.current) {
           return;
         }
@@ -224,6 +267,7 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
     setPracticeMode(false);
     setShowCharacterGuide(false);
     showCharacterGuideRef.current = false;
+    resumeStrokeIndexRef.current = 0;
     writer.cancelQuiz();
     void writer.updateColor("strokeColor", writerPalette.strokeColor, {
       duration: 0,
@@ -272,6 +316,15 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
 
       return next;
     });
+  };
+
+  const eraseCurrentDrawing = () => {
+    if (!practiceMode) {
+      return;
+    }
+
+    const previousStrokeIndex = Math.max(0, resumeStrokeIndexRef.current - 1);
+    enterPracticeMode(previousStrokeIndex);
   };
 
   return (
@@ -345,7 +398,21 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
             <button
               type="button"
               className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-700 transition hover:border-red-200 hover:text-red-700"
-              onClick={enterPracticeMode}
+              onClick={eraseCurrentDrawing}
+              title={`Erase last stroke for ${char}`}
+              aria-label={`Erase last stroke for ${char}`}
+            >
+              <Eraser size={12} aria-hidden />
+            </button>
+          ) : null}
+
+          {practiceMode ? (
+            <button
+              type="button"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-700 transition hover:border-red-200 hover:text-red-700"
+              onClick={() => {
+                enterPracticeMode(0);
+              }}
               title={`Reset practice for ${char}`}
               aria-label={`Reset practice for ${char}`}
             >
@@ -357,13 +424,14 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
 
       <div
         className={[
-          "grid min-h-40 place-items-center rounded-md border border-stone-200 bg-stone-50 p-2",
+          "grid h-44 w-full rounded-md border border-stone-200 bg-stone-50 p-2",
           practiceMode ? "hanzi-practice-paper hanzi-practice-paper--tian" : "",
         ].join(" ")}
       >
         {writerReady ? (
           <div
             ref={writerContainerRef}
+            className="h-full w-full"
             aria-label={`Stroke order animation for ${char}`}
           />
         ) : (
