@@ -391,10 +391,6 @@ export function VocabularyStrokeOrder({
 
   return (
     <div className="grid gap-2">
-      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-stone-500">
-        Stroke Order
-      </p>
-
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {characters.map((char, index) => (
           <StrokeCard

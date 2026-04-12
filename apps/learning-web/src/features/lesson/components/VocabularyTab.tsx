@@ -1,4 +1,4 @@
-﻿import { useMemo } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { IVocabulary } from "@repo/types";
 import { Accordion } from "@repo/ui";
@@ -12,6 +12,7 @@ type VocabularyTabProps = {
 
 export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [openItems, setOpenItems] = useState<string[]>([]);
   const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
   const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
 
@@ -27,6 +28,15 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
       return matchesText;
     });
   }, [vocabulary, query]);
+
+  useEffect(() => {
+    const visibleIds = new Set(filtered.map((item) => item._id));
+
+    setOpenItems((previous) => {
+      const next = previous.filter((id) => visibleIds.has(id));
+      return next.length === previous.length ? previous : next;
+    });
+  }, [filtered]);
 
   return (
     <div className="grid gap-2 rounded-md border border-stone-200 bg-linear-to-br from-white to-amber-50/40 p-3 shadow-sm sm:p-4">
@@ -55,13 +65,19 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
         </div>
       ) : null}
 
-      <Accordion type="multiple" className="grid gap-2">
+      <Accordion
+        type="multiple"
+        value={openItems}
+        onValueChange={setOpenItems}
+        className="grid gap-2"
+      >
         {filtered.map((item) => (
           <VocabularyAccordionItem
             key={item._id}
             item={item}
             showPinyin={showPinyin}
             showEnglish={showEnglish}
+            isOpen={openItems.includes(item._id)}
           />
         ))}
       </Accordion>
