@@ -147,9 +147,12 @@ export function useLessonProgress({
     return set;
   }, [localCompletedTabs, remoteCompletedTabs]);
 
-  const completedCount = TRACKABLE_STANDARD_TABS.filter((tab) =>
-    completedSet.has(tab),
-  ).length;
+  const completedTabs = useMemo(
+    () => TRACKABLE_STANDARD_TABS.filter((tab) => completedSet.has(tab)),
+    [completedSet],
+  );
+
+  const completedCount = completedTabs.length;
   const total = TRACKABLE_STANDARD_TABS.length;
   const percent = Math.round((completedCount / total) * 100);
   const lessonCompletedAt = localCompletedAt ?? remoteCompletedAt;
@@ -250,6 +253,7 @@ export function useLessonProgress({
     isMarkingComplete: markLessonCompleteMutation.isPending,
     activeTabLabel,
     isActiveTabCompleted,
+    completedTabs,
     completionVerification: {
       requiredTabsCompleted,
       requiredTabsTotal,

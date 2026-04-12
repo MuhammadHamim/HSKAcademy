@@ -311,7 +311,8 @@ export function HanziWritingPractice({
           padding: sizeConfig.padding,
           showOutline: true,
           showCharacter: true,
-          strokeAnimationSpeed: 0.9,
+          strokeAnimationSpeed: 1.6,
+          delayBetweenStrokes: 150,
           outlineColor: writerPalette.outlineColor,
           strokeColor: writerPalette.strokeColor,
           drawingColor: writerPalette.drawingColor,
@@ -410,7 +411,7 @@ export function HanziWritingPractice({
       </div>
 
       <div
-        className={`hanzi-practice-paper hanzi-practice-paper--tian ${sizeConfig.className}`}
+        className={`hanzi-practice-paper hanzi-practice-paper--tian mx-auto ${sizeConfig.className}`}
       >
         {writerReady ? (
           <div

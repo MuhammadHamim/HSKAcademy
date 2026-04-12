@@ -22,7 +22,10 @@ export default function CoursePage() {
 
   return (
     <section className="grid gap-6">
-      <article className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6">
+      <article
+        className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
+        data-motion-item
+      >
         <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-red-700">
           HSK {course.level}
         </span>
@@ -54,7 +57,10 @@ export default function CoursePage() {
       </article>
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid gap-3 rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6">
+        <div
+          className="grid gap-3 rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
+          data-motion-item
+        >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-2xl font-black tracking-tight text-stone-900">
               Course Curriculum
@@ -101,7 +107,7 @@ export default function CoursePage() {
                   ? lesson.titleZh
                   : lesson.titleEn,
               ) ? (
-                <div className="learning-pinyin-contrast text-xs font-semibold lowercase tracking-[0.1em] text-amber-700">
+                <div className="learning-pinyin-contrast text-xs font-semibold lowercase tracking-widest text-amber-700">
                   {toLowercasePinyin(lesson.titlePinyin)}
                 </div>
               ) : null}
@@ -109,8 +115,8 @@ export default function CoursePage() {
           ))}
         </div>
 
-        <aside className="grid gap-4">
-          <div className="grid gap-3 rounded-md border border-rose-200/80 bg-gradient-to-br from-rose-50 to-orange-50 p-5 shadow-sm">
+        <aside className="grid gap-4" data-motion-item>
+          <div className="grid gap-3 rounded-md border border-rose-200/80 bg-linear-to-br from-rose-50 to-orange-50 p-5 shadow-sm">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-stone-500">
               Mock Exam
             </p>
@@ -129,7 +135,7 @@ export default function CoursePage() {
             </button>
           </div>
 
-          <div className="grid gap-3 rounded-md border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-teal-50 p-5 shadow-sm">
+          <div className="grid gap-3 rounded-md border border-emerald-200/80 bg-linear-to-br from-emerald-50 to-teal-50 p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <strong className="text-base font-extrabold text-stone-900">
                 Focus Areas

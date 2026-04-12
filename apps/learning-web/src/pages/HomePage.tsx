@@ -15,7 +15,10 @@ export default function HomePage() {
 
   return (
     <div className="grid gap-6">
-      <header className="flex min-h-24 flex-wrap items-center justify-between gap-3 rounded-md border border-stone-200/80 bg-white/90 px-5 py-4 shadow-sm sm:px-6">
+      <header
+        className="flex min-h-24 flex-wrap items-center justify-between gap-3 rounded-md border border-stone-200/80 bg-white/90 px-5 py-4 shadow-sm sm:px-6"
+        data-motion-item
+      >
         <div>
           <h2 className="text-2xl font-black tracking-tight text-stone-900">
             Learning Workspace
@@ -29,13 +32,18 @@ export default function HomePage() {
         </span>
       </header>
 
-      <LearnerHero
-        courseCount={totalCourses}
-        featuredCourseSlug={featuredCourse?.slug}
-      />
+      <div data-motion-item>
+        <LearnerHero
+          courseCount={totalCourses}
+          featuredCourseSlug={featuredCourse?.slug}
+        />
+      </div>
 
       <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid gap-4 rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6">
+        <div
+          className="grid gap-4 rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
+          data-motion-item
+        >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-2xl font-black tracking-tight text-stone-900">
               Course Library
@@ -46,9 +54,10 @@ export default function HomePage() {
           </div>
           <CourseGrid courses={courses.slice(0, 8)} />
         </div>
-        <LearningAssistantPanel />
+        <div data-motion-item>
+          <LearningAssistantPanel />
+        </div>
       </section>
     </div>
   );
 }
-

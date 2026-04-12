@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { gsap } from "gsap";
 import { RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary } from "@repo/types";
 import { playAudioOrTts } from "@/lib/audio";
+import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import {
   type FlashcardReview,
@@ -81,6 +83,7 @@ function computeNextReview(
 }
 
 const EMPTY_REVIEWS: Record<string, FlashcardReview> = {};
+const SMALL_SCREEN_QUERY = "(max-width: 1023px)";
 
 export function FlashcardsTab({
   vocabulary,
@@ -91,6 +94,11 @@ export function FlashcardsTab({
   const [flipped, setFlipped] = useState(false);
   const [deckSeed, setDeckSeed] = useState(0);
   const [dueOnly, setDueOnly] = useState(true);
+  const cardButtonRef = useRef<HTMLButtonElement | null>(null);
+  const cardFaceRef = useRef<HTMLDivElement | null>(null);
+  const cardViewportRef = useRef<HTMLDivElement | null>(null);
+  const ratingButtonsRef = useRef<HTMLDivElement | null>(null);
+  const hasMountedCardRef = useRef(false);
   const scopeKey = useMemo(
     () => getFlashcardReviewScopeKey(courseId, lessonId),
     [courseId, lessonId],
@@ -143,6 +151,140 @@ export function FlashcardsTab({
 
   const current = deck[index];
   const dueCount = dueCardIds.size;
+  const deckProgressPercent =
+    deck.length > 0 ? ((index + 1) / deck.length) * 100 : 0;
+
+  useEffect(() => {
+    const cardButton = cardButtonRef.current;
+
+    if (!cardButton || prefersReducedMotion()) {
+      return;
+    }
+
+    gsap.killTweensOf(cardButton);
+    gsap.fromTo(
+      cardButton,
+      {
+        autoAlpha: 0,
+        y: 14,
+        scale: 0.985,
+        rotateX: 10,
+      },
+      {
+        autoAlpha: 1,
+        y: 0,
+        scale: 1,
+        rotateX: 0,
+        duration: 0.44,
+        ease: "power3.out",
+        clearProps: "opacity,visibility,transform",
+      },
+    );
+  }, [current?._id]);
+
+  useEffect(() => {
+    const face = cardFaceRef.current;
+    if (!face) {
+      return;
+    }
+
+    const targetRotationY = flipped ? 180 : 0;
+    gsap.killTweensOf(face);
+
+    if (prefersReducedMotion()) {
+      gsap.set(face, {
+        rotateY: targetRotationY,
+      });
+      return;
+    }
+
+    gsap.to(face, {
+      rotateY: targetRotationY,
+      duration: 0.56,
+      ease: "power3.inOut",
+    });
+  }, [flipped, current?._id]);
+
+  useEffect(() => {
+    const ratingGroup = ratingButtonsRef.current;
+
+    if (!ratingGroup || !flipped || prefersReducedMotion()) {
+      return;
+    }
+
+    const buttons = Array.from(
+      ratingGroup.querySelectorAll<HTMLButtonElement>("button"),
+    );
+
+    if (buttons.length === 0) {
+      return;
+    }
+
+    gsap.killTweensOf(buttons);
+    gsap.fromTo(
+      buttons,
+      {
+        autoAlpha: 0,
+        y: 8,
+        scale: 0.96,
+      },
+      {
+        autoAlpha: 1,
+        y: 0,
+        scale: 1,
+        duration: 0.34,
+        stagger: 0.045,
+        ease: "power2.out",
+        clearProps: "opacity,visibility,transform",
+      },
+    );
+  }, [flipped, current?._id]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    if (!hasMountedCardRef.current) {
+      hasMountedCardRef.current = true;
+      return;
+    }
+
+    if (!window.matchMedia(SMALL_SCREEN_QUERY).matches) {
+      return;
+    }
+
+    smoothScrollToElement(cardViewportRef.current, {
+      offsetTop: 88,
+      minDurationMs: 220,
+      maxDurationMs: 420,
+    });
+  }, [index]);
+
+  const handleFlipCard = () => {
+    if (!current) {
+      return;
+    }
+
+    setFlipped((value) => !value);
+    void playAudioOrTts(current.audioUrl, current.titleZh);
+
+    if (prefersReducedMotion() || !cardButtonRef.current) {
+      return;
+    }
+
+    gsap.fromTo(
+      cardButtonRef.current,
+      {
+        scale: 0.985,
+      },
+      {
+        scale: 1,
+        duration: 0.26,
+        ease: "power2.out",
+      },
+    );
+  };
 
   const applyReview = (difficulty: Difficulty) => {
     if (!current) return;
@@ -198,51 +340,66 @@ export function FlashcardsTab({
         </div>
       </div>
 
-      <div className="grid gap-3 rounded-md border border-sky-200/70 bg-white/60 p-3 dark:border-blue-500/40 dark:bg-slate-900/70">
+      <div className="h-1.5 overflow-hidden rounded-md bg-sky-100/80 dark:bg-slate-800/80">
+        <div
+          className="h-full rounded-md bg-linear-to-r from-cyan-400 via-sky-500 to-blue-500 transition-[width] duration-300 ease-out"
+          style={{ width: `${deckProgressPercent}%` }}
+        />
+      </div>
+
+      <div
+        ref={cardViewportRef}
+        className="grid gap-3 rounded-md border border-sky-200/70 bg-white/60 p-3 dark:border-blue-500/40 dark:bg-slate-900/70"
+      >
         <div className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-stone-500 dark:text-muted-foreground">
           Vocabulary card
         </div>
         <div className="flex justify-center">
           <button
+            ref={cardButtonRef}
             type="button"
-            className="group relative grid min-h-56 w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-sky-200 bg-linear-to-br from-sky-100 via-cyan-100 to-blue-100 p-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg active:translate-y-0.5 sm:min-h-64 sm:p-5 dark:border-blue-500/45 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/55 dark:hover:border-blue-400/60 dark:hover:shadow-[0_16px_32px_rgba(59,130,246,0.22)]"
-            onClick={() => {
-              setFlipped((value) => !value);
-              void playAudioOrTts(current.audioUrl, current.titleZh);
-            }}
+            className="group relative grid min-h-56 w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-sky-200 bg-linear-to-br from-sky-100 via-cyan-100 to-blue-100 p-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg active:translate-y-0.5 perspective-[1400px] sm:min-h-64 sm:p-5 dark:border-blue-500/45 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/55 dark:hover:border-blue-400/60 dark:hover:shadow-[0_16px_32px_rgba(59,130,246,0.22)]"
+            onClick={handleFlipCard}
           >
             <span className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md border border-sky-200 bg-white/80 text-sky-700 transition-colors group-hover:border-sky-300 group-hover:bg-sky-100 dark:border-blue-400/45 dark:bg-slate-900/80 dark:text-blue-200 dark:group-hover:border-blue-300/60 dark:group-hover:bg-blue-500/18 dark:group-hover:text-blue-100">
               <Volume2 size={14} aria-hidden />
             </span>
 
-            {!flipped ? (
-              <div className="grid justify-items-center gap-2">
-                <div className="hanzi-text px-1 text-5xl font-normal leading-tight tracking-tight text-[#075985] sm:text-7xl lg:text-8xl dark:text-blue-200">
-                  {current.titleZh}
-                </div>
-                <div className="text-xs font-semibold lowercase tracking-[0.14em] text-sky-700 dark:text-blue-300">
-                  Tap to flip and hear pronunciation
+            <div
+              ref={cardFaceRef}
+              className="relative h-full w-full transform-3d"
+            >
+              <div className="absolute inset-0 grid place-items-center backface-hidden">
+                <div className="grid justify-items-center gap-2 px-1">
+                  <div className="hanzi-text text-5xl font-normal leading-tight tracking-tight text-[#075985] sm:text-7xl lg:text-8xl dark:text-blue-200">
+                    {current.titleZh}
+                  </div>
+                  <div className="text-xs font-semibold lowercase tracking-[0.14em] text-sky-700 dark:text-blue-300">
+                    Tap to flip and hear pronunciation
+                  </div>
                 </div>
               </div>
-            ) : (
-              <div className="grid justify-items-center gap-2">
-                <div className="text-xl font-medium lowercase tracking-[0.08em] text-sky-700 sm:text-2xl dark:text-cyan-200">
-                  {toLowercasePinyin(current.pinyin)}
+
+              <div className="absolute inset-0 grid place-items-center backface-hidden transform-[rotateY(180deg)]">
+                <div className="grid justify-items-center gap-2 px-1">
+                  <div className="text-xl font-medium lowercase tracking-[0.08em] text-sky-700 sm:text-2xl dark:text-cyan-200">
+                    {toLowercasePinyin(current.pinyin)}
+                  </div>
+                  <div className="text-lg font-medium text-stone-700 sm:text-xl dark:text-stone-200">
+                    {current.titleEn}
+                  </div>
+                  <span className="inline-flex rounded-md border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700 dark:border-border dark:bg-card/80 dark:text-foreground">
+                    {current.partsOfSpeech}
+                  </span>
                 </div>
-                <div className="text-lg font-medium text-stone-700 sm:text-xl dark:text-stone-200">
-                  {current.titleEn}
-                </div>
-                <span className="inline-flex rounded-md border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700 dark:border-border dark:bg-card/80 dark:text-foreground">
-                  {current.partsOfSpeech}
-                </span>
               </div>
-            )}
+            </div>
           </button>
         </div>
       </div>
 
       {flipped ? (
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div ref={ratingButtonsRef} className="flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
             className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5 dark:border-red-400/45 dark:bg-red-950/45 dark:text-red-200 dark:hover:border-red-300/60 dark:hover:bg-red-500/18 dark:hover:text-red-100"
@@ -288,7 +445,7 @@ export function FlashcardsTab({
         <button
           type="button"
           className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-700 shadow-sm transition-all duration-200 hover:bg-sky-100 active:translate-y-0.5 dark:border-blue-400/50 dark:bg-blue-500/18 dark:text-blue-200 dark:hover:border-blue-300/65 dark:hover:bg-blue-500/26 dark:hover:text-blue-100"
-          onClick={() => setFlipped((value) => !value)}
+          onClick={handleFlipCard}
         >
           Flip
         </button>

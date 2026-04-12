@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { gsap } from "gsap";
 import type { IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
 import { ListeningStickyAudioPlayer } from "./ListeningStickyAudioPlayer";
 import { LessonFlowAction } from "./LessonFlowAction";
 import { useExerciseProgress } from "../hooks/useExerciseProgress";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
+import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import {
   buildAttemptFeedbackMessage,
   buildSectionMilestoneMessage,
@@ -103,6 +105,7 @@ export function ExercisesTab({
   const pushToast = useLearnerToastStore((state) => state.pushToast);
   const [retryVersion, setRetryVersion] = useState<Record<string, number>>({});
   const sectionTopRef = useRef<HTMLDivElement | null>(null);
+  const sectionPanelRef = useRef<HTMLDivElement | null>(null);
 
   const sectionExercises = useMemo<
     Record<ExerciseSectionTab, IExercise[]>
@@ -162,9 +165,8 @@ export function ExercisesTab({
       return;
     }
 
-    sectionTopRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+    smoothScrollToElement(sectionTopRef.current, {
+      offsetTop: 88,
     });
   };
 
@@ -217,6 +219,84 @@ export function ExercisesTab({
       (section) => sectionExercises[section].length > 0,
     );
   }, [activeSection, sectionExercises]);
+
+  const retryAnimationVersion = useMemo(
+    () =>
+      Object.values(retryVersion).reduce(
+        (sum, value) => sum + (Number.isFinite(value) ? value : 0),
+        0,
+      ),
+    [retryVersion],
+  );
+
+  useEffect(() => {
+    const sectionPanel = sectionPanelRef.current;
+    if (!sectionPanel || prefersReducedMotion()) {
+      return;
+    }
+
+    const headerTargets = Array.from(
+      sectionPanel.querySelectorAll<HTMLElement>(
+        "[data-exercise-header-motion]",
+      ),
+    );
+    const questionTargets = Array.from(
+      sectionPanel.querySelectorAll<HTMLElement>("[data-exercise-card]"),
+    );
+
+    if (headerTargets.length === 0 && questionTargets.length === 0) {
+      return;
+    }
+
+    gsap.killTweensOf([...headerTargets, ...questionTargets]);
+
+    const timeline = gsap.timeline({
+      defaults: {
+        ease: "power3.out",
+      },
+    });
+
+    if (headerTargets.length > 0) {
+      timeline.fromTo(
+        headerTargets,
+        {
+          autoAlpha: 0,
+          y: 8,
+        },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.3,
+          stagger: 0.045,
+          clearProps: "opacity,visibility,transform",
+        },
+      );
+    }
+
+    if (questionTargets.length > 0) {
+      timeline.fromTo(
+        questionTargets,
+        {
+          autoAlpha: 0,
+          y: 14,
+          scale: 0.992,
+        },
+        {
+          autoAlpha: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.4,
+          stagger: 0.05,
+          clearProps: "opacity,visibility,transform",
+        },
+        headerTargets.length > 0 ? 0.02 : 0,
+      );
+    }
+
+    return () => {
+      timeline.kill();
+    };
+  }, [activeSection, currentSectionExercises.length, retryAnimationVersion]);
 
   return (
     <div className="grid gap-2.5">
@@ -292,12 +372,16 @@ export function ExercisesTab({
 
       <div className={["grid gap-2.5"].join(" ")}>
         <div
+          ref={sectionPanelRef}
           className={[
             "grid gap-2 rounded-md border border-slate-300 bg-white/95 p-2.5 shadow-sm sm:p-3 dark:border-slate-700 dark:bg-slate-900/75",
             activeSection === "Listening" ? "order-2" : "",
           ].join(" ")}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div
+            className="flex items-center justify-between gap-2"
+            data-exercise-header-motion
+          >
             <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
               {activeSection}
             </h3>
@@ -318,7 +402,10 @@ export function ExercisesTab({
             </div>
           </div>
 
-          <p className="text-xs text-slate-600 dark:text-slate-300">
+          <p
+            className="text-xs text-slate-600 dark:text-slate-300"
+            data-exercise-header-motion
+          >
             Complete each exercise, then retry incorrect items to reinforce weak
             spots.
           </p>
@@ -336,6 +423,7 @@ export function ExercisesTab({
             <div
               key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
               className="grid gap-1"
+              data-exercise-card
             >
               <div className="toolbar toolbar-space-between">
                 <span className="badge">Question {exercise.order}</span>

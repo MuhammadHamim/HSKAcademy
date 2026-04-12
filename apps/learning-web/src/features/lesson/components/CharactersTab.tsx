@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { pinyin } from "pinyin-pro";
 import { X } from "lucide-react";
 import type { LessonCharacter } from "@repo/queries";
@@ -49,7 +50,11 @@ function CharacterWriterOverlay({
   pinyin?: string;
   onClose: () => void;
 }) {
-  return (
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-stone-900/35 p-3 dark:bg-slate-950/70"
       onClick={onClose}
@@ -74,15 +79,18 @@ function CharacterWriterOverlay({
           </button>
         </div>
 
-        <HanziWritingPractice
-          char={openChar}
-          pinyin={pinyin}
-          radical={RADICAL_LOOKUP[openChar]}
-          strokeCount={STROKE_LOOKUP[openChar]}
-          size="lg"
-        />
+        <div className="mx-auto w-full max-w-2xl">
+          <HanziWritingPractice
+            char={openChar}
+            pinyin={pinyin}
+            radical={RADICAL_LOOKUP[openChar]}
+            strokeCount={STROKE_LOOKUP[openChar]}
+            size="lg"
+          />
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

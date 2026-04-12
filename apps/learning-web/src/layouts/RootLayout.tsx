@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { gsap } from "gsap";
 import {
   BookText,
   BookOpen,
@@ -25,6 +26,7 @@ import {
   Outlet,
   useLocation,
   useNavigate,
+  useNavigationType,
   useNavigation,
 } from "react-router";
 import { toast } from "sonner";
@@ -32,6 +34,7 @@ import {
   PageSkeleton,
   type SkeletonVariant,
 } from "../components/loading/PageSkeleton";
+import { prefersReducedMotion } from "@/lib/motion";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { queryClient } from "@/lib/query-client";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
@@ -159,16 +162,102 @@ function MobileRailLink({ item }: { item: RailItem }) {
 export function RootLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const navigation = useNavigation();
   const [isDictionaryMounted, setIsDictionaryMounted] = useState(false);
   const hasScheduledDictionaryPreload = useRef(false);
   const hasInteractionPreloadedDictionary = useRef(false);
+  const hasAnimatedShellRef = useRef(false);
+  const desktopRailRef = useRef<HTMLElement | null>(null);
+  const topBarRef = useRef<HTMLDivElement | null>(null);
+  const outletTransitionRef = useRef<HTMLDivElement | null>(null);
   const accessToken = useLearnerAuthStore((state) => state.accessToken);
   const learner = useLearnerAuthStore((state) => state.user);
   const setAccessToken = useLearnerAuthStore((state) => state.setAccessToken);
   const clearSession = useLearnerAuthStore((state) => state.clearSession);
   const isLoading = navigation.state === "loading";
   const loadingTargetPath = navigation.location?.pathname ?? location.pathname;
+
+  useEffect(() => {
+    const rail = desktopRailRef.current;
+    const topBar = topBarRef.current;
+    const shellTargets = [rail, topBar].filter(
+      (element): element is HTMLElement => Boolean(element),
+    );
+
+    if (shellTargets.length === 0) {
+      return;
+    }
+
+    if (prefersReducedMotion()) {
+      gsap.set(shellTargets, {
+        clearProps: "opacity,visibility,transform",
+      });
+      hasAnimatedShellRef.current = true;
+      return;
+    }
+
+    if (hasAnimatedShellRef.current) {
+      gsap.set(shellTargets, {
+        clearProps: "opacity,visibility,transform",
+      });
+      return;
+    }
+
+    gsap.set(shellTargets, {
+      clearProps: "opacity,visibility,transform",
+    });
+
+    const timeline = gsap.timeline({
+      defaults: {
+        ease: "power3.out",
+      },
+    });
+
+    if (rail) {
+      timeline.fromTo(
+        rail,
+        {
+          autoAlpha: 0,
+          x: -20,
+        },
+        {
+          autoAlpha: 1,
+          x: 0,
+          duration: 0.48,
+          clearProps: "transform,opacity,visibility",
+        },
+      );
+    }
+
+    if (topBar) {
+      timeline.fromTo(
+        topBar,
+        {
+          autoAlpha: 0,
+          y: -12,
+        },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.4,
+          clearProps: "transform,opacity,visibility",
+        },
+        rail ? "-=0.26" : 0,
+      );
+    }
+
+    timeline.eventCallback("onComplete", () => {
+      hasAnimatedShellRef.current = true;
+    });
+
+    return () => {
+      timeline.kill();
+      gsap.set(shellTargets, {
+        clearProps: "opacity,visibility,transform",
+      });
+    };
+  }, []);
 
   useEffect(() => {
     const handleExpired = () => {
@@ -273,6 +362,191 @@ export function RootLayout() {
     };
   }, [warmDictionary]);
 
+  useEffect(() => {
+    const routeViewport = outletTransitionRef.current;
+    if (!routeViewport || isLoading || prefersReducedMotion()) {
+      return;
+    }
+
+    const direction = navigationType === "POP" ? -1 : 1;
+    const entryOffsetX = direction * 16;
+
+    const motionItems = Array.from(
+      routeViewport.querySelectorAll<HTMLElement>("[data-motion-item]"),
+    );
+    const transitionTargets =
+      motionItems.length > 0
+        ? motionItems
+        : Array.from(routeViewport.children).filter(
+            (node): node is HTMLElement => node instanceof HTMLElement,
+          );
+
+    const heroTargets = transitionTargets.filter((item, index) => {
+      if (index === 0) {
+        return true;
+      }
+
+      return Boolean(item.querySelector("h1, h2"));
+    });
+
+    const heroTargetSet = new Set(heroTargets);
+    const bodyTargets = transitionTargets.filter(
+      (item) => !heroTargetSet.has(item),
+    );
+
+    const timeline = gsap.timeline({
+      defaults: {
+        ease: "power3.out",
+      },
+    });
+
+    gsap.killTweensOf(routeViewport);
+    if (transitionTargets.length > 0) {
+      gsap.killTweensOf(transitionTargets);
+    }
+
+    timeline.fromTo(
+      routeViewport,
+      {
+        autoAlpha: 0,
+        y: 8,
+        x: entryOffsetX,
+        scale: 0.994,
+        filter: "blur(6px)",
+      },
+      {
+        autoAlpha: 1,
+        y: 0,
+        x: 0,
+        scale: 1,
+        filter: "blur(0px)",
+        duration: 0.34,
+        ease: "power2.out",
+        clearProps: "transform,opacity,filter,visibility",
+      },
+      0,
+    );
+
+    if (heroTargets.length > 0) {
+      timeline.fromTo(
+        heroTargets,
+        {
+          autoAlpha: 0,
+          y: 18,
+          x: direction * 6,
+          scale: 0.992,
+        },
+        {
+          autoAlpha: 1,
+          y: 0,
+          x: 0,
+          scale: 1,
+          duration: 0.48,
+          stagger: {
+            each: 0.08,
+            from: "start",
+          },
+          clearProps: "transform,opacity,visibility",
+        },
+        0.06,
+      );
+    }
+
+    if (bodyTargets.length > 0) {
+      timeline.fromTo(
+        bodyTargets,
+        {
+          autoAlpha: 0,
+          y: 22,
+          x: direction * 8,
+          scale: 0.988,
+        },
+        {
+          autoAlpha: 1,
+          y: 0,
+          x: 0,
+          scale: 1,
+          duration: 0.54,
+          stagger: {
+            each: 0.065,
+            from: direction > 0 ? "start" : "end",
+          },
+          clearProps: "transform,opacity,visibility",
+        },
+        heroTargets.length > 0 ? 0.14 : 0.08,
+      );
+    }
+
+    return () => {
+      timeline.kill();
+    };
+  }, [isLoading, location.pathname, navigationType]);
+
+  useEffect(() => {
+    const routeViewport = outletTransitionRef.current;
+    if (
+      !routeViewport ||
+      isLoading ||
+      prefersReducedMotion() ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+
+    const scrollMotionTargets = Array.from(
+      routeViewport.querySelectorAll<HTMLElement>("[data-scroll-motion]"),
+    );
+
+    if (scrollMotionTargets.length === 0) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) {
+            continue;
+          }
+
+          const target = entry.target as HTMLElement;
+          observer.unobserve(target);
+
+          const delay = Number.parseFloat(target.dataset.scrollDelay ?? "0");
+
+          gsap.fromTo(
+            target,
+            {
+              autoAlpha: 0,
+              y: 20,
+              filter: "blur(5px)",
+            },
+            {
+              autoAlpha: 1,
+              y: 0,
+              filter: "blur(0px)",
+              duration: 0.58,
+              delay: Number.isFinite(delay) ? delay : 0,
+              ease: "power3.out",
+              clearProps: "opacity,transform,filter,visibility",
+            },
+          );
+        }
+      },
+      {
+        threshold: 0.22,
+        rootMargin: "0px 0px -8% 0px",
+      },
+    );
+
+    for (const target of scrollMotionTargets) {
+      observer.observe(target);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [isLoading, location.pathname, navigationType]);
+
   const handleDictionaryIntent = useCallback(() => {
     if (hasInteractionPreloadedDictionary.current) {
       return;
@@ -311,6 +585,7 @@ export function RootLayout() {
   return (
     <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[17rem_1fr]">
       <aside
+        ref={desktopRailRef}
         className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-border bg-card/80 p-4 backdrop-blur lg:flex"
         aria-label="Primary"
       >
@@ -359,7 +634,10 @@ export function RootLayout() {
       </aside>
 
       <div className="min-w-0">
-        <div className="sticky top-0 z-20 border-b border-border bg-card/85 backdrop-blur">
+        <div
+          ref={topBarRef}
+          className="sticky top-0 z-90 border-b border-border bg-card/95 backdrop-blur"
+        >
           <div
             className={[
               "h-1 w-full bg-linear-to-r from-red-500 via-amber-400 to-rose-500 transition-opacity duration-150",
@@ -448,10 +726,12 @@ export function RootLayout() {
           </header>
         </div>
 
-        <main className="mx-auto w-full px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:pb-8">
+        <main className="relative mx-auto w-full overflow-hidden px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:pb-8">
           <div
+            ref={outletTransitionRef}
             key={isLoading ? `loading:${loadingTargetPath}` : location.pathname}
-            className="animate-page-enter"
+            className="relative z-0 will-change-transform"
+            style={{ willChange: "transform, filter" }}
           >
             {isLoading ? (
               <PageSkeleton variant={getSkeletonVariant(loadingTargetPath)} />

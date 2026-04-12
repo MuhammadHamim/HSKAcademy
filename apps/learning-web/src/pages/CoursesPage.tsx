@@ -11,7 +11,10 @@ export default function CoursesPage() {
 
   return (
     <section className="grid gap-6">
-      <article className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6">
+      <article
+        className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
+        data-motion-item
+      >
         <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-stone-500">
           Course Library
         </p>
@@ -23,8 +26,9 @@ export default function CoursesPage() {
           listening, grammar, and exercise workflows.
         </p>
       </article>
-      <CourseGrid courses={courses} />
+      <div data-motion-item>
+        <CourseGrid courses={courses} />
+      </div>
     </section>
   );
 }
-

@@ -1,4 +1,5 @@
 ﻿import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { gsap } from "gsap";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   lessonCharactersQueryOptions,
@@ -11,18 +12,23 @@ import { Link, useLoaderData, useNavigate } from "react-router";
 import {
   BookOpenText,
   Brain,
+  CheckCircle2,
   Languages,
   LibraryBig,
   PenSquare,
   type LucideIcon,
 } from "lucide-react";
-import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import {
+  useLessonPreferencesStore,
+  type StandardTab,
+} from "@/stores/lessonPreferences.store";
 import type { LessonLoaderData } from "./lesson.types";
 import { LessonHeader } from "./LessonHeader";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { LessonFlowAction } from "./LessonFlowAction";
 import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import { stopAllAudioPlayback } from "@/lib/audio";
+import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 
 const LazyVocabularyTab = lazy(async () => {
   const module = await import("./VocabularyTab");
@@ -128,27 +134,39 @@ type StandardTabItem = (typeof STANDARD_TABS)[number];
 function LessonTabButton({
   tab,
   active,
+  completed,
   onClick,
+  buttonRef,
 }: {
   tab: StandardTabItem;
   active: boolean;
+  completed: boolean;
   onClick: () => void;
+  buttonRef: (element: HTMLButtonElement | null) => void;
 }) {
   const Icon = tab.icon as LucideIcon;
 
   return (
     <button
       type="button"
+      ref={buttonRef}
       className={[
         "group relative inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer",
         active
           ? "border-blue-300 bg-linear-to-r from-sky-100 to-blue-100 text-blue-800 ring-2 ring-blue-200 shadow-sm dark:border-blue-500/55 dark:from-blue-500/30 dark:to-cyan-500/25 dark:text-blue-100 dark:ring-blue-500/35"
-          : `border-stone-200 bg-linear-to-r ${tab.tone} text-stone-700 hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700 hover:shadow-sm dark:border-border dark:text-foreground dark:hover:border-blue-500/45 dark:hover:bg-blue-500/16 dark:hover:text-blue-200`,
+          : completed
+            ? "border-emerald-200 bg-linear-to-r from-emerald-50 to-cyan-50 text-emerald-700 shadow-sm hover:-translate-y-0.5 hover:border-emerald-300 hover:text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-200 dark:hover:border-emerald-500/55 dark:hover:bg-emerald-500/28"
+            : `border-stone-200 bg-linear-to-r ${tab.tone} text-stone-700 hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700 hover:shadow-sm dark:border-border dark:text-foreground dark:hover:border-blue-500/45 dark:hover:bg-blue-500/16 dark:hover:text-blue-200`,
       ].join(" ")}
       onClick={onClick}
     >
       <Icon size={14} aria-hidden />
       {tab.label}
+      {completed ? (
+        <span className="inline-flex items-center justify-center rounded-md bg-emerald-500/16 p-0.5 text-emerald-600 dark:bg-emerald-400/20 dark:text-emerald-300">
+          <CheckCircle2 size={12} aria-hidden />
+        </span>
+      ) : null}
       {active ? (
         <span className="absolute inset-x-1 -bottom-1.5 h-0.5 rounded-md bg-blue-500" />
       ) : null}
@@ -174,6 +192,12 @@ export function LessonPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const lessonContentTopRef = useRef<HTMLDivElement | null>(null);
+  const tabContentRef = useRef<HTMLDivElement | null>(null);
+  const activeTabStatusRef = useRef<HTMLSpanElement | null>(null);
+  const tabButtonRefs = useRef<
+    Partial<Record<StandardTab, HTMLButtonElement | null>>
+  >({});
+  const previousCompletedTabsRef = useRef<Set<StandardTab>>(new Set());
   const activeStandardTab = useLessonPreferencesStore(
     (state) => state.activeStandardTab,
   );
@@ -308,10 +332,163 @@ export function LessonPage() {
     [],
   );
 
+  useEffect(() => {
+    previousCompletedTabsRef.current = new Set(progress.completedTabs);
+  }, [data.lesson._id]);
+
+  useEffect(() => {
+    const tabContent = tabContentRef.current;
+    if (!tabContent || prefersReducedMotion()) {
+      return;
+    }
+
+    const motionItems = Array.from(
+      tabContent.querySelectorAll<HTMLElement>("[data-tab-motion-item]"),
+    );
+    if (motionItems.length === 0) {
+      return;
+    }
+
+    gsap.killTweensOf(motionItems);
+
+    const timeline = gsap.timeline({
+      defaults: {
+        ease: "power3.out",
+      },
+    });
+
+    timeline.fromTo(
+      motionItems,
+      {
+        autoAlpha: 0,
+        y: 14,
+      },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.42,
+        stagger: 0.06,
+        clearProps: "transform,opacity,visibility",
+      },
+    );
+
+    return () => {
+      timeline.kill();
+    };
+  }, [activeStandardTab, data.lesson._id]);
+
+  useEffect(() => {
+    const chip = activeTabStatusRef.current;
+    if (!chip || !progress.isActiveTabCompleted || prefersReducedMotion()) {
+      return;
+    }
+
+    gsap.killTweensOf(chip);
+
+    const timeline = gsap.timeline({
+      defaults: {
+        ease: "power3.out",
+      },
+    });
+
+    timeline.fromTo(
+      chip,
+      {
+        scale: 0.92,
+        y: 4,
+      },
+      {
+        scale: 1,
+        y: 0,
+        duration: 0.42,
+        ease: "back.out(1.65)",
+      },
+    );
+
+    timeline.fromTo(
+      chip,
+      {
+        boxShadow: "0 0 0 0 rgba(16,185,129,0.45)",
+      },
+      {
+        boxShadow: "0 0 0 14px rgba(16,185,129,0)",
+        duration: 0.5,
+        ease: "power2.out",
+      },
+      0,
+    );
+
+    return () => {
+      timeline.kill();
+    };
+  }, [activeStandardTab, progress.isActiveTabCompleted]);
+
+  useEffect(() => {
+    const previousCompletedTabs = previousCompletedTabsRef.current;
+    const currentCompletedTabs = new Set(progress.completedTabs);
+    const newCompletedTabs = progress.completedTabs.filter(
+      (tab) => !previousCompletedTabs.has(tab),
+    );
+
+    previousCompletedTabsRef.current = currentCompletedTabs;
+
+    if (newCompletedTabs.length === 0 || prefersReducedMotion()) {
+      return;
+    }
+
+    const targets = newCompletedTabs
+      .map((tab) => tabButtonRefs.current[tab])
+      .filter((element): element is HTMLButtonElement => Boolean(element));
+
+    if (targets.length === 0) {
+      return;
+    }
+
+    gsap.killTweensOf(targets);
+
+    const timeline = gsap.timeline({
+      defaults: {
+        ease: "power3.out",
+      },
+    });
+
+    timeline.fromTo(
+      targets,
+      {
+        scale: 0.88,
+        y: 3,
+      },
+      {
+        scale: 1,
+        y: 0,
+        duration: 0.46,
+        stagger: 0.06,
+        ease: "back.out(2)",
+      },
+    );
+
+    timeline.fromTo(
+      targets,
+      {
+        boxShadow: "0 0 0 0 rgba(16,185,129,0.42)",
+      },
+      {
+        boxShadow: "0 0 0 16px rgba(16,185,129,0)",
+        duration: 0.58,
+        stagger: 0.06,
+        ease: "power2.out",
+      },
+      0,
+    );
+
+    return () => {
+      timeline.kill();
+    };
+  }, [progress.completedTabs]);
+
   const scrollToLessonContentTop = () => {
-    lessonContentTopRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+    smoothScrollToElement(lessonContentTopRef.current, {
+      offsetTop: 88,
     });
   };
 
@@ -350,13 +527,18 @@ export function LessonPage() {
 
   return (
     <div className="grid gap-5">
-      <LessonHeader
-        course={data.course}
-        lesson={data.lesson}
-        progress={progress}
-      />
+      <div data-motion-item>
+        <LessonHeader
+          course={data.course}
+          lesson={data.lesson}
+          progress={progress}
+        />
+      </div>
 
-      <section className="grid gap-3 rounded-md border border-stone-200/80 bg-white/90 p-4 shadow-sm sm:p-5 dark:border-border dark:bg-card/90">
+      <section
+        className="grid gap-3 rounded-md border border-stone-200/80 bg-white/90 p-4 shadow-sm sm:p-5 dark:border-border dark:bg-card/90"
+        data-motion-item
+      >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xl font-black tracking-tight text-stone-900 dark:text-foreground">
             Jump to lesson
@@ -390,19 +572,35 @@ export function LessonPage() {
       <div
         ref={lessonContentTopRef}
         className="scroll-mt-20 custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-sky-50/50 to-blue-50/55 p-3 shadow-sm sm:flex-wrap sm:overflow-visible dark:border-border dark:from-slate-950 dark:via-blue-950/40 dark:to-cyan-950/35"
+        data-motion-item
       >
         {STANDARD_TABS.map((tab) => (
           <LessonTabButton
             key={tab.key}
             tab={tab}
             active={activeStandardTab === tab.key}
+            completed={progress.completedTabs.includes(tab.key)}
             onClick={() => handleTabSwitch(tab.key)}
+            buttonRef={(element) => {
+              tabButtonRefs.current[tab.key] = element;
+            }}
           />
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200/80 bg-white/90 p-3 shadow-sm dark:border-border dark:bg-card/90">
-        <span className="inline-flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-xs font-semibold text-stone-700 dark:border-border dark:bg-muted dark:text-foreground">
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200/80 bg-white/90 p-3 shadow-sm dark:border-border dark:bg-card/90"
+        data-motion-item
+      >
+        <span
+          ref={activeTabStatusRef}
+          className={[
+            "inline-flex h-9 items-center rounded-md border px-3 text-xs font-semibold transition-colors duration-200",
+            progress.isActiveTabCompleted
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/45 dark:bg-emerald-500/18 dark:text-emerald-200"
+              : "border-stone-200 bg-stone-100 text-stone-700 dark:border-border dark:bg-muted dark:text-foreground",
+          ].join(" ")}
+        >
           {progress.isActiveTabCompleted
             ? `${progress.activeTabLabel} complete`
             : `${progress.activeTabLabel} will be marked complete via bottom flow button`}
@@ -413,100 +611,122 @@ export function LessonPage() {
         </span>
       </div>
 
-      {activeStandardTab === "vocabulary" ? (
-        <Suspense fallback={<TabLoadingFallback label="vocabulary" />}>
-          <LazyVocabularyTab vocabulary={data.vocabulary} />
-        </Suspense>
-      ) : null}
-      {activeStandardTab === "reading" ? (
-        <Suspense fallback={<TabLoadingFallback label="reading" />}>
-          {readingsQuery.isFetching && readings.length === 0 ? (
-            <TabLoadingFallback label="reading" />
-          ) : (
-            <LazyReadingTab
-              readings={readings}
-              nextSectionLabel={nextStandardTab?.label}
-              onMarkStepComplete={markFlowStepProgress}
-              onAdvanceToNextSection={handleAdvanceToNextTab}
-              onRequestScrollToTop={scrollToLessonContentTop}
-            />
-          )}
-        </Suspense>
-      ) : null}
-      {activeStandardTab === "grammar" ? (
-        <Suspense fallback={<TabLoadingFallback label="grammar" />}>
-          {grammarQuery.isFetching && grammar.length === 0 ? (
-            <TabLoadingFallback label="grammar" />
-          ) : (
-            <LazyGrammarTab grammar={grammar} />
-          )}
-        </Suspense>
-      ) : null}
-      {activeStandardTab === "characters" ? (
-        <Suspense fallback={<TabLoadingFallback label="characters" />}>
-          {charactersQuery.isFetching && characters.length === 0 ? (
-            <TabLoadingFallback label="characters" />
-          ) : (
-            <LazyCharactersTab characters={characters} />
-          )}
-        </Suspense>
-      ) : null}
-      {activeStandardTab === "flashcards" ? (
-        <Suspense fallback={<TabLoadingFallback label="flashcards" />}>
-          <LazyFlashcardsTab
-            vocabulary={data.vocabulary}
-            courseId={data.course._id}
-            lessonId={data.lesson._id}
-          />
-        </Suspense>
-      ) : null}
-      {activeStandardTab === "exercises" ? (
-        <Suspense fallback={<TabLoadingFallback label="exercises" />}>
-          {exercisesQuery.isFetching && exercises.length === 0 ? (
-            <TabLoadingFallback label="exercises" />
-          ) : (
-            <LazyExercisesTab
-              exercises={exercises}
-              courseId={data.course._id}
-              lessonId={data.lesson._id}
-              lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
-              lessonTitleZh={data.lesson.titleZh}
-              onMarkStepComplete={markFlowStepProgress}
-              onCompleteLessonAndContinue={handleCompleteLessonAndContinue}
-              completionActionLabel={
-                nextLesson
-                  ? `Complete lesson and continue to lesson ${nextLesson.order}`
-                  : "Complete lesson"
-              }
-              completionActionDescription={
-                nextLesson
-                  ? "This records completion and opens the next lesson."
-                  : "This records completion for the final lesson."
-              }
-              isCompletingLesson={progress.isMarkingComplete}
-              onRequestScrollToTop={scrollToLessonContentTop}
-            />
-          )}
-        </Suspense>
-      ) : null}
+      <div
+        ref={tabContentRef}
+        key={`${data.lesson._id}:${activeStandardTab}`}
+        className="grid gap-4"
+        data-motion-item
+      >
+        {activeStandardTab === "vocabulary" ? (
+          <div data-tab-motion-item>
+            <Suspense fallback={<TabLoadingFallback label="vocabulary" />}>
+              <LazyVocabularyTab vocabulary={data.vocabulary} />
+            </Suspense>
+          </div>
+        ) : null}
+        {activeStandardTab === "reading" ? (
+          <div data-tab-motion-item>
+            <Suspense fallback={<TabLoadingFallback label="reading" />}>
+              {readingsQuery.isFetching && readings.length === 0 ? (
+                <TabLoadingFallback label="reading" />
+              ) : (
+                <LazyReadingTab
+                  readings={readings}
+                  nextSectionLabel={nextStandardTab?.label}
+                  onMarkStepComplete={markFlowStepProgress}
+                  onAdvanceToNextSection={handleAdvanceToNextTab}
+                  onRequestScrollToTop={scrollToLessonContentTop}
+                />
+              )}
+            </Suspense>
+          </div>
+        ) : null}
+        {activeStandardTab === "grammar" ? (
+          <div data-tab-motion-item>
+            <Suspense fallback={<TabLoadingFallback label="grammar" />}>
+              {grammarQuery.isFetching && grammar.length === 0 ? (
+                <TabLoadingFallback label="grammar" />
+              ) : (
+                <LazyGrammarTab grammar={grammar} />
+              )}
+            </Suspense>
+          </div>
+        ) : null}
+        {activeStandardTab === "characters" ? (
+          <div data-tab-motion-item>
+            <Suspense fallback={<TabLoadingFallback label="characters" />}>
+              {charactersQuery.isFetching && characters.length === 0 ? (
+                <TabLoadingFallback label="characters" />
+              ) : (
+                <LazyCharactersTab characters={characters} />
+              )}
+            </Suspense>
+          </div>
+        ) : null}
+        {activeStandardTab === "flashcards" ? (
+          <div data-tab-motion-item>
+            <Suspense fallback={<TabLoadingFallback label="flashcards" />}>
+              <LazyFlashcardsTab
+                vocabulary={data.vocabulary}
+                courseId={data.course._id}
+                lessonId={data.lesson._id}
+              />
+            </Suspense>
+          </div>
+        ) : null}
+        {activeStandardTab === "exercises" ? (
+          <div data-tab-motion-item>
+            <Suspense fallback={<TabLoadingFallback label="exercises" />}>
+              {exercisesQuery.isFetching && exercises.length === 0 ? (
+                <TabLoadingFallback label="exercises" />
+              ) : (
+                <LazyExercisesTab
+                  exercises={exercises}
+                  courseId={data.course._id}
+                  lessonId={data.lesson._id}
+                  lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
+                  lessonTitleZh={data.lesson.titleZh}
+                  onMarkStepComplete={markFlowStepProgress}
+                  onCompleteLessonAndContinue={handleCompleteLessonAndContinue}
+                  completionActionLabel={
+                    nextLesson
+                      ? `Complete lesson and continue to lesson ${nextLesson.order}`
+                      : "Complete lesson"
+                  }
+                  completionActionDescription={
+                    nextLesson
+                      ? "This records completion and opens the next lesson."
+                      : "This records completion for the final lesson."
+                  }
+                  isCompletingLesson={progress.isMarkingComplete}
+                  onRequestScrollToTop={scrollToLessonContentTop}
+                />
+              )}
+            </Suspense>
+          </div>
+        ) : null}
 
-      {activeStandardTab !== "reading" && activeStandardTab !== "exercises" ? (
-        <LessonFlowAction
-          title={`Ready for ${nextStandardTab?.label ?? "completion"}?`}
-          description={
-            nextStandardTab
-              ? `This marks ${progress.activeTabLabel} complete in your progress, then opens ${nextStandardTab.label}.`
-              : "This marks your current section as complete."
-          }
-          ctaLabel={
-            nextStandardTab
-              ? `Next section: ${nextStandardTab.label}`
-              : "Section completed"
-          }
-          onCtaClick={handleAdvanceToNextTab}
-          disabled={!nextStandardTab}
-        />
-      ) : null}
+        {activeStandardTab !== "reading" &&
+        activeStandardTab !== "exercises" ? (
+          <div data-tab-motion-item data-scroll-motion>
+            <LessonFlowAction
+              title={`Ready for ${nextStandardTab?.label ?? "completion"}?`}
+              description={
+                nextStandardTab
+                  ? `This marks ${progress.activeTabLabel} complete in your progress, then opens ${nextStandardTab.label}.`
+                  : "This marks your current section as complete."
+              }
+              ctaLabel={
+                nextStandardTab
+                  ? `Next section: ${nextStandardTab.label}`
+                  : "Section completed"
+              }
+              onCtaClick={handleAdvanceToNextTab}
+              disabled={!nextStandardTab}
+            />
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

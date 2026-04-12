@@ -40,7 +40,7 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
               {point.structure}
             </div>
           </div>
-          <RichTextContent html={point.explanation} />
+          <RichTextContent html={point.explanation} minimumFontSizePx={18} />
 
           {point.examples
             .slice()

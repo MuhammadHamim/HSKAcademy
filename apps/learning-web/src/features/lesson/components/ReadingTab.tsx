@@ -4,6 +4,7 @@ import { stopAllAudioPlayback } from "@/lib/audio";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { smoothScrollToElement } from "@/lib/motion";
 import { LocalizedTextStack } from "./LocalizedTextStack";
 import { AudioButton } from "./AudioButton";
 import { AudioTimeline } from "./AudioTimeline";
@@ -157,9 +158,8 @@ export function ReadingTab({
       return;
     }
 
-    rootRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+    smoothScrollToElement(rootRef.current, {
+      offsetTop: 88,
     });
   };
 

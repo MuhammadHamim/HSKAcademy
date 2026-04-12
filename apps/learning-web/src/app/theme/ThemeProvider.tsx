@@ -20,8 +20,18 @@ const THEME_SOURCE_STORAGE_KEY = "theme-preference-source";
 const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
 const REDUCE_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const THEME_TRANSITION_OVERLAY_ID = "theme-transition-overlay";
-const THEME_FADE_IN_DURATION = 0.26;
-const THEME_FADE_OUT_DURATION = 0.42;
+const THEME_SWEEP_DURATION = 0.82;
+const THEME_SWEEP_SWAP_AT = 0.36;
+const THEME_TRANSITION_ACTIVE_CLASS = "theme-transition-active";
+const THEME_TRANSITION_DIRECTION_DATASET_KEY = "themeTransitionDirection";
+
+type ViewTransitionLike = {
+  finished: Promise<void>;
+};
+
+type DocumentWithViewTransition = Document & {
+  startViewTransition?: (callback: () => void) => ViewTransitionLike;
+};
 
 export type ResolvedTheme = "light" | "dark";
 type ThemePreferenceSource = "default" | "explicit";
@@ -87,8 +97,20 @@ function shouldReduceMotion(): boolean {
 
 function getThemeTransitionOverlayColor(theme: ResolvedTheme): string {
   return theme === "dark"
-    ? "oklch(0.08 0.02 264 / 0.35)"
-    : "oklch(0.99 0.005 55 / 0.4)";
+    ? "oklch(0.09 0.02 264 / 0.38)"
+    : "oklch(0.985 0.008 55 / 0.34)";
+}
+
+function getThemeSweepGradient(theme: ResolvedTheme): string {
+  return theme === "dark"
+    ? "linear-gradient(102deg, rgba(2,6,23,0) 0%, rgba(2,6,23,0.18) 28%, rgba(2,6,23,0.74) 58%, rgba(2,6,23,0.97) 100%)"
+    : "linear-gradient(102deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 30%, rgba(255,255,255,0.92) 60%, rgba(255,255,255,0.99) 100%)";
+}
+
+function getThemeSweepEdgeGradient(theme: ResolvedTheme): string {
+  return theme === "dark"
+    ? "linear-gradient(90deg, rgba(251,191,36,0) 0%, rgba(251,191,36,0.72) 52%, rgba(251,191,36,0) 100%)"
+    : "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.96) 52%, rgba(255,255,255,0) 100%)";
 }
 
 function animateThemeTransition(theme: ThemePreference): ResolvedTheme {
@@ -108,38 +130,139 @@ function animateThemeTransition(theme: ThemePreference): ResolvedTheme {
     return applyTheme(theme);
   }
 
+  const root = document.documentElement;
   const previousResolved =
-    document.documentElement.dataset.themeResolved === "dark" ? "dark" : "light";
+    root.dataset.themeResolved === "dark" ? "dark" : "light";
+
+  if (previousResolved === resolved) {
+    return applyTheme(theme);
+  }
+
+  const themedDocument = document as DocumentWithViewTransition;
+  const transitionDirection = resolved === "dark" ? "to-dark" : "to-light";
+
+  if (typeof themedDocument.startViewTransition === "function") {
+    root.classList.add(THEME_TRANSITION_ACTIVE_CLASS);
+    root.dataset[THEME_TRANSITION_DIRECTION_DATASET_KEY] = transitionDirection;
+
+    try {
+      const transition = themedDocument.startViewTransition(() => {
+        applyTheme(theme);
+      });
+
+      void transition.finished.finally(() => {
+        root.classList.remove(THEME_TRANSITION_ACTIVE_CLASS);
+        delete root.dataset[THEME_TRANSITION_DIRECTION_DATASET_KEY];
+      });
+
+      return resolved;
+    } catch {
+      root.classList.remove(THEME_TRANSITION_ACTIVE_CLASS);
+      delete root.dataset[THEME_TRANSITION_DIRECTION_DATASET_KEY];
+    }
+  }
+
+  const isSwitchingToDark = resolved === "dark";
+  const sweepDirection = isSwitchingToDark ? 1 : -1;
+  const sweepStart = sweepDirection > 0 ? -136 : 136;
+  const sweepEnd = sweepDirection > 0 ? 136 : -136;
 
   const overlay = document.createElement("div");
   overlay.id = THEME_TRANSITION_OVERLAY_ID;
   overlay.setAttribute("aria-hidden", "true");
   overlay.style.position = "fixed";
   overlay.style.inset = "0";
+  overlay.style.overflow = "hidden";
   overlay.style.pointerEvents = "none";
   overlay.style.zIndex = "2147483647";
-  overlay.style.opacity = "0";
-  overlay.style.backgroundColor = getThemeTransitionOverlayColor(previousResolved);
+
+  const ambient = document.createElement("div");
+  ambient.style.position = "absolute";
+  ambient.style.inset = "0";
+  ambient.style.opacity = "0";
+  ambient.style.backgroundColor =
+    getThemeTransitionOverlayColor(previousResolved);
+
+  const sweep = document.createElement("div");
+  sweep.style.position = "absolute";
+  sweep.style.inset = "-12% -42%";
+  sweep.style.opacity = "0.96";
+  sweep.style.background = getThemeSweepGradient(resolved);
+
+  const edge = document.createElement("div");
+  edge.style.position = "absolute";
+  edge.style.top = "-8%";
+  edge.style.bottom = "-8%";
+  edge.style.left = "-14vw";
+  edge.style.width = "42vw";
+  edge.style.opacity = "0";
+  edge.style.filter = "blur(1px)";
+  edge.style.background = getThemeSweepEdgeGradient(resolved);
+
+  overlay.appendChild(ambient);
+  overlay.appendChild(sweep);
+  overlay.appendChild(edge);
   body.appendChild(overlay);
 
-  gsap.killTweensOf(overlay);
-  gsap.timeline({ defaults: { ease: "power3.inOut" } })
-    .to(overlay, {
-      opacity: 1,
-      duration: THEME_FADE_IN_DURATION,
-    })
+  gsap.killTweensOf([ambient, sweep, edge]);
+  gsap.set([sweep, edge], {
+    xPercent: sweepStart,
+    skewX: sweepDirection > 0 ? -7 : 7,
+  });
+
+  gsap
+    .timeline({ defaults: { ease: "power3.inOut" } })
+    .to(
+      ambient,
+      {
+        opacity: isSwitchingToDark ? 0.44 : 0.3,
+        duration: 0.2,
+        ease: "sine.out",
+      },
+      0,
+    )
+    .to(
+      sweep,
+      {
+        xPercent: sweepEnd,
+        duration: THEME_SWEEP_DURATION,
+      },
+      0,
+    )
+    .to(
+      edge,
+      {
+        xPercent: sweepEnd + sweepDirection * 4,
+        opacity: 0.9,
+        duration: THEME_SWEEP_DURATION * 0.94,
+      },
+      0.02,
+    )
     .add(() => {
       applyTheme(theme);
-      overlay.style.backgroundColor = getThemeTransitionOverlayColor(resolved);
-    })
-    .to(overlay, {
-      opacity: 0,
-      duration: THEME_FADE_OUT_DURATION,
-      ease: "sine.inOut",
-      onComplete: () => {
-        overlay.remove();
+      ambient.style.backgroundColor = getThemeTransitionOverlayColor(resolved);
+    }, THEME_SWEEP_SWAP_AT)
+    .to(
+      ambient,
+      {
+        opacity: 0,
+        duration: 0.28,
+        ease: "sine.inOut",
       },
-    });
+      0.62,
+    )
+    .to(
+      [sweep, edge],
+      {
+        opacity: 0,
+        duration: 0.24,
+        ease: "power1.out",
+        onComplete: () => {
+          overlay.remove();
+        },
+      },
+      0.66,
+    );
 
   return resolved;
 }
