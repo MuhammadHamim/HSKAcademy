@@ -91,7 +91,13 @@ export function getBullMqConnection(): Redis | null {
   }
 
   if (!config.redis.url) {
-    logger.warn("BullMQ disabled because REDIS_URL is not configured");
+    if (config.redis.upstashRestUrl && config.redis.upstashRestToken) {
+      logger.warn(
+        "BullMQ disabled in Upstash REST mode. Queue workers require TCP Redis via REDIS_URL",
+      );
+    } else {
+      logger.warn("BullMQ disabled because REDIS_URL is not configured");
+    }
     return null;
   }
 

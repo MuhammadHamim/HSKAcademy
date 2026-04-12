@@ -46,6 +46,21 @@ const envSchema = z.object({
         value === undefined || z.string().url().safeParse(value).success,
       "Invalid URL",
     ),
+  UPSTASH_REDIS_REST_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined))
+    .refine(
+      (value) =>
+        value === undefined || z.string().url().safeParse(value).success,
+      "Invalid URL",
+    ),
+  UPSTASH_REDIS_REST_TOKEN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
   REDIS_CACHE_TTL_SECONDS: z.coerce.number().int().min(30).default(900),
   REDIS_KEY_PREFIX: z.string().trim().default("v1"),
   REDIS_CLUSTER_NODES: z.string().optional(),
@@ -158,6 +173,10 @@ const sanitizedEnv = {
     "500",
   ),
   REDIS_URL: toNonEmptyString(process.env.REDIS_URL),
+  UPSTASH_REDIS_REST_URL: toNonEmptyString(process.env.UPSTASH_REDIS_REST_URL),
+  UPSTASH_REDIS_REST_TOKEN: toNonEmptyString(
+    process.env.UPSTASH_REDIS_REST_TOKEN,
+  ),
   REDIS_CACHE_TTL_SECONDS: sanitizeNumericString(
     process.env.REDIS_CACHE_TTL_SECONDS,
     "900",
@@ -199,6 +218,8 @@ const config = {
   },
   redis: {
     url: resolved.REDIS_URL,
+    upstashRestUrl: resolved.UPSTASH_REDIS_REST_URL,
+    upstashRestToken: resolved.UPSTASH_REDIS_REST_TOKEN,
     cacheTtlSeconds: resolved.REDIS_CACHE_TTL_SECONDS,
     keyPrefix: resolved.REDIS_KEY_PREFIX,
     clusterNodes: resolved.REDIS_CLUSTER_NODES,

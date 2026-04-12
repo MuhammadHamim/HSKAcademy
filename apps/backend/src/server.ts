@@ -5,7 +5,7 @@ import config from "@/app/config/index.js";
 import { DictionaryService } from "@/app/modules/dictionary/dictionary.service.js";
 import { connectDB } from "@/lib/db.js";
 import logger from "@/lib/logger.js";
-import { pingRedis } from "@/lib/redis/redis.client.js";
+import { getRedisConnectionStatus } from "@/lib/redis/redis.client.js";
 import { startRedisMemoryMonitor } from "@/lib/redis/redis.observability.js";
 import { startProgressWriteThroughWorker } from "@/app/modules/progress/progress-realtime.service.js";
 import { startLeaderboardResetWorker } from "@/app/modules/leaderboard/leaderboard.service.js";
@@ -29,9 +29,20 @@ async function main(): Promise<void> {
           logger.warn({ error }, "Dictionary warm indexing skipped");
         });
 
-      void pingRedis()
-        .then((redisAvailable) => {
-          if (!redisAvailable) {
+      void getRedisConnectionStatus()
+        .then((redisStatus) => {
+          logger.info(
+            {
+              configuredMode: redisStatus.configuredMode,
+              activeMode: redisStatus.activeMode,
+              available: redisStatus.available,
+              bullMqCompatible: redisStatus.bullMqCompatible,
+              reason: redisStatus.reason,
+            },
+            "Redis connection status",
+          );
+
+          if (!redisStatus.available) {
             logger.warn(
               "Redis unavailable; starting backend in degraded mode (Redis monitor/queues disabled)",
             );
@@ -39,6 +50,14 @@ async function main(): Promise<void> {
           }
 
           startRedisMemoryMonitor();
+
+          if (!redisStatus.bullMqCompatible) {
+            logger.warn(
+              "BullMQ workers require TCP Redis (REDIS_URL); queue workers are disabled in Upstash REST mode",
+            );
+            return;
+          }
+
           startProgressWriteThroughWorker();
           startLeaderboardResetWorker();
         })
