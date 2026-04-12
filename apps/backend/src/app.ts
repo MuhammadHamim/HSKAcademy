@@ -34,6 +34,7 @@ import { DictionaryController } from "@/app/modules/dictionary/dictionary.contro
 import { HskContentController } from "@/app/modules/hsk-content/hsk-content.controller.js";
 import { QuizController } from "@/app/modules/quiz/quiz.controller.js";
 import { LeaderboardController } from "@/app/modules/leaderboard/leaderboard.controller.js";
+import { FeedbackController } from "@/app/modules/feedback/feedback.controller.js";
 
 const app: Application = express();
 
@@ -164,6 +165,7 @@ registerControllers(app, [
   HskContentController,
   QuizController,
   LeaderboardController,
+  FeedbackController,
 ]);
 
 // 404 + global error handler

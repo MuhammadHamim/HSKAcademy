@@ -571,6 +571,44 @@ export interface IUpdateLearnerPayload {
   password?: string;
 }
 
+export const FEEDBACK_CATEGORIES = [
+  "feature",
+  "bug",
+  "suggestion",
+  "gratitude",
+  "other",
+] as const;
+
+export const FEEDBACK_STATUSES = ["new", "reviewed", "resolved"] as const;
+
+export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+export interface ILearnerFeedback {
+  _id: ID;
+  user: ID;
+  userName: string;
+  userEmail: string;
+  category: FeedbackCategory;
+  message: string;
+  sourcePath?: string;
+  status: FeedbackStatus;
+  adminNote?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ICreateLearnerFeedbackPayload {
+  category: FeedbackCategory;
+  message: string;
+  sourcePath?: string;
+}
+
+export interface IUpdateFeedbackStatusPayload {
+  status: FeedbackStatus;
+  adminNote?: string;
+}
+
 // ─── JSON Import ─────────────────────────────────────────────
 export type ImportContentType =
   | "vocabulary"

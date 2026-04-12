@@ -28,6 +28,9 @@ import type {
   IRegisterLearnerPayload,
   IResetPasswordPayload,
   IMarkLessonCompletePayload,
+  ICreateLearnerFeedbackPayload,
+  ILearnerFeedback,
+  IUpdateFeedbackStatusPayload,
   LessonAudioGenerationJob,
   LessonAudioGenerationResult,
   ImportContentType,
@@ -1147,6 +1150,54 @@ export async function updateLearner(
       headers: authHeaders(accessToken),
     },
   );
+  return unwrap(response);
+}
+
+export async function submitLearnerFeedback(
+  payload: ICreateLearnerFeedbackPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<ILearnerFeedback>>(
+    "/feedback",
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function fetchAdminFeedback(
+  accessToken?: string,
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  const response = await apiClient.get<ApiResponse<ILearnerFeedback[]>>(
+    `/admin/feedback?${toQueryParams(params).toString()}`,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return {
+    data: response.data.data,
+    meta: response.data.meta,
+  };
+}
+
+export async function updateFeedbackStatus(
+  feedbackId: string,
+  payload: IUpdateFeedbackStatusPayload,
+  accessToken?: string,
+) {
+  const response = await apiClient.patch<ApiResponse<ILearnerFeedback>>(
+    `/admin/feedback/${feedbackId}/status`,
+    payload,
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
   return unwrap(response);
 }
 

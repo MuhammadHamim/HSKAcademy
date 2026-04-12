@@ -7,9 +7,58 @@ const ACCESS_TOKEN_KEYS = [
   "accessToken",
 ] as const;
 const USER_STORAGE_KEY = "hsk_learner_user";
+const ACCESS_TOKEN_EXPIRY_SKEW_MS = 30_000;
 
 function normalizeAccessToken(token: string | null | undefined): string {
   return (token ?? "").trim();
+}
+
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const tokenSegments = token.split(".");
+  if (tokenSegments.length < 2) {
+    return null;
+  }
+
+  const payloadSegment = tokenSegments[1];
+  if (!payloadSegment) {
+    return null;
+  }
+
+  const paddedPayload = payloadSegment
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(payloadSegment.length / 4) * 4, "=");
+
+  try {
+    const rawPayload = atob(paddedPayload);
+    const parsed = JSON.parse(rawPayload) as unknown;
+    if (!parsed || typeof parsed !== "object") {
+      return null;
+    }
+
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+export function isAccessTokenActive(token: string | null | undefined): boolean {
+  const normalizedToken = normalizeAccessToken(token);
+  if (!normalizedToken) {
+    return false;
+  }
+
+  const payload = decodeJwtPayload(normalizedToken);
+  if (!payload) {
+    return false;
+  }
+
+  const exp = payload.exp;
+  if (typeof exp !== "number" || !Number.isFinite(exp) || exp <= 0) {
+    return false;
+  }
+
+  return exp * 1000 - ACCESS_TOKEN_EXPIRY_SKEW_MS > Date.now();
 }
 
 type LearnerAuthStore = {
@@ -28,9 +77,15 @@ function readInitialAccessToken(): string {
 
   for (const key of ACCESS_TOKEN_KEYS) {
     const token = normalizeAccessToken(window.localStorage.getItem(key));
-    if (token) {
+    if (!token) {
+      continue;
+    }
+
+    if (isAccessTokenActive(token)) {
       return token;
     }
+
+    window.localStorage.removeItem(key);
   }
 
   return "";

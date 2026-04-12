@@ -571,7 +571,7 @@ export function LessonPage() {
 
       <div
         ref={lessonContentTopRef}
-        className="scroll-mt-20 custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-sky-50/50 to-blue-50/55 p-3 shadow-sm sm:flex-wrap sm:overflow-visible dark:border-border dark:from-slate-950 dark:via-blue-950/40 dark:to-cyan-950/35"
+        className="scroll-mt-20 custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-sky-50/50 to-blue-50/55 p-3 shadow-sm dark:border-border dark:from-slate-950 dark:via-blue-950/40 dark:to-cyan-950/35"
         data-motion-item
       >
         {STANDARD_TABS.map((tab) => (

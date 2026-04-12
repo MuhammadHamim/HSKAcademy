@@ -31,10 +31,26 @@ export function LearnerLoginForm() {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setError("Please enter your email address.");
+      return;
+    }
+
+    if (!password) {
+      setError("Please enter your password.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
     try {
       setSubmitting(true);
       setError("");
-      const result = await loginLearner(email.trim(), password);
+      const result = await loginLearner(normalizedEmail, password);
       setSession(result.accessToken, result.user);
       toastSuccess("Welcome back", "Progress sync is now active.");
       navigate(redirectPath, { replace: true });

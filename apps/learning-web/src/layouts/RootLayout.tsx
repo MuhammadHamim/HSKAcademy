@@ -9,13 +9,13 @@ import {
 import { gsap } from "gsap";
 import {
   BookText,
-  BookOpen,
   ChevronRight,
   Compass,
   GraduationCap,
   Home,
   LibraryBig,
   LogOut,
+  MessageSquare,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -40,6 +40,7 @@ import { queryClient } from "@/lib/query-client";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { requestDictionaryModalOpen } from "@/features/dictionary/components/dictionary-modal-events";
 import { preloadLearningRoute } from "@/Route/route-preload";
+import { LearnerFeedbackModal } from "@/features/feedback/components/LearnerFeedbackModal";
 
 const loadFloatingDictionarySearch = () =>
   import("@/features/dictionary/components/FloatingDictionarySearch");
@@ -159,17 +160,40 @@ function MobileRailLink({ item }: { item: RailItem }) {
   );
 }
 
+function getDisplayInitials(name: string): string {
+  const normalizedName = name.trim();
+  if (!normalizedName) {
+    return "G";
+  }
+
+  const parts = normalizedName.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return parts[0]?.slice(0, 2).toUpperCase() ?? "G";
+  }
+
+  const firstInitial = parts[0]?.[0] ?? "";
+  const secondInitial = parts[1]?.[0] ?? "";
+  const initials = `${firstInitial}${secondInitial}`.toUpperCase();
+  return initials || "G";
+}
+
 export function RootLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const navigation = useNavigation();
   const [isDictionaryMounted, setIsDictionaryMounted] = useState(false);
+  const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
+  const [isDesktopAccountMenuOpen, setIsDesktopAccountMenuOpen] =
+    useState(false);
+  const [isMobileAccountMenuOpen, setIsMobileAccountMenuOpen] = useState(false);
   const hasScheduledDictionaryPreload = useRef(false);
   const hasInteractionPreloadedDictionary = useRef(false);
   const hasAnimatedShellRef = useRef(false);
   const desktopRailRef = useRef<HTMLElement | null>(null);
   const topBarRef = useRef<HTMLDivElement | null>(null);
+  const desktopAccountMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileAccountMenuRef = useRef<HTMLDivElement | null>(null);
   const outletTransitionRef = useRef<HTMLDivElement | null>(null);
   const accessToken = useLearnerAuthStore((state) => state.accessToken);
   const learner = useLearnerAuthStore((state) => state.user);
@@ -177,6 +201,12 @@ export function RootLayout() {
   const clearSession = useLearnerAuthStore((state) => state.clearSession);
   const isLoading = navigation.state === "loading";
   const loadingTargetPath = navigation.location?.pathname ?? location.pathname;
+  const isAuthenticated = accessToken.trim().length > 0;
+  const learnerName = isAuthenticated ? learner?.name.trim() || "Learner" : "";
+  const learnerEmail = isAuthenticated
+    ? learner?.email.trim() || "Signed in"
+    : "";
+  const accountInitials = getDisplayInitials(learnerName || "Learner");
 
   useEffect(() => {
     const rail = desktopRailRef.current;
@@ -258,6 +288,53 @@ export function RootLayout() {
       });
     };
   }, []);
+
+  useEffect(() => {
+    if (!isDesktopAccountMenuOpen && !isMobileAccountMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+
+      const clickedDesktopMenu =
+        desktopAccountMenuRef.current?.contains(target) ?? false;
+      const clickedMobileMenu =
+        mobileAccountMenuRef.current?.contains(target) ?? false;
+
+      if (clickedDesktopMenu || clickedMobileMenu) {
+        return;
+      }
+
+      setIsDesktopAccountMenuOpen(false);
+      setIsMobileAccountMenuOpen(false);
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+
+      setIsDesktopAccountMenuOpen(false);
+      setIsMobileAccountMenuOpen(false);
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [isDesktopAccountMenuOpen, isMobileAccountMenuOpen]);
+
+  useEffect(() => {
+    setIsDesktopAccountMenuOpen(false);
+    setIsMobileAccountMenuOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     const handleExpired = () => {
@@ -562,12 +639,36 @@ export function RootLayout() {
     requestDictionaryModalOpen();
   }, [handleDictionaryIntent]);
 
+  const handleOpenFeedback = useCallback(() => {
+    setIsDesktopAccountMenuOpen(false);
+    setIsMobileAccountMenuOpen(false);
+
+    if (!accessToken) {
+      toast.info("Login required", {
+        description: "Please login to share feedback with us.",
+        action: {
+          label: "Login",
+          onClick: () => {
+            navigate("/login", {
+              state: { from: { pathname: location.pathname } },
+            });
+          },
+        },
+      });
+      return;
+    }
+
+    setIsFeedbackModalOpen(true);
+  }, [accessToken, location.pathname, navigate]);
+
   async function onLogout() {
     try {
       await logoutAuth(accessToken);
     } catch {
       // Local session should always be cleared even if API logout fails.
     } finally {
+      setIsDesktopAccountMenuOpen(false);
+      setIsMobileAccountMenuOpen(false);
       clearSession();
       toast.info("Logged out", {
         description: "You can keep learning as a guest.",
@@ -604,7 +705,7 @@ export function RootLayout() {
           </div>
         </div>
 
-        <nav className="grid gap-3" aria-label="Learning Navigation">
+        <nav className="grid gap-3 pb-3" aria-label="Learning Navigation">
           <section className="rounded-md border border-border bg-muted/50 p-2">
             <button
               type="button"
@@ -623,13 +724,122 @@ export function RootLayout() {
           </section>
         </nav>
 
-        <div
-          className="mt-auto inline-flex items-center gap-2 self-start rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground"
-          role="status"
-          aria-live="polite"
-        >
-          <span className="h-2 w-2 rounded-md bg-emerald-500" aria-hidden />
-          Learner mode
+        <div className="sticky bottom-0 mt-auto grid gap-3 rounded-md border border-border bg-card/95 p-2 shadow-[0_-8px_16px_rgba(0,0,0,0.07)] backdrop-blur">
+          <button
+            type="button"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary"
+            onClick={handleOpenFeedback}
+            aria-label="Open feedback form"
+            title="Share feedback"
+          >
+            <MessageSquare size={14} aria-hidden />
+            Feedback
+          </button>
+
+          <div ref={desktopAccountMenuRef} className="relative">
+            <button
+              type="button"
+              className="group flex w-full items-center gap-3 rounded-md border border-border bg-card px-2.5 py-2 text-left transition hover:border-primary/50 hover:bg-accent/60"
+              onClick={() => {
+                setIsDesktopAccountMenuOpen((current) => !current);
+              }}
+              aria-haspopup="menu"
+              aria-expanded={isDesktopAccountMenuOpen}
+            >
+              {isAuthenticated ? (
+                <>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold text-foreground">
+                    {accountInitials}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-foreground">
+                      {learnerName}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {learnerEmail}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-muted text-foreground">
+                    <UserRound size={16} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-foreground">
+                      Account
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      Login or register
+                    </span>
+                  </span>
+                </>
+              )}
+              <ChevronRight
+                size={14}
+                className={[
+                  "shrink-0 text-muted-foreground transition-transform",
+                  isDesktopAccountMenuOpen ? "-rotate-90" : "rotate-90",
+                ].join(" ")}
+                aria-hidden
+              />
+            </button>
+
+            {isDesktopAccountMenuOpen ? (
+              <div
+                className="absolute bottom-[calc(100%+0.5rem)] left-0 right-0 z-30 grid gap-1 rounded-md border border-border bg-card p-1 shadow-lg"
+                role="menu"
+              >
+                {isAuthenticated ? (
+                  <>
+                    <Link
+                      to="/profile"
+                      onClick={() => {
+                        setIsDesktopAccountMenuOpen(false);
+                      }}
+                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+                    >
+                      <UserRound size={14} aria-hidden />
+                      Profile
+                    </Link>
+                    <button
+                      type="button"
+                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
+                      onClick={() => {
+                        void onLogout();
+                      }}
+                    >
+                      <LogOut size={14} aria-hidden />
+                      Logout
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to="/login"
+                      onClick={() => {
+                        setIsDesktopAccountMenuOpen(false);
+                      }}
+                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+                    >
+                      <UserRound size={14} aria-hidden />
+                      Login
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={() => {
+                        setIsDesktopAccountMenuOpen(false);
+                      }}
+                      className="inline-flex h-9 items-center gap-2 rounded-md bg-red-600 px-2.5 text-xs font-semibold text-white transition hover:bg-red-700"
+                    >
+                      <UserRound size={14} aria-hidden />
+                      Register
+                    </Link>
+                  </>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
       </aside>
 
@@ -653,16 +863,7 @@ export function RootLayout() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <div
-                className="hidden items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground sm:inline-flex"
-                role="status"
-                aria-live="polite"
-              >
-                <BookOpen size={14} aria-hidden />
-                Structured lesson flow
-              </div>
-
+            <div className="flex items-center justify-end gap-2">
               <ThemeToggle />
 
               <button
@@ -671,9 +872,7 @@ export function RootLayout() {
                 onMouseEnter={handleDictionaryIntent}
                 onFocus={handleDictionaryIntent}
                 onPointerDown={handleDictionaryIntent}
-                onClick={() => {
-                  handleOpenDictionary();
-                }}
+                onClick={handleOpenDictionary}
                 aria-label="Open Chinese dictionary"
                 title="Open Chinese dictionary"
               >
@@ -684,44 +883,122 @@ export function RootLayout() {
                 <BookText size={15} className="relative" aria-hidden />
               </button>
 
-              {accessToken ? (
-                <>
-                  <Link
-                    to="/profile"
-                    className="inline-flex h-9 max-w-42 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary"
-                  >
-                    <UserRound size={14} aria-hidden />
-                    <span className="truncate">
-                      {learner?.name ?? "Profile"}
+              <div ref={mobileAccountMenuRef} className="relative lg:hidden">
+                <button
+                  type="button"
+                  className="group inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:bg-accent/60"
+                  onClick={() => {
+                    setIsMobileAccountMenuOpen((current) => !current);
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={isMobileAccountMenuOpen}
+                >
+                  {isAuthenticated ? (
+                    <span className="grid h-6 w-6 place-items-center rounded-md bg-muted text-[11px] font-bold text-foreground">
+                      {accountInitials}
                     </span>
-                  </Link>
-                  <button
-                    type="button"
-                    className="inline-flex h-9 items-center gap-2 rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
-                    onClick={() => {
-                      void onLogout();
-                    }}
+                  ) : (
+                    <UserRound
+                      size={14}
+                      className="text-muted-foreground"
+                      aria-hidden
+                    />
+                  )}
+                  <ChevronRight
+                    size={13}
+                    className={[
+                      "text-muted-foreground transition-transform",
+                      isMobileAccountMenuOpen ? "-rotate-90" : "rotate-90",
+                    ].join(" ")}
+                    aria-hidden
+                  />
+                </button>
+
+                {isMobileAccountMenuOpen ? (
+                  <div
+                    className="absolute right-0 top-[calc(100%+0.5rem)] z-40 w-56 rounded-md border border-border bg-card p-1 shadow-lg"
+                    role="menu"
                   >
-                    <LogOut size={14} aria-hidden />
-                    Logout
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    to="/login"
-                    className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary"
-                  >
-                    Login
-                  </Link>
-                  <Link
-                    to="/register"
-                    className="inline-flex h-9 items-center rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
-                  >
-                    Register
-                  </Link>
-                </>
-              )}
+                    {isAuthenticated ? (
+                      <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+                        <p className="truncate text-xs font-semibold text-foreground">
+                          {learnerName}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {learnerEmail}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+                        <p className="truncate text-xs font-semibold text-foreground">
+                          Guest session
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Login or register to sync progress.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="mt-1 grid gap-1">
+                      {isAuthenticated ? (
+                        <>
+                          <Link
+                            to="/profile"
+                            onClick={() => {
+                              setIsMobileAccountMenuOpen(false);
+                            }}
+                            className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+                          >
+                            <UserRound size={14} aria-hidden />
+                            Profile
+                          </Link>
+                          <button
+                            type="button"
+                            className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold text-foreground transition hover:bg-accent"
+                            onClick={handleOpenFeedback}
+                          >
+                            <MessageSquare size={14} aria-hidden />
+                            Feedback
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
+                            onClick={() => {
+                              void onLogout();
+                            }}
+                          >
+                            <LogOut size={14} aria-hidden />
+                            Logout
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <Link
+                            to="/login"
+                            onClick={() => {
+                              setIsMobileAccountMenuOpen(false);
+                            }}
+                            className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+                          >
+                            <UserRound size={14} aria-hidden />
+                            Login
+                          </Link>
+                          <Link
+                            to="/register"
+                            onClick={() => {
+                              setIsMobileAccountMenuOpen(false);
+                            }}
+                            className="inline-flex h-9 items-center gap-2 rounded-md bg-red-600 px-2.5 text-xs font-semibold text-white transition hover:bg-red-700"
+                          >
+                            <UserRound size={14} aria-hidden />
+                            Register
+                          </Link>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </header>
         </div>
@@ -752,40 +1029,18 @@ export function RootLayout() {
           </div>
         </nav>
 
-        <div className="fixed bottom-22 right-3 z-40 lg:bottom-6 lg:right-6">
-          <button
-            type="button"
-            className="group relative inline-flex h-12 w-12 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
-            onMouseEnter={handleDictionaryIntent}
-            onFocus={handleDictionaryIntent}
-            onPointerDown={handleDictionaryIntent}
-            onClick={() => {
-              handleOpenDictionary();
-            }}
-            aria-label="Open Chinese dictionary"
-            title="Open Chinese dictionary"
-          >
-            <span
-              className="pointer-events-none absolute -inset-1 rounded-md bg-linear-to-br from-amber-200 via-orange-300 to-red-400 opacity-65 blur-sm transition-opacity duration-200 group-hover:opacity-95"
-              aria-hidden
-            />
-            <span
-              className="pointer-events-none absolute -inset-1 rounded-md border border-amber-300/80 animate-pulse"
-              aria-hidden
-            />
-            <BookText
-              size={18}
-              className="relative drop-shadow-xs"
-              aria-hidden
-            />
-          </button>
-        </div>
-
         {isDictionaryMounted ? (
           <Suspense fallback={null}>
             <LazyFloatingDictionarySearch hideTriggerButton />
           </Suspense>
         ) : null}
+
+        <LearnerFeedbackModal
+          open={isFeedbackModalOpen}
+          accessToken={accessToken}
+          sourcePath={`${location.pathname}${location.search}`}
+          onOpenChange={setIsFeedbackModalOpen}
+        />
       </div>
     </div>
   );

@@ -30,16 +30,23 @@ export class AuthService {
     @inject(AuthRepository) private readonly authRepository: AuthRepository,
   ) {}
 
+  private normalizeLoginEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
   async login({ email, password, role }: ILoginInput): Promise<ILoginResult> {
+    const normalizedEmail = this.normalizeLoginEmail(email);
+
     if (role === "admin") {
-      return this.loginAdmin({ email, password });
+      return this.loginAdmin({ email: normalizedEmail, password });
     }
 
     if (role === "learner") {
-      return this.loginLearner({ email, password });
+      return this.loginLearner({ email: normalizedEmail, password });
     }
 
-    const admin = await this.authRepository.findAdminByEmailWithPassword(email);
+    const admin =
+      await this.authRepository.findAdminByEmailWithPassword(normalizedEmail);
 
     if (admin && (await bcrypt.compare(password, admin.passwordHash))) {
       if (admin.status !== "active") {
@@ -58,11 +65,13 @@ export class AuthService {
       };
     }
 
-    return this.loginLearner({ email, password });
+    return this.loginLearner({ email: normalizedEmail, password });
   }
 
   async loginAdmin({ email, password }: ILoginInput): Promise<ILoginResult> {
-    const admin = await this.authRepository.findAdminByEmailWithPassword(email);
+    const normalizedEmail = this.normalizeLoginEmail(email);
+    const admin =
+      await this.authRepository.findAdminByEmailWithPassword(normalizedEmail);
 
     if (!admin) throw new AppError(401, "Invalid credentials");
     if (admin.status !== "active") {
@@ -85,8 +94,9 @@ export class AuthService {
   }
 
   async loginLearner({ email, password }: ILoginInput): Promise<ILoginResult> {
+    const normalizedEmail = this.normalizeLoginEmail(email);
     const user =
-      await this.authRepository.findLearnerByEmailWithPassword(email);
+      await this.authRepository.findLearnerByEmailWithPassword(normalizedEmail);
 
     if (!user) throw new AppError(401, "Invalid credentials");
     if (user.status !== "active") {
