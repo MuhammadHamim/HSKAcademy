@@ -70,6 +70,7 @@ type HanziWriterInternal = HanziWriterInstance & {
     state: {
       userStrokes: Record<string, HanziUserStroke | null> | null;
     };
+    cancelMutations?: (scopesToCancel: string[]) => void;
     updateState: (changes: unknown) => void;
   };
 };
@@ -450,8 +451,15 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
       return;
     }
 
+    writer._renderState.cancelMutations?.([
+      `userStrokes.${closestStrokeId}`,
+      `userStrokes.${closestStrokeId}.opacity`,
+      `userStrokes.${closestStrokeId}.points`,
+    ]);
+
     writer._renderState.updateState({
       userStrokes: {
+        ...writer._renderState.state.userStrokes,
         [closestStrokeId]: null,
       },
     });
@@ -487,9 +495,10 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
     event: React.PointerEvent<HTMLDivElement>,
   ) => {
     const isMouseLikePointer = event.pointerType === "mouse";
+    const isPenPointer = event.pointerType === "pen";
     const isDrawingPress = (event.buttons & 1) === 1;
 
-    if (isMouseLikePointer && !isDrawingPress) {
+    if ((isMouseLikePointer || isPenPointer) && !isDrawingPress) {
       return;
     }
 
