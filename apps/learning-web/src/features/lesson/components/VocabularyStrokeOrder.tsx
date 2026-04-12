@@ -51,6 +51,29 @@ type HanziWriterInstance = {
   cancelQuiz: () => void;
 };
 
+type HanziPoint = {
+  x: number;
+  y: number;
+};
+
+type HanziUserStroke = {
+  points: HanziPoint[];
+  opacity: number;
+};
+
+type HanziWriterInternal = HanziWriterInstance & {
+  _positioner?: {
+    scale?: number;
+    convertExternalPoint: (point: HanziPoint) => HanziPoint;
+  };
+  _renderState?: {
+    state: {
+      userStrokes: Record<string, HanziUserStroke | null> | null;
+    };
+    updateState: (changes: unknown) => void;
+  };
+};
+
 type HanziWriterModule = {
   default: {
     create: (
@@ -87,8 +110,10 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
   const writerInstanceRef = useRef<HanziWriterInstance | null>(null);
   const showCharacterGuideRef = useRef(false);
   const resumeStrokeIndexRef = useRef(0);
+  const isPointerErasingRef = useRef(false);
   const [writerReady, setWriterReady] = useState(true);
   const [practiceMode, setPracticeMode] = useState(false);
+  const [eraserMode, setEraserMode] = useState(false);
   const [showCharacterGuide, setShowCharacterGuide] = useState(false);
 
   useEffect(() => {
@@ -203,6 +228,7 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
     const normalizedStartStrokeIndex = Math.max(0, startStrokeIndex);
 
     setPracticeMode(true);
+    setEraserMode(false);
     setShowCharacterGuide(false);
     showCharacterGuideRef.current = false;
     resumeStrokeIndexRef.current = normalizedStartStrokeIndex;
@@ -265,6 +291,7 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
     }
 
     setPracticeMode(false);
+    setEraserMode(false);
     setShowCharacterGuide(false);
     showCharacterGuideRef.current = false;
     resumeStrokeIndexRef.current = 0;
@@ -318,13 +345,175 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
     });
   };
 
-  const eraseCurrentDrawing = () => {
-    if (!practiceMode) {
+  const eraseStrokeAtPoint = (x: number, y: number) => {
+    const writer = writerInstanceRef.current as HanziWriterInternal | null;
+    const container = writerContainerRef.current;
+
+    if (
+      !writer ||
+      !container ||
+      !writer._positioner ||
+      !writer._renderState?.state.userStrokes
+    ) {
       return;
     }
 
-    const previousStrokeIndex = Math.max(0, resumeStrokeIndexRef.current - 1);
-    enterPracticeMode(previousStrokeIndex);
+    const internalPoint = writer._positioner.convertExternalPoint({ x, y });
+    const strokes = Object.entries(writer._renderState.state.userStrokes).filter(
+      (entry): entry is [string, HanziUserStroke] => {
+        const [, stroke] = entry;
+        return Boolean(stroke && stroke.points.length > 0);
+      },
+    );
+
+    if (strokes.length === 0) {
+      return;
+    }
+
+    const distanceToSegmentSquared = (
+      point: HanziPoint,
+      start: HanziPoint,
+      end: HanziPoint,
+    ) => {
+      const vx = end.x - start.x;
+      const vy = end.y - start.y;
+      const wx = point.x - start.x;
+      const wy = point.y - start.y;
+      const segmentLengthSquared = vx * vx + vy * vy;
+
+      if (segmentLengthSquared === 0) {
+        const dx = point.x - start.x;
+        const dy = point.y - start.y;
+        return dx * dx + dy * dy;
+      }
+
+      const t = Math.max(0, Math.min(1, (wx * vx + wy * vy) / segmentLengthSquared));
+      const projectionX = start.x + t * vx;
+      const projectionY = start.y + t * vy;
+      const dx = point.x - projectionX;
+      const dy = point.y - projectionY;
+      return dx * dx + dy * dy;
+    };
+
+    const distanceToStrokeSquared = (point: HanziPoint, stroke: HanziUserStroke) => {
+      if (stroke.points.length === 1) {
+        const firstPoint = stroke.points[0];
+        if (!firstPoint) {
+          return Number.POSITIVE_INFINITY;
+        }
+
+        const dx = point.x - firstPoint.x;
+        const dy = point.y - firstPoint.y;
+        return dx * dx + dy * dy;
+      }
+
+      let minDistance = Number.POSITIVE_INFINITY;
+
+      for (let index = 0; index < stroke.points.length - 1; index += 1) {
+        const startPoint = stroke.points[index];
+        const endPoint = stroke.points[index + 1];
+
+        if (!startPoint || !endPoint) {
+          continue;
+        }
+
+        const segmentDistance = distanceToSegmentSquared(
+          point,
+          startPoint,
+          endPoint,
+        );
+
+        if (segmentDistance < minDistance) {
+          minDistance = segmentDistance;
+        }
+      }
+
+      return minDistance;
+    };
+
+    const positionerScale = writer._positioner.scale ?? 0.2;
+    const hitThresholdInternal = 14 / Math.max(positionerScale, 0.001);
+    const hitThresholdSquared = hitThresholdInternal * hitThresholdInternal;
+
+    let closestStrokeId: string | null = null;
+    let closestDistance = Number.POSITIVE_INFINITY;
+
+    for (const [strokeId, stroke] of strokes) {
+      const distance = distanceToStrokeSquared(internalPoint, stroke);
+
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestStrokeId = strokeId;
+      }
+    }
+
+    if (!closestStrokeId || closestDistance > hitThresholdSquared) {
+      return;
+    }
+
+    writer._renderState.updateState({
+      userStrokes: {
+        [closestStrokeId]: null,
+      },
+    });
+  };
+
+  const getRelativePoint = (
+    element: HTMLDivElement,
+    clientX: number,
+    clientY: number,
+  ) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top,
+    };
+  };
+
+  const handleEraserPointerDown = (
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    isPointerErasingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    const point = getRelativePoint(
+      event.currentTarget,
+      event.clientX,
+      event.clientY,
+    );
+    eraseStrokeAtPoint(point.x, point.y);
+  };
+
+  const handleEraserPointerMove = (
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    if (!isPointerErasingRef.current) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const point = getRelativePoint(
+      event.currentTarget,
+      event.clientX,
+      event.clientY,
+    );
+    eraseStrokeAtPoint(point.x, point.y);
+  };
+
+  const stopPointerErasing = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPointerErasingRef.current) {
+      return;
+    }
+
+    isPointerErasingRef.current = false;
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   return (
@@ -397,10 +586,23 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
           {practiceMode ? (
             <button
               type="button"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-700 transition hover:border-red-200 hover:text-red-700"
-              onClick={eraseCurrentDrawing}
-              title={`Erase last stroke for ${char}`}
-              aria-label={`Erase last stroke for ${char}`}
+              className={[
+                "inline-flex h-7 w-7 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-700 transition hover:border-red-200 hover:text-red-700",
+                eraserMode ? "border-red-300 bg-red-50 text-red-700" : "",
+              ].join(" ")}
+              onClick={() => {
+                setEraserMode((previous) => !previous);
+              }}
+              title={
+                eraserMode
+                  ? `Disable eraser for ${char}`
+                  : `Enable stroke eraser for ${char}`
+              }
+              aria-label={
+                eraserMode
+                  ? `Disable eraser for ${char}`
+                  : `Enable stroke eraser for ${char}`
+              }
             >
               <Eraser size={12} aria-hidden />
             </button>
@@ -429,11 +631,25 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
         ].join(" ")}
       >
         {writerReady ? (
-          <div
-            ref={writerContainerRef}
-            className="h-full w-full"
-            aria-label={`Stroke order animation for ${char}`}
-          />
+          <div className="relative h-full w-full">
+            <div
+              ref={writerContainerRef}
+              className="h-full w-full"
+              aria-label={`Stroke order animation for ${char}`}
+            />
+
+            {practiceMode && eraserMode ? (
+              <div
+                role="presentation"
+                className="absolute inset-0 z-10 cursor-cell"
+                onPointerDown={handleEraserPointerDown}
+                onPointerMove={handleEraserPointerMove}
+                onPointerUp={stopPointerErasing}
+                onPointerCancel={stopPointerErasing}
+                onPointerLeave={stopPointerErasing}
+              />
+            ) : null}
+          </div>
         ) : (
           <span className="learning-zh-contrast text-4xl font-black text-foreground">
             {char}
