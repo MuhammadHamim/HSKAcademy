@@ -177,7 +177,11 @@ export function VocabularyAccordionItem({
         className="overflow-hidden border-t border-stone-200 bg-white/70"
       >
         <div ref={contentInnerRef} className="p-2 sm:p-3">
-          <VocabularyStrokeOrder word={item.titleZh} pinyin={item.pinyin} />
+          <VocabularyStrokeOrder
+            word={item.titleZh}
+            pinyin={item.pinyin}
+            isVisible={isOpen}
+          />
         </div>
       </AccordionContent>
     </AccordionItem>

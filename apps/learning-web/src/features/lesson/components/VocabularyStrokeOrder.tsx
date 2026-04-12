@@ -57,11 +57,13 @@ type HanziWriterModule = {
 type VocabularyStrokeOrderProps = {
   word: string;
   pinyin: string;
+  isVisible: boolean;
 };
 
 type StrokeCardProps = {
   char: string;
   pinyin: string;
+  isVisible: boolean;
 };
 
 type HanziWriterPalette = {
@@ -72,7 +74,7 @@ type HanziWriterPalette = {
   highlightColor: string;
 };
 
-function StrokeCard({ char, pinyin }: StrokeCardProps) {
+function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
   const { resolvedTheme } = useTheme();
   const writerContainerRef = useRef<HTMLDivElement | null>(null);
   const writerInstanceRef = useRef<HanziWriterInstance | null>(null);
@@ -106,7 +108,7 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
   );
 
   useEffect(() => {
-    if (!writerContainerRef.current) {
+    if (!isVisible || !writerContainerRef.current) {
       return;
     }
 
@@ -162,7 +164,7 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
       container.innerHTML = "";
       writerInstanceRef.current = null;
     };
-  }, [char, writerPalette]);
+  }, [char, isVisible, writerPalette]);
 
   const enterPracticeMode = () => {
     const writer = writerInstanceRef.current;
@@ -377,6 +379,7 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
 export function VocabularyStrokeOrder({
   word,
   pinyin,
+  isVisible,
 }: VocabularyStrokeOrderProps) {
   const characters = useMemo(() => extractHanziCharacters(word), [word]);
   const toneSyllables = useMemo(() => splitToneSyllables(pinyin), [pinyin]);
@@ -397,6 +400,7 @@ export function VocabularyStrokeOrder({
             key={`${char}:${index}`}
             char={char}
             pinyin={toneSyllables[index] ?? toneSyllables[0] ?? ""}
+            isVisible={isVisible}
           />
         ))}
       </div>
