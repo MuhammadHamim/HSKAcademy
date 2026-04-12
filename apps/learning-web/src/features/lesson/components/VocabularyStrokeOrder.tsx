@@ -110,7 +110,6 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
   const writerInstanceRef = useRef<HanziWriterInstance | null>(null);
   const showCharacterGuideRef = useRef(false);
   const resumeStrokeIndexRef = useRef(0);
-  const isPointerErasingRef = useRef(false);
   const [writerReady, setWriterReady] = useState(true);
   const [practiceMode, setPracticeMode] = useState(false);
   const [eraserMode, setEraserMode] = useState(false);
@@ -475,8 +474,6 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
   ) => {
     event.preventDefault();
     event.stopPropagation();
-    isPointerErasingRef.current = true;
-    event.currentTarget.setPointerCapture(event.pointerId);
 
     const point = getRelativePoint(
       event.currentTarget,
@@ -489,7 +486,10 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
   const handleEraserPointerMove = (
     event: React.PointerEvent<HTMLDivElement>,
   ) => {
-    if (!isPointerErasingRef.current) {
+    const isMouseLikePointer = event.pointerType === "mouse";
+    const isDrawingPress = (event.buttons & 1) === 1;
+
+    if (isMouseLikePointer && !isDrawingPress) {
       return;
     }
 
@@ -502,18 +502,6 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
       event.clientY,
     );
     eraseStrokeAtPoint(point.x, point.y);
-  };
-
-  const stopPointerErasing = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!isPointerErasingRef.current) {
-      return;
-    }
-
-    isPointerErasingRef.current = false;
-
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
   };
 
   return (
@@ -587,8 +575,10 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
             <button
               type="button"
               className={[
-                "inline-flex h-7 w-7 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-700 transition hover:border-red-200 hover:text-red-700",
-                eraserMode ? "border-red-300 bg-red-50 text-red-700" : "",
+                "inline-flex h-7 w-7 items-center justify-center rounded-md border transition",
+                eraserMode
+                  ? "border-red-500 bg-red-100 text-red-700 shadow-sm"
+                  : "border-stone-200 bg-white text-stone-700 hover:border-red-200 hover:text-red-700",
               ].join(" ")}
               onClick={() => {
                 setEraserMode((previous) => !previous);
@@ -641,12 +631,9 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
             {practiceMode && eraserMode ? (
               <div
                 role="presentation"
-                className="absolute inset-0 z-10 cursor-cell"
+                className="absolute inset-0 z-10 cursor-cell touch-none"
                 onPointerDown={handleEraserPointerDown}
                 onPointerMove={handleEraserPointerMove}
-                onPointerUp={stopPointerErasing}
-                onPointerCancel={stopPointerErasing}
-                onPointerLeave={stopPointerErasing}
               />
             ) : null}
           </div>
