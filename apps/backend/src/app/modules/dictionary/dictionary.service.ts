@@ -261,7 +261,7 @@ export class DictionaryService {
       return this.bootstrapPromise;
     }
 
-    if (!force && this.isIndexed) {
+    if (!force && this.isIndexed && this.totalIndexedEntries > 0) {
       return {
         totalRows: this.cedictRowCount || this.totalIndexedEntries,
         processedRows: 0,
@@ -291,11 +291,22 @@ export class DictionaryService {
       const meta = await this.readRedisMeta(redis);
 
       if (meta && meta.status === "ready" && meta.totalIndexedEntries > 0) {
-        this.runtimeBackend = "redis";
-        this.totalIndexedEntries = meta.totalIndexedEntries;
-        this.cedictRowCount = meta.totalRows;
-        this.isIndexed = true;
-        return;
+        const isHealthy = await this.isRedisIndexHealthy(redis);
+
+        if (!isHealthy) {
+          logger.warn(
+            {
+              expectedIndexedEntries: meta.totalIndexedEntries,
+            },
+            "Dictionary Redis metadata is ready but index integrity check failed; rebuilding index",
+          );
+        } else {
+          this.runtimeBackend = "redis";
+          this.totalIndexedEntries = meta.totalIndexedEntries;
+          this.cedictRowCount = meta.totalRows;
+          this.isIndexed = true;
+          return;
+        }
       }
     }
 
@@ -416,6 +427,17 @@ export class DictionaryService {
           { error },
           "Failed to persist dictionary index to Redis, keeping memory backend",
         );
+      }
+    }
+
+    if (persistedToRedis && redis) {
+      const isHealthy = await this.isRedisIndexHealthy(redis);
+
+      if (!isHealthy) {
+        logger.warn(
+          "Dictionary Redis index integrity probe failed after publish, using memory backend for this runtime",
+        );
+        persistedToRedis = false;
       }
     }
 
@@ -559,6 +581,7 @@ export class DictionaryService {
   private async collectRedisCandidates(
     redis: RedisConnection,
     params: {
+      resultLimit: number;
       hskLevel?: number;
       lookupTokens: DictionaryLookupTokens;
       normalizedQuery: NormalizedDictionaryQuery;
@@ -567,6 +590,23 @@ export class DictionaryService {
       indexedFuzzyLimit: number;
       broadFallbackLimit: number;
     },
+  ): Promise<Map<string, DictionaryCandidate>> {
+    return this.collectRedisCandidatesInternal(redis, params, false);
+  }
+
+  private async collectRedisCandidatesInternal(
+    redis: RedisConnection,
+    params: {
+      resultLimit: number;
+      hskLevel?: number;
+      lookupTokens: DictionaryLookupTokens;
+      normalizedQuery: NormalizedDictionaryQuery;
+      targetCandidateCount: number;
+      exactCandidateLimit: number;
+      indexedFuzzyLimit: number;
+      broadFallbackLimit: number;
+    },
+    attemptedRepair: boolean,
   ): Promise<Map<string, DictionaryCandidate>> {
     const candidateIds = new Set<string>();
 
@@ -600,11 +640,45 @@ export class DictionaryService {
       });
     }
 
-    return this.loadRedisCandidatesByIds(
+    const candidateMap = await this.loadRedisCandidatesByIds(
       redis,
       Array.from(candidateIds),
       params.hskLevel,
     );
+
+    if (candidateIds.size > 0 && candidateMap.size === 0 && !attemptedRepair) {
+      logger.warn(
+        {
+          candidateIds: candidateIds.size,
+        },
+        "Dictionary Redis index returned candidate ids but no candidate payloads; attempting self-heal reindex",
+      );
+
+      await this.reindex(true);
+
+      if (this.runtimeBackend === "redis") {
+        const retryRedis = await getRedisClientConnection();
+
+        if (retryRedis) {
+          return this.collectRedisCandidatesInternal(retryRedis, params, true);
+        }
+      }
+
+      if (this.candidates.length > 0) {
+        return this.collectMemoryCandidates({
+          resultLimit: params.resultLimit,
+          hskLevel: params.hskLevel,
+          lookupTokens: params.lookupTokens,
+          normalizedQuery: params.normalizedQuery,
+          targetCandidateCount: params.targetCandidateCount,
+          exactCandidateLimit: params.exactCandidateLimit,
+          indexedFuzzyLimit: params.indexedFuzzyLimit,
+          broadFallbackLimit: params.broadFallbackLimit,
+        });
+      }
+    }
+
+    return candidateMap;
   }
 
   private async collectRedisExactCandidates(
@@ -986,6 +1060,28 @@ export class DictionaryService {
     } catch (error) {
       logger.warn({ error }, "Dictionary Redis metadata read failed");
       return null;
+    }
+  }
+
+  private async isRedisIndexHealthy(redis: RedisConnection): Promise<boolean> {
+    try {
+      const [entryProbe, hanziProbe, englishProbe] = await Promise.all([
+        redis.hmGet(REDIS_ENTRIES_HASH, ["1"]),
+        redis.hmGet(REDIS_INDEX_HASHES.simplified, ["你"]),
+        redis.hmGet(REDIS_INDEX_HASHES.englishWordBoundary, ["hello"]),
+      ]);
+
+      const hasEntryPayload =
+        typeof entryProbe[0] === "string" && entryProbe[0].length > 0;
+      const hasHanziIndex =
+        this.parseRedisIndexPayload(String(hanziProbe[0] ?? "")).length > 0;
+      const hasEnglishIndex =
+        this.parseRedisIndexPayload(String(englishProbe[0] ?? "")).length > 0;
+
+      return hasEntryPayload && hasHanziIndex && hasEnglishIndex;
+    } catch (error) {
+      logger.warn({ error }, "Dictionary Redis integrity probe failed");
+      return false;
     }
   }
 
