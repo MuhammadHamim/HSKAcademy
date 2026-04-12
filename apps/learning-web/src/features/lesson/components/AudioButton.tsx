@@ -41,7 +41,7 @@ export function AudioButton({
     <button
       type="button"
       className={cn(
-        "inline-flex h-9 w-9 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5 cursor-pointer",
+        "inline-flex h-9 w-9 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5 cursor-pointer dark:border-border dark:bg-card dark:text-foreground dark:hover:border-amber-500/45 dark:hover:bg-amber-500/18 dark:hover:text-amber-300",
         className,
       )}
       title={resolvedLabel}

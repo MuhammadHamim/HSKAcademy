@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
   LocalizedTextStack,
@@ -62,7 +63,7 @@ function resolveQuestionPrimary(question: ListenChoosePictureQuestion): string {
   return (
     question.promptZh?.trim() ||
     question.promptEnglish?.trim() ||
-    question.promptPinyin?.trim() ||
+    toLowercasePinyin(question.promptPinyin) ||
     "-"
   );
 }
@@ -202,7 +203,7 @@ export function ListenChoosePicturePractice({
   }
 
   return (
-    <section className="grid gap-3 rounded-md border border-stone-200 bg-white/95 p-3 shadow-sm sm:p-4">
+    <section className="exercise-mode-shell grid gap-2 rounded-md border border-stone-300 bg-white/95 dark:border-border dark:bg-card/95 p-2.5 shadow-sm sm:p-3">
       <PracticeHeader
         title={title}
         subtitle={subtitle}
@@ -237,21 +238,21 @@ export function ListenChoosePicturePractice({
         ]}
       />
 
-      <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3">
-        <h4 className="text-lg font-medium tracking-tight text-stone-900 sm:text-xl">
+      <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3 dark:border-border dark:bg-card">
+        <h4 className="text-lg font-medium tracking-tight text-stone-900 dark:text-foreground sm:text-xl">
           第 1-{sortedQuestions.length} 题: {resolvedActivityLabelZh}
         </h4>
-        <p className="text-xs font-semibold text-stone-700">
+        <p className="text-xs font-semibold text-stone-700 dark:text-muted-foreground">
           Questions 1-{sortedQuestions.length}: {resolvedActivityLabelEn}
         </p>
       </section>
 
-      <section className="grid gap-2 rounded-md border border-stone-300 bg-stone-50/70 p-3">
+      <section className="grid gap-2 rounded-md border border-stone-300 bg-stone-50/70 p-3 dark:border-border dark:bg-muted/35">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong className="text-xs uppercase tracking-wider text-stone-700">
+          <strong className="text-xs uppercase tracking-wider text-stone-700 dark:text-foreground">
             Picture Bank
           </strong>
-          <span className="text-[11px] font-semibold text-stone-600">
+          <span className="text-[11px] font-semibold text-stone-600 dark:text-muted-foreground">
             Select a question row, then click a picture.
           </span>
         </div>
@@ -267,14 +268,14 @@ export function ListenChoosePicturePractice({
                 key={`bank:${option.id}`}
                 type="button"
                 className={combineClasses(
-                  "relative grid gap-1 rounded-md border bg-white p-2 text-left transition hover:border-red-300 hover:bg-red-50/60",
+                  "relative grid gap-1 rounded-md border bg-white p-2 text-left transition hover:border-primary/40 hover:bg-primary/10 dark:bg-card dark:hover:border-primary/45 dark:hover:bg-primary/16",
                   isActivePick
-                    ? "border-red-400 ring-2 ring-red-200"
-                    : "border-stone-300",
+                    ? "border-destructive ring-2 ring-destructive/30 dark:border-destructive/45 dark:ring-destructive/35"
+                    : "border-stone-300 dark:border-border",
                 )}
                 onClick={() => assignToActiveQuestion(option.id)}
               >
-                <span className="absolute left-2 top-2 inline-flex h-6 min-w-6 items-center justify-center rounded border border-stone-300 bg-white px-1 text-xs font-medium text-stone-800">
+                <span className="absolute left-2 top-2 inline-flex h-6 min-w-6 items-center justify-center rounded border border-stone-300 bg-white dark:border-border dark:bg-card px-1 text-xs font-medium text-stone-800">
                   {option.id}
                 </span>
 
@@ -282,16 +283,16 @@ export function ListenChoosePicturePractice({
                   <img
                     src={option.imageUrl}
                     alt={resolveOptionLabel(option)}
-                    className="h-48 w-full rounded-md border border-stone-200 bg-stone-100 object-contain p-1 sm:h-52"
+                    className="h-48 w-full rounded-md border border-stone-200 bg-stone-100 object-contain p-1 sm:h-52 dark:border-border dark:bg-muted/45"
                   />
                 ) : (
-                  <div className="grid h-48 place-items-center rounded-md border border-dashed border-stone-300 bg-stone-100 text-xs font-semibold text-stone-500 sm:h-52">
+                  <div className="grid h-48 place-items-center rounded-md border border-dashed border-stone-300 bg-stone-100 dark:border-border dark:bg-muted/50 text-xs font-semibold text-stone-500 sm:h-52">
                     Picture not configured.
                   </div>
                 )}
 
                 {visibility.showQuestion ? (
-                  <p className="text-sm font-semibold text-stone-700">
+                  <p className="text-sm font-semibold text-stone-700 dark:text-foreground">
                     {resolveOptionLabel(option)}
                   </p>
                 ) : null}
@@ -309,12 +310,12 @@ export function ListenChoosePicturePractice({
         </div>
       </section>
 
-      <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3">
+      <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3 dark:border-border dark:bg-card">
         <div className="flex items-center justify-between gap-2">
-          <strong className="text-xs uppercase tracking-wider text-stone-700">
+          <strong className="text-xs uppercase tracking-wider text-stone-700 dark:text-foreground">
             Example
           </strong>
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-stone-400 bg-stone-50 text-sm font-medium text-stone-700">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-stone-400 bg-stone-50 text-sm font-medium text-stone-700 dark:border-border dark:bg-muted dark:text-foreground">
             D
           </span>
         </div>
@@ -328,12 +329,12 @@ export function ListenChoosePicturePractice({
         />
       </section>
 
-      <section className="grid gap-2 rounded-md border border-stone-300 bg-white p-3">
+      <section className="grid gap-2 rounded-md border border-stone-300 bg-white p-3 dark:border-border dark:bg-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong className="text-xs uppercase tracking-wider text-stone-700">
+          <strong className="text-xs uppercase tracking-wider text-stone-700 dark:text-foreground">
             Answer Sheet
           </strong>
-          <span className="text-[11px] font-semibold text-stone-600">
+          <span className="text-[11px] font-semibold text-stone-600 dark:text-muted-foreground">
             {answeredCount}/{sortedQuestions.length} answered
           </span>
         </div>
@@ -355,8 +356,8 @@ export function ListenChoosePicturePractice({
             <article
               key={question.id}
               className={combineClasses(
-                "relative cursor-pointer rounded-md border border-stone-200 bg-stone-50/50 p-2 pr-16 transition",
-                isActive ? "ring-2 ring-red-200" : "",
+                "relative cursor-pointer rounded-md border border-stone-200 bg-stone-50/50 p-2 pr-16 transition dark:border-border dark:bg-muted/35",
+                isActive ? "ring-2 ring-primary/35" : "",
               )}
               onClick={() => setActiveQuestionId(question.id)}
             >
@@ -371,8 +372,8 @@ export function ListenChoosePicturePractice({
                   className={combineClasses(
                     "inline-flex h-8 min-w-8 items-center justify-center rounded border px-1 text-sm font-medium",
                     isActive
-                      ? "border-red-500 bg-red-100 text-red-800"
-                      : "border-stone-300 bg-white text-stone-700",
+                      ? "border-destructive bg-destructive/15 text-destructive dark:border-destructive/45 dark:bg-destructive/20 dark:text-destructive-foreground"
+                      : "border-stone-300 bg-white dark:border-border dark:bg-card text-stone-700",
                   )}
                   onClick={() => setActiveQuestionId(question.id)}
                 >
@@ -398,8 +399,8 @@ export function ListenChoosePicturePractice({
                   className={combineClasses(
                     "inline-flex h-10 w-10 items-center justify-center rounded border text-base font-medium",
                     selected
-                      ? "border-red-500 bg-red-100 text-red-800"
-                      : "border-stone-300 bg-white text-stone-400",
+                      ? "border-destructive bg-destructive/15 text-destructive dark:border-destructive/45 dark:bg-destructive/20 dark:text-destructive-foreground"
+                      : "border-stone-300 bg-white dark:border-border dark:bg-card text-stone-400",
                   )}
                   onClick={() => setActiveQuestionId(question.id)}
                   aria-label={`Selected answer for question ${question.order}`}
@@ -409,7 +410,7 @@ export function ListenChoosePicturePractice({
               </div>
 
               {showAnswers && question.correctOptionId ? (
-                <p className="mt-1 text-xs font-semibold text-emerald-700">
+                <p className="mt-1 text-xs font-semibold text-primary">
                   Correct answer: {question.correctOptionId}
                 </p>
               ) : null}
@@ -418,14 +419,14 @@ export function ListenChoosePicturePractice({
         })}
       </section>
 
-      <section className="grid gap-2 rounded-md border border-stone-300 bg-stone-50/70 p-3">
+      <section className="grid gap-2 rounded-md border border-stone-300 bg-stone-50/70 p-3 dark:border-border dark:bg-muted/35">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-stone-700">
+          <span className="text-xs font-semibold text-stone-700 dark:text-foreground">
             Active question: {activeQuestion ? activeQuestion.order : "-"}
           </span>
           <button
             type="button"
-            className="inline-flex h-8 items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-8 items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-700 transition hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-60 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground"
             disabled={
               !activeQuestion || !selectionsByQuestion[activeQuestion.id]
             }
@@ -453,8 +454,8 @@ export function ListenChoosePicturePractice({
                 className={combineClasses(
                   "inline-flex h-8 min-w-8 items-center justify-center rounded border px-2 text-sm font-medium transition",
                   isActiveSelection
-                    ? "border-red-500 bg-red-100 text-red-800"
-                    : "border-stone-300 bg-white text-stone-700 hover:border-red-300 hover:bg-red-50",
+                    ? "border-destructive bg-destructive/15 text-destructive dark:border-destructive/45 dark:bg-destructive/20 dark:text-destructive-foreground"
+                    : "border-stone-300 bg-white text-stone-700 hover:border-primary/40 hover:bg-primary/10 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16",
                 )}
                 onClick={() => assignToActiveQuestion(option.id)}
                 disabled={!activeQuestion}
@@ -466,13 +467,13 @@ export function ListenChoosePicturePractice({
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-stone-200 bg-white p-3">
-        <span className="text-xs font-semibold text-stone-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-stone-200 bg-white p-3 dark:border-border dark:bg-card">
+        <span className="text-xs font-semibold text-stone-600 dark:text-muted-foreground">
           {answeredCount}/{sortedQuestions.length} answered
         </span>
         <button
           type="button"
-          className="inline-flex h-9 items-center justify-center rounded-md border border-red-300 bg-red-100 px-3 text-xs font-semibold text-red-800 transition hover:bg-red-200"
+          className="inline-flex h-9 items-center justify-center rounded-md border border-primary/35 bg-primary/15 px-3 text-xs font-semibold text-primary transition hover:bg-primary/22 dark:border-primary/45 dark:bg-primary/25 dark:text-primary-foreground dark:hover:bg-primary/35"
           onClick={() => {
             const result = evaluate();
             setSubmitted(exerciseId, true);
@@ -485,3 +486,5 @@ export function ListenChoosePicturePractice({
     </section>
   );
 }
+
+

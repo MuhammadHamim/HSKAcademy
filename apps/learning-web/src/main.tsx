@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import { AppRouter } from "@/Route/AppRouter";
+import { ThemeProvider } from "@/app/theme/ThemeProvider";
 import "./index.css";
 
 declare global {
@@ -26,8 +27,10 @@ if ("serviceWorker" in navigator) {
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AppRouter />
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AppRouter />
+      </QueryClientProvider>
+    </ThemeProvider>
   </StrictMode>,
 );

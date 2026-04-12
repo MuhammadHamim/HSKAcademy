@@ -25,6 +25,12 @@ const UserSchema = new Schema<IUserDocument>(
       default: "active",
       required: true,
     },
+    themePreference: {
+      type: String,
+      enum: ["light", "dark", "system"],
+      default: "system",
+      required: true,
+    },
     passwordHash: { type: String, required: true, select: false },
     tokenVersion: { type: Number, default: 0, required: true },
     lastLoginAt: { type: Date },

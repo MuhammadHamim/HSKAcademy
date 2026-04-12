@@ -16,7 +16,8 @@ export const DECISION_CHOICES: DecisionChoiceConfig[] = [
     primary: "True",
     pinyin: "dui",
     english: "Mark",
-    optionThemeClass: "bg-emerald-100/80 border-emerald-400",
+    optionThemeClass:
+      "bg-emerald-100/80 border-emerald-400 dark:bg-emerald-500/18 dark:border-emerald-400/50",
   },
   {
     id: "FALSE",
@@ -24,7 +25,8 @@ export const DECISION_CHOICES: DecisionChoiceConfig[] = [
     primary: "False",
     pinyin: "cuo",
     english: "Cross",
-    optionThemeClass: "bg-rose-100/80 border-rose-400",
+    optionThemeClass:
+      "bg-red-100/80 border-red-400 dark:bg-red-500/18 dark:border-red-400/50",
   },
 ];
 
@@ -57,12 +59,12 @@ export function resolveDecisionRowTheme(
   selectedChoiceId: string | undefined,
 ): string {
   if (selectedChoiceId === "TRUE") {
-    return "border-emerald-400 bg-emerald-100/80";
+    return "border-emerald-400 bg-emerald-100/80 dark:bg-emerald-500/18 dark:border-emerald-400/50";
   }
 
   if (selectedChoiceId === "FALSE") {
-    return "border-rose-400 bg-rose-100/80";
+    return "border-red-400 bg-red-100/80 dark:bg-red-500/18 dark:border-red-400/50";
   }
 
-  return "border-stone-200 bg-stone-50/60";
+  return "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30";
 }

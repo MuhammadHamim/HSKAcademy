@@ -4,7 +4,10 @@ import {
   safeParseAutoFillJsonInput,
 } from "@/features/content/shared/autoFillJson";
 import type { CourseBulkLessonItems } from "@/features/content/shared/courseBulkImport";
-import { stringifyPrettyJson } from "@/features/content/shared/helpers";
+import {
+  stringifyPrettyJson,
+  toPinyin,
+} from "@/features/content/shared/helpers";
 import type { CreateGrammarValues } from "./schemas";
 
 const grammarAutoFillExampleSchema = z
@@ -49,6 +52,11 @@ const grammarCourseAutoFillJsonSchema = z
 
 type GrammarDraft = z.infer<typeof grammarAutoFillItemSchema>;
 type GrammarCourseLessonDraft = z.infer<typeof grammarCourseLessonSchema>;
+
+function resolveExamplePinyin(textZh: string, textPinyin?: string) {
+  const normalized = typeof textPinyin === "string" ? textPinyin.trim() : "";
+  return normalized || toPinyin(textZh);
+}
 
 export type GrammarCourseParseResult = {
   lessons: GrammarCourseLessonDraft[];
@@ -255,7 +263,7 @@ export function buildGrammarItemsFromPaste(
     structure: draft.structure,
     examples: draft.examples.map((example, lineIndex) => ({
       textZh: example.textZh,
-      textPinyin: example.textPinyin ?? "",
+      textPinyin: resolveExamplePinyin(example.textZh, example.textPinyin),
       textEn: example.textEn,
       textAudio: example.textAudio ?? "",
       order: lineIndex + 1,
@@ -281,7 +289,7 @@ export function buildGrammarCourseItemsFromPaste(
         structure: draft.structure,
         examples: draft.examples.map((example, lineIndex) => ({
           textZh: example.textZh,
-          textPinyin: example.textPinyin ?? "",
+          textPinyin: resolveExamplePinyin(example.textZh, example.textPinyin),
           textEn: example.textEn,
           textAudio: example.textAudio ?? "",
           order: lineIndex + 1,

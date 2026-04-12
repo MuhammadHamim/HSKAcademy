@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { IReading } from "@repo/types";
 import { stopAllAudioPlayback } from "@/lib/audio";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LocalizedTextStack } from "./LocalizedTextStack";
@@ -18,11 +19,11 @@ type ReadingTabProps = {
 };
 
 const READING_TAB_TONES = [
-  "border-blue-300 from-blue-50 to-blue-100 text-blue-800",
-  "border-emerald-300 from-emerald-50 to-emerald-100 text-emerald-800",
-  "border-amber-300 from-amber-50 to-amber-100 text-amber-800",
-  "border-violet-300 from-violet-50 to-violet-100 text-violet-800",
-  "border-cyan-300 from-cyan-50 to-cyan-100 text-cyan-800",
+  "border-sky-300 from-sky-50 to-blue-100 text-sky-800 dark:border-blue-400/55 dark:from-blue-500/12 dark:to-sky-500/12 dark:text-blue-200",
+  "border-cyan-300 from-cyan-50 to-sky-100 text-cyan-800 dark:border-cyan-400/50 dark:from-cyan-500/12 dark:to-blue-500/12 dark:text-cyan-200",
+  "border-blue-300 from-blue-50 to-indigo-100 text-blue-800 dark:border-indigo-400/55 dark:from-indigo-500/12 dark:to-blue-500/12 dark:text-indigo-200",
+  "border-indigo-300 from-indigo-50 to-sky-100 text-indigo-800 dark:border-sky-400/55 dark:from-sky-500/12 dark:to-indigo-500/12 dark:text-sky-200",
+  "border-slate-300 from-slate-50 to-blue-100 text-slate-800 dark:border-slate-500/55 dark:from-slate-500/12 dark:to-blue-500/12 dark:text-slate-200",
 ];
 
 const NARRATOR_PINYIN_LOOKUP: Record<string, string> = {
@@ -79,11 +80,11 @@ function ReadingDialogueCard({
   showEnglish,
 }: ReadingDialogueCardProps) {
   return (
-    <div className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/80 hover:shadow-sm">
+    <div className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:bg-sky-50/80 hover:shadow-sm dark:border-border dark:bg-card/85 dark:hover:border-blue-400/52 dark:hover:bg-blue-500/14">
       <div className="flex items-center justify-between gap-2">
         <div
           className={[
-            "inline-flex w-fit rounded-md border px-2 py-0.5 text-sm font-bold",
+            "inline-flex w-fit rounded-md border px-2 py-0.5 text-sm font-semibold",
             narratorToneClass,
           ].join(" ")}
         >
@@ -96,24 +97,24 @@ function ReadingDialogueCard({
         />
       </div>
 
-      <LocalizedTextStack className="space-y-0.5">
+      <LocalizedTextStack className="space-y-1">
         <LocalizedTextStack.Chinese
           as="div"
-          className="text-3xl font-medium leading-[1.05] text-stone-900"
+          className="text-4xl tracking-tighter font-medium leading-[1.05] text-stone-900 dark:text-[#8CCBFF]"
         >
           {textZh}
         </LocalizedTextStack.Chinese>
 
         <LocalizedTextStack.Pinyin
           visible={showPinyin}
-          className="text-base font-medium leading-[1.15] text-amber-700"
+          className="learning-pinyin-contrast text-base font-normal leading-[1.15] text-amber-700"
         >
           {textPinyin}
         </LocalizedTextStack.Pinyin>
 
         <LocalizedTextStack.English
           visible={showEnglish}
-          className="text-sm font-medium leading-[1.2] text-stone-700"
+          className="text-sm font-normal leading-[1.2] text-stone-600 dark:text-stone-300"
         >
           {textEn}
         </LocalizedTextStack.English>
@@ -165,7 +166,7 @@ export function ReadingTab({
   if (sortedReadings.length === 0) {
     return (
       <div className="grid gap-3">
-        <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm text-stone-600 shadow-sm">
+        <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm text-stone-600 shadow-sm dark:border-border dark:bg-card/90 dark:text-muted-foreground">
           No reading entries found for this lesson.
         </div>
 
@@ -202,7 +203,7 @@ export function ReadingTab({
         className="grid gap-3"
       >
         <div className="rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm">
-          <TabsList className="h-auto w-full flex-wrap gap-2 rounded-md border-blue-100 bg-linear-to-r from-white to-blue-50/50 p-2">
+          <TabsList className="h-auto w-full flex-wrap gap-2 rounded-md border-sky-100 bg-linear-to-r from-white to-sky-50/70 p-2 dark:border-blue-500/35 dark:from-slate-950 dark:via-blue-500/8 dark:to-cyan-500/8">
             {sortedReadings.map((reading, index) => (
               <TabsTrigger
                 key={reading._id}
@@ -210,7 +211,7 @@ export function ReadingTab({
                 className={[
                   "group relative min-h-10 min-w-0 basis-full justify-start whitespace-normal wrap-break-word text-left leading-snug sm:basis-0 sm:flex-1 rounded-md border bg-linear-to-r px-3 py-2 text-xs font-semibold cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm",
                   READING_TAB_TONES[index % READING_TAB_TONES.length],
-                  "data-[state=active]:border-blue-500 data-[state=active]:from-blue-200 data-[state=active]:to-blue-100 data-[state=active]:text-blue-900 data-[state=active]:ring-2 data-[state=active]:ring-blue-200 data-[state=active]:shadow-sm",
+                  "data-[state=active]:border-sky-500 data-[state=active]:from-sky-200 data-[state=active]:to-blue-100 data-[state=active]:text-sky-900 data-[state=active]:ring-2 data-[state=active]:ring-sky-200 data-[state=active]:shadow-sm dark:data-[state=active]:border-blue-400/65 dark:data-[state=active]:from-blue-500/28 dark:data-[state=active]:to-cyan-500/24 dark:data-[state=active]:text-blue-100 dark:data-[state=active]:ring-blue-400/35",
                 ].join(" ")}
               >
                 {`Text ${index + 1}`}
@@ -240,25 +241,25 @@ export function ReadingTab({
                 narratorTone.set(
                   name,
                   index % 2 === 0
-                    ? "border-rose-200 bg-rose-50 text-rose-700"
-                    : "border-teal-200 bg-teal-50 text-teal-700",
+                    ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/45 dark:bg-red-500/18 dark:text-red-200"
+                    : "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-500/45 dark:bg-teal-500/18 dark:text-teal-300",
                 );
               });
 
               const hasReadingAudio = Boolean(reading.listeningUrl);
 
               return (
-                <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-orange-50/60 p-4 shadow-sm sm:p-5">
+                <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-sky-50/60 p-4 shadow-sm sm:p-5 dark:border-border dark:from-slate-950 dark:to-blue-950/40">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-0.5">
-                      <h3 className="text-xl font-black tracking-tight text-stone-900 sm:text-2xl">
+                      <h3 className="text-xl font-black tracking-tight text-stone-900 sm:text-2xl dark:text-foreground">
                         {reading.titleEn}
                       </h3>
-                      <div className="text-2xl font-semibold tracking-tight text-red-700 sm:text-3xl">
+                      <div className="hanzi-text text-2xl font-medium tracking-tight text-red-700 sm:text-3xl dark:text-blue-200">
                         {reading.titleZh}
                       </div>
-                      <div className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-700">
-                        {reading.titlePinyin}
+                      <div className="learning-pinyin-contrast text-xs font-semibold lowercase tracking-[0.12em] text-amber-700">
+                        {toLowercasePinyin(reading.titlePinyin)}
                       </div>
                     </div>
 
@@ -292,7 +293,7 @@ export function ReadingTab({
                         const narrator = splitNarrator(block.narrator);
                         const narratorToneClass =
                           narratorTone.get(narrator.name) ??
-                          "border-stone-200 bg-stone-100 text-stone-700";
+                          "border-stone-200 bg-stone-100 text-stone-700 dark:border-border dark:bg-muted dark:text-foreground";
 
                         return (
                           <ReadingDialogueCard

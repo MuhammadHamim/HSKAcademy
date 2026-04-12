@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PencilLine, RefreshCcw, RotateCcw } from "lucide-react";
+import { useTheme } from "@/app/theme/useTheme";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { extractHanziCharacters, splitToneSyllables } from "./dictionary-utils";
 
 type HanziWriterAnimationOptions = {
@@ -59,7 +61,16 @@ type HanziStrokeCardProps = {
   pinyin: string;
 };
 
+type HanziWriterPalette = {
+  outlineColor: string;
+  strokeColor: string;
+  drawingColor: string;
+  radicalColor: string;
+  highlightColor: string;
+};
+
 function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
+  const { resolvedTheme } = useTheme();
   const writerContainerRef = useRef<HTMLDivElement | null>(null);
   const writerInstanceRef = useRef<HanziWriterInstance | null>(null);
   const showCharacterGuideRef = useRef(false);
@@ -70,6 +81,26 @@ function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
   useEffect(() => {
     showCharacterGuideRef.current = showCharacterGuide;
   }, [showCharacterGuide]);
+
+  const writerPalette = useMemo<HanziWriterPalette>(
+    () =>
+      resolvedTheme === "dark"
+        ? {
+            outlineColor: "#334155",
+            strokeColor: "#f59e0b",
+            drawingColor: "#38bdf8",
+            radicalColor: "#22d3ee",
+            highlightColor: "#a78bfa",
+          }
+        : {
+            outlineColor: "#cbd5e1",
+            strokeColor: "#dc2626",
+            drawingColor: "#0369a1",
+            radicalColor: "#7c3aed",
+            highlightColor: "#0ea5e9",
+          },
+    [resolvedTheme],
+  );
 
   useEffect(() => {
     if (!writerContainerRef.current) {
@@ -99,6 +130,11 @@ function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
           padding: 10,
           showOutline: true,
           strokeAnimationSpeed: 0.9,
+          outlineColor: writerPalette.outlineColor,
+          strokeColor: writerPalette.strokeColor,
+          drawingColor: writerPalette.drawingColor,
+          radicalColor: writerPalette.radicalColor,
+          highlightColor: writerPalette.highlightColor,
           drawingWidth: 24,
           strokeWidth: 3,
         });
@@ -122,7 +158,7 @@ function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
       container.innerHTML = "";
       writerInstanceRef.current = null;
     };
-  }, [char]);
+  }, [char, writerPalette]);
 
   const enterPracticeMode = () => {
     const writer = writerInstanceRef.current;
@@ -183,8 +219,12 @@ function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
     setShowCharacterGuide(false);
     showCharacterGuideRef.current = false;
     writer.cancelQuiz();
-    void writer.updateColor("strokeColor", "#555", { duration: 0 });
-    void writer.updateColor("radicalColor", null, { duration: 0 });
+    void writer.updateColor("strokeColor", writerPalette.strokeColor, {
+      duration: 0,
+    });
+    void writer.updateColor("radicalColor", writerPalette.radicalColor, {
+      duration: 0,
+    });
     void writer.showOutline({ duration: 80 });
     void writer.showCharacter({ duration: 80 });
     void writer.animateCharacter();
@@ -205,8 +245,12 @@ function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
       const next = !previous;
 
       if (next) {
-        void writer.updateColor("strokeColor", "#555", { duration: 0 });
-        void writer.updateColor("radicalColor", null, { duration: 0 });
+        void writer.updateColor("strokeColor", writerPalette.strokeColor, {
+          duration: 0,
+        });
+        void writer.updateColor("radicalColor", writerPalette.radicalColor, {
+          duration: 0,
+        });
         void writer.showOutline({ duration: 80 });
         void writer.showCharacter({ duration: 80 });
       } else {
@@ -230,7 +274,7 @@ function HanziStrokeCard({ char, pinyin }: HanziStrokeCardProps) {
         <div>
           <p className="text-lg font-black leading-none text-red-700">{char}</p>
           <p className="mt-1 text-xs font-semibold tracking-[0.04em] text-amber-700">
-            {pinyin || "N/A"}
+            {toLowercasePinyin(pinyin) || "n/a"}
           </p>
         </div>
 

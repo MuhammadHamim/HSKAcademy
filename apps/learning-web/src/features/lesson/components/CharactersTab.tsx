@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { pinyin } from "pinyin-pro";
 import { X } from "lucide-react";
 import type { LessonCharacter } from "@repo/queries";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { HanziWritingPractice } from "@/features/hanzi/components/HanziWritingPractice";
 
 type CharactersTabProps = {
@@ -36,7 +37,7 @@ function toCharacterPinyin(char: string): string {
     .replace(/\s+/g, " ")
     .trim();
 
-  return generated || "N/A";
+  return toLowercasePinyin(generated) || "n/a";
 }
 
 function CharacterWriterOverlay({
@@ -50,21 +51,21 @@ function CharacterWriterOverlay({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-stone-900/35 p-3"
+      className="fixed inset-0 z-50 grid place-items-center bg-stone-900/35 p-3 dark:bg-slate-950/70"
       onClick={onClose}
     >
       <div
-        className="custom-scrollbar w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-md border border-stone-200 bg-white p-4 shadow-xl"
+        className="custom-scrollbar max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-md border border-stone-200 bg-white p-4 shadow-xl dark:border-border dark:bg-card"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="text-xl font-black tracking-tight text-stone-900">
+          <h3 className="text-xl font-black tracking-tight text-stone-900 dark:text-foreground">
             Stroke Order & Writing Practice
           </h3>
 
           <button
             type="button"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-amber-500/45 dark:hover:bg-amber-500/14 dark:hover:text-amber-200"
             onClick={onClose}
             aria-label="Close character writing panel"
             title="Close"
@@ -103,19 +104,19 @@ export function CharactersTab({ characters }: CharactersTabProps) {
   }, [characters]);
 
   return (
-    <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-rose-50/40 p-4 shadow-sm sm:p-5">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-rose-50/40 p-4 shadow-sm sm:p-5 dark:border-border dark:from-card dark:to-muted/45">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {uniqueChars.map((item) => (
           <button
             type="button"
             key={item.char}
-            className="grid cursor-pointer gap-1 rounded-md border border-stone-200 bg-stone-50/70 px-3 py-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/70 hover:shadow-sm active:translate-y-0.5"
+            className="grid cursor-pointer gap-1 rounded-md border border-stone-200 bg-stone-50/70 px-3 py-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/70 hover:shadow-sm active:translate-y-0.5 dark:border-border dark:bg-card/85 dark:hover:border-amber-500/45 dark:hover:bg-amber-500/16"
             onClick={() => setOpenChar(item.char)}
           >
-            <div className="text-6xl font-medium leading-none text-red-700">
+            <div className="learning-zh-contrast hanzi-text text-6xl font-normal leading-none text-foreground">
               {item.char}
             </div>
-            <div className="text-xs font-semibold lowercase tracking-widest text-amber-700">
+            <div className="text-xs font-semibold lowercase tracking-widest text-amber-700 dark:text-amber-300">
               {item.pinyin || "-"}
             </div>
           </button>

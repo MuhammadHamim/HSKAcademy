@@ -415,6 +415,7 @@ export type IExercise =
 // ─── User ─────────────────────────────────────────────────────
 export type UserRole = "admin" | "learner";
 export type UserStatus = "active" | "inactive";
+export type ThemePreference = "light" | "dark" | "system";
 
 export interface IUser {
   _id: ID;
@@ -422,6 +423,7 @@ export interface IUser {
   name: string;
   role: UserRole;
   status: UserStatus;
+  themePreference?: ThemePreference;
   createdAt?: string;
   updatedAt?: string;
 }

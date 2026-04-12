@@ -18,7 +18,7 @@ function SkeletonLine({ className }: { className?: string }) {
 
 function HeaderSkeleton({ compact }: { compact?: boolean }) {
   return (
-    <div className="grid gap-3 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5 dark:border-border dark:bg-card/85">
       <SkeletonLine
         className={cn("w-full max-w-28", compact ? "max-w-20" : "")}
       />
@@ -38,7 +38,7 @@ function HeaderSkeleton({ compact }: { compact?: boolean }) {
 
 function CourseCardSkeleton({ compact }: { compact?: boolean }) {
   return (
-    <div className="grid gap-3 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5 dark:border-border dark:bg-card/85">
       <div className="flex items-center justify-between gap-2">
         <SkeletonBlock className="h-6 w-16" />
         <SkeletonBlock className="h-6 w-16" />
@@ -68,7 +68,7 @@ function HomeSkeleton({ compact }: { compact?: boolean }) {
     <div className="grid gap-4">
       <HeaderSkeleton compact={compact} />
 
-      <div className="grid min-w-0 gap-4 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5 md:grid-cols-[minmax(0,1fr)_220px]">
+      <div className="grid min-w-0 gap-4 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5 md:grid-cols-[minmax(0,1fr)_220px] dark:border-border dark:bg-card/85">
         <div className="grid min-w-0 gap-3">
           <SkeletonBlock
             className={cn("h-7 w-full max-w-32", compact ? "max-w-24" : "")}
@@ -84,7 +84,7 @@ function HomeSkeleton({ compact }: { compact?: boolean }) {
             <SkeletonBlock className="h-10 w-full max-w-32" />
           </div>
         </div>
-        <div className="grid min-w-0 content-center gap-2 rounded-md border border-stone-200 bg-white p-3">
+        <div className="grid min-w-0 content-center gap-2 rounded-md border border-stone-200 bg-white p-3 dark:border-border dark:bg-card">
           <SkeletonLine className="w-full max-w-24" />
           <SkeletonLine className="h-8 w-full max-w-20" />
           <SkeletonLine className="w-full max-w-32" />
@@ -92,7 +92,7 @@ function HomeSkeleton({ compact }: { compact?: boolean }) {
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid min-w-0 gap-3 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5">
+        <div className="grid min-w-0 gap-3 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5 dark:border-border dark:bg-card/85">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SkeletonLine className="h-7 w-full max-w-44" />
             <SkeletonBlock className="h-7 w-full max-w-20" />
@@ -139,7 +139,7 @@ function CourseSkeleton({ compact }: { compact?: boolean }) {
       <HeaderSkeleton compact={compact} />
 
       <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid min-w-0 gap-3 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5">
+        <div className="grid min-w-0 gap-3 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5 dark:border-border dark:bg-card/85">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SkeletonLine className="h-7 w-full max-w-52" />
             <SkeletonBlock className="h-7 w-full max-w-24" />
@@ -171,7 +171,7 @@ function CourseSkeleton({ compact }: { compact?: boolean }) {
 function LessonSkeleton({ compact }: { compact?: boolean }) {
   return (
     <div className="grid gap-4">
-      <div className="grid min-w-0 gap-4 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid min-w-0 gap-4 rounded-md border border-stone-200 bg-white/80 p-4 shadow-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px] dark:border-border dark:bg-card/85">
         <div className="grid min-w-0 gap-2">
           <SkeletonLine className="w-full max-w-40" />
           <SkeletonLine
@@ -181,7 +181,7 @@ function LessonSkeleton({ compact }: { compact?: boolean }) {
             className={cn("h-8 w-full max-w-56", compact ? "max-w-36" : "")}
           />
         </div>
-        <div className="grid min-w-0 gap-2 rounded-md border border-stone-200 bg-white p-3">
+        <div className="grid min-w-0 gap-2 rounded-md border border-stone-200 bg-white p-3 dark:border-border dark:bg-card">
           <SkeletonLine className="w-full max-w-20" />
           <SkeletonBlock className="h-2 w-full" />
           <SkeletonLine className="w-full max-w-32" />
@@ -191,7 +191,7 @@ function LessonSkeleton({ compact }: { compact?: boolean }) {
 
       <SkeletonBlock className={cn("h-16 sm:h-20", compact ? "h-14" : "")} />
 
-      <div className="grid grid-cols-2 gap-2 rounded-md border border-stone-200 bg-white/80 p-3 shadow-sm sm:flex sm:flex-wrap">
+      <div className="grid grid-cols-2 gap-2 rounded-md border border-stone-200 bg-white/80 p-3 shadow-sm sm:flex sm:flex-wrap dark:border-border dark:bg-card/85">
         <SkeletonBlock className="h-10 w-full max-w-24" />
         <SkeletonBlock className="h-10 w-full max-w-24" />
         <SkeletonBlock className="h-10 w-full max-w-24" />

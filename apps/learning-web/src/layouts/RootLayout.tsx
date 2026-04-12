@@ -1,4 +1,4 @@
-﻿import {
+import {
   lazy,
   Suspense,
   useCallback,
@@ -32,6 +32,7 @@ import {
   PageSkeleton,
   type SkeletonVariant,
 } from "../components/loading/PageSkeleton";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { queryClient } from "@/lib/query-client";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { requestDictionaryModalOpen } from "@/features/dictionary/components/dictionary-modal-events";
@@ -103,20 +104,22 @@ function RailLink({ item }: { item: RailItem }) {
         [
           "group flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 text-sm transition-all duration-200",
           isActive
-            ? "border-red-300/70 bg-red-50 text-red-700 shadow-sm"
-            : "border-transparent bg-transparent text-stone-600 hover:border-red-200/70 hover:bg-red-50/70 hover:text-red-700",
+            ? "border-red-300/70 bg-red-50 text-red-700 shadow-sm dark:border-[#00B7C2]/70 dark:bg-[#64748B]/18 dark:text-[#BFDBFE] dark:shadow-[0_10px_24px_rgba(0,183,194,0.26)]"
+            : "border-transparent bg-transparent text-stone-600 hover:border-red-200/70 hover:bg-red-50/70 hover:text-red-700 dark:text-slate-300 dark:hover:border-[#BFDBFE]/60 dark:hover:bg-[#1DA1F2]/20 dark:hover:text-[#BFDBFE]",
         ].join(" ")
       }
     >
       <span
-        className="grid h-8 w-8 place-items-center rounded-md border border-stone-200 bg-white text-stone-700 group-hover:text-red-700"
+        className="grid h-8 w-8 place-items-center rounded-md border border-stone-200 bg-white text-stone-700 group-hover:text-red-700 dark:border-[#1DA1F2]/45 dark:bg-[#0F1F38] dark:text-[#8CCBFF] dark:group-hover:border-[#BFDBFE]/70 dark:group-hover:bg-[#16304F] dark:group-hover:text-[#BFDBFE]"
         aria-hidden
       >
         <Icon size={15} />
       </span>
       <span className="mr-auto grid gap-0.5">
         <span className="text-sm font-semibold leading-none">{item.label}</span>
-        <span className="text-xs text-stone-500">{item.hint}</span>
+        <span className="text-xs text-stone-500 dark:text-slate-400">
+          {item.hint}
+        </span>
       </span>
       <Compass size={14} className="opacity-60" aria-hidden />
     </NavLink>
@@ -306,12 +309,12 @@ export function RootLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-linear-to-b from-orange-50 via-amber-50 to-rose-50 text-stone-900 lg:grid lg:grid-cols-[17rem_1fr]">
+    <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[17rem_1fr]">
       <aside
-        className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-stone-200/80 bg-white/80 p-4 backdrop-blur lg:flex"
+        className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-border bg-card/80 p-4 backdrop-blur lg:flex"
         aria-label="Primary"
       >
-        <div className="flex items-center gap-3 rounded-md border border-stone-200 bg-white p-3 shadow-sm">
+        <div className="flex items-center gap-3 rounded-md border border-border bg-card p-3 shadow-sm">
           <div
             className="grid h-9 w-9 place-items-center rounded-md bg-red-600 text-white"
             aria-hidden
@@ -320,17 +323,17 @@ export function RootLayout() {
           </div>
           <div>
             <p className="text-sm font-extrabold leading-none">HSK Academy</p>
-            <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">
+            <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
               Learner Portal
             </span>
           </div>
         </div>
 
         <nav className="grid gap-3" aria-label="Learning Navigation">
-          <section className="rounded-md border border-stone-200/80 bg-amber-50/70 p-2">
+          <section className="rounded-md border border-border bg-muted/50 p-2">
             <button
               type="button"
-              className="flex w-full cursor-pointer items-center justify-between rounded-md bg-white/80 px-2.5 py-2 text-sm font-bold text-red-700 transition-colors hover:bg-red-50/70"
+              className="flex w-full cursor-pointer items-center justify-between rounded-md bg-card/80 px-2.5 py-2 text-sm font-bold text-foreground transition-colors hover:bg-accent"
               aria-expanded
             >
               <span>Learning</span>
@@ -346,7 +349,7 @@ export function RootLayout() {
         </nav>
 
         <div
-          className="mt-auto inline-flex items-center gap-2 self-start rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600"
+          className="mt-auto inline-flex items-center gap-2 self-start rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground"
           role="status"
           aria-live="polite"
         >
@@ -356,7 +359,7 @@ export function RootLayout() {
       </aside>
 
       <div className="min-w-0">
-        <div className="sticky top-0 z-20 border-b border-stone-200/80 bg-white/85 backdrop-blur">
+        <div className="sticky top-0 z-20 border-b border-border bg-card/85 backdrop-blur">
           <div
             className={[
               "h-1 w-full bg-linear-to-r from-red-500 via-amber-400 to-rose-500 transition-opacity duration-150",
@@ -367,20 +370,22 @@ export function RootLayout() {
           <header className="mx-auto flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <p className="truncate text-sm font-extrabold">HSK Academy</p>
-              <p className="hidden text-xs font-semibold uppercase tracking-[0.14em] text-stone-500 sm:block">
+              <p className="hidden text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground sm:block">
                 Learning Workspace
               </p>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <div
-                className="hidden items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600 sm:inline-flex"
+                className="hidden items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground sm:inline-flex"
                 role="status"
                 aria-live="polite"
               >
                 <BookOpen size={14} aria-hidden />
                 Structured lesson flow
               </div>
+
+              <ThemeToggle />
 
               <button
                 type="button"
@@ -405,7 +410,7 @@ export function RootLayout() {
                 <>
                   <Link
                     to="/profile"
-                    className="inline-flex h-9 max-w-42 items-center gap-2 rounded-md border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700"
+                    className="inline-flex h-9 max-w-42 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary"
                   >
                     <UserRound size={14} aria-hidden />
                     <span className="truncate">
@@ -427,7 +432,7 @@ export function RootLayout() {
                 <>
                   <Link
                     to="/login"
-                    className="inline-flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700"
+                    className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary"
                   >
                     Login
                   </Link>
@@ -457,7 +462,7 @@ export function RootLayout() {
         </main>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
           aria-label="Primary Navigation"
         >
           <div className="mx-auto grid w-full max-w-xl grid-cols-3 gap-1">

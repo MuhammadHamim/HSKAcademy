@@ -14,6 +14,9 @@ type CourseBulkUploadPanelProps = {
   extraPreviewCount?: number;
   previewError?: string | null;
   actionLabel: string;
+  autoFillCourseLabel?: string;
+  onAutoFillCourse?: () => void;
+  autoFillCourseDisabled?: boolean;
   autoFillLessonLabel?: string;
   onAutoFillLesson?: () => void;
   autoFillLessonDisabled?: boolean;
@@ -36,6 +39,9 @@ export function CourseBulkUploadPanel({
   extraPreviewCount,
   previewError,
   actionLabel,
+  autoFillCourseLabel,
+  onAutoFillCourse,
+  autoFillCourseDisabled = false,
   autoFillLessonLabel,
   onAutoFillLesson,
   autoFillLessonDisabled = false,
@@ -83,11 +89,26 @@ export function CourseBulkUploadPanel({
           <p className="mt-1 text-emerald-700">JSON looks valid.</p>
         ) : null}
         <p className="mt-1">
+          Missing pinyin is auto-generated from Chinese text during course
+          upload.
+        </p>
+        <p className="mt-1">
           Upload speed and chunking are handled automatically.
         </p>
       </div>
 
       <div className="flex flex-wrap gap-2">
+        {onAutoFillCourse && autoFillCourseLabel ? (
+          <button
+            type="button"
+            className="admin-button"
+            onClick={onAutoFillCourse}
+            disabled={disabled || isUploading || autoFillCourseDisabled}
+          >
+            {autoFillCourseLabel}
+          </button>
+        ) : null}
+
         {onAutoFillLesson && autoFillLessonLabel ? (
           <button
             type="button"

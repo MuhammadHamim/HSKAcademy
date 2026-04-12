@@ -1,5 +1,3 @@
-version: "3.9"
-
 # Local Docker stack.
 # Vercel does not use this file.
 # If MongoDB Atlas only whitelists your host VPN IP, run backend on host instead of container.
@@ -16,6 +14,13 @@ services:
     environment:
       MONGO_INITDB_DATABASE: hsk-academy
 
+  redis:
+    image: redis:7
+    container_name: hsk-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+
   backend:
     build:
       context: .
@@ -29,10 +34,12 @@ services:
       - NODE_ENV=production
       - PORT=4000
       - MONGODB_URI=mongodb://mongodb:27017/hsk-academy
+      - REDIS_URL=redis://redis:6379
     env_file:
       - ./apps/backend/.env
     depends_on:
       - mongodb
+      - redis
     healthcheck:
       test:
         [

@@ -5,10 +5,9 @@ import { Plus, Trash2 } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 import { z } from "zod";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
-import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import type { SelectOption } from "@/features/content/shared/helpers";
-import { toErrorMessage } from "@/features/content/shared/helpers";
+import { toErrorMessage, toPinyin } from "@/features/content/shared/helpers";
 import { runCrudActionToast } from "@/lib/toast-feedback";
 import {
   analyzeLessonBulkPasteJson,
@@ -21,7 +20,6 @@ const lessonBulkFormItemSchema = z.object({
   slug: z.string().trim().min(1),
   type: z.enum(["standard", "workbook"]).default("standard"),
   titleZh: z.string().trim().min(1),
-  titlePinyin: z.string().trim().default(""),
   titleEn: z.string().trim().min(1),
   listeningAudioUrl: z.string().trim().url().or(z.literal("")).default(""),
   order: z.coerce.number().int().min(1),
@@ -94,7 +92,8 @@ function LessonBulkAutoFillControls({
           </h4>
           <p className="text-xs text-muted-foreground">
             Paste strict JSON with lesson items, then click Auto Fill to load
-            rows for bulk creation.
+            rows for bulk creation. Title pinyin is generated automatically from
+            Chinese title.
           </p>
         </div>
 
@@ -177,7 +176,6 @@ export function LessonBulkCreatePanel({
             slug: "",
             type: "standard",
             titleZh: "",
-            titlePinyin: "",
             titleEn: "",
             listeningAudioUrl: "",
             order: 1,
@@ -194,7 +192,7 @@ export function LessonBulkCreatePanel({
                   slug: item.slug,
                   type: item.type,
                   titleZh: item.titleZh,
-                  titlePinyin: item.titlePinyin,
+                  titlePinyin: toPinyin(item.titleZh),
                   titleEn: item.titleEn,
                   listeningAudioUrl: item.listeningAudioUrl.trim() || undefined,
                   order: item.order,
@@ -288,11 +286,6 @@ export function LessonBulkCreatePanel({
                     label="Title ZH"
                     className="xl:col-span-4"
                   />
-                  <TextField<LessonBulkCreateValues>
-                    name={`items.${index}.titlePinyin` as never}
-                    label="Title Pinyin"
-                    className="xl:col-span-4"
-                  />
                   <AudioUrlField<LessonBulkCreateValues>
                     name={`items.${index}.listeningAudioUrl` as never}
                     label="Listening Audio (Lesson-wide)"
@@ -301,11 +294,6 @@ export function LessonBulkCreatePanel({
                     description="Upload once and reuse in learner Listening exercises for this lesson."
                   />
                 </div>
-
-                <LivePinyinAutoFill<LessonBulkCreateValues>
-                  sourceName={`items.${index}.titleZh` as never}
-                  targetName={`items.${index}.titlePinyin` as never}
-                />
               </div>
             ))}
 
@@ -319,7 +307,6 @@ export function LessonBulkCreatePanel({
                     slug: "",
                     type: "standard",
                     titleZh: "",
-                    titlePinyin: "",
                     titleEn: "",
                     listeningAudioUrl: "",
                     order: lessonArray.fields.length + 1,

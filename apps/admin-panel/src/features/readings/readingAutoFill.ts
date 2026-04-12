@@ -4,7 +4,10 @@ import {
   safeParseAutoFillJsonInput,
 } from "@/features/content/shared/autoFillJson";
 import type { CourseBulkLessonItems } from "@/features/content/shared/courseBulkImport";
-import { stringifyPrettyJson } from "@/features/content/shared/helpers";
+import {
+  stringifyPrettyJson,
+  toPinyin,
+} from "@/features/content/shared/helpers";
 import type { CreateReadingsValues } from "./schemas";
 
 type ReadingLineDraft = {
@@ -65,6 +68,11 @@ const readingCourseAutoFillJsonSchema = z
   .strict();
 
 type ReadingCourseLessonDraft = z.infer<typeof readingCourseLessonSchema>;
+
+function resolveReadingPinyin(textZh: string, pinyinValue?: string) {
+  const normalized = typeof pinyinValue === "string" ? pinyinValue.trim() : "";
+  return normalized || toPinyin(textZh);
+}
 
 export type ReadingCourseParseResult = {
   lessons: ReadingCourseLessonDraft[];
@@ -266,14 +274,14 @@ export function buildReadingItemsFromPaste(
 
   return sections.map((section, sectionIndex) => ({
     titleZh: section.titleZh,
-    titlePinyin: section.titlePinyin ?? "",
+    titlePinyin: resolveReadingPinyin(section.titleZh, section.titlePinyin),
     titleEn: section.titleEn ?? "",
     listeningUrl: section.listeningUrl ?? "",
     order: sectionIndex + 1,
     content: section.lines.map((line, lineIndex) => ({
       narrator: line.narrator ?? "",
       textZh: line.textZh,
-      textPinyin: line.textPinyin ?? "",
+      textPinyin: resolveReadingPinyin(line.textZh, line.textPinyin),
       textEn: line.textEn ?? "",
       textAudio: line.textAudio ?? "",
       order: lineIndex + 1,
@@ -293,14 +301,14 @@ export function buildReadingCourseItemsFromPaste(
       lessonOrder: lesson.lessonOrder,
       items: lesson.items.map((section, sectionIndex) => ({
         titleZh: section.titleZh,
-        titlePinyin: section.titlePinyin ?? "",
+        titlePinyin: resolveReadingPinyin(section.titleZh, section.titlePinyin),
         titleEn: section.titleEn ?? "",
         listeningUrl: section.listeningUrl ?? "",
         order: sectionIndex + 1,
         content: section.lines.map((line, lineIndex) => ({
           narrator: line.narrator ?? "",
           textZh: line.textZh,
-          textPinyin: line.textPinyin ?? "",
+          textPinyin: resolveReadingPinyin(line.textZh, line.textPinyin),
           textEn: line.textEn ?? "",
           textAudio: line.textAudio ?? "",
           order: lineIndex + 1,

@@ -5,6 +5,13 @@ import AppError from "@/lib/errors/AppError.js";
 import { AdminModel } from "@/app/modules/admin/admin.model.js";
 import { UserModel } from "@/app/modules/user/user.model.js";
 import { TAuthRole } from "@/app/modules/auth/auth.interface.js";
+import {
+  extractAccessTokenFromRequest,
+  isJtiRevoked,
+  readAuthSession,
+  secondsUntilUnixEpoch,
+  storeAuthSession,
+} from "@/lib/redis/authSessionCache.js";
 
 export interface AuthRequest extends Request {
   user?: {
@@ -27,10 +34,10 @@ export const requireAuth = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    // Support both cookie and Bearer header
-    const token =
-      req.cookies?.accessToken ||
-      req.headers.authorization?.replace("Bearer ", "");
+    const token = extractAccessTokenFromRequest(req as unknown as {
+      cookies?: Record<string, unknown>;
+      headers?: Record<string, unknown>;
+    });
 
     if (!token) throw new AppError(401, "Access token required");
 
@@ -39,7 +46,32 @@ export const requireAuth = async (
       email: string;
       role: TAuthRole;
       tokenVersion: number;
+      jti?: string;
+      exp?: number;
     };
+
+    if (await isJtiRevoked(decoded.jti)) {
+      throw new AppError(401, "Access token has been revoked");
+    }
+
+    const cachedSession = await readAuthSession(decoded._id, decoded.role);
+    if (
+      cachedSession &&
+      cachedSession.status === "active" &&
+      cachedSession.tokenVersion === decoded.tokenVersion
+    ) {
+      req.user = {
+        _id: cachedSession.userId,
+        email: cachedSession.email,
+        name: cachedSession.name,
+        status: cachedSession.status,
+        role: cachedSession.role,
+        tokenVersion: cachedSession.tokenVersion,
+      };
+
+      next();
+      return;
+    }
 
     const account =
       decoded.role === "admin"
@@ -64,6 +96,19 @@ export const requireAuth = async (
       role: decoded.role,
       tokenVersion: account.tokenVersion,
     };
+
+    await storeAuthSession(
+      {
+        userId: String(account._id),
+        email: account.email,
+        name: account.name,
+        status: account.status,
+        role: decoded.role,
+        tokenVersion: account.tokenVersion,
+      },
+      secondsUntilUnixEpoch(decoded.exp),
+    );
+
     next();
   } catch (error) {
     next(error);

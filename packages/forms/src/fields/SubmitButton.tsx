@@ -1,6 +1,7 @@
 import { cn } from "@repo/utils";
 import type { ButtonHTMLAttributes, FC, ReactNode } from "react";
 import { useFormContext } from "react-hook-form";
+import { useFormThemeClasses } from "../FormThemeContext";
 
 type SubmitButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -25,6 +26,7 @@ export const SubmitButton: FC<SubmitButtonProps> = ({
   ...props
 }) => {
   const { formState } = useFormContext();
+  const themeClasses = useFormThemeClasses();
   const loading = isLoading ?? formState.isSubmitting;
 
   return (
@@ -32,7 +34,7 @@ export const SubmitButton: FC<SubmitButtonProps> = ({
       type="submit"
       disabled={disabled || loading}
       className={cn(
-        "rounded-md border border-primary bg-primary px-4 py-2 font-medium text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-60",
+        themeClasses.submitButton,
         width === "full" ? "w-full" : "w-auto",
         className,
       )}

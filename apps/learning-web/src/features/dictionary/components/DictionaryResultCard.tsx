@@ -1,5 +1,6 @@
 import { Volume2 } from "lucide-react";
 import type { IDictionarySearchItem } from "@repo/types";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { formatMatchType, formatPinyinWithTone } from "./dictionary-utils";
 
 type DictionaryResultCardProps = {
@@ -20,6 +21,9 @@ export function DictionaryResultCard({
   onPronounce,
 }: DictionaryResultCardProps) {
   const pinyinWithTone = formatPinyinWithTone(item.pinyinNumbered);
+  const displayPinyin = toLowercasePinyin(
+    pinyinWithTone || item.pinyinNumbered,
+  );
 
   return (
     <li>
@@ -47,7 +51,7 @@ export function DictionaryResultCard({
               {item.simplified}
             </p>
             <p className="mt-1 truncate text-xs font-semibold tracking-[0.04em] text-amber-700">
-              {pinyinWithTone || item.pinyinNumbered}
+              {displayPinyin}
             </p>
           </div>
 

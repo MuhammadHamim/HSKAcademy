@@ -19,6 +19,7 @@ import type { IDictionarySearchItem } from "@repo/types";
 import { useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { DictionaryResultCard } from "./DictionaryResultCard";
 import { formatMatchType, formatPinyinWithTone } from "./dictionary-utils";
 import {
@@ -92,6 +93,10 @@ function DictionaryDetailPanel({
   onPronounce: (text: string) => void;
 }) {
   const pinyinWithTone = formatPinyinWithTone(item.pinyinNumbered);
+  const displayPinyin = toLowercasePinyin(
+    pinyinWithTone || item.pinyinNumbered,
+  );
+  const numberedPinyin = toLowercasePinyin(item.pinyinNumbered);
 
   return (
     <article className="grid gap-3 p-3">
@@ -121,9 +126,9 @@ function DictionaryDetailPanel({
 
       <div className="grid gap-1">
         <p className="text-sm font-semibold tracking-[0.04em] text-amber-700">
-          {pinyinWithTone || item.pinyinNumbered}
+          {displayPinyin}
         </p>
-        <p className="text-xs text-stone-500">{item.pinyinNumbered}</p>
+        <p className="text-xs text-stone-500">{numberedPinyin}</p>
       </div>
 
       <div className="grid gap-1 text-sm text-stone-700">

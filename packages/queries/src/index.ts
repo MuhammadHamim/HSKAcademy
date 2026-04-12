@@ -34,6 +34,7 @@ import type {
   ExerciseAutoFillResponse,
   IDictionarySearchParams,
   IDictionarySearchResponse,
+  ThemePreference,
 } from "@repo/types";
 import { createApiClient } from "@repo/utils";
 
@@ -1067,6 +1068,32 @@ export async function fetchAuthMe(accessToken?: string) {
   const response = await apiClient.get<ApiResponse<IUser>>("/auth/me", {
     headers: authHeaders(accessToken),
   });
+  return unwrap(response);
+}
+
+export async function fetchUserThemePreference(accessToken?: string) {
+  const response = await apiClient.get<ApiResponse<{ theme: ThemePreference }>>(
+    "/users/preferences/theme",
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
+  return unwrap(response);
+}
+
+export async function updateUserThemePreference(
+  theme: ThemePreference,
+  accessToken?: string,
+) {
+  const response = await apiClient.put<ApiResponse<{ theme: ThemePreference }>>(
+    "/users/preferences/theme",
+    { theme },
+    {
+      headers: authHeaders(accessToken),
+    },
+  );
+
   return unwrap(response);
 }
 

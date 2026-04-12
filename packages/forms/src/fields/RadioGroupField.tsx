@@ -1,11 +1,8 @@
 import { cn } from "@repo/utils";
 import type { FieldValues, Path } from "react-hook-form";
 import { useFormContext } from "react-hook-form";
-import {
-  FORM_DESCRIPTION_STYLES,
-  FORM_LABEL_STYLES,
-  FORM_MESSAGE_STYLES,
-} from "../constants";
+import { FORM_LABEL_STYLES } from "../constants";
+import { useFormThemeClasses } from "../FormThemeContext";
 
 type RadioOption = { value: string; text: string };
 
@@ -36,11 +33,12 @@ export function RadioGroupField<T extends FieldValues>({
 
   const error = errors[name];
   const selected = watch(name);
+  const themeClasses = useFormThemeClasses();
 
   return (
-    <div className={cn("space-y-1", className)}>
+    <div className={cn(themeClasses.fieldWrapper, className)}>
       {label ? (
-        <label className={FORM_LABEL_STYLES}>
+        <label className={cn(FORM_LABEL_STYLES, themeClasses.label)}>
           {label}
           {required ? " *" : ""}
         </label>
@@ -60,7 +58,7 @@ export function RadioGroupField<T extends FieldValues>({
               type="radio"
               value={option.value}
               checked={String(selected ?? "") === option.value}
-              className="h-4 w-4 border border-input"
+              className={themeClasses.checkable}
               {...register(name)}
             />
             <span>{option.text}</span>
@@ -68,10 +66,10 @@ export function RadioGroupField<T extends FieldValues>({
         ))}
       </div>
       {description ? (
-        <p className={FORM_DESCRIPTION_STYLES}>{description}</p>
+        <p className={themeClasses.description}>{description}</p>
       ) : null}
       {error ? (
-        <p className={FORM_MESSAGE_STYLES}>{error.message as string}</p>
+        <p className={themeClasses.message}>{error.message as string}</p>
       ) : null}
     </div>
   );

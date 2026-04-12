@@ -19,24 +19,24 @@ function UnsupportedExerciseRenderer({
   const [submitted, setSubmitted] = useState(false);
 
   return (
-    <section className="grid gap-2 rounded-md border border-amber-200 bg-amber-50/70 p-4">
+    <section className="exercise-mode-shell grid gap-1.5 rounded-md border border-amber-300 bg-amber-50/80 p-2.5 dark:border-amber-500/45 dark:bg-amber-500/14">
       <div className="flex items-center justify-between gap-2">
-        <strong className="text-sm font-bold text-amber-900">
+        <strong className="text-sm font-bold text-amber-900 dark:text-amber-100">
           {exercise.title.en || exercise.title.zh || "Exercise"}
         </strong>
-        <span className="rounded-md border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-amber-800">
+        <span className="rounded-md border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-amber-800 dark:border-amber-500/45 dark:bg-card dark:text-amber-200">
           {exercise.type}
         </span>
       </div>
 
-      <p className="text-sm text-amber-900">
+      <p className="text-sm text-amber-900 dark:text-amber-200">
         This exercise type is available in content data but does not have a
         dedicated learner renderer yet.
       </p>
 
       <button
         type="button"
-        className="inline-flex h-9 w-fit items-center justify-center rounded-md border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+        className="inline-flex h-9 w-fit items-center justify-center rounded-md border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 dark:border-amber-500/45 dark:bg-card dark:text-amber-200 dark:hover:bg-amber-500/18"
         onClick={() => {
           setSubmitted(true);
           onAnswered(exercise._id, true);

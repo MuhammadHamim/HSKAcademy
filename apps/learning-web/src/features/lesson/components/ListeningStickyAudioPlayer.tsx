@@ -259,9 +259,9 @@ export function ListeningStickyAudioPlayer({
   };
 
   return (
-    <aside className="grid gap-3 rounded-md border border-amber-200 bg-linear-to-br from-amber-50/85 to-orange-50/85 p-4 shadow-sm">
+    <aside className="grid gap-2.5 rounded-md border border-slate-300 bg-linear-to-br from-slate-100/95 to-slate-200/75 p-3 shadow-sm dark:border-slate-700 dark:from-slate-950 dark:via-slate-900 dark:to-slate-900">
       <div className="grid gap-1">
-        <p className="text-sm font-bold text-amber-950">
+        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
           Lesson Listening Audio: {fallbackText}
         </p>
       </div>
@@ -289,7 +289,7 @@ export function ListeningStickyAudioPlayer({
 
       {hasAudio ? (
         <>
-          <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
             <span>{formatClock(currentTime)}</span>
             <span>{formatClock(duration)}</span>
           </div>
@@ -297,7 +297,7 @@ export function ListeningStickyAudioPlayer({
           <button
             ref={timelineRef}
             type="button"
-            className="relative block h-2.5 w-full cursor-pointer touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/70 disabled:cursor-not-allowed"
+            className="relative block h-2.5 w-full cursor-pointer touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 disabled:cursor-not-allowed"
             title="Click or drag to seek"
             aria-label="Audio timeline"
             disabled={!hasAudio || duration <= 0}
@@ -319,20 +319,20 @@ export function ListeningStickyAudioPlayer({
           >
             {timelinePreview ? (
               <span
-                className="pointer-events-none absolute -top-7 z-10 -translate-x-1/2 rounded-md border border-amber-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 shadow-sm"
+                className="pointer-events-none absolute -top-7 z-10 -translate-x-1/2 rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-900 shadow-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                 style={{ left: `${timelinePreview.percent}%` }}
               >
                 {formatClock(timelinePreview.time)}
               </span>
             ) : null}
-            <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-amber-200/70">
+            <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-slate-300/70 dark:bg-slate-800/85">
               <span
-                className="block h-full bg-amber-600 transition-[width] duration-150"
+                className="block h-full bg-sky-600 transition-[width] duration-150 dark:bg-sky-400"
                 style={{ width: `${progressPercent}%` }}
               />
             </span>
             <span
-              className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-amber-700 bg-white shadow-sm"
+              className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-700 bg-slate-50 shadow-sm dark:border-sky-300 dark:bg-slate-950"
               style={{ left: `${progressPercent}%` }}
             />
           </button>
@@ -340,7 +340,7 @@ export function ListeningStickyAudioPlayer({
           <div className="mx-auto grid w-full grid-cols-4 gap-2 sm:w-[30%] lg:w-[25%]">
             <button
               type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
               title="Backward 5 seconds"
               disabled={!hasAudio}
               onClick={() => seekBy(-SEEK_SECONDS)}
@@ -349,7 +349,7 @@ export function ListeningStickyAudioPlayer({
             </button>
             <button
               type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
               title={isPlaying ? "Pause" : "Play"}
               disabled={!hasAudio}
               onClick={() => {
@@ -364,7 +364,7 @@ export function ListeningStickyAudioPlayer({
             </button>
             <button
               type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
               title="Stop"
               disabled={!hasAudio}
               onClick={stopPlayback}
@@ -373,7 +373,7 @@ export function ListeningStickyAudioPlayer({
             </button>
             <button
               type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
               title="Forward 5 seconds"
               disabled={!hasAudio}
               onClick={() => seekBy(SEEK_SECONDS)}
@@ -385,19 +385,19 @@ export function ListeningStickyAudioPlayer({
           <div className="mx-auto grid w-full grid-cols-[2.6rem_1fr_2.6rem] items-center gap-2 sm:w-[30%] lg:w-[25%]">
             <button
               type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
               title="Decrease speed"
               disabled={!hasAudio || playbackRate <= MIN_PLAYBACK_RATE}
               onClick={decreaseSpeed}
             >
               <Minus size={14} aria-hidden />
             </button>
-            <div className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-amber-100/80 px-2 text-xs font-bold text-amber-900">
+            <div className="inline-flex h-9 items-center justify-center rounded-md border border-sky-300 bg-sky-100/80 px-2 text-xs font-bold text-sky-900 dark:border-sky-500/45 dark:bg-sky-500/20 dark:text-sky-100">
               {playbackRate.toFixed(2)}x
             </div>
             <button
               type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-amber-300 bg-white text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
               title="Increase speed"
               disabled={!hasAudio || playbackRate >= MAX_PLAYBACK_RATE}
               onClick={increaseSpeed}
@@ -407,7 +407,7 @@ export function ListeningStickyAudioPlayer({
           </div>
         </>
       ) : (
-        <p className="rounded-md border border-dashed border-amber-300 bg-white/70 px-3 py-2 text-xs font-semibold text-amber-800">
+        <p className="rounded-md border border-dashed border-slate-300 bg-slate-50/75 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-900/65 dark:text-slate-200">
           No lesson listening audio uploaded yet.
         </p>
       )}

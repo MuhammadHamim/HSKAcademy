@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
 import { ListeningStickyAudioPlayer } from "./ListeningStickyAudioPlayer";
@@ -219,22 +219,55 @@ export function ExercisesTab({
   }, [activeSection, sectionExercises]);
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-2.5">
       <div ref={sectionTopRef} />
-      <div className="grid gap-2 rounded-md border border-stone-200/80 bg-white/90 p-3 shadow-sm sm:grid-cols-3 sm:p-4">
+      <div className="grid gap-2 rounded-md border border-slate-300/80 bg-white/95 p-2 shadow-sm sm:grid-cols-3 dark:border-slate-700 dark:bg-slate-900/75">
         {EXERCISE_SECTIONS.map((section) => {
           const isActive = section === activeSection;
           const count = sectionExercises[section].length;
+          const darkSectionTone =
+            section === "Listening"
+              ? {
+                  active:
+                    "dark:border-[#3366FF]/60 dark:bg-[#3366FF]/20 dark:text-[#1DA1F2] dark:ring-[#3366FF]/40",
+                  inactive:
+                    "dark:hover:border-[#1DA1F2]/55 dark:hover:bg-[#3366FF]/12 dark:hover:text-[#1DA1F2]",
+                  activeCount:
+                    "dark:border-[#1DA1F2]/55 dark:bg-[#3366FF]/24 dark:text-[#1DA1F2]",
+                }
+              : section === "Reading"
+                ? {
+                    active:
+                      "dark:border-[#67E8F9]/60 dark:bg-[#00A676]/22 dark:text-[#67E8F9] dark:ring-[#00A676]/45",
+                    inactive:
+                      "dark:hover:border-[#67E8F9]/55 dark:hover:bg-[#00A676]/14 dark:hover:text-[#67E8F9]",
+                    activeCount:
+                      "dark:border-[#67E8F9]/55 dark:bg-[#00A676]/25 dark:text-[#67E8F9]",
+                  }
+                : {
+                    active:
+                      "dark:border-[#FFBB00]/60 dark:bg-[#FFBB00]/20 dark:text-[#BFDBFE] dark:ring-[#FFBB00]/42",
+                    inactive:
+                      "dark:hover:border-[#FFBB00]/55 dark:hover:bg-[#FFBB00]/14 dark:hover:text-[#BFDBFE]",
+                    activeCount:
+                      "dark:border-[#FFBB00]/55 dark:bg-[#FFBB00]/25 dark:text-[#BFDBFE]",
+                  };
 
           return (
             <button
               key={section}
               type="button"
               className={[
-                "inline-flex cursor-pointer items-center justify-between rounded-md border px-3 py-2 text-sm font-semibold transition-all duration-200",
+                "inline-flex cursor-pointer items-center justify-between rounded-md border px-3 py-1.5 text-sm font-semibold transition-all duration-200",
                 isActive
-                  ? "border-red-300 bg-red-100 text-red-800 ring-2 ring-red-200"
-                  : "border-stone-200 bg-white text-stone-700 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
+                  ? [
+                      "border-sky-300 bg-sky-100 text-sky-900 ring-2 ring-sky-200",
+                      darkSectionTone.active,
+                    ].join(" ")
+                  : [
+                      "border-slate-200 bg-white text-slate-700 hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-800 dark:border-slate-700 dark:bg-slate-900/65 dark:text-slate-100",
+                      darkSectionTone.inactive,
+                    ].join(" "),
               ].join(" ")}
               onClick={() => handleSectionChange(section)}
             >
@@ -243,8 +276,11 @@ export function ExercisesTab({
                 className={[
                   "inline-flex min-w-6 items-center justify-center rounded-md border px-1.5 py-0.5 text-xs",
                   isActive
-                    ? "border-red-300 bg-white text-red-700"
-                    : "border-stone-200 bg-stone-100 text-stone-600",
+                    ? [
+                        "border-sky-300 bg-white text-sky-800",
+                        darkSectionTone.activeCount,
+                      ].join(" ")
+                    : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200",
                 ].join(" ")}
               >
                 {count}
@@ -254,46 +290,42 @@ export function ExercisesTab({
         })}
       </div>
 
-      <div
-        className={[
-          "grid gap-3",
-        ].join(" ")}
-      >
+      <div className={["grid gap-2.5"].join(" ")}>
         <div
           className={[
-            "grid gap-3 rounded-md border border-stone-200 bg-white/90 p-4 shadow-sm sm:p-5",
+            "grid gap-2 rounded-md border border-slate-300 bg-white/95 p-2.5 shadow-sm sm:p-3 dark:border-slate-700 dark:bg-slate-900/75",
             activeSection === "Listening" ? "order-2" : "",
           ].join(" ")}
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xl font-black tracking-tight text-stone-900">
+            <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
               {activeSection}
             </h3>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {isSyncing ? (
-                <span className="inline-flex rounded-md border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
+                <span className="inline-flex rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700 dark:border-[#00B7C2]/55 dark:bg-[#64748B]/20 dark:text-[#00B7C2]">
                   Syncing
                 </span>
               ) : null}
               {pendingAttemptCount > 0 ? (
-                <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:border-[#BFDBFE]/60 dark:bg-[#BFDBFE]/16 dark:text-[#BFDBFE]">
                   {pendingAttemptCount} queued
                 </span>
               ) : null}
-              <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+              <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:border-[#E71225]/60 dark:bg-[#E71225]/18 dark:text-[#E71225]">
                 {answered}/{currentSectionExercises.length} answered
               </span>
             </div>
           </div>
 
-          <p className="text-sm text-stone-600">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
             Complete each exercise, then retry incorrect items to reinforce weak
             spots.
           </p>
 
           {currentSectionExercises.length === 0 ? (
-            <div className="rounded-md border border-dashed border-stone-300 bg-stone-50/70 px-4 py-3">
-              <p className="text-sm font-semibold text-stone-700">
+            <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/80 px-2.5 py-2 dark:border-slate-600 dark:bg-slate-800/35">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                 No {activeSection.toLowerCase()} exercises available in this
                 lesson yet.
               </p>
@@ -303,7 +335,7 @@ export function ExercisesTab({
           {currentSectionExercises.map((exercise) => (
             <div
               key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
-              className="grid gap-2"
+              className="grid gap-1"
             >
               <div className="toolbar toolbar-space-between">
                 <span className="badge">Question {exercise.order}</span>
@@ -359,21 +391,21 @@ export function ExercisesTab({
             </div>
           ))}
 
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="grid gap-1">
-              <strong className="text-sm font-bold text-stone-700">
+          <div className="flex flex-wrap items-end justify-between gap-2.5">
+            <div className="grid gap-0.5">
+              <strong className="text-xs font-bold text-slate-800 dark:text-slate-100">
                 Section Score (latest)
               </strong>
-              <span className="text-sm font-semibold text-stone-800">
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {score}/{currentSectionExercises.length}
               </span>
-              <span className="text-xs text-stone-500">
+              <span className="text-[10px] text-slate-500 dark:text-slate-300">
                 Attempt accuracy: {totalCorrectAttempts}/{totalAttempts || 0}
               </span>
             </div>
             <button
               type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-8 items-center justify-center rounded-md border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/80 dark:text-slate-100 dark:hover:border-[#1DA1F2]/55 dark:hover:bg-[#1DA1F2]/15 dark:hover:text-[#1DA1F2]"
               disabled={!incorrectExercises.length}
               onClick={() => {
                 setRetryVersion((prev) => {

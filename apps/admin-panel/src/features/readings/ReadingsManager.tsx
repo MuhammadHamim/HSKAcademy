@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FieldArray, GenericForm, TextField, TextareaField } from "@repo/forms";
+import { GenericForm } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
@@ -10,17 +10,16 @@ import {
   useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse, ILesson, IReading } from "@repo/types";
-import { Plus, Trash2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LessonContentSummaryCard } from "@/features/content/shared/LessonContentSummaryCard";
 import {
+  type CourseBulkLessonItems,
   findMissingLessonOrders,
   formatCourseBulkImportProgress,
   formatCourseBulkImportSummary,
@@ -42,7 +41,6 @@ import {
   toErrorMessage,
   toLessonOptions,
 } from "@/features/content/shared/helpers";
-import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import {
   analyzeReadingCoursePasteText,
   buildReadingCourseItemsFromPaste,
@@ -57,6 +55,8 @@ import {
   emptyReadingItem,
   type CreateReadingsValues,
 } from "@/features/readings/schemas";
+import { ReadingCourseDraftEditor } from "@/features/readings/ReadingCourseDraftEditor";
+import { ReadingItemsFormSection } from "@/features/readings/ReadingItemsFormSection";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -76,6 +76,9 @@ type ReadingsManagerProps = {
 const COURSE_BULK_BATCH_SIZE = 50;
 const COURSE_BULK_MAX_PARALLEL_LESSONS = 2;
 const COURSE_BULK_PARALLEL_THRESHOLD = 3;
+
+type ReadingCourseLessonDraft =
+  CourseBulkLessonItems<CreateReadingsValues["items"][number]>;
 
 export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const queryClient = useQueryClient();
@@ -100,6 +103,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const [isDeletingReading, setIsDeletingReading] = useState(false);
   const [courseBulkPasteText, setCourseBulkPasteText] = useState("");
   const [isUploadingCourseBulk, setIsUploadingCourseBulk] = useState(false);
+  const [courseDraftLessonItems, setCourseDraftLessonItems] = useState<
+    ReadingCourseLessonDraft[] | null
+  >(null);
   const [courseLessonDraftItems, setCourseLessonDraftItems] = useState<
     CreateReadingsValues["items"] | null
   >(null);
@@ -185,6 +191,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   };
 
   const canSubmitReading = Boolean(selectedCourse && selectedLesson);
+  const isCourseDraftMode =
+    !editingReading && Boolean(courseDraftLessonItems?.length);
   const canGenerateReadingAudio = Boolean(
     selectedCourse && (generateCourseAudio || selectedLesson),
   );
@@ -352,6 +360,40 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     }
   };
 
+  const resolveCourseLessonItemsFromPaste = () => {
+    if (!courseBulkPasteText.trim()) {
+      throw new Error("Paste course JSON first.");
+    }
+
+    if (courseBulkPreview.errorMessage) {
+      throw new Error(courseBulkPreview.errorMessage);
+    }
+
+    if (lessons.length === 0) {
+      throw new Error(
+        "No lessons found in this course. Create lessons first, then upload readings.",
+      );
+    }
+
+    const lessonItems = buildReadingCourseItemsFromPaste(courseBulkPasteText);
+    if (lessonItems.length === 0) {
+      throw new Error("No lesson items found in pasted course JSON.");
+    }
+
+    const missingLessonOrders = findMissingLessonOrders(
+      lessons,
+      lessonItems.map((entry) => entry.lessonOrder),
+    );
+
+    if (missingLessonOrders.length > 0) {
+      throw new Error(
+        `Create all referenced lessons before upload. Missing lesson order(s): ${missingLessonOrders.join(", ")}.`,
+      );
+    }
+
+    return lessonItems;
+  };
+
   const handleCourseBulkUpload = async () => {
     let progressToast: ReturnType<typeof createProgressToast> | null = null;
 
@@ -365,35 +407,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     }
 
     try {
-      if (!courseBulkPasteText.trim()) {
-        throw new Error("Paste course JSON first.");
-      }
-
-      if (courseBulkPreview.errorMessage) {
-        throw new Error(courseBulkPreview.errorMessage);
-      }
-
-      if (lessons.length === 0) {
-        throw new Error(
-          "No lessons found in this course. Create lessons first, then upload readings.",
-        );
-      }
-
-      const lessonItems = buildReadingCourseItemsFromPaste(courseBulkPasteText);
-      if (lessonItems.length === 0) {
-        throw new Error("No lesson items found in pasted course JSON.");
-      }
-
-      const missingLessonOrders = findMissingLessonOrders(
-        lessons,
-        lessonItems.map((entry) => entry.lessonOrder),
-      );
-
-      if (missingLessonOrders.length > 0) {
-        throw new Error(
-          `Create all referenced lessons before upload. Missing lesson order(s): ${missingLessonOrders.join(", ")}.`,
-        );
-      }
+      const lessonItems =
+        courseDraftLessonItems && courseDraftLessonItems.length > 0
+          ? courseDraftLessonItems
+          : resolveCourseLessonItemsFromPaste();
 
       setIsUploadingCourseBulk(true);
 
@@ -439,6 +456,9 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
       setStatusMessage(`Reading course upload completed. ${summary}`);
       setCourseBulkPasteText("");
+      setCourseDraftLessonItems(null);
+      setCourseLessonDraftItems(null);
+      setManualFormSeed((seed) => seed + 1);
 
       await queryClient.invalidateQueries({
         queryKey: ["admin", "readings"],
@@ -459,6 +479,26 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     }
   };
 
+  const handleAutoFillWholeCourseFromPaste = () => {
+    try {
+      const lessonItems = resolveCourseLessonItemsFromPaste();
+      const totalItems = lessonItems.reduce(
+        (sum, lesson) => sum + lesson.items.length,
+        0,
+      );
+
+      setCourseDraftLessonItems(lessonItems);
+      setCourseLessonDraftItems(null);
+
+      setManualFormSeed((seed) => seed + 1);
+      setStatusMessage(
+        `Auto-filled whole course draft with ${lessonItems.length} lesson(s) and ${totalItems} reading item(s). Scroll and review all lessons in editable form sections, then upload.`,
+      );
+    } catch (error) {
+      setStatusMessage(toErrorMessage(error));
+    }
+  };
+
   const handleAutoFillSelectedLessonFromCourse = () => {
     try {
       if (!selectedLesson) {
@@ -467,15 +507,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
         );
       }
 
-      if (!courseBulkPasteText.trim()) {
-        throw new Error("Paste course JSON first.");
-      }
-
-      if (courseBulkPreview.errorMessage) {
-        throw new Error(courseBulkPreview.errorMessage);
-      }
-
-      const lessonItems = buildReadingCourseItemsFromPaste(courseBulkPasteText);
+      const lessonItems = resolveCourseLessonItemsFromPaste();
       const matchedLesson = lessonItems.find(
         (entry) => entry.lessonOrder === selectedLesson.order,
       );
@@ -492,6 +524,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           order: index + 1,
         })),
       );
+      setCourseDraftLessonItems(null);
       setManualFormSeed((seed) => seed + 1);
       setStatusMessage(
         `Auto-filled lesson ${selectedLesson.order} draft with ${matchedLesson.items.length} reading item(s). Review and save when ready.`,
@@ -546,6 +579,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 courseId: scope.course,
                 lessonId: scope.lesson,
               });
+              setCourseDraftLessonItems(null);
               setCourseLessonDraftItems(null);
               setManageSearch("");
               setStatusMessage("");
@@ -655,7 +689,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
               <CourseBulkUploadPanel
                 title="Course Bulk Upload (Reading JSON)"
-                description="Paste lesson-mapped JSON to upload readings for multiple lessons with chunked requests and progress tracking."
+                description="Paste lesson-mapped JSON to upload readings for the full course. Pinyin is auto-generated for all reading titles and lines during upload."
                 formatModalTitle="Reading Course JSON Format"
                 formatModalDescription="Use strict JSON with lessons[].lessonOrder and lessons[].items[] to upload one full course."
                 formatExample={READING_COURSE_JSON_FORMAT_EXAMPLE}
@@ -667,7 +701,10 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 extraPreviewCount={courseBulkPreview.lineCount}
                 previewError={courseBulkPreview.errorMessage}
                 actionLabel="Upload Readings For Course"
-                autoFillLessonLabel="Auto Fill Current Lesson"
+                autoFillCourseLabel="Auto Fill Whole Course Form"
+                autoFillCourseDisabled={!selectedCourse}
+                onAutoFillCourse={handleAutoFillWholeCourseFromPaste}
+                autoFillLessonLabel="Preview Selected Lesson In Form"
                 autoFillLessonDisabled={!scopeLessonId}
                 onAutoFillLesson={handleAutoFillSelectedLessonFromCourse}
                 disabled={
@@ -679,6 +716,28 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 isUploading={isUploadingCourseBulk}
                 onUpload={handleCourseBulkUpload}
               />
+
+              {courseDraftLessonItems && courseDraftLessonItems.length > 0 ? (
+                <ReadingCourseDraftEditor
+                  lessons={courseDraftLessonItems}
+                  accessToken={accessToken}
+                  formSeed={manualFormSeed}
+                  disabled={
+                    !selectedCourse ||
+                    isSubmitting ||
+                    isGeneratingLessonAudio ||
+                    isUploadingCourseBulk
+                  }
+                  isUploading={isUploadingCourseBulk}
+                  onChange={setCourseDraftLessonItems}
+                  onUpload={handleCourseBulkUpload}
+                  onClear={() => {
+                    setCourseDraftLessonItems(null);
+                    setCourseLessonDraftItems(null);
+                    setManualFormSeed((seed) => seed + 1);
+                  }}
+                />
+              ) : null}
             </>
           )}
 
@@ -691,7 +750,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             promptMessage="Select course and lesson to see current readings."
           />
 
-          <GenericForm<CreateReadingsValues>
+          {isCourseDraftMode ? null : (
+            <GenericForm<CreateReadingsValues>
             key={`reading-form-${manualFormSeed}-${editingReading?._id ?? "create"}`}
             schema={createReadingsSchema}
             initialValues={
@@ -846,239 +906,30 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
             <ReadingDraftMissingNotice className="mt-3" />
 
-            <FieldArray<CreateReadingsValues> name={"items" as const}>
-              {(readingArray) => (
-                <div className="space-y-4">
-                  {readingArray.fields.map((field, readingIndex) => (
-                    <div
-                      key={field.id}
-                      className="rounded-md border border-border/50 bg-card/60 p-4"
-                    >
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-sm font-semibold text-foreground">
-                          Reading #{readingIndex + 1}
-                        </h4>
-                        <button
-                          type="button"
-                          className="admin-button h-8 w-full px-2 sm:w-auto"
-                          onClick={() => readingArray.remove(readingIndex)}
-                          disabled={
-                            isSubmitting ||
-                            isUploadingCourseBulk ||
-                            editingReading !== null ||
-                            readingArray.fields.length === 1
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+            <ReadingItemsFormSection
+              accessToken={accessToken}
+              disableMutations={isSubmitting || isUploadingCourseBulk}
+              lockStructure={editingReading !== null}
+              showAddItemButton={!editingReading}
+            />
 
-                      <div className="admin-form-grid">
-                        <TextField<CreateReadingsValues>
-                          name={`items.${readingIndex}.titleEn` as never}
-                          label="Title EN"
-                          className="xl:col-span-4"
-                        />
-                        <TextField<CreateReadingsValues>
-                          name={`items.${readingIndex}.titleZh` as never}
-                          label="Title ZH"
-                          className="xl:col-span-4"
-                        />
-                        <TextField<CreateReadingsValues>
-                          name={`items.${readingIndex}.titlePinyin` as never}
-                          label="Title Pinyin"
-                          className="xl:col-span-4"
-                        />
-                        <AudioUrlField<CreateReadingsValues>
-                          name={`items.${readingIndex}.listeningUrl` as never}
-                          label="Listening Audio"
-                          accessToken={accessToken}
-                          className="xl:col-span-8"
-                        />
-                        <TextField<CreateReadingsValues>
-                          name={`items.${readingIndex}.order` as never}
-                          label="Order"
-                          type="number"
-                          className="xl:col-span-4"
-                        />
-                      </div>
-
-                      <LivePinyinAutoFill<CreateReadingsValues>
-                        sourceName={`items.${readingIndex}.titleZh` as never}
-                        targetName={
-                          `items.${readingIndex}.titlePinyin` as never
-                        }
-                      />
-
-                      <div className="mt-4 space-y-3 rounded-md border border-border/40 bg-muted/20 p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                            Content Blocks
-                          </h5>
-                        </div>
-
-                        <FieldArray<CreateReadingsValues>
-                          name={`items.${readingIndex}.content` as never}
-                        >
-                          {(contentArray) => (
-                            <div className="space-y-3">
-                              {contentArray.fields.map(
-                                (contentField, contentIndex) => (
-                                  <div
-                                    key={contentField.id}
-                                    className="rounded-md border border-border/40 bg-card p-3"
-                                  >
-                                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                        Block #{contentIndex + 1}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        className="admin-button h-7 px-2"
-                                        onClick={() =>
-                                          contentArray.remove(contentIndex)
-                                        }
-                                        disabled={
-                                          isSubmitting ||
-                                          isUploadingCourseBulk ||
-                                          editingReading !== null ||
-                                          contentArray.fields.length === 1
-                                        }
-                                      >
-                                        <Trash2 size={12} />
-                                      </button>
-                                    </div>
-
-                                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                      <TextField<CreateReadingsValues>
-                                        name={
-                                          `items.${readingIndex}.content.${contentIndex}.narrator` as never
-                                        }
-                                        label="Narrator"
-                                      />
-                                      <TextField<CreateReadingsValues>
-                                        name={
-                                          `items.${readingIndex}.content.${contentIndex}.order` as never
-                                        }
-                                        type="number"
-                                        label="Order"
-                                      />
-                                      <AudioUrlField<CreateReadingsValues>
-                                        name={
-                                          `items.${readingIndex}.content.${contentIndex}.textAudio` as never
-                                        }
-                                        label="Block Audio"
-                                        accessToken={accessToken}
-                                        tts={{
-                                          textPath:
-                                            `items.${readingIndex}.content.${contentIndex}.textZh` as never,
-                                          purpose: "reading-line-audio",
-                                        }}
-                                        className="md:col-span-2"
-                                      />
-                                      <TextareaField<CreateReadingsValues>
-                                        name={
-                                          `items.${readingIndex}.content.${contentIndex}.textZh` as never
-                                        }
-                                        label="Text ZH"
-                                        rows={2}
-                                        className="md:col-span-2"
-                                      />
-                                      <TextField<CreateReadingsValues>
-                                        name={
-                                          `items.${readingIndex}.content.${contentIndex}.textPinyin` as never
-                                        }
-                                        label="Text Pinyin"
-                                        className="md:col-span-2"
-                                      />
-                                      <TextareaField<CreateReadingsValues>
-                                        name={
-                                          `items.${readingIndex}.content.${contentIndex}.textEn` as never
-                                        }
-                                        label="Text EN"
-                                        rows={2}
-                                        className="md:col-span-2"
-                                      />
-                                    </div>
-
-                                    <LivePinyinAutoFill<CreateReadingsValues>
-                                      sourceName={
-                                        `items.${readingIndex}.content.${contentIndex}.textZh` as never
-                                      }
-                                      targetName={
-                                        `items.${readingIndex}.content.${contentIndex}.textPinyin` as never
-                                      }
-                                    />
-                                  </div>
-                                ),
-                              )}
-
-                              <button
-                                type="button"
-                                className="admin-button w-full gap-2"
-                                disabled={
-                                  editingReading !== null ||
-                                  isSubmitting ||
-                                  isUploadingCourseBulk
-                                }
-                                onClick={() => {
-                                  contentArray.append({
-                                    narrator: "",
-                                    textZh: "",
-                                    textPinyin: "",
-                                    textEn: "",
-                                    textAudio: "",
-                                    order: contentArray.fields.length + 1,
-                                  });
-                                }}
-                              >
-                                <Plus size={14} /> Add Content Block
-                              </button>
-                            </div>
-                          )}
-                        </FieldArray>
-                      </div>
-                    </div>
-                  ))}
-
-                  <div className="flex flex-wrap gap-2">
-                    {editingReading ? null : (
-                      <button
-                        type="button"
-                        className="admin-button gap-2"
-                        onClick={() => {
-                          readingArray.append({
-                            ...emptyReadingItem,
-                            order: readingArray.fields.length + 1,
-                          });
-                        }}
-                        disabled={isSubmitting || isUploadingCourseBulk}
-                      >
-                        <Plus size={14} /> Add Reading Item
-                      </button>
-                    )}
-                    <button
-                      type="submit"
-                      className="admin-button admin-button-primary"
-                      disabled={
-                        !canSubmitReading ||
-                        isSubmitting ||
-                        isUploadingCourseBulk
-                      }
-                    >
-                      {isSubmitting
-                        ? editingReading
-                          ? "Updating..."
-                          : "Saving..."
-                        : editingReading
-                          ? "Update Reading"
-                          : "Save Readings"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </FieldArray>
-          </GenericForm>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                className="admin-button admin-button-primary"
+                disabled={!canSubmitReading || isSubmitting || isUploadingCourseBulk}
+              >
+                {isSubmitting
+                  ? editingReading
+                    ? "Updating..."
+                    : "Saving..."
+                  : editingReading
+                    ? "Update Reading"
+                    : "Save Readings"}
+              </button>
+            </div>
+            </GenericForm>
+          )}
         </AdminCard>
       ) : null}
 

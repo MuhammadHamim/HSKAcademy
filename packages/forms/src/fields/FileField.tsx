@@ -1,13 +1,8 @@
 import { cn } from "@repo/utils";
 import type { FieldValues, Path } from "react-hook-form";
 import { useFormContext } from "react-hook-form";
-import {
-  FORM_DESCRIPTION_STYLES,
-  FORM_INPUT_BASE_STYLES,
-  FORM_INPUT_SIZE_STYLES,
-  FORM_LABEL_STYLES,
-  FORM_MESSAGE_STYLES,
-} from "../constants";
+import { FORM_INPUT_ERROR_STYLES, FORM_INPUT_SIZE_STYLES } from "../constants";
+import { useFormThemeClasses } from "../FormThemeContext";
 
 type FileFieldProps<T extends FieldValues> = {
   name: Path<T>;
@@ -34,15 +29,21 @@ export function FileField<T extends FieldValues>({
 
   const error = errors[name];
   const selectedFile = watch(name) as File | null | undefined;
+  const themeClasses = useFormThemeClasses();
 
   return (
-    <div className={cn("space-y-1", className)}>
-      {label ? <label className={FORM_LABEL_STYLES}>{label}</label> : null}
+    <div className={cn(themeClasses.fieldWrapper, className)}>
+      {label ? <label className={themeClasses.label}>{label}</label> : null}
       <input
         type="file"
         accept={accept}
         disabled={disabled}
-        className={cn(FORM_INPUT_BASE_STYLES, FORM_INPUT_SIZE_STYLES.md)}
+        className={cn(
+          themeClasses.input,
+          error ? FORM_INPUT_ERROR_STYLES : "",
+          error ? themeClasses.inputError : "",
+          FORM_INPUT_SIZE_STYLES.md,
+        )}
         onChange={(event) => {
           const file = event.target.files?.[0] ?? null;
           setValue(name, file as T[Path<T>], {
@@ -55,10 +56,10 @@ export function FileField<T extends FieldValues>({
         <p className="text-xs text-muted-foreground">{selectedFile.name}</p>
       ) : null}
       {description ? (
-        <p className={FORM_DESCRIPTION_STYLES}>{description}</p>
+        <p className={themeClasses.description}>{description}</p>
       ) : null}
       {error ? (
-        <p className={FORM_MESSAGE_STYLES}>{error.message as string}</p>
+        <p className={themeClasses.message}>{error.message as string}</p>
       ) : null}
     </div>
   );

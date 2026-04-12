@@ -3,6 +3,7 @@ import { AccordionContent, AccordionItem, AccordionTrigger } from "@repo/ui";
 import { AudioButton } from "./AudioButton";
 import { VocabularyStrokeOrder } from "./VocabularyStrokeOrder";
 import { playAudioOrTts } from "@/lib/audio";
+import { toLowercasePinyin } from "@/lib/pinyin";
 
 type VocabularyAccordionItemProps = {
   item: IVocabulary;
@@ -24,7 +25,7 @@ export function VocabularyAccordionItem({
         <AccordionTrigger className="grid w-full min-w-0 gap-1 pr-12 text-left sm:grid-cols-[1.1fr_1.1fr_1.4fr_auto] sm:items-center sm:gap-2">
           <div className="flex items-start justify-between gap-2 sm:block">
             <div
-              className="text-4xl font-medium leading-none text-red-700"
+              className="learning-zh-contrast hanzi-text text-5xl font-normal leading-none text-foreground"
               onClick={() => {
                 void playAudioOrTts(item.audioUrl, item.titleZh);
               }}
@@ -37,10 +38,10 @@ export function VocabularyAccordionItem({
           </div>
 
           <div className="text-sm font-medium leading-snug lowercase tracking-[0.08em] text-amber-700">
-            {showPinyin ? item.pinyin : "..."}
+            {showPinyin ? toLowercasePinyin(item.pinyin) : "..."}
           </div>
 
-          <div className="text-sm text-stone-700">
+          <div className="text-sm text-stone-600">
             {showEnglish ? item.titleEn : "..."}
           </div>
 

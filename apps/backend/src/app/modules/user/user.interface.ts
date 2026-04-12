@@ -3,12 +3,14 @@ import { USER_ROLE, USER_STATUSES } from "./user.constant.js";
 
 export type UserRole = typeof USER_ROLE;
 export type UserStatus = (typeof USER_STATUSES)[number];
+export type ThemePreference = "light" | "dark" | "system";
 
 export interface IUser {
   email: string;
   name: string;
   role: UserRole;
   status: UserStatus;
+  themePreference?: ThemePreference;
   passwordHash: string;
   tokenVersion: number;
   lastLoginAt?: Date;
@@ -27,6 +29,7 @@ export interface IUserSafe {
   name: string;
   role: UserRole;
   status: UserStatus;
+  themePreference?: ThemePreference;
 }
 
 export interface ICreateLearnerInput {

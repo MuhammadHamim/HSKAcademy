@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { cn } from "@repo/utils";
+import { toLowercasePinyin } from "@/lib/pinyin";
 
 type TextTag = "p" | "div" | "span";
 
@@ -30,6 +31,55 @@ export type LocalizedTextLineProps = {
 };
 
 const DEFAULT_LOCALIZED_STACK_CLASS = "space-y-0.5";
+const CHINESE_FONT_DOWNGRADE_MAP: Record<string, string> = {
+  black: "extrabold",
+  extrabold: "bold",
+  bold: "semibold",
+  semibold: "medium",
+  medium: "medium",
+};
+
+const CHINESE_HEAVY_FONT_PATTERN =
+  /\bfont-(black|extrabold|bold|semibold|medium)\b/g;
+const ANY_FONT_PATTERN =
+  /\bfont-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)\b/;
+const ENGLISH_HEAVY_FONT_PATTERN =
+  /\bfont-(black|extrabold|bold|semibold|medium)\b/g;
+
+function downshiftChineseWeight(className?: string): string {
+  const resolved = className?.trim() ?? "";
+  const normalized = resolved.replace(
+    CHINESE_HEAVY_FONT_PATTERN,
+    (_, token: string) =>
+      `font-${CHINESE_FONT_DOWNGRADE_MAP[token] ?? "normal"}`,
+  );
+
+  if (ANY_FONT_PATTERN.test(normalized)) {
+    return normalized;
+  }
+
+  return cn(normalized, "font-medium");
+}
+
+function softenTranslationClassName(className?: string): string {
+  const resolved = className?.trim() ?? "";
+  const normalized = resolved
+    .replace(ENGLISH_HEAVY_FONT_PATTERN, "font-normal")
+    .replace(/\btext-stone-(900|800|700)\b/g, "text-stone-600")
+    .replace(/\bdark:text-foreground\b/g, "dark:text-muted-foreground");
+
+  const hasFontWeight = ANY_FONT_PATTERN.test(normalized);
+  const hasColorToken =
+    /\b(?:dark:)?text-(?:[a-z]+-[0-9]{2,3}|foreground|muted-foreground)\b/.test(
+      normalized,
+    );
+
+  return cn(
+    normalized,
+    hasFontWeight ? undefined : "font-normal",
+    hasColorToken ? undefined : "text-stone-600 dark:text-muted-foreground",
+  );
+}
 
 function normalizeNode(node?: ReactNode): ReactNode | null {
   if (node === null || node === undefined || node === false) {
@@ -39,6 +89,30 @@ function normalizeNode(node?: ReactNode): ReactNode | null {
   if (typeof node === "string") {
     const trimmed = node.trim();
     return trimmed.length > 0 ? trimmed : null;
+  }
+
+  return node;
+}
+
+function normalizePinyinNode(node?: ReactNode): ReactNode | null {
+  if (node === null || node === undefined || node === false) {
+    return null;
+  }
+
+  if (typeof node === "string") {
+    const normalized = toLowercasePinyin(node);
+    return normalized.length > 0 ? normalized : null;
+  }
+
+  if (Array.isArray(node)) {
+    const normalizedNodes = node
+      .map((entry) => normalizePinyinNode(entry))
+      .filter(
+        (entry): entry is ReactNode =>
+          entry !== null && entry !== undefined && entry !== false,
+      );
+
+    return normalizedNodes.length > 0 ? normalizedNodes : null;
   }
 
   return node;
@@ -78,16 +152,30 @@ function LocalizedTextLine({
   return <Tag className={className}>{content}</Tag>;
 }
 
-function LocalizedTextChinese(props: LocalizedTextLineProps) {
-  return <LocalizedTextLine {...props} />;
+function LocalizedTextChinese({ className, ...props }: LocalizedTextLineProps) {
+  return (
+    <LocalizedTextLine
+      {...props}
+      className={cn("hanzi-text", downshiftChineseWeight(className))}
+    />
+  );
 }
 
-function LocalizedTextPinyin(props: LocalizedTextLineProps) {
-  return <LocalizedTextLine {...props} />;
+function LocalizedTextPinyin({ children, ...props }: LocalizedTextLineProps) {
+  return (
+    <LocalizedTextLine {...props}>
+      {normalizePinyinNode(children)}
+    </LocalizedTextLine>
+  );
 }
 
-function LocalizedTextEnglish(props: LocalizedTextLineProps) {
-  return <LocalizedTextLine {...props} />;
+function LocalizedTextEnglish({ className, ...props }: LocalizedTextLineProps) {
+  return (
+    <LocalizedTextLine
+      {...props}
+      className={softenTranslationClassName(className)}
+    />
+  );
 }
 
 function LocalizedTextStackBase(props: LocalizedTextStackProps) {

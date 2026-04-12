@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  FieldArray,
-  GenericForm,
-  SelectField,
-  TextField,
-  TextareaField,
-} from "@repo/forms";
+import { GenericForm } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
@@ -16,17 +10,16 @@ import {
   useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse, IGrammar, ILesson, IReading } from "@repo/types";
-import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import { LessonContentSummaryCard } from "@/features/content/shared/LessonContentSummaryCard";
 import {
+  type CourseBulkLessonItems,
   findMissingLessonOrders,
   formatCourseBulkImportProgress,
   formatCourseBulkImportSummary,
@@ -36,7 +29,6 @@ import {
   ManageFilterPanel,
   ParentScopeBadges,
 } from "@/features/content/shared/ManageViewDecor";
-import { RichTextEditorField } from "@/features/content/shared/RichTextEditorField";
 import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
 import {
   copyText,
@@ -50,8 +42,8 @@ import {
   toLessonOptions,
   toReadingOptions,
 } from "@/features/content/shared/helpers";
-import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import { GrammarAutoFillPanel } from "@/features/grammar/GrammarFormAutomation";
+import { GrammarItemsFormSection } from "@/features/grammar/GrammarItemsFormSection";
 import {
   analyzeGrammarCoursePasteText,
   buildGrammarCourseItemsFromPaste,
@@ -62,6 +54,7 @@ import {
   emptyGrammarItem,
   type CreateGrammarValues,
 } from "@/features/grammar/schemas";
+import { GrammarCourseDraftEditor } from "@/features/grammar/GrammarCourseDraftEditor";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -81,6 +74,10 @@ type GrammarManagerProps = {
 const COURSE_BULK_BATCH_SIZE = 50;
 const COURSE_BULK_MAX_PARALLEL_LESSONS = 2;
 const COURSE_BULK_PARALLEL_THRESHOLD = 3;
+
+type GrammarCourseLessonDraft = CourseBulkLessonItems<
+  CreateGrammarValues["items"][number]
+>;
 
 export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const queryClient = useQueryClient();
@@ -105,6 +102,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const [isDeletingGrammar, setIsDeletingGrammar] = useState(false);
   const [courseBulkPasteText, setCourseBulkPasteText] = useState("");
   const [isUploadingCourseBulk, setIsUploadingCourseBulk] = useState(false);
+  const [courseDraftLessonItems, setCourseDraftLessonItems] = useState<
+    GrammarCourseLessonDraft[] | null
+  >(null);
   const [courseLessonDraftItems, setCourseLessonDraftItems] = useState<
     CreateGrammarValues["items"] | null
   >(null);
@@ -143,6 +143,20 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     },
   );
 
+  const courseReadingsQuery = useAdminListQuery<IReading[]>(
+    "readings",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      sort: "order",
+      limit: 2000,
+    },
+    {
+      enabled: Boolean(scopeCourseId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
   const grammarQuery = useAdminListQuery<IGrammar[]>(
     "grammar",
     accessToken,
@@ -161,6 +175,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const readings = scopeLessonId ? (readingsQuery.data ?? []) : [];
+  const courseReadings = scopeCourseId ? (courseReadingsQuery.data ?? []) : [];
   const grammarItems = grammarQuery.data ?? [];
   const grammarLookup = useMemo(
     () => new Map(grammarItems.map((item) => [item._id, item])),
@@ -170,6 +185,33 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
   const lessonOptions = useMemo(() => toLessonOptions(lessons), [lessons]);
   const readingOptions = useMemo(() => toReadingOptions(readings), [readings]);
+  const courseReadingOptionsByLessonOrder = useMemo(() => {
+    const lessonOrderById = new Map(
+      lessons.map((lesson) => [lesson._id, lesson.order]),
+    );
+    const grouped: Record<number, IReading[]> = {};
+
+    for (const reading of courseReadings) {
+      const lessonId = resolveLinkedId(reading.lesson);
+      if (!lessonId) continue;
+
+      const lessonOrder = lessonOrderById.get(lessonId);
+      if (!lessonOrder) continue;
+
+      if (!grouped[lessonOrder]) {
+        grouped[lessonOrder] = [];
+      }
+
+      grouped[lessonOrder].push(reading);
+    }
+
+    return Object.fromEntries(
+      Object.entries(grouped).map(([lessonOrder, lessonReadings]) => [
+        Number(lessonOrder),
+        toReadingOptions(lessonReadings),
+      ]),
+    ) as Record<number, ReturnType<typeof toReadingOptions>>;
+  }, [courseReadings, lessons]);
 
   const selectedCourse = findCourseById(courses, scopeCourseId);
   const selectedLesson = findLessonById(lessons, scopeLessonId);
@@ -254,6 +296,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
   );
 
   const canSubmitGrammar = Boolean(selectedCourse && selectedLesson);
+  const isCourseDraftMode =
+    !editingGrammar && Boolean(courseDraftLessonItems?.length);
   const canGenerateGrammarAudio = Boolean(
     selectedCourse && (generateCourseAudio || selectedLesson),
   );
@@ -393,6 +437,40 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     }
   };
 
+  const resolveCourseLessonItemsFromPaste = () => {
+    if (!courseBulkPasteText.trim()) {
+      throw new Error("Paste course JSON first.");
+    }
+
+    if (courseBulkPreview.errorMessage) {
+      throw new Error(courseBulkPreview.errorMessage);
+    }
+
+    if (lessons.length === 0) {
+      throw new Error(
+        "No lessons found in this course. Create lessons first, then upload grammar points.",
+      );
+    }
+
+    const lessonItems = buildGrammarCourseItemsFromPaste(courseBulkPasteText);
+    if (lessonItems.length === 0) {
+      throw new Error("No lesson items found in pasted course JSON.");
+    }
+
+    const missingLessonOrders = findMissingLessonOrders(
+      lessons,
+      lessonItems.map((entry) => entry.lessonOrder),
+    );
+
+    if (missingLessonOrders.length > 0) {
+      throw new Error(
+        `Create all referenced lessons before upload. Missing lesson order(s): ${missingLessonOrders.join(", ")}.`,
+      );
+    }
+
+    return lessonItems;
+  };
+
   const handleCourseBulkUpload = async () => {
     let progressToast: ReturnType<typeof createProgressToast> | null = null;
 
@@ -406,35 +484,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     }
 
     try {
-      if (!courseBulkPasteText.trim()) {
-        throw new Error("Paste course JSON first.");
-      }
-
-      if (courseBulkPreview.errorMessage) {
-        throw new Error(courseBulkPreview.errorMessage);
-      }
-
-      if (lessons.length === 0) {
-        throw new Error(
-          "No lessons found in this course. Create lessons first, then upload grammar points.",
-        );
-      }
-
-      const lessonItems = buildGrammarCourseItemsFromPaste(courseBulkPasteText);
-      if (lessonItems.length === 0) {
-        throw new Error("No lesson items found in pasted course JSON.");
-      }
-
-      const missingLessonOrders = findMissingLessonOrders(
-        lessons,
-        lessonItems.map((entry) => entry.lessonOrder),
-      );
-
-      if (missingLessonOrders.length > 0) {
-        throw new Error(
-          `Create all referenced lessons before upload. Missing lesson order(s): ${missingLessonOrders.join(", ")}.`,
-        );
-      }
+      const lessonItems =
+        courseDraftLessonItems && courseDraftLessonItems.length > 0
+          ? courseDraftLessonItems
+          : resolveCourseLessonItemsFromPaste();
 
       setIsUploadingCourseBulk(true);
 
@@ -480,6 +533,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
 
       setStatusMessage(`Grammar course upload completed. ${summary}`);
       setCourseBulkPasteText("");
+      setCourseDraftLessonItems(null);
+      setCourseLessonDraftItems(null);
+      setManualFormSeed((seed) => seed + 1);
 
       await queryClient.invalidateQueries({
         queryKey: ["admin", "grammar"],
@@ -500,6 +556,26 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     }
   };
 
+  const handleAutoFillWholeCourseFromPaste = () => {
+    try {
+      const lessonItems = resolveCourseLessonItemsFromPaste();
+      const totalItems = lessonItems.reduce(
+        (sum, lesson) => sum + lesson.items.length,
+        0,
+      );
+
+      setCourseDraftLessonItems(lessonItems);
+      setCourseLessonDraftItems(null);
+
+      setManualFormSeed((seed) => seed + 1);
+      setStatusMessage(
+        `Auto-filled whole course draft with ${lessonItems.length} lesson(s) and ${totalItems} grammar point(s). Scroll and review all lessons in editable form sections, then upload.`,
+      );
+    } catch (error) {
+      setStatusMessage(toErrorMessage(error));
+    }
+  };
+
   const handleAutoFillSelectedLessonFromCourse = () => {
     try {
       if (!selectedLesson) {
@@ -508,15 +584,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
         );
       }
 
-      if (!courseBulkPasteText.trim()) {
-        throw new Error("Paste course JSON first.");
-      }
-
-      if (courseBulkPreview.errorMessage) {
-        throw new Error(courseBulkPreview.errorMessage);
-      }
-
-      const lessonItems = buildGrammarCourseItemsFromPaste(courseBulkPasteText);
+      const lessonItems = resolveCourseLessonItemsFromPaste();
       const matchedLesson = lessonItems.find(
         (entry) => entry.lessonOrder === selectedLesson.order,
       );
@@ -534,6 +602,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
           reading: item.reading || "",
         })),
       );
+      setCourseDraftLessonItems(null);
       setManualFormSeed((seed) => seed + 1);
       setStatusMessage(
         `Auto-filled lesson ${selectedLesson.order} draft with ${matchedLesson.items.length} grammar point(s). Review and save when ready.`,
@@ -585,6 +654,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                 courseId: scope.course,
                 lessonId: scope.lesson,
               });
+              setCourseDraftLessonItems(null);
               setCourseLessonDraftItems(null);
               setManageSearch("");
               setStatusMessage("");
@@ -704,7 +774,10 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                 itemCount={courseBulkPreview.itemCount}
                 previewError={courseBulkPreview.errorMessage}
                 actionLabel="Upload Grammar For Course"
-                autoFillLessonLabel="Auto Fill Current Lesson"
+                autoFillCourseLabel="Auto Fill Whole Course Form"
+                autoFillCourseDisabled={!selectedCourse}
+                onAutoFillCourse={handleAutoFillWholeCourseFromPaste}
+                autoFillLessonLabel="Preview Selected Lesson In Form"
                 autoFillLessonDisabled={!scopeLessonId}
                 onAutoFillLesson={handleAutoFillSelectedLessonFromCourse}
                 disabled={
@@ -716,6 +789,29 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                 isUploading={isUploadingCourseBulk}
                 onUpload={handleCourseBulkUpload}
               />
+
+              {courseDraftLessonItems && courseDraftLessonItems.length > 0 ? (
+                <GrammarCourseDraftEditor
+                  lessons={courseDraftLessonItems}
+                  accessToken={accessToken}
+                  formSeed={manualFormSeed}
+                  readingOptionsByLessonOrder={courseReadingOptionsByLessonOrder}
+                  disabled={
+                    !selectedCourse ||
+                    isSubmitting ||
+                    isGeneratingLessonAudio ||
+                    isUploadingCourseBulk
+                  }
+                  isUploading={isUploadingCourseBulk}
+                  onChange={setCourseDraftLessonItems}
+                  onUpload={handleCourseBulkUpload}
+                  onClear={() => {
+                    setCourseDraftLessonItems(null);
+                    setCourseLessonDraftItems(null);
+                    setManualFormSeed((seed) => seed + 1);
+                  }}
+                />
+              ) : null}
             </>
           )}
 
@@ -728,7 +824,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
             promptMessage="Select course and lesson to see current grammar points."
           />
 
-          <GenericForm<CreateGrammarValues>
+          {isCourseDraftMode ? null : (
+            <GenericForm<CreateGrammarValues>
             key={`grammar-form-${manualFormSeed}-${editingGrammar?._id ?? "create"}`}
             schema={createGrammarSchema}
             initialValues={
@@ -878,232 +975,36 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
               />
             )}
 
-            <FieldArray<CreateGrammarValues> name={"items" as const}>
-              {(grammarArray) => (
-                <div className="space-y-4">
-                  {grammarArray.fields.map((field, grammarIndex) => (
-                    <div
-                      key={field.id}
-                      className="rounded-md border border-border/50 bg-card/60 p-4"
-                    >
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-sm font-semibold text-foreground">
-                          Grammar #{grammarIndex + 1}
-                        </h4>
-                        <button
-                          type="button"
-                          className="admin-button h-8 w-full px-2 sm:w-auto"
-                          onClick={() => grammarArray.remove(grammarIndex)}
-                          disabled={
-                            isSubmitting ||
-                            isUploadingCourseBulk ||
-                            editingGrammar !== null ||
-                            grammarArray.fields.length === 1
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+            <GrammarItemsFormSection
+              accessToken={accessToken}
+              disableMutations={isSubmitting || isUploadingCourseBulk}
+              lockStructure={editingGrammar !== null}
+              showAddItemButton={!editingGrammar}
+              readingFieldMode="select"
+              readingOptions={readingOptions}
+              readingPlaceholder={
+                scopeLessonId ? "Not linked to a reading" : "Select lesson first"
+              }
+              readingDisabled={!scopeLessonId}
+            />
 
-                      <div className="admin-form-grid">
-                        <SelectField<CreateGrammarValues>
-                          name={`items.${grammarIndex}.reading` as never}
-                          label="Reading (Optional)"
-                          options={readingOptions}
-                          placeholder={
-                            scopeLessonId
-                              ? "Not linked to a reading"
-                              : "Select lesson first"
-                          }
-                          disabled={!scopeLessonId}
-                          className="xl:col-span-6"
-                        />
-                        <TextField<CreateGrammarValues>
-                          name={`items.${grammarIndex}.order` as never}
-                          type="number"
-                          label="Order"
-                          className="xl:col-span-2"
-                        />
-                        <TextField<CreateGrammarValues>
-                          name={`items.${grammarIndex}.title` as never}
-                          label="Grammar Title"
-                          className="xl:col-span-4"
-                        />
-                        <TextField<CreateGrammarValues>
-                          name={`items.${grammarIndex}.structure` as never}
-                          label="Structure"
-                          className="xl:col-span-12"
-                        />
-                        <RichTextEditorField<CreateGrammarValues>
-                          name={`items.${grammarIndex}.explanation` as never}
-                          label="Explanation (Rich Text)"
-                          placeholder="Explain usage, edge cases, and notes..."
-                          className="xl:col-span-12"
-                        />
-                      </div>
-
-                      <div className="mt-4 space-y-3 rounded-md border border-border/40 bg-muted/20 p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                            Examples
-                          </h5>
-                        </div>
-
-                        <FieldArray<CreateGrammarValues>
-                          name={`items.${grammarIndex}.examples` as never}
-                        >
-                          {(exampleArray) => (
-                            <div className="space-y-3">
-                              {exampleArray.fields.map(
-                                (exampleField, exampleIndex) => (
-                                  <div
-                                    key={exampleField.id}
-                                    className="rounded-md border border-border/40 bg-card p-3"
-                                  >
-                                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                        Example #{exampleIndex + 1}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        className="admin-button h-7 px-2"
-                                        onClick={() =>
-                                          exampleArray.remove(exampleIndex)
-                                        }
-                                        disabled={
-                                          isSubmitting ||
-                                          isUploadingCourseBulk ||
-                                          editingGrammar !== null ||
-                                          exampleArray.fields.length === 1
-                                        }
-                                      >
-                                        <Trash2 size={12} />
-                                      </button>
-                                    </div>
-
-                                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                      <TextField<CreateGrammarValues>
-                                        name={
-                                          `items.${grammarIndex}.examples.${exampleIndex}.order` as never
-                                        }
-                                        label="Order"
-                                        type="number"
-                                      />
-                                      <AudioUrlField<CreateGrammarValues>
-                                        name={
-                                          `items.${grammarIndex}.examples.${exampleIndex}.textAudio` as never
-                                        }
-                                        label="Audio"
-                                        accessToken={accessToken}
-                                        tts={{
-                                          textPath:
-                                            `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never,
-                                          purpose: "grammar-example-audio",
-                                        }}
-                                        className="md:col-span-2"
-                                      />
-                                      <TextareaField<CreateGrammarValues>
-                                        name={
-                                          `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never
-                                        }
-                                        label="Example ZH"
-                                        rows={2}
-                                        className="md:col-span-2"
-                                      />
-                                      <TextField<CreateGrammarValues>
-                                        name={
-                                          `items.${grammarIndex}.examples.${exampleIndex}.textPinyin` as never
-                                        }
-                                        label="Example Pinyin"
-                                        className="md:col-span-2"
-                                      />
-                                      <TextareaField<CreateGrammarValues>
-                                        name={
-                                          `items.${grammarIndex}.examples.${exampleIndex}.textEn` as never
-                                        }
-                                        label="Example EN"
-                                        rows={2}
-                                        className="md:col-span-2"
-                                      />
-                                    </div>
-
-                                    <LivePinyinAutoFill<CreateGrammarValues>
-                                      sourceName={
-                                        `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never
-                                      }
-                                      targetName={
-                                        `items.${grammarIndex}.examples.${exampleIndex}.textPinyin` as never
-                                      }
-                                    />
-                                  </div>
-                                ),
-                              )}
-
-                              <button
-                                type="button"
-                                className="admin-button w-full gap-2"
-                                disabled={
-                                  editingGrammar !== null ||
-                                  isSubmitting ||
-                                  isUploadingCourseBulk
-                                }
-                                onClick={() => {
-                                  exampleArray.append({
-                                    textZh: "",
-                                    textPinyin: "",
-                                    textEn: "",
-                                    textAudio: "",
-                                    order: exampleArray.fields.length + 1,
-                                  });
-                                }}
-                              >
-                                <Plus size={14} /> Add Example
-                              </button>
-                            </div>
-                          )}
-                        </FieldArray>
-                      </div>
-                    </div>
-                  ))}
-
-                  <div className="flex flex-wrap gap-2">
-                    {editingGrammar ? null : (
-                      <button
-                        type="button"
-                        className="admin-button gap-2"
-                        onClick={() => {
-                          grammarArray.append({
-                            ...emptyGrammarItem,
-                            order: grammarArray.fields.length + 1,
-                          });
-                        }}
-                        disabled={isSubmitting || isUploadingCourseBulk}
-                      >
-                        <Plus size={14} /> Add Grammar Point
-                      </button>
-                    )}
-                    <button
-                      type="submit"
-                      className="admin-button admin-button-primary"
-                      disabled={
-                        !canSubmitGrammar ||
-                        isSubmitting ||
-                        isUploadingCourseBulk
-                      }
-                    >
-                      {isSubmitting
-                        ? editingGrammar
-                          ? "Updating..."
-                          : "Saving..."
-                        : editingGrammar
-                          ? "Update Grammar"
-                          : "Save Grammar"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </FieldArray>
-          </GenericForm>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                className="admin-button admin-button-primary"
+                disabled={!canSubmitGrammar || isSubmitting || isUploadingCourseBulk}
+              >
+                {isSubmitting
+                  ? editingGrammar
+                    ? "Updating..."
+                    : "Saving..."
+                  : editingGrammar
+                    ? "Update Grammar"
+                    : "Save Grammar"}
+              </button>
+            </div>
+            </GenericForm>
+          )}
         </AdminCard>
       ) : null}
 

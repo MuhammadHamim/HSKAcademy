@@ -308,6 +308,13 @@ export function ListenChooseOptionsRenderer({
     },
   );
 
+  const resolvedVisibility = {
+    showPassage: visibility.showQuestion,
+    showPinyin: visibility.showPinyin,
+    showEnglish: visibility.showEnglish,
+    showAnswers: visibility.showAnswers,
+  };
+
   return (
     <ListenChooseOptionsPractice
       exerciseId={exercise._id}
@@ -316,8 +323,33 @@ export function ListenChooseOptionsRenderer({
       questions={questions}
       exampleQuestion={exampleData.exampleQuestion}
       exampleAnswerOptionId={exampleData.exampleAnswerOptionId}
-      visibility={visibility}
-      onVisibilityChange={setVisibility}
+      visibility={resolvedVisibility}
+      onVisibilityChange={(patch) => {
+        const nextPatch: Partial<{
+          showQuestion: boolean;
+          showPinyin: boolean;
+          showEnglish: boolean;
+          showAnswers: boolean;
+        }> = {};
+
+        if (typeof patch.showPassage === "boolean") {
+          nextPatch.showQuestion = patch.showPassage;
+        }
+
+        if (typeof patch.showPinyin === "boolean") {
+          nextPatch.showPinyin = patch.showPinyin;
+        }
+
+        if (typeof patch.showEnglish === "boolean") {
+          nextPatch.showEnglish = patch.showEnglish;
+        }
+
+        if (typeof patch.showAnswers === "boolean") {
+          nextPatch.showAnswers = patch.showAnswers;
+        }
+
+        setVisibility(nextPatch);
+      }}
       onSubmitResult={(result) => {
         onAnswered(exercise._id, result.isCorrect);
       }}

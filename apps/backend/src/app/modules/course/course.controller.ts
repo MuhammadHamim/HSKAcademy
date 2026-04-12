@@ -8,6 +8,7 @@ import {
   requireAdmin,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
+import { sendEtagResponse } from "@/lib/utils/sendEtagResponse.js";
 import {
   buildPublicContentCacheQuery,
   invalidatePublicContentCache,
@@ -34,7 +35,7 @@ export class CourseController {
       this.courseService.listCourses(query),
     );
 
-    sendResponse(res, {
+    sendEtagResponse(req, res, {
       statusCode: 200,
       data: result.data,
       meta: result.meta,
@@ -48,7 +49,7 @@ export class CourseController {
       this.courseService.getCourseBySlug(slug),
     );
 
-    sendResponse(res, { statusCode: 200, data: course });
+    sendEtagResponse(req, res, { statusCode: 200, data: course });
   }
 
   @Get("/courses/:slug/lessons")
@@ -71,7 +72,7 @@ export class CourseController {
       },
     );
 
-    sendResponse(res, { statusCode: 200, data: lessons });
+    sendEtagResponse(req, res, { statusCode: 200, data: lessons });
   }
 
   // ─── Admin endpoints ─────────────────────────────────────────

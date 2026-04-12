@@ -49,4 +49,7 @@ export interface IJwtAuthPayload {
   email: string;
   role: TAuthRole;
   tokenVersion: number;
+  jti?: string;
+  exp?: number;
+  iat?: number;
 }

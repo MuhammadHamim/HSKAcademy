@@ -1,0 +1,696 @@
+@custom-variant dark (&:is(.dark *));
+
+@font-face {
+  font-family: "HSK Chinese Kai";
+  src:
+    local("Fangzheng Kaiti"),
+    local("Fang Zheng Kai Ti"),
+    local("FZKai-Z03"),
+    local("STKaiti"),
+    local("KaiTi");
+  font-style: normal;
+  font-weight: 500;
+  size-adjust: 112%;
+  font-display: swap;
+  unicode-range:
+    U+2E80-2EFF,
+    U+2F00-2FDF,
+    U+3000-303F,
+    U+31C0-31EF,
+    U+3400-4DBF,
+    U+4E00-9FFF,
+    U+F900-FAFF,
+    U+FF00-FFEF;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  --radius: 0.5rem;
+
+  --background: oklch(0.975 0.005 55);
+  --foreground: oklch(0.14 0.012 30);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.14 0.012 30);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.14 0.012 30);
+
+  --primary: oklch(0.52 0.22 22);
+  --primary-foreground: oklch(0.99 0 0);
+
+  --secondary: oklch(0.96 0.01 55);
+  --secondary-foreground: oklch(0.32 0.015 30);
+
+  --muted: oklch(0.97 0.005 55);
+  --muted-foreground: oklch(0.49 0.02 30);
+
+  --accent: oklch(0.94 0.02 264);
+  --accent-foreground: oklch(0.25 0.1 264);
+
+  --destructive: oklch(0.6 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.9 0.01 55);
+  --input: oklch(0.92 0.01 55);
+  --ring: oklch(0.52 0.22 22);
+  --matte-accent: #64748b;
+  --learning-zh-contrast-dark: #89c9a8;
+  --learning-pinyin-contrast-dark: #d8b66f;
+
+  /* Bridge existing app tokens to semantic shadcn variables. */
+  --bg: var(--background);
+  --surface: var(--card);
+  --surface-muted: color-mix(in oklab, var(--card) 80%, var(--muted));
+  --text: var(--foreground);
+  --muted-text: var(--muted-foreground);
+
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.08);
+  --shadow-md: 0 8px 20px rgba(20, 16, 10, 0.1);
+
+  --app-bg-start: oklch(0.985 0.005 55);
+  --app-bg-end: oklch(0.93 0.015 55);
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: oklch(0.12 0.015 264);
+  --foreground: oklch(0.99 0.005 0);
+
+  --card: oklch(0.16 0.018 264);
+  --card-foreground: oklch(0.99 0.005 0);
+  --popover: oklch(0.16 0.018 264);
+  --popover-foreground: oklch(0.99 0.005 0);
+
+  --primary: oklch(0.7 0.28 250); /* Hyper-Vibrant "Cyber Blue" (Higher Chroma) */
+  --primary-foreground: oklch(0.99 0.005 0);
+
+  --secondary: oklch(0.25 0.06 250);
+  --secondary-foreground: oklch(0.95 0.01 0);
+
+  --muted: oklch(0.2 0.02 264);
+  --muted-foreground: oklch(0.6 0.015 264); /* Faded more significantly for all secondary/translation text */
+
+  --accent: oklch(0.7 0.28 190); /* Neon Cyan/Aqua focus (Very Vibrant) */
+  --accent-foreground: oklch(0.1 0.01 264);
+
+  --destructive: oklch(0.6 0.24 25); /* More vibrant red */
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.24 0.04 264); /* Slightly punchier borders */
+  --input: oklch(0.22 0.04 264);
+  --ring: oklch(0.7 0.28 250);
+  --matte-accent: #00f2ff;
+  --learning-zh-contrast-dark: oklch(0.99 0.005 0); /* Match normal foreground (White) */
+  --learning-pinyin-contrast-dark: oklch(0.8 0.18 85); /* Keep pinyin contrast but slightly darker gold */
+
+  --surface-muted: color-mix(in oklab, var(--card) 75%, var(--muted));
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 16px 32px rgba(0, 0, 0, 0.7);
+
+  --app-bg-start: oklch(0.08 0.02 264); /* Deeper "True Black Overlay" */
+  --app-bg-end: oklch(0.15 0.04 250); /* Subtle deep blue-space gradient */
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light):not(.dark) {
+    --background: oklch(0.12 0.015 264);
+    --foreground: oklch(0.99 0.005 0);
+    --card: oklch(0.16 0.018 264);
+    --card-foreground: oklch(0.99 0.005 0);
+    --popover: oklch(0.16 0.018 264);
+    --popover-foreground: oklch(0.99 0.005 0);
+    --primary: oklch(0.7 0.28 250);
+    --primary-foreground: oklch(0.99 0.005 0);
+    --secondary: oklch(0.25 0.06 250);
+    --secondary-foreground: oklch(0.95 0.01 0);
+    --muted: oklch(0.2 0.02 264);
+    --muted-foreground: oklch(0.6 0.015 264);
+    --accent: oklch(0.7 0.28 190);
+    --accent-foreground: oklch(0.1 0.01 264);
+    --destructive: oklch(0.6 0.24 25);
+    --destructive-foreground: oklch(0.99 0 0);
+    --border: oklch(0.24 0.04 264);
+    --input: oklch(0.22 0.04 264);
+    --ring: oklch(0.7 0.28 250);
+    --surface-muted: color-mix(in oklab, var(--card) 75%, var(--muted));
+    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 16px 32px rgba(0, 0, 0, 0.7);
+    --app-bg-start: oklch(0.08 0.02 264);
+    --app-bg-end: oklch(0.15 0.04 250);
+    --learning-zh-contrast-dark: oklch(0.99 0.005 0);
+    --learning-pinyin-contrast-dark: oklch(0.8 0.18 85);
+    color-scheme: dark;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased transition-colors duration-200;
+    font-family:
+      "HSK Chinese Kai", "Noto Sans SC", "Inter", ui-sans-serif, system-ui,
+      sans-serif;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer utilities {
+  .hanzi-text {
+    font-family:
+      "HSK Chinese Kai", "Fangzheng Kaiti", "FZKai-Z03", "STKaiti", "KaiTi",
+      "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+    font-weight: 560;
+    font-feature-settings: "kern" 1;
+    font-kerning: none;
+    letter-spacing: -0.1em !important;
+    text-rendering: geometricPrecision;
+  }
+
+  .dark .hanzi-text {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    filter: drop-shadow(0 0 1px color-mix(in oklch, var(--foreground) 15%, transparent));
+  }
+
+  .learning-zh-contrast {
+    color: inherit;
+  }
+
+  .learning-pinyin-contrast {
+    color: inherit;
+  }
+
+  .dark .learning-zh-contrast {
+    color: var(--learning-zh-contrast-dark) !important;
+  }
+
+  .dark .learning-pinyin-contrast {
+    color: var(--learning-pinyin-contrast-dark) !important;
+  }
+
+  /* Temporary bridge: many screens still use fixed light utility classes. */
+
+  .dark
+    :is(
+      .bg-white,
+      .bg-white\/95,
+      .bg-white\/90,
+      .bg-white\/85,
+      .bg-white\/80,
+      .bg-white\/75,
+      .bg-white\/70,
+      .bg-stone-50,
+      .bg-stone-50\/90,
+      .bg-stone-50\/80,
+      .bg-stone-50\/70,
+      .bg-stone-50\/60,
+      .bg-stone-50\/40,
+      .bg-stone-100,
+      .bg-stone-100\/90,
+      .bg-stone-100\/85,
+      .bg-stone-100\/80,
+      .bg-stone-100\/70,
+      .bg-stone-100\/60,
+      .bg-stone-200,
+      .bg-stone-200\/80,
+      .bg-stone-300
+    ) {
+    background-color: color-mix(
+      in oklab,
+      var(--card) 86%,
+      var(--background)
+    ) !important;
+  }
+
+  .dark
+    :is(
+      .bg-amber-50,
+      .bg-amber-50\/85,
+      .bg-amber-50\/80,
+      .bg-amber-50\/70,
+      .bg-amber-50\/60,
+      .bg-amber-100,
+      .bg-amber-100\/80,
+      .bg-orange-50,
+      .bg-orange-50\/85,
+      .bg-orange-50\/80,
+      .bg-orange-50\/70,
+      .bg-orange-100,
+      .bg-red-50,
+      .bg-red-50\/85,
+      .bg-red-50\/80,
+      .bg-red-50\/70,
+      .bg-red-50\/60,
+      .bg-red-50\/40,
+      .bg-red-100,
+      .bg-red-100\/85,
+      .bg-red-100\/80,
+      .bg-rose-50,
+      .bg-rose-50\/85,
+      .bg-rose-50\/80,
+      .bg-rose-50\/70,
+      .bg-rose-50\/60,
+      .bg-rose-50\/40,
+      .bg-rose-100,
+      .bg-rose-100\/85,
+      .bg-rose-100\/80,
+      .bg-emerald-50,
+      .bg-emerald-50\/85,
+      .bg-emerald-50\/80,
+      .bg-emerald-100,
+      .bg-teal-50,
+      .bg-teal-50\/85,
+      .bg-teal-50\/80,
+      .bg-teal-100,
+      .bg-cyan-50,
+      .bg-cyan-100,
+      .bg-sky-50,
+      .bg-blue-50,
+      .bg-violet-50,
+      .bg-fuchsia-50
+    ) {
+    background-color: color-mix(
+      in oklab,
+      var(--card) 78%,
+      var(--matte-accent) 22%
+    ) !important;
+  }
+
+  .dark
+    :is(
+      .border-stone-200,
+      .border-stone-200\/80,
+      .border-stone-300,
+      .border-stone-300\/80,
+      .border-dashed.border-stone-300
+    ) {
+    border-color: var(--border) !important;
+  }
+
+  .dark
+    :is(
+      .border-red-200,
+      .border-red-200\/70,
+      .border-red-300,
+      .border-red-300\/70,
+      .border-rose-200,
+      .border-rose-300,
+      .border-amber-200,
+      .border-red-200,
+      .border-amber-300,
+      .border-orange-200,
+      .border-orange-200\/70,
+      .border-orange-200\/80,
+      .border-orange-300,
+      .border-emerald-200,
+      .border-emerald-200\/80,
+      .border-emerald-300,
+      .border-teal-200,
+      .border-cyan-300,
+      .border-blue-300,
+      .border-violet-300,
+      .border-fuchsia-300
+    ) {
+    border-color: color-mix(
+      in oklab,
+      var(--matte-accent) 45%,
+      var(--border)
+    ) !important;
+  }
+
+  .dark :is(.text-stone-900, .text-stone-800, .text-stone-700) {
+    color: var(--foreground) !important;
+  }
+
+  .dark
+    :is(.text-stone-600, .text-stone-500, .text-stone-400, .text-stone-300) {
+    color: var(--muted-foreground) !important;
+  }
+
+  .dark
+    :is(
+      .text-red-900,
+      .text-red-800,
+      .text-red-700,
+      .text-red-600,
+      .text-red-500,
+      .text-red-400,
+      .text-red-300,
+      .text-red-200
+    ) {
+    color: color-mix(
+      in oklab,
+      var(--matte-accent) 70%,
+      white 30%
+    ) !important;
+  }
+
+  .dark :is(.text-amber-900, .text-amber-800, .text-amber-700) {
+    color: color-mix(
+      in oklab,
+      var(--matte-accent) 72%,
+      white 28%
+    ) !important;
+  }
+
+  .dark :is(.text-emerald-800, .text-emerald-700, .text-teal-700) {
+    color: oklch(0.81 0.12 164) !important;
+  }
+
+  .dark
+    :is(
+      .text-rose-900,
+      .text-rose-800,
+      .text-rose-700,
+      .text-rose-600,
+      .text-rose-500,
+      .text-fuchsia-900,
+      .text-fuchsia-800,
+      .text-fuchsia-700,
+      .text-fuchsia-600,
+      .text-fuchsia-500,
+      .text-pink-900,
+      .text-pink-800,
+      .text-pink-700,
+      .text-pink-600,
+      .text-pink-500
+    ) {
+    color: oklch(0.84 0.12 84) !important;
+  }
+
+  .dark
+    :is(
+      .text-violet-900,
+      .text-violet-800,
+      .text-violet-700,
+      .text-violet-600,
+      .text-violet-500,
+      .text-purple-900,
+      .text-purple-800,
+      .text-purple-700,
+      .text-purple-600,
+      .text-purple-500
+    ) {
+    color: oklch(0.81 0.1 188) !important;
+  }
+
+  .dark
+    :is(
+      .from-white,
+      .from-white\/90,
+      .from-white\/80,
+      .from-stone-50,
+      .from-stone-100,
+      .from-stone-200
+    ) {
+    --tw-gradient-from: color-mix(in oklab, var(--card) 88%, var(--background))
+      var(--tw-gradient-from-position) !important;
+    --tw-gradient-to: color-mix(in oklab, var(--card) 88%, var(--background) 0%)
+      var(--tw-gradient-to-position) !important;
+  }
+
+  .dark
+    :is(
+      .from-amber-50,
+      .from-amber-100,
+      .from-orange-50,
+      .from-orange-100,
+      .from-red-50,
+      .from-red-100,
+      .from-rose-50,
+      .from-rose-100,
+      .from-emerald-50,
+      .from-emerald-100,
+      .from-teal-50,
+      .from-teal-100,
+      .from-cyan-50,
+      .from-cyan-100,
+      .from-sky-50,
+      .from-blue-50,
+      .from-violet-50,
+      .from-fuchsia-50
+    ) {
+    --tw-gradient-from: color-mix(
+        in oklab,
+        var(--card) 76%,
+        var(--matte-accent) 24%
+      )
+      var(--tw-gradient-from-position) !important;
+    --tw-gradient-to: color-mix(
+        in oklab,
+        var(--card) 76%,
+        var(--matte-accent) 0%
+      )
+      var(--tw-gradient-to-position) !important;
+  }
+
+  .dark
+    :is(
+      .via-amber-50,
+      .via-amber-100,
+      .via-orange-50,
+      .via-orange-100,
+      .via-red-50,
+      .via-red-100,
+      .via-rose-50,
+      .via-rose-100,
+      .via-emerald-50,
+      .via-emerald-100,
+      .via-teal-50,
+      .via-teal-100
+    ) {
+    --tw-gradient-via: color-mix(
+        in oklab,
+        var(--card) 74%,
+        var(--matte-accent) 26%
+      )
+      var(--tw-gradient-via-position) !important;
+  }
+
+  .dark
+    :is(
+      .to-white,
+      .to-white\/90,
+      .to-white\/80,
+      .to-stone-50,
+      .to-stone-100,
+      .to-amber-50,
+      .to-amber-100,
+      .to-orange-50,
+      .to-orange-100,
+      .to-red-50,
+      .to-red-100,
+      .to-rose-50,
+      .to-rose-100,
+      .to-emerald-50,
+      .to-emerald-100,
+      .to-teal-50,
+      .to-teal-100,
+      .to-cyan-50,
+      .to-cyan-100,
+      .to-sky-50,
+      .to-blue-50,
+      .to-violet-50,
+      .to-fuchsia-50
+    ) {
+    --tw-gradient-to: color-mix(
+        in oklab,
+        var(--card) 82%,
+        var(--matte-accent) 18%
+      )
+      var(--tw-gradient-to-position) !important;
+  }
+
+  .dark :is([class*="bg-rose-"], [class*="bg-fuchsia-"], [class*="bg-pink-"]) {
+    background-color: color-mix(
+      in oklab,
+      var(--card) 74%,
+      oklch(0.82 0.12 84) 26%
+    ) !important;
+  }
+
+  .dark :is([class*="bg-violet-"], [class*="bg-purple-"]) {
+    background-color: color-mix(
+      in oklab,
+      var(--card) 74%,
+      oklch(0.79 0.1 188) 26%
+    ) !important;
+  }
+
+  .dark
+    :is(
+      [class*="border-rose-"],
+      [class*="border-fuchsia-"],
+      [class*="border-pink-"]
+    ) {
+    border-color: color-mix(
+      in oklab,
+      oklch(0.82 0.12 84) 52%,
+      var(--border)
+    ) !important;
+  }
+
+  .dark :is([class*="border-violet-"], [class*="border-purple-"]) {
+    border-color: color-mix(
+      in oklab,
+      oklch(0.79 0.1 188) 52%,
+      var(--border)
+    ) !important;
+  }
+
+  .dark
+    :is(
+      [class*="ring-rose-"],
+      [class*="ring-fuchsia-"],
+      [class*="ring-pink-"]
+    ) {
+    --tw-ring-color: color-mix(
+      in oklab,
+      oklch(0.82 0.12 84) 56%,
+      transparent
+    ) !important;
+  }
+
+  .dark :is([class*="ring-violet-"], [class*="ring-purple-"]) {
+    --tw-ring-color: color-mix(
+      in oklab,
+      oklch(0.79 0.1 188) 56%,
+      transparent
+    ) !important;
+  }
+
+  .dark
+    :is(
+      [class*="text-rose-"],
+      [class*="text-fuchsia-"],
+      [class*="text-pink-"]
+    ) {
+    color: oklch(0.84 0.12 84) !important;
+  }
+
+  .dark :is([class*="text-violet-"], [class*="text-purple-"]) {
+    color: oklch(0.81 0.1 188) !important;
+  }
+
+  .dark
+    :is(
+      [class*="from-rose-"],
+      [class*="from-fuchsia-"],
+      [class*="from-pink-"]
+    ) {
+    --tw-gradient-from: color-mix(
+        in oklab,
+        var(--card) 72%,
+        oklch(0.82 0.12 84) 28%
+      )
+      var(--tw-gradient-from-position) !important;
+    --tw-gradient-to: color-mix(
+        in oklab,
+        var(--card) 72%,
+        oklch(0.82 0.12 84) 0%
+      )
+      var(--tw-gradient-to-position) !important;
+  }
+
+  .dark :is([class*="from-violet-"], [class*="from-purple-"]) {
+    --tw-gradient-from: color-mix(
+        in oklab,
+        var(--card) 72%,
+        oklch(0.79 0.1 188) 28%
+      )
+      var(--tw-gradient-from-position) !important;
+    --tw-gradient-to: color-mix(
+        in oklab,
+        var(--card) 72%,
+        oklch(0.79 0.1 188) 0%
+      )
+      var(--tw-gradient-to-position) !important;
+  }
+
+  .dark
+    :is([class*="via-rose-"], [class*="via-fuchsia-"], [class*="via-pink-"]) {
+    --tw-gradient-via: color-mix(
+        in oklab,
+        var(--card) 70%,
+        oklch(0.82 0.12 84) 30%
+      )
+      var(--tw-gradient-via-position) !important;
+  }
+
+  .dark :is([class*="via-violet-"], [class*="via-purple-"]) {
+    --tw-gradient-via: color-mix(
+        in oklab,
+        var(--card) 70%,
+        oklch(0.79 0.1 188) 30%
+      )
+      var(--tw-gradient-via-position) !important;
+  }
+
+  .dark :is([class*="to-rose-"], [class*="to-fuchsia-"], [class*="to-pink-"]) {
+    --tw-gradient-to: color-mix(
+        in oklab,
+        var(--card) 78%,
+        oklch(0.82 0.12 84) 22%
+      )
+      var(--tw-gradient-to-position) !important;
+  }
+
+  .dark :is([class*="to-violet-"], [class*="to-purple-"]) {
+    --tw-gradient-to: color-mix(
+        in oklab,
+        var(--card) 78%,
+        oklch(0.79 0.1 188) 22%
+      )
+      var(--tw-gradient-to-position) !important;
+  }
+
+  /* Keep centralized learning text contrast rules at file-end so they win over legacy dark text utilities. */
+  .dark .learning-zh-contrast {
+    color: var(--learning-zh-contrast-dark) !important;
+  }
+
+  .dark .learning-pinyin-contrast {
+    color: var(--learning-pinyin-contrast-dark) !important;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not(.light):not(.dark) .learning-zh-contrast {
+      color: var(--learning-zh-contrast-dark) !important;
+    }
+
+    html:not(.light):not(.dark) .learning-pinyin-contrast {
+      color: var(--learning-pinyin-contrast-dark) !important;
+    }
+  }
+}

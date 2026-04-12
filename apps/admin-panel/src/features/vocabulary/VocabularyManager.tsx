@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FieldArray, GenericForm, SelectField, TextField } from "@repo/forms";
+import { GenericForm } from "@repo/forms";
 import {
   createAdminContent,
   deleteAdminContent,
@@ -10,16 +10,15 @@ import {
   useCoursesQuery,
 } from "@repo/queries";
 import type { ICourse, ILesson, IReading, IVocabulary } from "@repo/types";
-import { Plus, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import {
+  type CourseBulkLessonItems,
   findMissingLessonOrders,
   formatCourseBulkImportProgress,
   formatCourseBulkImportSummary,
@@ -41,7 +40,6 @@ import {
   toLessonOptions,
   toReadingOptions,
 } from "@/features/content/shared/helpers";
-import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import {
   analyzeVocabularyCoursePasteText,
   buildVocabularyCourseItemsFromPaste,
@@ -52,7 +50,9 @@ import {
   emptyVocabularyItem,
   type CreateVocabularyValues,
 } from "@/features/vocabulary/schemas";
+import { VocabularyCourseDraftEditor } from "@/features/vocabulary/VocabularyCourseDraftEditor";
 import { VocabularyAutoFillPanel } from "@/features/vocabulary/VocabularyFormAutomation";
+import { VocabularyItemsFormSection } from "@/features/vocabulary/VocabularyItemsFormSection";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -72,6 +72,10 @@ type VocabularyManagerProps = {
 const COURSE_BULK_BATCH_SIZE = 50;
 const COURSE_BULK_MAX_PARALLEL_LESSONS = 2;
 const COURSE_BULK_PARALLEL_THRESHOLD = 3;
+
+type VocabularyCourseLessonDraft = CourseBulkLessonItems<
+  CreateVocabularyValues["items"][number]
+>;
 
 export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const queryClient = useQueryClient();
@@ -101,6 +105,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const [isDeletingVocabulary, setIsDeletingVocabulary] = useState(false);
   const [courseBulkPasteText, setCourseBulkPasteText] = useState("");
   const [isUploadingCourseBulk, setIsUploadingCourseBulk] = useState(false);
+  const [courseDraftLessonItems, setCourseDraftLessonItems] = useState<
+    VocabularyCourseLessonDraft[] | null
+  >(null);
   const [courseLessonDraftItems, setCourseLessonDraftItems] = useState<
     CreateVocabularyValues["items"] | null
   >(null);
@@ -139,6 +146,20 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     },
   );
 
+  const courseReadingsQuery = useAdminListQuery<IReading[]>(
+    "readings",
+    accessToken,
+    {
+      course: scopeCourseId || undefined,
+      sort: "order",
+      limit: 2000,
+    },
+    {
+      enabled: Boolean(scopeCourseId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
   const vocabularyQuery = useAdminListQuery<IVocabulary[]>(
     "vocabulary",
     accessToken,
@@ -157,11 +178,39 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const courses = (coursesQuery.data ?? []) as ICourse[];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const readings = scopeLessonId ? (readingsQuery.data ?? []) : [];
+  const courseReadings = scopeCourseId ? (courseReadingsQuery.data ?? []) : [];
   const vocabulary = vocabularyQuery.data ?? [];
 
   const courseOptions = useMemo(() => toCourseOptions(courses), [courses]);
   const lessonOptions = useMemo(() => toLessonOptions(lessons), [lessons]);
   const readingOptions = useMemo(() => toReadingOptions(readings), [readings]);
+  const courseReadingOptionsByLessonOrder = useMemo(() => {
+    const lessonOrderById = new Map(
+      lessons.map((lesson) => [lesson._id, lesson.order]),
+    );
+    const grouped: Record<number, IReading[]> = {};
+
+    for (const reading of courseReadings) {
+      const lessonId = resolveLinkedId(reading.lesson);
+      if (!lessonId) continue;
+
+      const lessonOrder = lessonOrderById.get(lessonId);
+      if (!lessonOrder) continue;
+
+      if (!grouped[lessonOrder]) {
+        grouped[lessonOrder] = [];
+      }
+
+      grouped[lessonOrder].push(reading);
+    }
+
+    return Object.fromEntries(
+      Object.entries(grouped).map(([lessonOrder, lessonReadings]) => [
+        Number(lessonOrder),
+        toReadingOptions(lessonReadings),
+      ]),
+    ) as Record<number, ReturnType<typeof toReadingOptions>>;
+  }, [courseReadings, lessons]);
 
   const selectedCourse = findCourseById(courses, scopeCourseId);
   const selectedLesson = findLessonById(lessons, scopeLessonId);
@@ -242,6 +291,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   );
 
   const canSubmitVocabulary = Boolean(selectedCourse && selectedLesson);
+  const isCourseDraftMode =
+    !editingVocabulary && Boolean(courseDraftLessonItems?.length);
   const canGenerateVocabularyAudio = Boolean(
     selectedCourse && (generateCourseAudio || selectedLesson),
   );
@@ -381,6 +432,41 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     }
   };
 
+  const resolveCourseLessonItemsFromPaste = () => {
+    if (!courseBulkPasteText.trim()) {
+      throw new Error("Paste course JSON first.");
+    }
+
+    if (courseBulkPreview.errorMessage) {
+      throw new Error(courseBulkPreview.errorMessage);
+    }
+
+    if (lessons.length === 0) {
+      throw new Error(
+        "No lessons found in this course. Create lessons first, then upload vocabulary.",
+      );
+    }
+
+    const lessonItems =
+      buildVocabularyCourseItemsFromPaste(courseBulkPasteText);
+    if (lessonItems.length === 0) {
+      throw new Error("No lesson items found in pasted course JSON.");
+    }
+
+    const missingLessonOrders = findMissingLessonOrders(
+      lessons,
+      lessonItems.map((entry) => entry.lessonOrder),
+    );
+
+    if (missingLessonOrders.length > 0) {
+      throw new Error(
+        `Create all referenced lessons before upload. Missing lesson order(s): ${missingLessonOrders.join(", ")}.`,
+      );
+    }
+
+    return lessonItems;
+  };
+
   const handleCourseBulkUpload = async () => {
     let progressToast: ReturnType<typeof createProgressToast> | null = null;
 
@@ -394,37 +480,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     }
 
     try {
-      if (!courseBulkPasteText.trim()) {
-        throw new Error("Paste course JSON first.");
-      }
-
-      if (courseBulkPreview.errorMessage) {
-        throw new Error(courseBulkPreview.errorMessage);
-      }
-
-      if (lessons.length === 0) {
-        throw new Error(
-          "No lessons found in this course. Create lessons first, then upload vocabulary.",
-        );
-      }
-
       const lessonItems =
-        buildVocabularyCourseItemsFromPaste(courseBulkPasteText);
-
-      if (lessonItems.length === 0) {
-        throw new Error("No lesson items found in pasted course JSON.");
-      }
-
-      const missingLessonOrders = findMissingLessonOrders(
-        lessons,
-        lessonItems.map((entry) => entry.lessonOrder),
-      );
-
-      if (missingLessonOrders.length > 0) {
-        throw new Error(
-          `Create all referenced lessons before upload. Missing lesson order(s): ${missingLessonOrders.join(", ")}.`,
-        );
-      }
+        courseDraftLessonItems && courseDraftLessonItems.length > 0
+          ? courseDraftLessonItems
+          : resolveCourseLessonItemsFromPaste();
 
       setIsUploadingCourseBulk(true);
 
@@ -470,6 +529,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
       setStatusMessage(`Vocabulary course upload completed. ${summary}`);
       setCourseBulkPasteText("");
+      setCourseDraftLessonItems(null);
+      setCourseLessonDraftItems(null);
+      setManualFormSeed((seed) => seed + 1);
 
       await queryClient.invalidateQueries({
         queryKey: ["admin", "vocabulary"],
@@ -490,6 +552,26 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     }
   };
 
+  const handleAutoFillWholeCourseFromPaste = () => {
+    try {
+      const lessonItems = resolveCourseLessonItemsFromPaste();
+      const totalItems = lessonItems.reduce(
+        (sum, lesson) => sum + lesson.items.length,
+        0,
+      );
+
+      setCourseDraftLessonItems(lessonItems);
+      setCourseLessonDraftItems(null);
+
+      setManualFormSeed((seed) => seed + 1);
+      setStatusMessage(
+        `Auto-filled whole course draft with ${lessonItems.length} lesson(s) and ${totalItems} vocabulary item(s). Scroll and review all lessons in editable form sections, then upload.`,
+      );
+    } catch (error) {
+      setStatusMessage(toErrorMessage(error));
+    }
+  };
+
   const handleAutoFillSelectedLessonFromCourse = () => {
     try {
       if (!selectedLesson) {
@@ -498,16 +580,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
         );
       }
 
-      if (!courseBulkPasteText.trim()) {
-        throw new Error("Paste course JSON first.");
-      }
-
-      if (courseBulkPreview.errorMessage) {
-        throw new Error(courseBulkPreview.errorMessage);
-      }
-
-      const lessonItems =
-        buildVocabularyCourseItemsFromPaste(courseBulkPasteText);
+      const lessonItems = resolveCourseLessonItemsFromPaste();
       const matchedLesson = lessonItems.find(
         (entry) => entry.lessonOrder === selectedLesson.order,
       );
@@ -525,6 +598,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
           order: index + 1,
         })),
       );
+      setCourseDraftLessonItems(null);
       setManualFormSeed((seed) => seed + 1);
       setStatusMessage(
         `Auto-filled lesson ${selectedLesson.order} draft with ${matchedLesson.items.length} vocabulary item(s). Review and save when ready.`,
@@ -583,6 +657,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                 lessonId: scope.lesson,
                 readingId: scope.reading ?? "",
               });
+              setCourseDraftLessonItems(null);
               setCourseLessonDraftItems(null);
               setManageSearch("");
               setStatusMessage("");
@@ -702,7 +777,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                 itemCount={courseBulkPreview.itemCount}
                 previewError={courseBulkPreview.errorMessage}
                 actionLabel="Upload Vocabulary For Course"
-                autoFillLessonLabel="Auto Fill Current Lesson"
+                autoFillCourseLabel="Auto Fill Whole Course Form"
+                autoFillCourseDisabled={!selectedCourse}
+                onAutoFillCourse={handleAutoFillWholeCourseFromPaste}
+                autoFillLessonLabel="Preview Selected Lesson In Form"
                 autoFillLessonDisabled={!scopeLessonId}
                 onAutoFillLesson={handleAutoFillSelectedLessonFromCourse}
                 disabled={
@@ -714,10 +792,34 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                 isUploading={isUploadingCourseBulk}
                 onUpload={handleCourseBulkUpload}
               />
+
+              {courseDraftLessonItems && courseDraftLessonItems.length > 0 ? (
+                <VocabularyCourseDraftEditor
+                  lessons={courseDraftLessonItems}
+                  accessToken={accessToken}
+                  formSeed={manualFormSeed}
+                  readingOptionsByLessonOrder={courseReadingOptionsByLessonOrder}
+                  disabled={
+                    !selectedCourse ||
+                    isSubmitting ||
+                    isGeneratingLessonAudio ||
+                    isUploadingCourseBulk
+                  }
+                  isUploading={isUploadingCourseBulk}
+                  onChange={setCourseDraftLessonItems}
+                  onUpload={handleCourseBulkUpload}
+                  onClear={() => {
+                    setCourseDraftLessonItems(null);
+                    setCourseLessonDraftItems(null);
+                    setManualFormSeed((seed) => seed + 1);
+                  }}
+                />
+              ) : null}
             </>
           )}
 
-          <GenericForm<CreateVocabularyValues>
+          {isCourseDraftMode ? null : (
+            <GenericForm<CreateVocabularyValues>
             key={`vocabulary-form-${manualFormSeed}-${editingVocabulary?._id ?? "create"}`}
             schema={createVocabularySchema}
             initialValues={
@@ -858,130 +960,39 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               />
             )}
 
-            <FieldArray<CreateVocabularyValues> name={"items" as const}>
-              {(vocabularyArray) => (
-                <div className="space-y-4">
-                  {vocabularyArray.fields.map((field, index) => (
-                    <div
-                      key={field.id}
-                      className="rounded-md border border-border/50 bg-card/60 p-4"
-                    >
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-sm font-semibold text-foreground">
-                          Vocabulary #{index + 1}
-                        </h4>
-                        <button
-                          type="button"
-                          className="admin-button h-8 w-full px-2 sm:w-auto"
-                          onClick={() => vocabularyArray.remove(index)}
-                          disabled={
-                            isSubmitting ||
-                            isUploadingCourseBulk ||
-                            editingVocabulary !== null ||
-                            vocabularyArray.fields.length === 1
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+            <VocabularyItemsFormSection
+              accessToken={accessToken}
+              disableMutations={isSubmitting || isUploadingCourseBulk}
+              lockStructure={editingVocabulary !== null}
+              showAddItemButton={!editingVocabulary}
+              defaultReadingId={scopeReadingId}
+              readingFieldMode="select"
+              readingOptions={readingOptions}
+              readingPlaceholder={
+                scopeLessonId ? "Use selected scope reading" : "Select lesson first"
+              }
+              readingDisabled={!scopeLessonId}
+            />
 
-                      <div className="admin-form-grid">
-                        <SelectField<CreateVocabularyValues>
-                          name={`items.${index}.reading` as never}
-                          label="Reading (Optional)"
-                          options={readingOptions}
-                          placeholder={
-                            scopeLessonId
-                              ? "Use selected scope reading"
-                              : "Select lesson first"
-                          }
-                          disabled={!scopeLessonId}
-                          className="xl:col-span-4"
-                        />
-                        <TextField<CreateVocabularyValues>
-                          name={`items.${index}.titleZh` as never}
-                          label="Word ZH"
-                          className="xl:col-span-3"
-                        />
-                        <TextField<CreateVocabularyValues>
-                          name={`items.${index}.pinyin` as never}
-                          label="Word Pinyin"
-                          className="xl:col-span-3"
-                        />
-                        <TextField<CreateVocabularyValues>
-                          name={`items.${index}.order` as never}
-                          type="number"
-                          label="Order"
-                          className="xl:col-span-3"
-                        />
-                        <TextField<CreateVocabularyValues>
-                          name={`items.${index}.titleEn` as never}
-                          label="Word EN"
-                          className="xl:col-span-4"
-                        />
-                        <TextField<CreateVocabularyValues>
-                          name={`items.${index}.partsOfSpeech` as never}
-                          label="Part of Speech"
-                          className="xl:col-span-4"
-                        />
-                        <AudioUrlField<CreateVocabularyValues>
-                          name={`items.${index}.audioUrl` as never}
-                          label="Audio"
-                          accessToken={accessToken}
-                          tts={{
-                            textPath: `items.${index}.titleZh` as never,
-                            purpose: "vocabulary-audio",
-                          }}
-                          className="xl:col-span-4"
-                        />
-                      </div>
-
-                      <LivePinyinAutoFill<CreateVocabularyValues>
-                        sourceName={`items.${index}.titleZh` as never}
-                        targetName={`items.${index}.pinyin` as never}
-                      />
-                    </div>
-                  ))}
-
-                  <div className="flex flex-wrap gap-2">
-                    {editingVocabulary ? null : (
-                      <button
-                        type="button"
-                        className="admin-button gap-2"
-                        onClick={() => {
-                          vocabularyArray.append({
-                            ...emptyVocabularyItem,
-                            reading: scopeReadingId,
-                            order: vocabularyArray.fields.length + 1,
-                          });
-                        }}
-                        disabled={isSubmitting || isUploadingCourseBulk}
-                      >
-                        <Plus size={14} /> Add Vocabulary Row
-                      </button>
-                    )}
-                    <button
-                      type="submit"
-                      className="admin-button admin-button-primary"
-                      disabled={
-                        !canSubmitVocabulary ||
-                        isSubmitting ||
-                        isUploadingCourseBulk
-                      }
-                    >
-                      {isSubmitting
-                        ? editingVocabulary
-                          ? "Updating..."
-                          : "Creating..."
-                        : editingVocabulary
-                          ? "Update Vocabulary"
-                          : "Create Vocabulary"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </FieldArray>
-          </GenericForm>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                className="admin-button admin-button-primary"
+                disabled={
+                  !canSubmitVocabulary || isSubmitting || isUploadingCourseBulk
+                }
+              >
+                {isSubmitting
+                  ? editingVocabulary
+                    ? "Updating..."
+                    : "Creating..."
+                  : editingVocabulary
+                    ? "Update Vocabulary"
+                    : "Create Vocabulary"}
+              </button>
+            </div>
+            </GenericForm>
+          )}
         </AdminCard>
       ) : null}
 

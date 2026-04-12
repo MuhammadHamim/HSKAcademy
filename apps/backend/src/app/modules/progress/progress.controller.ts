@@ -6,6 +6,7 @@ import validateRequest from "@/lib/middlewares/validateRequest.js";
 import { requireAuth, AuthRequest } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { ProgressService } from "./progress.service.js";
+import { invalidateUserProgressKeys } from "@/lib/redis/redis.invalidation.js";
 import {
   GetLessonProgressDetailQuerySchema,
   GetMyProgressQuerySchema,
@@ -161,6 +162,19 @@ export class ProgressController {
       statusCode: 200,
       message: "Lesson completion updated",
       data: progress,
+    });
+  }
+
+  @Post("/reset-cache", [requireAuth])
+  async resetUserProgressCache(req: AuthRequest, res: Response) {
+    const deletedKeys = await invalidateUserProgressKeys(req.user!._id);
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "User progress cache invalidated",
+      data: {
+        deletedKeys,
+      },
     });
   }
 }

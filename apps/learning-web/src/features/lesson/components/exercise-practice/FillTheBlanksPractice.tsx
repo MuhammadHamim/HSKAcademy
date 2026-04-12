@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
   PRACTICE_EXAMPLE_THEME,
@@ -58,7 +59,7 @@ function resolveOptionLabel(option: FillTheBlanksOption): string {
   return (
     option.textZh?.trim() ||
     option.textEnglish?.trim() ||
-    option.textPinyin?.trim() ||
+    toLowercasePinyin(option.textPinyin) ||
     option.id
   );
 }
@@ -211,7 +212,7 @@ export function FillTheBlanksPractice({
   };
 
   return (
-    <section className="grid gap-2 rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm sm:p-4 lg:gap-1.5 lg:p-3">
+    <section className="exercise-mode-shell grid gap-1.5 rounded-md border border-stone-300 bg-white/95 dark:border-border dark:bg-card/95 p-2.5 shadow-sm sm:p-3 lg:gap-1.5 lg:p-2.5">
       <PracticeHeader
         title={title}
         subtitle={subtitle}
@@ -238,7 +239,7 @@ export function FillTheBlanksPractice({
       />
 
       {options.length > 0 ? (
-        <section className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/60 p-2 lg:gap-0.5 lg:p-1.5">
+        <section className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30 p-2 lg:gap-0.5 lg:p-1.5">
           <div className="flex items-center justify-between gap-2">
             <strong className="text-xs uppercase tracking-wider text-stone-500">
               Option Bank
@@ -291,10 +292,10 @@ export function FillTheBlanksPractice({
           )}
         >
           <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-medium tracking-tight text-fuchsia-300">
+            <span className="text-2xl font-medium tracking-tight text-primary">
               EX
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-fuchsia-500">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               {exampleResolvedAnswerId}
             </span>
           </div>
@@ -318,7 +319,7 @@ export function FillTheBlanksPractice({
       ) : null}
 
       {sortedQuestions.length === 0 ? (
-        <p className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-700">
+        <p className="rounded-md border border-dashed border-stone-300 bg-stone-50 dark:border-border dark:bg-muted/35 px-3 py-2 text-sm text-stone-700">
           No questions configured.
         </p>
       ) : null}
@@ -362,9 +363,9 @@ export function FillTheBlanksPractice({
             key={question.id}
             className={combineClasses(
               "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
-              "border-stone-200 bg-stone-50/60",
-              isCorrect ? "ring-2 ring-emerald-300" : "",
-              isWrong ? "ring-2 ring-rose-300" : "",
+              "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
+              isCorrect ? "ring-2 ring-primary/35" : "",
+              isWrong ? "ring-2 ring-destructive/35" : "",
             )}
           >
             <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
@@ -404,7 +405,7 @@ export function FillTheBlanksPractice({
               </p>
               <button
                 type="button"
-                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground"
                 disabled={!selected}
                 onClick={() => {
                   if (submitted) {
@@ -436,7 +437,7 @@ export function FillTheBlanksPractice({
                             optionTheme.badge,
                             "ring-2 ring-white/70",
                           )
-                        : "border-stone-200 bg-white text-stone-700 hover:border-red-200 hover:bg-red-50",
+                        : "border-stone-200 bg-white text-stone-700 hover:border-primary/40 hover:bg-primary/10 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16",
                     )}
                     onClick={() => {
                       if (submitted) {
@@ -454,17 +455,17 @@ export function FillTheBlanksPractice({
 
             {showAnswer ? (
               <div className="grid gap-0.5">
-                <p className="text-xs font-semibold text-sky-800">
+                <p className="text-xs font-semibold text-foreground">
                   Answer: {question.correctOptionId ?? "-"}
                 </p>
                 <p
                   className={combineClasses(
                     "text-xs font-semibold",
                     isCorrect
-                      ? "text-emerald-700"
+                      ? "text-primary"
                       : isWrong
-                        ? "text-rose-700"
-                        : "text-amber-700",
+                        ? "text-destructive"
+                        : "text-primary",
                   )}
                 >
                   Your pair: {selected || "Not selected"}
@@ -473,7 +474,7 @@ export function FillTheBlanksPractice({
                   Answer text: {correctOptionLabel}
                 </p>
                 {isWrong ? (
-                  <p className="text-[11px] leading-snug text-rose-700">
+                  <p className="text-[11px] leading-snug text-destructive">
                     Your selected text: {selectedOptionLabel}
                   </p>
                 ) : null}
@@ -489,7 +490,7 @@ export function FillTheBlanksPractice({
         </span>
         <button
           type="button"
-          className="inline-flex h-9 items-center justify-center rounded-md border border-red-300 bg-red-100 px-3 text-xs font-semibold text-red-800 transition hover:bg-red-200"
+          className="inline-flex h-9 items-center justify-center rounded-md border border-primary/35 bg-primary/15 px-3 text-xs font-semibold text-primary transition hover:bg-primary/22 dark:border-primary/45 dark:bg-primary/25 dark:text-primary-foreground dark:hover:bg-primary/35"
           onClick={() => {
             const result = evaluate();
             setSubmitted(exerciseId, true);
@@ -502,3 +503,5 @@ export function FillTheBlanksPractice({
     </section>
   );
 }
+
+

@@ -4,10 +4,11 @@ import {
   getCacheNamespaceVersion,
   setCachedJson,
 } from "@/lib/cache.js";
+import { invalidateKeysByPattern } from "@/lib/redis/redis.invalidation.js";
 
 const PUBLIC_CONTENT_CACHE_NAMESPACE = "learner-public-content";
 const PUBLIC_CONTENT_CACHE_PREFIX = "learner-public-content";
-const PUBLIC_CONTENT_CACHE_TTL_SECONDS = 180;
+const PUBLIC_CONTENT_CACHE_TTL_SECONDS = 900;
 
 function normalizePrimitiveCacheValue(value: unknown): string | null {
   if (value === null || value === undefined) {
@@ -81,5 +82,8 @@ export async function readThroughPublicContentCache<T>(
 }
 
 export async function invalidatePublicContentCache(): Promise<void> {
-  await bumpCacheNamespaceVersion(PUBLIC_CONTENT_CACHE_NAMESPACE);
+  await Promise.all([
+    bumpCacheNamespaceVersion(PUBLIC_CONTENT_CACHE_NAMESPACE),
+    invalidateKeysByPattern("hsk:*") ,
+  ]);
 }

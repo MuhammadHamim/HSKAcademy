@@ -13,7 +13,8 @@ import { dbAvailable } from "@/lib/middlewares/dbAvailable.js";
 import { publicReadCacheControl } from "@/lib/middlewares/publicReadCacheControl.js";
 import { learnerReadLatencyMetrics } from "@/lib/middlewares/learnerReadLatencyMetrics.js";
 import { registerControllers } from "@/lib/core/registerControllers.js";
-import { connectDB } from "@/lib/db.js";
+import { connectDB, isDbConnected } from "@/lib/db.js";
+import { pingRedis } from "@/lib/redis/redis.client.js";
 
 // ─── Module imports ───────────────────────────────────────────
 import { PingController } from "@/app/modules/ping/ping.controller.js";
@@ -30,6 +31,9 @@ import { MediaController } from "@/app/modules/media/media.controller.js";
 import { ImportController } from "@/app/modules/import-export/import.controller.js";
 import { ProgressController } from "@/app/modules/progress/progress.controller.js";
 import { DictionaryController } from "@/app/modules/dictionary/dictionary.controller.js";
+import { HskContentController } from "@/app/modules/hsk-content/hsk-content.controller.js";
+import { QuizController } from "@/app/modules/quiz/quiz.controller.js";
+import { LeaderboardController } from "@/app/modules/leaderboard/leaderboard.controller.js";
 
 const app: Application = express();
 
@@ -77,12 +81,27 @@ app.get("/", (_req: Request, res: Response) => {
   });
 });
 
+app.get("/api/health", async (_req: Request, res: Response) => {
+  const redisOk = await pingRedis();
+
+  res.status(redisOk ? 200 : 503).json({
+    success: redisOk,
+    data: {
+      db: isDbConnected() ? "connected" : "disconnected",
+      redis: redisOk ? "connected" : "disconnected",
+      timestamp: new Date().toISOString(),
+    },
+  });
+});
+
 // If required environment is invalid, return explicit 503 instead of crashing the function.
 if (!configValidation.isValid) {
   app.use((req: Request, res: Response, next) => {
     const path = req.path || "";
     const isDiagnosticsPath =
       path === "/" ||
+      path === "/api/health" ||
+      path === "/api/health/" ||
       path === "/api/v1/ping/health" ||
       path === "/api/v1/ping/health/";
 
@@ -142,6 +161,9 @@ registerControllers(app, [
   ImportController,
   ProgressController,
   DictionaryController,
+  HskContentController,
+  QuizController,
+  LeaderboardController,
 ]);
 
 // 404 + global error handler

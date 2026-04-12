@@ -1,6 +1,7 @@
 ﻿import { Link, useLoaderData } from "react-router";
 import type { ICourse, ILesson } from "@repo/types";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { preloadLearningRoute } from "@/Route/route-preload";
 
 type CoursePageLoaderData = {
@@ -34,8 +35,8 @@ export default function CoursePage() {
           </p>
         ) : null}
         {showCoursePinyin ? (
-          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-amber-700">
-            {course.titlePinyin}
+          <p className="mt-1 text-xs font-semibold lowercase tracking-[0.12em] text-amber-700">
+            {toLowercasePinyin(course.titlePinyin)}
           </p>
         ) : null}
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-stone-600">
@@ -90,7 +91,7 @@ export default function CoursePage() {
                 {lesson.titleEn}
               </div>
               {shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn) ? (
-                <div className="text-2xl font-black leading-tight text-red-700">
+                <div className="learning-zh-contrast text-2xl font-black leading-tight text-red-700">
                   {lesson.titleZh}
                 </div>
               ) : null}
@@ -100,8 +101,8 @@ export default function CoursePage() {
                   ? lesson.titleZh
                   : lesson.titleEn,
               ) ? (
-                <div className="text-xs font-semibold uppercase tracking-[0.1em] text-amber-700">
-                  {lesson.titlePinyin}
+                <div className="learning-pinyin-contrast text-xs font-semibold lowercase tracking-[0.1em] text-amber-700">
+                  {toLowercasePinyin(lesson.titlePinyin)}
                 </div>
               ) : null}
             </Link>

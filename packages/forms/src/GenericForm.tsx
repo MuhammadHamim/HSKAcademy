@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { useImperativeHandle } from "react";
+import { useImperativeHandle, useMemo } from "react";
 import {
   useForm,
   FormProvider,
@@ -14,6 +14,11 @@ import {
 import type { Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ZodType } from "zod";
+import {
+  resolveFormThemeClasses,
+  type FormThemeClassOverrides,
+} from "./constants";
+import { FormThemeProvider } from "./FormThemeContext";
 
 export type GenericFormRef<TValues extends FieldValues> = {
   getValues: () => TValues;
@@ -32,6 +37,7 @@ export type GenericFormProps<TValues extends FieldValues> = {
   children: ReactNode;
   className?: string;
   id?: string;
+  themeClasses?: FormThemeClassOverrides;
   ref?: Ref<GenericFormRef<TValues>>;
 };
 
@@ -46,6 +52,7 @@ export const GenericForm = function <TValues extends FieldValues>({
   children,
   className,
   id,
+  themeClasses,
   ref,
 }: GenericFormProps<TValues>) {
   const methods = useForm<TValues>({
@@ -54,6 +61,10 @@ export const GenericForm = function <TValues extends FieldValues>({
   });
 
   const submitHandler = onSubmit as SubmitHandler<TValues>;
+  const resolvedThemeClasses = useMemo(
+    () => resolveFormThemeClasses(themeClasses),
+    [themeClasses],
+  );
 
   useImperativeHandle(ref, () => ({
     getValues: methods.getValues,
@@ -68,16 +79,18 @@ export const GenericForm = function <TValues extends FieldValues>({
   }));
 
   return (
-    <FormProvider {...methods}>
-      <form
-        id={id}
-        onSubmit={methods.handleSubmit(submitHandler)}
-        className={className}
-        noValidate
-      >
-        {children}
-      </form>
-    </FormProvider>
+    <FormThemeProvider value={resolvedThemeClasses}>
+      <FormProvider {...methods}>
+        <form
+          id={id}
+          onSubmit={methods.handleSubmit(submitHandler)}
+          className={className}
+          noValidate
+        >
+          {children}
+        </form>
+      </FormProvider>
+    </FormThemeProvider>
   );
 };
 

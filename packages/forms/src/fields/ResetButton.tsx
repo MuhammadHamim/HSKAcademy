@@ -1,5 +1,6 @@
 import { cn } from "@repo/utils";
 import type { FC } from "react";
+import { useFormThemeClasses } from "../FormThemeContext";
 
 type ResetButtonProps = {
   onReset: () => void;
@@ -14,15 +15,14 @@ export const ResetButton: FC<ResetButtonProps> = ({
   disabled = false,
   className,
 }) => {
+  const themeClasses = useFormThemeClasses();
+
   return (
     <button
       type="reset"
       onClick={onReset}
       disabled={disabled}
-      className={cn(
-        "rounded-md border border-input bg-background px-4 py-2 font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60",
-        className,
-      )}
+      className={cn(themeClasses.resetButton, className)}
     >
       {resetLabel}
     </button>

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PencilLine, RefreshCcw, RotateCcw } from "lucide-react";
+import { useTheme } from "@/app/theme/useTheme";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import {
   extractHanziCharacters,
   splitToneSyllables,
@@ -62,7 +64,16 @@ type StrokeCardProps = {
   pinyin: string;
 };
 
+type HanziWriterPalette = {
+  outlineColor: string;
+  strokeColor: string;
+  drawingColor: string;
+  radicalColor: string;
+  highlightColor: string;
+};
+
 function StrokeCard({ char, pinyin }: StrokeCardProps) {
+  const { resolvedTheme } = useTheme();
   const writerContainerRef = useRef<HTMLDivElement | null>(null);
   const writerInstanceRef = useRef<HanziWriterInstance | null>(null);
   const showCharacterGuideRef = useRef(false);
@@ -73,6 +84,26 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
   useEffect(() => {
     showCharacterGuideRef.current = showCharacterGuide;
   }, [showCharacterGuide]);
+
+  const writerPalette = useMemo<HanziWriterPalette>(
+    () =>
+      resolvedTheme === "dark"
+        ? {
+            outlineColor: "#334155",
+            strokeColor: "#f59e0b",
+            drawingColor: "#38bdf8",
+            radicalColor: "#22d3ee",
+            highlightColor: "#a78bfa",
+          }
+        : {
+            outlineColor: "#cbd5e1",
+            strokeColor: "#dc2626",
+            drawingColor: "#0369a1",
+            radicalColor: "#7c3aed",
+            highlightColor: "#0ea5e9",
+          },
+    [resolvedTheme],
+  );
 
   useEffect(() => {
     if (!writerContainerRef.current) {
@@ -102,6 +133,11 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
           padding: 6,
           showOutline: true,
           strokeAnimationSpeed: 0.9,
+          outlineColor: writerPalette.outlineColor,
+          strokeColor: writerPalette.strokeColor,
+          drawingColor: writerPalette.drawingColor,
+          radicalColor: writerPalette.radicalColor,
+          highlightColor: writerPalette.highlightColor,
           drawingWidth: 22,
           strokeWidth: 3,
         });
@@ -125,7 +161,7 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
       container.innerHTML = "";
       writerInstanceRef.current = null;
     };
-  }, [char]);
+  }, [char, writerPalette]);
 
   const enterPracticeMode = () => {
     const writer = writerInstanceRef.current;
@@ -186,8 +222,12 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
     setShowCharacterGuide(false);
     showCharacterGuideRef.current = false;
     writer.cancelQuiz();
-    void writer.updateColor("strokeColor", "#555", { duration: 0 });
-    void writer.updateColor("radicalColor", null, { duration: 0 });
+    void writer.updateColor("strokeColor", writerPalette.strokeColor, {
+      duration: 0,
+    });
+    void writer.updateColor("radicalColor", writerPalette.radicalColor, {
+      duration: 0,
+    });
     void writer.showOutline({ duration: 80 });
     void writer.showCharacter({ duration: 80 });
     void writer.animateCharacter();
@@ -208,8 +248,12 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
       const next = !previous;
 
       if (next) {
-        void writer.updateColor("strokeColor", "#555", { duration: 0 });
-        void writer.updateColor("radicalColor", null, { duration: 0 });
+        void writer.updateColor("strokeColor", writerPalette.strokeColor, {
+          duration: 0,
+        });
+        void writer.updateColor("radicalColor", writerPalette.radicalColor, {
+          duration: 0,
+        });
         void writer.showOutline({ duration: 80 });
         void writer.showCharacter({ duration: 80 });
       } else {
@@ -230,11 +274,13 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
   return (
     <section className="grid gap-2 rounded-md border border-stone-200 bg-white p-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-base font-semibold text-red-700">{char}</p>
+        <p className="learning-zh-contrast text-base font-semibold text-foreground">
+          {char}
+        </p>
 
         <div className="flex items-center gap-2">
           <p className="text-xs font-semibold tracking-[0.08em] text-amber-700">
-            {pinyin || "N/A"}
+            {toLowercasePinyin(pinyin) || "n/a"}
           </p>
 
           <button
@@ -318,7 +364,9 @@ function StrokeCard({ char, pinyin }: StrokeCardProps) {
             aria-label={`Stroke order animation for ${char}`}
           />
         ) : (
-          <span className="text-4xl font-black text-red-700">{char}</span>
+          <span className="learning-zh-contrast text-4xl font-black text-foreground">
+            {char}
+          </span>
         )}
       </div>
     </section>

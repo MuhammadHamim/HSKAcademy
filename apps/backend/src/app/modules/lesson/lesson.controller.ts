@@ -9,6 +9,7 @@ import {
   requireAdmin,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
+import { sendEtagResponse } from "@/lib/utils/sendEtagResponse.js";
 import {
   invalidatePublicContentCache,
   readThroughPublicContentCache,
@@ -40,7 +41,7 @@ export class LessonController {
       () => this.lessonService.getById(lessonId),
     );
 
-    sendResponse(res, { statusCode: 200, data: lesson });
+    sendEtagResponse(req, res, { statusCode: 200, data: lesson });
   }
 
   @Get("/admin/lessons", [requireAuth, requireAdmin])
@@ -63,7 +64,7 @@ export class LessonController {
       () => this.vocabularyService.listByLesson(lessonId),
     );
 
-    sendResponse(res, { statusCode: 200, data: vocab });
+    sendEtagResponse(req, res, { statusCode: 200, data: vocab });
   }
 
   @Get("/lessons/:id/readings")
@@ -74,7 +75,7 @@ export class LessonController {
       () => this.readingService.listByLesson(lessonId),
     );
 
-    sendResponse(res, { statusCode: 200, data: readings });
+    sendEtagResponse(req, res, { statusCode: 200, data: readings });
   }
 
   @Get("/lessons/:id/grammar")
@@ -85,7 +86,7 @@ export class LessonController {
       () => this.grammarService.listByLesson(lessonId),
     );
 
-    sendResponse(res, { statusCode: 200, data: grammar });
+    sendEtagResponse(req, res, { statusCode: 200, data: grammar });
   }
 
   @Get("/lessons/:id/exercises")
@@ -96,7 +97,7 @@ export class LessonController {
       () => this.exerciseService.listByLesson(lessonId),
     );
 
-    sendResponse(res, { statusCode: 200, data: exercises });
+    sendEtagResponse(req, res, { statusCode: 200, data: exercises });
   }
 
   @Get("/lessons/:id/characters")
@@ -122,7 +123,7 @@ export class LessonController {
       },
     );
 
-    sendResponse(res, {
+    sendEtagResponse(req, res, {
       statusCode: 200,
       data: characters,
     });
@@ -204,7 +205,7 @@ export class LessonController {
       },
     );
 
-    sendResponse(res, {
+    sendEtagResponse(req, res, {
       statusCode: 200,
       data: bootstrap,
     });

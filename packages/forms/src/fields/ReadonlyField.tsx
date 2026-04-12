@@ -1,10 +1,6 @@
 import { cn } from "@repo/utils";
-import {
-  FORM_INPUT_BASE_STYLES,
-  FORM_INPUT_SIZE_STYLES,
-  FORM_LABEL_STYLES,
-  type FormInputSize,
-} from "../constants";
+import { FORM_INPUT_SIZE_STYLES, type FormInputSize } from "../constants";
+import { useFormThemeClasses } from "../FormThemeContext";
 
 type ReadonlyFieldProps = {
   label: string;
@@ -25,9 +21,11 @@ export function ReadonlyField({
   size = "md",
   monospace = false,
 }: ReadonlyFieldProps) {
+  const themeClasses = useFormThemeClasses();
+
   return (
-    <div className={cn("space-y-1", className)}>
-      <label className={cn(FORM_LABEL_STYLES, "cursor-not-allowed")}>
+    <div className={cn(themeClasses.fieldWrapper, className)}>
+      <label className={cn(themeClasses.label, "cursor-not-allowed")}>
         {label}
       </label>
       <input
@@ -35,7 +33,7 @@ export function ReadonlyField({
         placeholder={placeholder}
         disabled
         className={cn(
-          FORM_INPUT_BASE_STYLES,
+          themeClasses.input,
           FORM_INPUT_SIZE_STYLES[size],
           monospace ? "font-mono" : "",
           inputClass,

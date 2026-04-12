@@ -2,13 +2,11 @@ import { cn } from "@repo/utils";
 import type { FieldValues, Path } from "react-hook-form";
 import { useFormContext } from "react-hook-form";
 import {
-  FORM_DESCRIPTION_STYLES,
-  FORM_INPUT_BASE_STYLES,
+  FORM_INPUT_ERROR_STYLES,
   FORM_INPUT_SIZE_STYLES,
-  FORM_LABEL_STYLES,
-  FORM_MESSAGE_STYLES,
   type FormInputSize,
 } from "../constants";
+import { useFormThemeClasses } from "../FormThemeContext";
 
 type TextareaFieldProps<T extends FieldValues> = {
   name: Path<T>;
@@ -41,11 +39,12 @@ export function TextareaField<T extends FieldValues>({
   } = useFormContext<T>();
 
   const error = errors[name];
+  const themeClasses = useFormThemeClasses();
 
   return (
-    <div className={cn("space-y-1", className)}>
+    <div className={cn(themeClasses.fieldWrapper, className)}>
       {label ? (
-        <label htmlFor={String(name)} className={FORM_LABEL_STYLES}>
+        <label htmlFor={String(name)} className={themeClasses.label}>
           {label}
           {required ? " *" : ""}
         </label>
@@ -56,7 +55,9 @@ export function TextareaField<T extends FieldValues>({
         placeholder={placeholder}
         disabled={disabled}
         className={cn(
-          FORM_INPUT_BASE_STYLES,
+          themeClasses.input,
+          error ? FORM_INPUT_ERROR_STYLES : "",
+          error ? themeClasses.inputError : "",
           FORM_INPUT_SIZE_STYLES[size],
           "resize-y",
           inputClassName,
@@ -64,10 +65,10 @@ export function TextareaField<T extends FieldValues>({
         {...register(name)}
       />
       {description ? (
-        <p className={FORM_DESCRIPTION_STYLES}>{description}</p>
+        <p className={themeClasses.description}>{description}</p>
       ) : null}
       {error ? (
-        <p className={FORM_MESSAGE_STYLES}>{error.message as string}</p>
+        <p className={themeClasses.message}>{error.message as string}</p>
       ) : null}
     </div>
   );

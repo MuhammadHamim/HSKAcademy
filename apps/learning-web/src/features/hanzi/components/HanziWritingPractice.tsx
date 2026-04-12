@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HelpCircle, PencilLine, RefreshCcw } from "lucide-react";
+import { toLowercasePinyin } from "@/lib/pinyin";
+import { useTheme } from "@/app/theme/useTheme";
 
 type HanziWriterAnimationOptions = {
   duration?: number;
@@ -64,12 +66,21 @@ type HanziWritingPracticeProps = {
 
 type Mode = "watch" | "practice";
 
+type HanziWriterPalette = {
+  outlineColor: string;
+  strokeColor: string;
+  drawingColor: string;
+  radicalColor: string;
+  highlightColor: string;
+};
+
 export function HanziWritingPractice({
   char,
   pinyin,
   strokeCount,
   size = "md",
 }: HanziWritingPracticeProps) {
+  const { resolvedTheme } = useTheme();
   const writerContainerRef = useRef<HTMLDivElement | null>(null);
   const writerRef = useRef<HanziWriterInstance | null>(null);
   const expectedStrokeRef = useRef(1);
@@ -116,6 +127,26 @@ export function HanziWritingPractice({
       drawingWidth: 10,
     };
   }, [size]);
+
+  const writerPalette = useMemo<HanziWriterPalette>(
+    () =>
+      resolvedTheme === "dark"
+        ? {
+            outlineColor: "#334155",
+            strokeColor: "#f59e0b",
+            drawingColor: "#38bdf8",
+            radicalColor: "#22d3ee",
+            highlightColor: "#a78bfa",
+          }
+        : {
+            outlineColor: "#cbd5e1",
+            strokeColor: "#dc2626",
+            drawingColor: "#0369a1",
+            radicalColor: "#7c3aed",
+            highlightColor: "#0ea5e9",
+          },
+    [resolvedTheme],
+  );
 
   const startWatchMode = useCallback(() => {
     const writer = writerRef.current;
@@ -281,9 +312,11 @@ export function HanziWritingPractice({
           showOutline: true,
           showCharacter: true,
           strokeAnimationSpeed: 0.9,
-          outlineColor: "#d6d3d1",
-          strokeColor: "#b91c1c",
-          drawingColor: "#1f2937",
+          outlineColor: writerPalette.outlineColor,
+          strokeColor: writerPalette.strokeColor,
+          drawingColor: writerPalette.drawingColor,
+          radicalColor: writerPalette.radicalColor,
+          highlightColor: writerPalette.highlightColor,
           drawingWidth: sizeConfig.drawingWidth,
           strokeWidth: 3,
         });
@@ -307,7 +340,14 @@ export function HanziWritingPractice({
       writerRef.current = null;
       container.innerHTML = "";
     };
-  }, [char, sizeConfig.padding, sizeConfig.px, strokeCount]);
+  }, [
+    char,
+    sizeConfig.drawingWidth,
+    sizeConfig.padding,
+    sizeConfig.px,
+    strokeCount,
+    writerPalette,
+  ]);
 
   return (
     <section className="grid gap-2 rounded-md border border-stone-200 bg-white p-3">
@@ -317,7 +357,7 @@ export function HanziWritingPractice({
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-stone-600">
             {pinyin ? (
               <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-1">
-                {pinyin}
+                {toLowercasePinyin(pinyin)}
               </span>
             ) : null}
             {totalStrokes ? (

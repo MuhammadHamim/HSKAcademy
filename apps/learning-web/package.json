@@ -21,6 +21,7 @@
     "@repo/utils": "*",
     "@tanstack/react-query": "^5.95.2",
     "@tanstack/react-query-devtools": "^5.95.2",
+    "gsap": "^3.14.2",
     "hanzi-writer": "^3.7.3",
     "lucide-react": "^0.575.0",
     "pinyin-pro": "^3.28.0",

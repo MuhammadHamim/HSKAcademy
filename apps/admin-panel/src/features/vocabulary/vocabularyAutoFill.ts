@@ -4,7 +4,7 @@ import {
   safeParseAutoFillJsonInput,
 } from "@/features/content/shared/autoFillJson";
 import type { CourseBulkLessonItems } from "@/features/content/shared/courseBulkImport";
-import { stringifyPrettyJson } from "@/features/content/shared/helpers";
+import { stringifyPrettyJson, toPinyin } from "@/features/content/shared/helpers";
 import type { CreateVocabularyValues } from "./schemas";
 
 const vocabularyAutoFillItemSchema = z
@@ -55,6 +55,11 @@ export type VocabularyCourseParseResult = {
 type BuildVocabularyOptions = {
   defaultReading?: string;
 };
+
+function resolveVocabularyPinyin(titleZh: string, pinyinValue?: string) {
+  const normalized = typeof pinyinValue === "string" ? pinyinValue.trim() : "";
+  return normalized || toPinyin(titleZh);
+}
 
 export const VOCABULARY_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
   items: [
@@ -222,7 +227,7 @@ export function buildVocabularyItemsFromPaste(
   return drafts.map((draft, index) => ({
     reading: draft.reading ?? options?.defaultReading ?? "",
     titleZh: draft.titleZh,
-    pinyin: draft.pinyin ?? "",
+    pinyin: resolveVocabularyPinyin(draft.titleZh, draft.pinyin),
     titleEn: draft.titleEn,
     partsOfSpeech: draft.partsOfSpeech,
     audioUrl: draft.audioUrl ?? "",
@@ -243,7 +248,7 @@ export function buildVocabularyCourseItemsFromPaste(
       items: lesson.items.map((draft, index) => ({
         reading: draft.reading ?? "",
         titleZh: draft.titleZh,
-        pinyin: draft.pinyin ?? "",
+        pinyin: resolveVocabularyPinyin(draft.titleZh, draft.pinyin),
         titleEn: draft.titleEn,
         partsOfSpeech: draft.partsOfSpeech,
         audioUrl: draft.audioUrl ?? "",

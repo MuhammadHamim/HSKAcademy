@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary } from "@repo/types";
 import { playAudioOrTts } from "@/lib/audio";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import {
   type FlashcardReview,
   getFlashcardReviewScopeKey,
@@ -155,24 +156,24 @@ export function FlashcardsTab({
 
   if (!current) {
     return (
-      <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm text-stone-600 shadow-sm">
+      <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm text-stone-600 shadow-sm dark:border-border dark:bg-card/90 dark:text-muted-foreground">
         No vocabulary in this lesson yet.
       </div>
     );
   }
 
   return (
-    <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white via-amber-50/60 to-rose-50/50 p-4 shadow-sm sm:p-5">
+    <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white via-sky-50/55 to-cyan-50/55 p-4 shadow-sm sm:p-5 dark:border-blue-500/35 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/50">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+        <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 dark:border-blue-400/45 dark:bg-blue-500/15 dark:text-blue-200">
           <Sparkles size={13} aria-hidden />
           Card {index + 1} of {deck.length}
         </span>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-amber-300 hover:bg-amber-50">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-sky-300 hover:bg-sky-50 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15">
             <input
-              className="accent-red-600"
+              className="accent-sky-600"
               type="checkbox"
               checked={dueOnly}
               onChange={(event) => {
@@ -185,7 +186,7 @@ export function FlashcardsTab({
 
           <button
             type="button"
-            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5"
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
             onClick={() => {
               setDeckSeed((seed) => seed + 1);
               setIndex(0);
@@ -197,41 +198,41 @@ export function FlashcardsTab({
         </div>
       </div>
 
-      <div className="grid gap-3 rounded-md border border-orange-200/70 bg-white/60 p-3">
-        <div className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-stone-500">
+      <div className="grid gap-3 rounded-md border border-sky-200/70 bg-white/60 p-3 dark:border-blue-500/40 dark:bg-slate-900/70">
+        <div className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-stone-500 dark:text-muted-foreground">
           Vocabulary card
         </div>
         <div className="flex justify-center">
           <button
             type="button"
-            className="group relative grid min-h-56 w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-orange-200 bg-linear-to-br from-orange-100 via-amber-100 to-rose-100 p-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-lg active:translate-y-0.5 sm:min-h-64 sm:p-5"
+            className="group relative grid min-h-56 w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-sky-200 bg-linear-to-br from-sky-100 via-cyan-100 to-blue-100 p-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg active:translate-y-0.5 sm:min-h-64 sm:p-5 dark:border-blue-500/45 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/55 dark:hover:border-blue-400/60 dark:hover:shadow-[0_16px_32px_rgba(59,130,246,0.22)]"
             onClick={() => {
               setFlipped((value) => !value);
               void playAudioOrTts(current.audioUrl, current.titleZh);
             }}
           >
-            <span className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md border border-orange-200 bg-white/80 text-amber-700 transition-colors group-hover:border-amber-300 group-hover:bg-amber-100">
+            <span className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md border border-sky-200 bg-white/80 text-sky-700 transition-colors group-hover:border-sky-300 group-hover:bg-sky-100 dark:border-blue-400/45 dark:bg-slate-900/80 dark:text-blue-200 dark:group-hover:border-blue-300/60 dark:group-hover:bg-blue-500/18 dark:group-hover:text-blue-100">
               <Volume2 size={14} aria-hidden />
             </span>
 
             {!flipped ? (
               <div className="grid justify-items-center gap-2">
-                <div className="px-1 text-5xl font-medium leading-tight tracking-tight text-red-700 sm:text-7xl lg:text-8xl">
+                <div className="hanzi-text px-1 text-5xl font-normal leading-tight tracking-tight text-[#075985] sm:text-7xl lg:text-8xl dark:text-blue-200">
                   {current.titleZh}
                 </div>
-                <div className="text-xs font-semibold lowercase tracking-[0.14em] text-amber-700">
+                <div className="text-xs font-semibold lowercase tracking-[0.14em] text-sky-700 dark:text-blue-300">
                   Tap to flip and hear pronunciation
                 </div>
               </div>
             ) : (
               <div className="grid justify-items-center gap-2">
-                <div className="text-xl font-semibold lowercase tracking-[0.08em] text-amber-700 sm:text-2xl">
-                  {current.pinyin}
+                <div className="text-xl font-medium lowercase tracking-[0.08em] text-sky-700 sm:text-2xl dark:text-cyan-200">
+                  {toLowercasePinyin(current.pinyin)}
                 </div>
-                <div className="text-lg font-bold text-stone-900 sm:text-xl">
+                <div className="text-lg font-medium text-stone-700 sm:text-xl dark:text-stone-200">
                   {current.titleEn}
                 </div>
-                <span className="inline-flex rounded-md border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700">
+                <span className="inline-flex rounded-md border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700 dark:border-border dark:bg-card/80 dark:text-foreground">
                   {current.partsOfSpeech}
                 </span>
               </div>
@@ -244,28 +245,28 @@ export function FlashcardsTab({
         <div className="flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
-            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5 dark:border-red-400/45 dark:bg-red-950/45 dark:text-red-200 dark:hover:border-red-300/60 dark:hover:bg-red-500/18 dark:hover:text-red-100"
             onClick={() => applyReview("again")}
           >
             Again
           </button>
           <button
             type="button"
-            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 active:translate-y-0.5"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 active:translate-y-0.5 dark:border-amber-400/45 dark:bg-amber-950/45 dark:text-amber-200 dark:hover:border-amber-300/60 dark:hover:bg-amber-500/18 dark:hover:text-amber-100"
             onClick={() => applyReview("hard")}
           >
             Hard
           </button>
           <button
             type="button"
-            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-700 shadow-sm transition-all duration-200 hover:bg-amber-100 active:translate-y-0.5"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-700 shadow-sm transition-all duration-200 hover:bg-amber-100 active:translate-y-0.5 dark:border-blue-400/50 dark:bg-blue-950/55 dark:text-blue-200 dark:hover:border-blue-300/65 dark:hover:bg-blue-500/20 dark:hover:text-blue-100"
             onClick={() => applyReview("good")}
           >
             Good
           </button>
           <button
             type="button"
-            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5 dark:border-emerald-400/50 dark:bg-emerald-950/45 dark:text-emerald-200 dark:hover:border-emerald-300/65 dark:hover:bg-emerald-500/18 dark:hover:text-emerald-100"
             onClick={() => applyReview("easy")}
           >
             Easy
@@ -276,7 +277,7 @@ export function FlashcardsTab({
       <div className="flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
-          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5"
+          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
           onClick={() => {
             setFlipped(false);
             setIndex((value) => (value - 1 + deck.length) % deck.length);
@@ -286,14 +287,14 @@ export function FlashcardsTab({
         </button>
         <button
           type="button"
-          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-700 shadow-sm transition-all duration-200 hover:bg-amber-100 active:translate-y-0.5"
+          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-700 shadow-sm transition-all duration-200 hover:bg-sky-100 active:translate-y-0.5 dark:border-blue-400/50 dark:bg-blue-500/18 dark:text-blue-200 dark:hover:border-blue-300/65 dark:hover:bg-blue-500/26 dark:hover:text-blue-100"
           onClick={() => setFlipped((value) => !value)}
         >
           Flip
         </button>
         <button
           type="button"
-          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5"
+          className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
           onClick={() => {
             setFlipped(false);
             setIndex((value) => (value + 1) % deck.length);

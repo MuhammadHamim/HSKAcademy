@@ -23,6 +23,13 @@ import {
   IResetPasswordInput,
   TAuthRole,
 } from "./auth.interface.js";
+import { rateLimiter } from "@/lib/middlewares/redisRateLimiter.js";
+import {
+  clearAuthSession,
+  extractAccessTokenFromRequest,
+  revokeAccessToken,
+  safePrimeAuthSessionFromAccessToken,
+} from "@/lib/redis/authSessionCache.js";
 import {
   ADMIN_REFRESH_TOKEN_COOKIE,
   LEARNER_REFRESH_TOKEN_COOKIE,
@@ -143,6 +150,20 @@ function resolveRoleFromSafeUser(user: { role?: unknown }): TAuthRole {
   return user.role === "admin" ? "admin" : "learner";
 }
 
+const loginIpLimiter = rateLimiter({
+  namespace: "auth-login-ip",
+  limit: 20,
+  windowSec: 60,
+  keyFn: (req) => {
+    const forwardedFor = req.headers["x-forwarded-for"];
+    if (typeof forwardedFor === "string" && forwardedFor.trim().length > 0) {
+      return forwardedFor.split(",")[0]?.trim() ?? "unknown";
+    }
+
+    return req.ip || "unknown";
+  },
+});
+
 function readRefreshToken(
   req: Request,
   cookieName: string,
@@ -186,7 +207,7 @@ function collectRefreshTokenCandidates(
 export class AuthController {
   constructor(@inject(AuthService) private readonly authService: AuthService) {}
 
-  @Post("/login", [authLimiter, validateRequest(LoginSchema)])
+  @Post("/login", [loginIpLimiter, authLimiter, validateRequest(LoginSchema)])
   async login(req: Request, res: Response) {
     const payload = req.body as ILoginInput;
     const result = await this.authService.login(payload);
@@ -196,6 +217,17 @@ export class AuthController {
       resolveRoleFromSafeUser(result.user),
       result.refreshToken,
     );
+
+    await safePrimeAuthSessionFromAccessToken({
+      accessToken: result.accessToken,
+      user: {
+        _id: result.user._id,
+        email: result.user.email,
+        name: result.user.name,
+        status: result.user.status,
+        role: resolveRoleFromSafeUser(result.user),
+      },
+    });
 
     sendResponse(res, {
       statusCode: 200,
@@ -211,6 +243,17 @@ export class AuthController {
 
     setRefreshTokenCookies(res, "admin", result.refreshToken);
 
+    await safePrimeAuthSessionFromAccessToken({
+      accessToken: result.accessToken,
+      user: {
+        _id: result.user._id,
+        email: result.user.email,
+        name: result.user.name,
+        status: result.user.status,
+        role: "admin",
+      },
+    });
+
     sendResponse(res, {
       statusCode: 200,
       message: "Admin login successful",
@@ -225,6 +268,17 @@ export class AuthController {
 
     setRefreshTokenCookies(res, "learner", result.refreshToken);
 
+    await safePrimeAuthSessionFromAccessToken({
+      accessToken: result.accessToken,
+      user: {
+        _id: result.user._id,
+        email: result.user.email,
+        name: result.user.name,
+        status: result.user.status,
+        role: "learner",
+      },
+    });
+
     sendResponse(res, {
       statusCode: 200,
       message: "Learner login successful",
@@ -238,6 +292,17 @@ export class AuthController {
     const result = await this.authService.registerLearner(payload);
 
     setRefreshTokenCookies(res, "learner", result.refreshToken);
+
+    await safePrimeAuthSessionFromAccessToken({
+      accessToken: result.accessToken,
+      user: {
+        _id: result.user._id,
+        email: result.user.email,
+        name: result.user.name,
+        status: result.user.status,
+        role: "learner",
+      },
+    });
 
     sendResponse(res, {
       statusCode: 201,
@@ -310,6 +375,19 @@ export class AuthController {
 
   @Post("/logout", [requireAuth])
   async logout(req: AuthRequest, res: Response) {
+    const accessToken = extractAccessTokenFromRequest(req as unknown as {
+      cookies?: Record<string, unknown>;
+      headers?: Record<string, unknown>;
+    });
+
+    if (accessToken) {
+      await revokeAccessToken(accessToken);
+    }
+
+    if (req.user) {
+      await clearAuthSession(req.user._id, req.user.role);
+    }
+
     clearRefreshTokenCookies(res, req.user?.role);
     sendResponse(res, { statusCode: 200, message: "Logged out", data: null });
   }

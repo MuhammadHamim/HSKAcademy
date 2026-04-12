@@ -5,6 +5,7 @@ import { QueryBuilder } from "@/lib/core/QueryBuilder.js";
 import AppError from "@/lib/errors/AppError.js";
 import {
   ICreateLearnerInput,
+  ThemePreference,
   IUserDocument,
   IUserSafe,
   IUpdateLearnerInput,
@@ -42,7 +43,32 @@ export class UserService extends BaseService<IUserDocument, UserRepository> {
       passwordHash,
       status: "active",
       role: "learner",
+      themePreference: "system",
     } as Partial<IUserDocument>);
+  }
+
+  async getThemePreference(userId: string): Promise<ThemePreference> {
+    const user = await this.repository.findById(userId);
+    if (!user) {
+      throw new AppError(404, "Learner not found");
+    }
+
+    return user.themePreference ?? "system";
+  }
+
+  async updateThemePreference(
+    userId: string,
+    theme: ThemePreference,
+  ): Promise<ThemePreference> {
+    const user = await this.repository.findById(userId);
+    if (!user) {
+      throw new AppError(404, "Learner not found");
+    }
+
+    user.themePreference = theme;
+    await user.save();
+
+    return user.themePreference ?? "system";
   }
 
   async updateLearner(id: string, payload: IUpdateLearnerInput) {
@@ -85,6 +111,7 @@ export class UserService extends BaseService<IUserDocument, UserRepository> {
       name: user.name,
       role: user.role,
       status: user.status,
+      themePreference: user.themePreference ?? "system",
     };
   }
 }

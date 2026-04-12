@@ -1,13 +1,72 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Learn Chinese with HSKAcademy — interactive HSK lessons, stroke animations, and exercises for every level." />
+    <meta
+      name="description"
+      content="Learn Chinese with HSKAcademy — interactive HSK lessons, stroke animations, and exercises for every level."
+    />
+    <script>
+      (function () {
+        var storageKey = "theme-preference";
+        var sourceStorageKey = "theme-preference-source";
+        var root = document.documentElement;
+        var storedPreference = "system";
+        var preferenceSource = "default";
+
+        try {
+          var raw = window.localStorage.getItem(storageKey);
+          var rawSource = window.localStorage.getItem(sourceStorageKey);
+          var isValidPreference =
+            raw === "light" || raw === "dark" || raw === "system";
+          var isExplicitSource = rawSource === "explicit";
+
+          if (isValidPreference && isExplicitSource) {
+            storedPreference = raw;
+            preferenceSource = "explicit";
+          } else {
+            storedPreference = "system";
+            preferenceSource = "default";
+            window.localStorage.setItem(storageKey, "system");
+            window.localStorage.setItem(sourceStorageKey, "default");
+          }
+        } catch {
+          storedPreference = "system";
+          preferenceSource = "default";
+        }
+
+        var systemDark = false;
+        try {
+          systemDark = window.matchMedia(
+            "(prefers-color-scheme: dark)",
+          ).matches;
+        } catch {
+          systemDark = false;
+        }
+
+        var resolvedTheme =
+          storedPreference === "system"
+            ? systemDark
+              ? "dark"
+              : "light"
+            : storedPreference;
+
+        root.classList.remove("light", "dark");
+        root.classList.add(resolvedTheme);
+        root.dataset.themePreference = storedPreference;
+        root.dataset.themePreferenceSource = preferenceSource;
+        root.dataset.themeResolved = resolvedTheme;
+        root.style.colorScheme = resolvedTheme;
+      })();
+    </script>
     <title>HSKAcademy — Learn Chinese</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>

@@ -242,6 +242,8 @@ export class AuthService {
       | Pick<IAdminDocument, "_id" | "email" | "tokenVersion">,
     role: TAuthRole,
   ) {
+    const accessJti = crypto.randomUUID();
+
     return jwt.sign(
       {
         _id: String(user._id),
@@ -250,7 +252,10 @@ export class AuthService {
         tokenVersion: user.tokenVersion,
       },
       config.jwt.accessSecret,
-      { expiresIn: config.jwt.accessExpiresIn as jwt.SignOptions["expiresIn"] },
+      {
+        expiresIn: config.jwt.accessExpiresIn as jwt.SignOptions["expiresIn"],
+        jwtid: accessJti,
+      },
     );
   }
 

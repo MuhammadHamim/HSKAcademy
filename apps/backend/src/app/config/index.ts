@@ -36,8 +36,25 @@ const envSchema = z.object({
   TTS_DEFAULT_VOICE: z.string().default("zh-CN-XiaoxiaoNeural"),
   TTS_MAX_TEXT_LENGTH: z.coerce.number().int().min(20).max(4000).default(500),
 
-  REDIS_URL: z.string().url().optional(),
+  REDIS_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined))
+    .refine(
+      (value) =>
+        value === undefined || z.string().url().safeParse(value).success,
+      "Invalid URL",
+    ),
   REDIS_CACHE_TTL_SECONDS: z.coerce.number().int().min(30).default(900),
+  REDIS_KEY_PREFIX: z.string().trim().default("v1"),
+  REDIS_CLUSTER_NODES: z.string().optional(),
+  REDIS_USERNAME: z.string().optional(),
+  REDIS_PASSWORD: z.string().optional(),
+  REDIS_TLS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 type ConfigIssue = {
@@ -145,6 +162,11 @@ const sanitizedEnv = {
     process.env.REDIS_CACHE_TTL_SECONDS,
     "900",
   ),
+  REDIS_KEY_PREFIX: toNonEmptyString(process.env.REDIS_KEY_PREFIX) ?? "v1",
+  REDIS_CLUSTER_NODES: toNonEmptyString(process.env.REDIS_CLUSTER_NODES),
+  REDIS_USERNAME: toNonEmptyString(process.env.REDIS_USERNAME),
+  REDIS_PASSWORD: toNonEmptyString(process.env.REDIS_PASSWORD),
+  REDIS_TLS: toNonEmptyString(process.env.REDIS_TLS) ?? "false",
 };
 
 const resolved = envSchema.parse(sanitizedEnv);
@@ -178,6 +200,11 @@ const config = {
   redis: {
     url: resolved.REDIS_URL,
     cacheTtlSeconds: resolved.REDIS_CACHE_TTL_SECONDS,
+    keyPrefix: resolved.REDIS_KEY_PREFIX,
+    clusterNodes: resolved.REDIS_CLUSTER_NODES,
+    username: resolved.REDIS_USERNAME,
+    password: resolved.REDIS_PASSWORD,
+    tls: resolved.REDIS_TLS,
   },
 };
 

@@ -16,3 +16,9 @@ export const UpdateLearnerSchema = z.object({
     password: z.string().min(8).optional(),
   }),
 });
+
+export const UpdateThemePreferenceSchema = z.object({
+  body: z.object({
+    theme: z.enum(["light", "dark", "system"]),
+  }),
+});

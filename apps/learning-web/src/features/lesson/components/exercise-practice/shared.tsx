@@ -5,6 +5,7 @@ import {
   type LocalizedTextLineProps,
   type LocalizedTextStackProps,
 } from "../LocalizedTextStack";
+import { toLowercasePinyin } from "@/lib/pinyin";
 
 export type { LocalizedTextLineProps, LocalizedTextStackProps };
 
@@ -12,6 +13,12 @@ type ClassValue = string | false | null | undefined;
 
 function joinClasses(...values: ClassValue[]): string {
   return values.filter(Boolean).join(" ");
+}
+
+const HANZI_CHARACTER_PATTERN = /[\u3400-\u9fff\uf900-\ufaff]/;
+
+function containsHanziCharacter(value: string): boolean {
+  return HANZI_CHARACTER_PATTERN.test(value);
 }
 
 const TAILWIND_TEXT_AT_LEAST_2XL_PATTERN =
@@ -65,14 +72,70 @@ function hasAtLeast2xlTextSize(className: string): boolean {
   return false;
 }
 
+const SECONDARY_TEXT_SIZE_TOKEN_PATTERN =
+  /\b(?:text-xs|text-sm|text-\[11px\])\b/g;
+const TEXT_COLOR_TOKEN_PATTERN =
+  /\b(?:dark:)?text-(?:[a-z]+-(?:50|100|200|300|400|500|600|700|800|900|950)|foreground|muted-foreground)\b/g;
+const HAS_TEXT_COLOR_TOKEN_PATTERN =
+  /\b(?:dark:)?text-(?:[a-z]+-(?:50|100|200|300|400|500|600|700|800|900|950)|foreground|muted-foreground)\b/;
+
 function enforceExerciseChineseTypography(className?: string): string {
   const resolved = className?.trim() ?? "";
   const hasAtLeast2xl = hasAtLeast2xlTextSize(resolved);
+  const hasColorToken = HAS_TEXT_COLOR_TOKEN_PATTERN.test(resolved);
 
   return joinClasses(
+    "hanzi-text",
     resolved,
     "font-medium",
-    hasAtLeast2xl ? undefined : "text-2xl",
+    hasColorToken ? undefined : "text-stone-900 dark:text-foreground",
+    hasAtLeast2xl ? undefined : "text-[1.625rem]",
+  );
+}
+
+function stripSecondaryTextSizeTokens(className: string): string {
+  return className
+    .replace(SECONDARY_TEXT_SIZE_TOKEN_PATTERN, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function stripTextColorTokens(className: string): string {
+  return className
+    .replace(TEXT_COLOR_TOKEN_PATTERN, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeExercisePinyinClassName(className?: string): string {
+  const resolved = className?.trim() ?? "";
+  if (!resolved) {
+    return "";
+  }
+
+  return stripTextColorTokens(stripSecondaryTextSizeTokens(resolved));
+}
+
+function normalizeExerciseEnglishClassName(className?: string): string {
+  const resolved = className?.trim() ?? "";
+  if (!resolved) {
+    return "";
+  }
+
+  return stripTextColorTokens(stripSecondaryTextSizeTokens(resolved));
+}
+
+function enforceExercisePinyinTypography(className?: string): string {
+  return joinClasses(
+    "text-[13px] font-semibold tracking-[0.02em] leading-snug text-sky-700 dark:text-sky-300 sm:text-sm sm:leading-relaxed",
+    normalizeExercisePinyinClassName(className),
+  );
+}
+
+function enforceExerciseEnglishTypography(className?: string): string {
+  return joinClasses(
+    "text-[11px] font-normal italic leading-snug text-slate-700 dark:text-slate-300 sm:text-xs sm:leading-relaxed",
+    normalizeExerciseEnglishClassName(className),
   );
 }
 
@@ -96,7 +159,13 @@ function ExerciseLocalizedTextStack(
   props: LocalizedTextStackProps,
 ): ReactElement {
   if (isComposeProps(props)) {
-    return <BaseLocalizedTextStack {...props} />;
+    const { className, ...rest } = props;
+    return (
+      <BaseLocalizedTextStack
+        {...rest}
+        className={joinClasses("space-y-0.5 sm:space-y-1", className)}
+      />
+    );
   }
 
   const {
@@ -112,7 +181,9 @@ function ExerciseLocalizedTextStack(
   const [pinyinLine, englishLine, ...extraLines] = secondaryLines ?? [];
 
   return (
-    <BaseLocalizedTextStack className={containerClassName}>
+    <BaseLocalizedTextStack
+      className={joinClasses("space-y-0.5 sm:space-y-1", containerClassName)}
+    >
       <BaseLocalizedTextStack.Chinese
         as={primaryAs}
         className={enforceExerciseChineseTypography(primaryClassName)}
@@ -122,18 +193,22 @@ function ExerciseLocalizedTextStack(
 
       {beforeSecondary}
 
-      <BaseLocalizedTextStack.Pinyin className={secondaryClassName}>
+      <BaseLocalizedTextStack.Pinyin
+        className={enforceExercisePinyinTypography(secondaryClassName)}
+      >
         {pinyinLine}
       </BaseLocalizedTextStack.Pinyin>
 
-      <BaseLocalizedTextStack.English className={secondaryClassName}>
+      <BaseLocalizedTextStack.English
+        className={enforceExerciseEnglishTypography(secondaryClassName)}
+      >
         {englishLine}
       </BaseLocalizedTextStack.English>
 
       {extraLines.map((line, index) => (
         <BaseLocalizedTextStack.English
           key={`extra:${index}:${line ?? ""}`}
-          className={secondaryClassName}
+          className={enforceExerciseEnglishTypography(secondaryClassName)}
         >
           {line}
         </BaseLocalizedTextStack.English>
@@ -156,8 +231,18 @@ export const LocalizedTextStack = Object.assign(ExerciseLocalizedTextStack, {
       className={enforceExerciseChineseTypography(props.className)}
     />
   ),
-  Pinyin: BaseLocalizedTextStack.Pinyin,
-  English: BaseLocalizedTextStack.English,
+  Pinyin: (props: LocalizedTextLineProps) => (
+    <BaseLocalizedTextStack.Pinyin
+      {...props}
+      className={enforceExercisePinyinTypography(props.className)}
+    />
+  ),
+  English: (props: LocalizedTextLineProps) => (
+    <BaseLocalizedTextStack.English
+      {...props}
+      className={enforceExerciseEnglishTypography(props.className)}
+    />
+  ),
 }) as ExerciseLocalizedTextStackComponent;
 
 export type VisibilityToggleItem = {
@@ -181,15 +266,16 @@ type PracticeHeaderProps = {
 };
 
 const DEFAULT_HEADER_ROOT_CLASS =
-  "sticky top-[4.25rem] z-10 self-start flex flex-wrap items-start justify-between gap-2 rounded-md border border-stone-200/90 bg-white/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85";
-const DEFAULT_INFO_CLASS = "grid gap-1";
+  "sticky top-[4.25rem] z-10 self-start flex flex-wrap items-start justify-between gap-1 rounded-md border border-stone-200/90 bg-white/95 p-1.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-border dark:bg-card/95 dark:supports-[backdrop-filter]:bg-card/85";
+const DEFAULT_INFO_CLASS = "grid gap-0";
 const DEFAULT_TITLE_CLASS =
-  "text-base font-black tracking-tight text-stone-900";
-const DEFAULT_SUBTITLE_CLASS = "text-xs text-stone-600";
+  "text-[15px] font-black tracking-tight text-stone-900 dark:text-foreground leading-snug";
+const DEFAULT_SUBTITLE_CLASS =
+  "text-[10px] text-stone-600 dark:text-muted-foreground leading-tight";
 const DEFAULT_TOGGLES_CLASS =
-  "flex flex-wrap items-center gap-2 text-xs font-semibold";
+  "flex flex-wrap items-center gap-1 text-[10px] font-semibold";
 const DEFAULT_TOGGLE_LABEL_CLASS =
-  "inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-2 py-1 text-stone-700";
+  "inline-flex cursor-pointer select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-1.5 py-0.5 text-stone-700 dark:border-border dark:bg-muted dark:text-foreground";
 const DEFAULT_TOGGLE_INPUT_CLASS = "cursor-pointer accent-red-600";
 
 export function PracticeHeader({
@@ -268,25 +354,31 @@ export function PracticeChoiceOptionCard({
   secondaryClassName,
   watermarkClassName,
 }: PracticeChoiceOptionCardProps) {
+  const renderPrimaryAsHanzi = containsHanziCharacter(primary);
+
   const resolvedCardClassName = joinClasses(
-    "relative grid gap-0 rounded-md border p-2.5 pr-14 text-left transition",
-    selected ? themeClass : "border-stone-200 bg-white",
-    selected ? "ring-2 ring-white/80" : "",
+    "relative grid gap-0 rounded-md border p-1.5 pr-10 text-left transition",
+    selected
+      ? themeClass
+      : "border-stone-200 bg-white dark:border-border dark:bg-card",
+    selected ? "ring-2 ring-white/80 dark:ring-slate-950/75" : "",
     onSelect
       ? selected
         ? "hover:brightness-95"
-        : "hover:border-red-200 hover:bg-red-50"
+        : "hover:border-red-200 hover:bg-red-50 dark:hover:border-amber-500/45 dark:hover:bg-amber-500/14"
       : "",
     cardClassName,
   );
 
   const content = (
     <>
-      <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+      <div className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center">
         <span
           className={joinClasses(
-            "text-2xl font-black tracking-tight",
-            selected ? "text-stone-500" : "text-stone-400",
+            "text-xl font-black tracking-tight",
+            selected
+              ? "text-stone-500 dark:text-muted-foreground"
+              : "text-stone-500 dark:text-muted-foreground/80",
             watermarkClassName,
           )}
         >
@@ -294,19 +386,52 @@ export function PracticeChoiceOptionCard({
         </span>
       </div>
 
-      <LocalizedTextStack
-        primary={primary}
-        secondaryLines={secondaryLines}
-        containerClassName="space-y-0.5"
-        primaryClassName={joinClasses(
-          "text-base font-black leading-tight text-stone-900",
-          primaryClassName,
+      <LocalizedTextStack className="space-y-0">
+        {renderPrimaryAsHanzi ? (
+          <LocalizedTextStack.Chinese
+            as="p"
+            className={joinClasses(
+              "text-base font-black leading-tight text-stone-900 dark:text-foreground",
+              primaryClassName,
+            )}
+          >
+            {primary}
+          </LocalizedTextStack.Chinese>
+        ) : (
+          <p
+            className={joinClasses(
+              "text-base font-black leading-tight text-stone-900 dark:text-foreground",
+              primaryClassName,
+            )}
+          >
+            {primary}
+          </p>
         )}
-        secondaryClassName={joinClasses(
-          "text-[11px] leading-snug text-stone-700",
-          secondaryClassName,
+
+        {(secondaryLines ?? []).map((line, index) =>
+          index === 0 ? (
+            <LocalizedTextStack.Pinyin
+              key={`pinyin:${id}:${index}`}
+              className={joinClasses(
+                "text-[10px] leading-tight text-stone-700 dark:text-muted-foreground",
+                secondaryClassName,
+              )}
+            >
+              {line}
+            </LocalizedTextStack.Pinyin>
+          ) : (
+            <LocalizedTextStack.English
+              key={`english:${id}:${index}`}
+              className={joinClasses(
+                "text-[10px] leading-tight text-stone-700 dark:text-muted-foreground",
+                secondaryClassName,
+              )}
+            >
+              {line}
+            </LocalizedTextStack.English>
+          ),
         )}
-      />
+      </LocalizedTextStack>
     </>
   );
 
@@ -331,7 +456,7 @@ type ChoiceBadgeProps = {
 };
 
 const DEFAULT_CHOICE_BADGE_CLASS =
-  "inline-flex rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700";
+  "inline-flex rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 dark:border-border dark:bg-muted/50 dark:text-muted-foreground";
 
 export function ChoiceBadge({ id, className }: ChoiceBadgeProps) {
   return (
@@ -372,8 +497,8 @@ export function PracticeResultWatermark({
         className={joinClasses(
           "inline-flex h-12 w-12 items-center justify-center rounded-full border shadow-sm",
           isCorrect
-            ? "border-emerald-300 bg-emerald-100/85 text-emerald-700"
-            : "border-rose-300 bg-rose-100/85 text-rose-700",
+            ? "border-emerald-300 bg-emerald-100/85 text-emerald-700 dark:border-[#67E8F9]/60 dark:bg-[#67E8F9]/18 dark:text-[#67E8F9]"
+            : "border-red-300 bg-red-100/85 text-red-700 dark:border-[#E71225]/60 dark:bg-[#E71225]/20 dark:text-[#E71225]",
         )}
       >
         {isCorrect ? (
@@ -400,48 +525,69 @@ export type PracticePairTheme = {
 
 const PRACTICE_PAIR_THEMES: PracticePairTheme[] = [
   {
-    row: "bg-emerald-100/80 border-emerald-400",
-    badge: "bg-emerald-200 border-emerald-500 text-emerald-900",
-    option: "bg-emerald-100/80 border-emerald-400",
-    optionBadge: "bg-emerald-200 border-emerald-500 text-emerald-900",
+    row: "bg-emerald-100/80 border-emerald-400 dark:bg-[#00A676]/18 dark:border-[#00A676]/52",
+    badge:
+      "bg-emerald-200 border-emerald-500 text-emerald-900 dark:bg-[#00A676]/28 dark:border-[#00A676]/62 dark:text-[#67E8F9]",
+    option:
+      "bg-emerald-100/80 border-emerald-400 dark:bg-[#00A676]/18 dark:border-[#00A676]/52",
+    optionBadge:
+      "bg-emerald-200 border-emerald-500 text-emerald-900 dark:bg-[#00A676]/28 dark:border-[#00A676]/62 dark:text-[#67E8F9]",
   },
   {
-    row: "bg-blue-100/80 border-blue-400",
-    badge: "bg-blue-200 border-blue-500 text-blue-900",
-    option: "bg-blue-100/80 border-blue-400",
-    optionBadge: "bg-blue-200 border-blue-500 text-blue-900",
+    row: "bg-blue-100/80 border-blue-400 dark:bg-[#3366FF]/18 dark:border-[#3366FF]/55",
+    badge:
+      "bg-blue-200 border-blue-500 text-blue-900 dark:bg-[#3366FF]/28 dark:border-[#3366FF]/62 dark:text-[#1DA1F2]",
+    option:
+      "bg-blue-100/80 border-blue-400 dark:bg-[#3366FF]/18 dark:border-[#3366FF]/55",
+    optionBadge:
+      "bg-blue-200 border-blue-500 text-blue-900 dark:bg-[#3366FF]/28 dark:border-[#3366FF]/62 dark:text-[#1DA1F2]",
   },
   {
-    row: "bg-amber-100/80 border-amber-400",
-    badge: "bg-amber-200 border-amber-500 text-amber-900",
-    option: "bg-amber-100/80 border-amber-400",
-    optionBadge: "bg-amber-200 border-amber-500 text-amber-900",
+    row: "bg-amber-100/80 border-amber-400 dark:bg-[#FFBB00]/18 dark:border-[#FFBB00]/55",
+    badge:
+      "bg-amber-200 border-amber-500 text-amber-900 dark:bg-[#FFBB00]/28 dark:border-[#FFBB00]/62 dark:text-[#BFDBFE]",
+    option:
+      "bg-amber-100/80 border-amber-400 dark:bg-[#FFBB00]/18 dark:border-[#FFBB00]/55",
+    optionBadge:
+      "bg-amber-200 border-amber-500 text-amber-900 dark:bg-[#FFBB00]/28 dark:border-[#FFBB00]/62 dark:text-[#BFDBFE]",
   },
   {
-    row: "bg-indigo-100/80 border-indigo-400",
-    badge: "bg-indigo-200 border-indigo-500 text-indigo-900",
-    option: "bg-indigo-100/80 border-indigo-400",
-    optionBadge: "bg-indigo-200 border-indigo-500 text-indigo-900",
+    row: "bg-indigo-100/80 border-indigo-400 dark:bg-[#64748B]/18 dark:border-[#00B7C2]/55",
+    badge:
+      "bg-indigo-200 border-indigo-500 text-indigo-900 dark:bg-[#64748B]/28 dark:border-[#00B7C2]/62 dark:text-[#00B7C2]",
+    option:
+      "bg-indigo-100/80 border-indigo-400 dark:bg-[#64748B]/18 dark:border-[#00B7C2]/55",
+    optionBadge:
+      "bg-indigo-200 border-indigo-500 text-indigo-900 dark:bg-[#64748B]/28 dark:border-[#00B7C2]/62 dark:text-[#00B7C2]",
   },
   {
-    row: "bg-rose-100/80 border-rose-400",
-    badge: "bg-rose-200 border-rose-500 text-rose-900",
-    option: "bg-rose-100/80 border-rose-400",
-    optionBadge: "bg-rose-200 border-rose-500 text-rose-900",
+    row: "bg-orange-100/80 border-orange-400 dark:bg-[#BFDBFE]/16 dark:border-[#BFDBFE]/58",
+    badge:
+      "bg-orange-200 border-orange-500 text-orange-900 dark:bg-[#BFDBFE]/24 dark:border-[#BFDBFE]/62 dark:text-[#BFDBFE]",
+    option:
+      "bg-orange-100/80 border-orange-400 dark:bg-[#BFDBFE]/16 dark:border-[#BFDBFE]/58",
+    optionBadge:
+      "bg-orange-200 border-orange-500 text-orange-900 dark:bg-[#BFDBFE]/24 dark:border-[#BFDBFE]/62 dark:text-[#BFDBFE]",
   },
   {
-    row: "bg-cyan-100/80 border-cyan-400",
-    badge: "bg-cyan-200 border-cyan-500 text-cyan-900",
-    option: "bg-cyan-100/80 border-cyan-400",
-    optionBadge: "bg-cyan-200 border-cyan-500 text-cyan-900",
+    row: "bg-cyan-100/80 border-cyan-400 dark:bg-[#1DA1F2]/18 dark:border-[#1DA1F2]/55",
+    badge:
+      "bg-cyan-200 border-cyan-500 text-cyan-900 dark:bg-[#1DA1F2]/28 dark:border-[#1DA1F2]/62 dark:text-[#1DA1F2]",
+    option:
+      "bg-cyan-100/80 border-cyan-400 dark:bg-[#1DA1F2]/18 dark:border-[#1DA1F2]/55",
+    optionBadge:
+      "bg-cyan-200 border-cyan-500 text-cyan-900 dark:bg-[#1DA1F2]/28 dark:border-[#1DA1F2]/62 dark:text-[#1DA1F2]",
   },
 ];
 
 export const PRACTICE_EXAMPLE_THEME: PracticePairTheme = {
-  row: "bg-fuchsia-100/80 border-fuchsia-400",
-  badge: "bg-fuchsia-200 border-fuchsia-500 text-fuchsia-900",
-  option: "bg-fuchsia-100/80 border-fuchsia-400",
-  optionBadge: "bg-fuchsia-200 border-fuchsia-500 text-fuchsia-900",
+  row: "bg-gradient-to-r from-sky-50 via-white to-blue-50 border-sky-200 text-stone-900 dark:from-[#2A0016] dark:via-[#1E0013] dark:to-[#160011] dark:border-[#E11D48] dark:text-[#FCE7F3]",
+  badge:
+    "bg-blue-100 border-blue-300 text-blue-700 dark:bg-[#3F0023] dark:border-[#E11D48] dark:text-[#FBCFE8]",
+  option:
+    "bg-blue-50 border-blue-200 text-blue-900 dark:bg-[#0B1120] dark:border-[#4338CA] dark:text-[#F3F4F6] dark:[&_p]:!text-[#F3F4F6] dark:[&_span]:!text-[#CBD5E1]",
+  optionBadge:
+    "bg-sky-100 border-sky-300 text-sky-700 dark:bg-[#1F2937] dark:border-[#4F46E5] dark:text-[#E0E7FF]",
 };
 
 export function getPracticePairTheme(index: number): PracticePairTheme {
@@ -466,17 +612,13 @@ export function resolveSecondaryLines({
   pinyin,
   english,
 }: SecondaryLineArgs): string[] {
-  const lines: string[] = [];
+  const trimmedPinyin = showPinyin ? toLowercasePinyin(pinyin) : "";
+  const trimmedEnglish = showEnglish ? english?.trim() : undefined;
 
-  const trimmedPinyin = pinyin?.trim();
-  if (showPinyin && trimmedPinyin) {
-    lines.push(trimmedPinyin);
+  if (!trimmedPinyin && !trimmedEnglish) {
+    return [];
   }
 
-  const trimmedEnglish = english?.trim();
-  if (showEnglish && trimmedEnglish) {
-    lines.push(trimmedEnglish);
-  }
-
-  return lines;
+  // Keep fixed slots so line identity is stable when only one language is visible.
+  return [trimmedPinyin, trimmedEnglish ?? ""];
 }

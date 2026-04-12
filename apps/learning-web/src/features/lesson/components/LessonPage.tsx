@@ -89,37 +89,37 @@ const STANDARD_TABS = [
     key: "vocabulary",
     label: "Vocabulary",
     icon: LibraryBig,
-    tone: "from-rose-50 to-orange-50",
+    tone: "from-[#e8f2ff] to-[#dcebff] dark:from-[#13223a] dark:to-[#17304f]",
   },
   {
     key: "reading",
     label: "Reading",
     icon: BookOpenText,
-    tone: "from-amber-50 to-orange-50",
+    tone: "from-[#eaf8ff] to-[#d8f0ff] dark:from-[#12283b] dark:to-[#12344a]",
   },
   {
     key: "grammar",
     label: "Grammar",
     icon: Languages,
-    tone: "from-teal-50 to-cyan-50",
+    tone: "from-[#ecfbf7] to-[#ddf6ef] dark:from-[#12342c] dark:to-[#154238]",
   },
   {
     key: "characters",
     label: "Characters",
     icon: PenSquare,
-    tone: "from-fuchsia-50 to-rose-50",
+    tone: "from-[#eef3ff] to-[#e2eeff] dark:from-[#1a2242] dark:to-[#122b3e]",
   },
   {
     key: "flashcards",
     label: "Flashcards",
     icon: Brain,
-    tone: "from-emerald-50 to-teal-50",
+    tone: "from-[#ebf9f1] to-[#dcf4e8] dark:from-[#12352d] dark:to-[#154439]",
   },
   {
     key: "exercises",
     label: "Exercises",
     icon: PenSquare,
-    tone: "from-sky-50 to-cyan-50",
+    tone: "from-[#ecf7ff] to-[#dff2ff] dark:from-[#11273c] dark:to-[#13354a]",
   },
 ] as const;
 
@@ -142,15 +142,15 @@ function LessonTabButton({
       className={[
         "group relative inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer",
         active
-          ? "border-red-300 bg-linear-to-r from-red-100 to-orange-100 text-red-800 ring-2 ring-red-200 shadow-sm"
-          : `border-stone-200 bg-linear-to-r ${tab.tone} text-stone-700 hover:-translate-y-0.5 hover:border-red-200 hover:text-red-700`,
+          ? "border-blue-300 bg-linear-to-r from-sky-100 to-blue-100 text-blue-800 ring-2 ring-blue-200 shadow-sm dark:border-blue-500/55 dark:from-blue-500/30 dark:to-cyan-500/25 dark:text-blue-100 dark:ring-blue-500/35"
+          : `border-stone-200 bg-linear-to-r ${tab.tone} text-stone-700 hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700 hover:shadow-sm dark:border-border dark:text-foreground dark:hover:border-blue-500/45 dark:hover:bg-blue-500/16 dark:hover:text-blue-200`,
       ].join(" ")}
       onClick={onClick}
     >
       <Icon size={14} aria-hidden />
       {tab.label}
       {active ? (
-        <span className="absolute inset-x-1 -bottom-1.5 h-0.5 rounded-md bg-red-500" />
+        <span className="absolute inset-x-1 -bottom-1.5 h-0.5 rounded-md bg-blue-500" />
       ) : null}
     </button>
   );
@@ -158,8 +158,13 @@ function LessonTabButton({
 
 function TabLoadingFallback({ label }: { label: string }) {
   return (
-    <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm font-semibold text-stone-600 shadow-sm sm:p-5">
-      Loading {label}...
+    <div className="grid gap-2 rounded-md border border-stone-200 bg-white/90 p-4 shadow-sm sm:p-5 dark:border-border dark:bg-card/90">
+      <span className="text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-muted-foreground">
+        Loading {label}...
+      </span>
+      <div className="skeleton-block h-3 w-full max-w-44 rounded-md" />
+      <div className="skeleton-block h-3 w-full max-w-80 rounded-md" />
+      <div className="skeleton-block h-9 w-full rounded-md" />
     </div>
   );
 }
@@ -196,28 +201,24 @@ export function LessonPage() {
     ...lessonExercisesQueryOptions(data.lesson._id),
     staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
     enabled: true,
-    initialData: data.exercises,
   });
 
   const readingsQuery = useQuery({
     ...lessonReadingsQueryOptions(data.lesson._id),
     staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
     enabled: activeStandardTab === "reading",
-    initialData: data.readings,
   });
 
   const grammarQuery = useQuery({
     ...lessonGrammarQueryOptions(data.lesson._id),
     staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
     enabled: activeStandardTab === "grammar",
-    initialData: data.grammar,
   });
 
   const charactersQuery = useQuery({
     ...lessonCharactersQueryOptions(data.lesson._id),
     staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
     enabled: activeStandardTab === "characters",
-    initialData: data.characters,
   });
 
   const readings = readingsQuery.data ?? data.readings ?? [];
@@ -355,18 +356,18 @@ export function LessonPage() {
         progress={progress}
       />
 
-      <section className="grid gap-3 rounded-md border border-stone-200/80 bg-white/90 p-4 shadow-sm sm:p-5">
+      <section className="grid gap-3 rounded-md border border-stone-200/80 bg-white/90 p-4 shadow-sm sm:p-5 dark:border-border dark:bg-card/90">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-black tracking-tight text-stone-900">
+          <h2 className="text-xl font-black tracking-tight text-stone-900 dark:text-foreground">
             Jump to lesson
           </h2>
-          <span className="inline-flex rounded-md border border-stone-200 bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700">
+          <span className="inline-flex rounded-md border border-stone-200 bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700 dark:border-border dark:bg-muted dark:text-foreground">
             {data.lessons.length} lessons
           </span>
         </div>
 
         <div className="custom-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="shrink-0 text-sm text-stone-600">
+          <span className="shrink-0 text-sm text-stone-600 dark:text-muted-foreground">
             Jump to lesson:
           </span>
           {data.lessons.map((lesson) => (
@@ -375,8 +376,8 @@ export function LessonPage() {
               className={[
                 "inline-flex h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5",
                 lesson._id === data.lesson._id
-                  ? "border-red-300 bg-red-100 text-red-800 ring-2 ring-red-200"
-                  : "border-stone-200 bg-white text-stone-700 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
+                  ? "border-blue-300 bg-blue-100 text-blue-800 ring-2 ring-blue-200 dark:border-blue-500/50 dark:bg-blue-500/24 dark:text-blue-200 dark:ring-blue-500/30"
+                  : "border-stone-200 bg-white text-stone-700 hover:border-blue-200 hover:bg-blue-50/70 hover:text-blue-700 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-blue-500/45 dark:hover:bg-blue-500/18 dark:hover:text-blue-200",
               ].join(" ")}
               to={`/course/${data.course.slug}/lesson/${lesson.order}`}
             >
@@ -388,7 +389,7 @@ export function LessonPage() {
 
       <div
         ref={lessonContentTopRef}
-        className="scroll-mt-20 custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-amber-50/50 to-rose-50/50 p-3 shadow-sm sm:flex-wrap sm:overflow-visible"
+        className="scroll-mt-20 custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-sky-50/50 to-blue-50/55 p-3 shadow-sm sm:flex-wrap sm:overflow-visible dark:border-border dark:from-slate-950 dark:via-blue-950/40 dark:to-cyan-950/35"
       >
         {STANDARD_TABS.map((tab) => (
           <LessonTabButton
@@ -400,14 +401,14 @@ export function LessonPage() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200/80 bg-white/90 p-3 shadow-sm">
-        <span className="inline-flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-xs font-semibold text-stone-700">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200/80 bg-white/90 p-3 shadow-sm dark:border-border dark:bg-card/90">
+        <span className="inline-flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-xs font-semibold text-stone-700 dark:border-border dark:bg-muted dark:text-foreground">
           {progress.isActiveTabCompleted
             ? `${progress.activeTabLabel} complete`
             : `${progress.activeTabLabel} will be marked complete via bottom flow button`}
         </span>
 
-        <span className="inline-flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-xs font-semibold text-stone-700">
+        <span className="inline-flex h-9 items-center rounded-md border border-stone-200 bg-stone-100 px-3 text-xs font-semibold text-stone-700 dark:border-border dark:bg-muted dark:text-foreground">
           Use the bottom flow button in each section to continue
         </span>
       </div>

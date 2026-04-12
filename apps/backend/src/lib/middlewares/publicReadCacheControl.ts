@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 
 const PUBLIC_CACHE_CONTROL =
-  "public, max-age=30, s-maxage=60, stale-while-revalidate=120";
+  "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600, stale-if-error=86400";
 const PRIVATE_NO_STORE_CACHE_CONTROL = "private, no-store, max-age=0";
 
 const LESSON_CONTENT_PATH_PATTERN =

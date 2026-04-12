@@ -1,0 +1,248 @@
+import { FieldArray, SelectField, TextField, TextareaField } from "@repo/forms";
+import { Plus, Trash2 } from "lucide-react";
+import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
+import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
+import { RichTextEditorField } from "@/features/content/shared/RichTextEditorField";
+import {
+  emptyGrammarItem,
+  type CreateGrammarValues,
+} from "@/features/grammar/schemas";
+
+type SelectOption = { value: string; label?: string; text?: string };
+
+type GrammarItemsFormSectionProps = {
+  accessToken: string;
+  disableMutations: boolean;
+  lockStructure?: boolean;
+  showAddItemButton?: boolean;
+  addItemButtonLabel?: string;
+  readingFieldMode?: "select" | "text";
+  readingOptions?: SelectOption[];
+  readingOptionsByLessonOrder?: Record<number, SelectOption[]>;
+  lessonOrder?: number;
+  readingPlaceholder?: string;
+  readingDisabled?: boolean;
+};
+
+export function GrammarItemsFormSection({
+  accessToken,
+  disableMutations,
+  lockStructure = false,
+  showAddItemButton = true,
+  addItemButtonLabel = "Add Grammar Point",
+  readingFieldMode = "select",
+  readingOptions = [],
+  readingOptionsByLessonOrder,
+  lessonOrder,
+  readingPlaceholder = "Not linked to a reading",
+  readingDisabled = false,
+}: GrammarItemsFormSectionProps) {
+  const structureLocked = disableMutations || lockStructure;
+  const scopedReadingOptions =
+    typeof lessonOrder === "number" && readingOptionsByLessonOrder
+      ? (readingOptionsByLessonOrder[lessonOrder] ?? [])
+      : readingOptions;
+  const resolvedReadingPlaceholder =
+    typeof lessonOrder === "number" && readingOptionsByLessonOrder
+      ? scopedReadingOptions.length > 0
+        ? readingPlaceholder
+        : "No readings in this lesson"
+      : readingPlaceholder;
+
+  return (
+    <FieldArray<CreateGrammarValues> name={"items" as const}>
+      {(grammarArray) => (
+        <div className="space-y-4">
+          {grammarArray.fields.map((field, grammarIndex) => (
+            <div
+              key={field.id}
+              className="rounded-md border border-border/50 bg-card/60 p-4"
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-foreground">
+                  Grammar #{grammarIndex + 1}
+                </h4>
+                <button
+                  type="button"
+                  className="admin-button h-8 w-full px-2 sm:w-auto"
+                  onClick={() => grammarArray.remove(grammarIndex)}
+                  disabled={structureLocked || grammarArray.fields.length === 1}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+
+              <div className="admin-form-grid">
+                {readingFieldMode === "select" ? (
+                  <SelectField<CreateGrammarValues>
+                    name={`items.${grammarIndex}.reading` as never}
+                    label="Reading (Optional)"
+                    options={scopedReadingOptions}
+                    placeholder={resolvedReadingPlaceholder}
+                    disabled={readingDisabled || scopedReadingOptions.length === 0}
+                    className="xl:col-span-6"
+                  />
+                ) : (
+                  <TextField<CreateGrammarValues>
+                    name={`items.${grammarIndex}.reading` as never}
+                    label="Reading Id (Optional)"
+                    className="xl:col-span-6"
+                  />
+                )}
+                <TextField<CreateGrammarValues>
+                  name={`items.${grammarIndex}.order` as never}
+                  type="number"
+                  label="Order"
+                  className="xl:col-span-2"
+                />
+                <TextField<CreateGrammarValues>
+                  name={`items.${grammarIndex}.title` as never}
+                  label="Grammar Title"
+                  className="xl:col-span-4"
+                />
+                <TextField<CreateGrammarValues>
+                  name={`items.${grammarIndex}.structure` as never}
+                  label="Structure"
+                  className="xl:col-span-12"
+                />
+                <RichTextEditorField<CreateGrammarValues>
+                  name={`items.${grammarIndex}.explanation` as never}
+                  label="Explanation (Rich Text)"
+                  placeholder="Explain usage, edge cases, and notes..."
+                  className="xl:col-span-12"
+                />
+              </div>
+
+              <div className="mt-4 space-y-3 rounded-md border border-border/40 bg-muted/20 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Examples
+                  </h5>
+                </div>
+
+                <FieldArray<CreateGrammarValues>
+                  name={`items.${grammarIndex}.examples` as never}
+                >
+                  {(exampleArray) => (
+                    <div className="space-y-3">
+                      {exampleArray.fields.map((exampleField, exampleIndex) => (
+                        <div
+                          key={exampleField.id}
+                          className="rounded-md border border-border/40 bg-card p-3"
+                        >
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                              Example #{exampleIndex + 1}
+                            </span>
+                            <button
+                              type="button"
+                              className="admin-button h-7 px-2"
+                              onClick={() => exampleArray.remove(exampleIndex)}
+                              disabled={
+                                structureLocked || exampleArray.fields.length === 1
+                              }
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+
+                          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                            <TextField<CreateGrammarValues>
+                              name={
+                                `items.${grammarIndex}.examples.${exampleIndex}.order` as never
+                              }
+                              label="Order"
+                              type="number"
+                            />
+                            <AudioUrlField<CreateGrammarValues>
+                              name={
+                                `items.${grammarIndex}.examples.${exampleIndex}.textAudio` as never
+                              }
+                              label="Audio"
+                              accessToken={accessToken}
+                              tts={{
+                                textPath:
+                                  `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never,
+                                purpose: "grammar-example-audio",
+                              }}
+                              className="md:col-span-2"
+                            />
+                            <TextareaField<CreateGrammarValues>
+                              name={
+                                `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never
+                              }
+                              label="Example ZH"
+                              rows={2}
+                              className="md:col-span-2"
+                            />
+                            <TextField<CreateGrammarValues>
+                              name={
+                                `items.${grammarIndex}.examples.${exampleIndex}.textPinyin` as never
+                              }
+                              label="Example Pinyin"
+                              className="md:col-span-2"
+                            />
+                            <TextareaField<CreateGrammarValues>
+                              name={
+                                `items.${grammarIndex}.examples.${exampleIndex}.textEn` as never
+                              }
+                              label="Example EN"
+                              rows={2}
+                              className="md:col-span-2"
+                            />
+                          </div>
+
+                          <LivePinyinAutoFill<CreateGrammarValues>
+                            sourceName={
+                              `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never
+                            }
+                            targetName={
+                              `items.${grammarIndex}.examples.${exampleIndex}.textPinyin` as never
+                            }
+                          />
+                        </div>
+                      ))}
+
+                      <button
+                        type="button"
+                        className="admin-button w-full gap-2"
+                        disabled={structureLocked}
+                        onClick={() => {
+                          exampleArray.append({
+                            textZh: "",
+                            textPinyin: "",
+                            textEn: "",
+                            textAudio: "",
+                            order: exampleArray.fields.length + 1,
+                          });
+                        }}
+                      >
+                        <Plus size={14} /> Add Example
+                      </button>
+                    </div>
+                  )}
+                </FieldArray>
+              </div>
+            </div>
+          ))}
+
+          {showAddItemButton ? (
+            <button
+              type="button"
+              className="admin-button gap-2"
+              onClick={() => {
+                grammarArray.append({
+                  ...emptyGrammarItem,
+                  order: grammarArray.fields.length + 1,
+                });
+              }}
+              disabled={structureLocked}
+            >
+              <Plus size={14} /> {addItemButtonLabel}
+            </button>
+          ) : null}
+        </div>
+      )}
+    </FieldArray>
+  );
+}

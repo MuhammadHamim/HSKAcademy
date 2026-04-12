@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { toLowercasePinyin } from "@/lib/pinyin";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
   PRACTICE_EXAMPLE_THEME,
@@ -70,7 +71,7 @@ function resolveOptionPrimary(option: ChooseRightAnswersOption): string {
   return (
     option.textZh?.trim() ||
     option.textEnglish?.trim() ||
-    option.textPinyin?.trim() ||
+    toLowercasePinyin(option.textPinyin) ||
     option.id
   );
 }
@@ -79,7 +80,7 @@ function resolvePromptPrimary(question: ChooseRightAnswersQuestion): string {
   return (
     question.promptZh?.trim() ||
     question.promptEnglish?.trim() ||
-    question.promptPinyin?.trim() ||
+    toLowercasePinyin(question.promptPinyin) ||
     "-"
   );
 }
@@ -88,7 +89,7 @@ function resolvePassagePrimary(question: ChooseRightAnswersQuestion): string {
   return (
     question.passageZh?.trim() ||
     question.passageEnglish?.trim() ||
-    question.passagePinyin?.trim() ||
+    toLowercasePinyin(question.passagePinyin) ||
     ""
   );
 }
@@ -263,7 +264,7 @@ export function ChooseRightAnswersPractice({
     submitted && evaluation.wrongQuestions.length > 0;
 
   return (
-    <section className="grid gap-2 rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm sm:p-4 lg:gap-1.5 lg:p-3">
+    <section className="exercise-mode-shell grid gap-1.5 rounded-md border border-stone-300 bg-white/95 dark:border-border dark:bg-card/95 p-2 shadow-sm sm:p-2.5 lg:gap-1 lg:p-2">
       <PracticeHeader
         title={title}
         subtitle={subtitle}
@@ -292,22 +293,22 @@ export function ChooseRightAnswersPractice({
       {exampleQuestion ? (
         <section
           className={combineClasses(
-            "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+            "relative grid gap-0.5 rounded-md border p-1.5 pr-14 lg:gap-0.5 lg:p-1.5 lg:pr-14",
             PRACTICE_EXAMPLE_THEME.row,
           )}
         >
-          <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-medium tracking-tight text-fuchsia-300">
+          <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0">
+            <span className="text-xl font-medium tracking-tight text-primary">
               EX
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-fuchsia-500">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               {exampleResolvedAnswerId}
             </span>
           </div>
 
           <span
             className={combineClasses(
-              "inline-flex w-fit rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+              "inline-flex w-fit rounded-md border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider",
               PRACTICE_EXAMPLE_THEME.badge,
             )}
           >
@@ -320,8 +321,8 @@ export function ChooseRightAnswersPractice({
               exampleQuestion,
               visibility,
             )}
-            primaryClassName="text-lg font-medium leading-tight text-stone-900"
-            secondaryClassName="text-xs leading-snug text-stone-700"
+            primaryClassName="text-base font-medium leading-tight text-stone-900"
+            secondaryClassName="text-[10px] leading-tight text-stone-700"
           />
 
           <LocalizedTextStack
@@ -330,8 +331,8 @@ export function ChooseRightAnswersPractice({
               exampleQuestion,
               visibility,
             )}
-            primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-            secondaryClassName="text-xs leading-snug text-stone-700"
+            primaryClassName="text-xl font-medium leading-tight text-stone-900"
+            secondaryClassName="text-[10px] leading-tight text-stone-700"
           />
 
           <div className="grid gap-1 sm:grid-cols-3">
@@ -355,14 +356,14 @@ export function ChooseRightAnswersPractice({
             })}
           </div>
 
-          <p className="text-[11px] font-semibold text-fuchsia-700">
+          <p className="text-[11px] font-semibold text-primary">
             Correct example answer: {exampleResolvedAnswerLabel}
           </p>
         </section>
       ) : null}
 
       {sortedQuestions.length === 0 ? (
-        <p className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-700">
+        <p className="rounded-md border border-dashed border-stone-300 bg-stone-50 dark:border-border dark:bg-muted/35 px-3 py-2 text-sm text-stone-700">
           No questions configured.
         </p>
       ) : null}
@@ -394,9 +395,9 @@ export function ChooseRightAnswersPractice({
             key={question.id}
             className={combineClasses(
               "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
-              "border-stone-200 bg-stone-50/60",
-              isCorrect ? "ring-2 ring-emerald-300" : "",
-              isWrong ? "ring-2 ring-rose-300" : "",
+              "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
+              isCorrect ? "ring-2 ring-primary/35" : "",
+              isWrong ? "ring-2 ring-destructive/35" : "",
             )}
           >
             <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
@@ -473,7 +474,7 @@ export function ChooseRightAnswersPractice({
               </p>
               <button
                 type="button"
-                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground"
                 disabled={!selected}
                 onClick={() => {
                   if (submitted) {
@@ -489,17 +490,17 @@ export function ChooseRightAnswersPractice({
 
             {showAnswer && !hideInlineAnswerDetails ? (
               <div className="grid gap-0.5">
-                <p className="text-xs font-semibold text-sky-800">
+                <p className="text-xs font-semibold text-foreground">
                   Answer: {question.correctOptionId ?? "-"}
                 </p>
                 <p
                   className={combineClasses(
                     "text-xs font-semibold",
                     isCorrect
-                      ? "text-emerald-700"
+                      ? "text-primary"
                       : isWrong
-                        ? "text-rose-700"
-                        : "text-amber-700",
+                        ? "text-destructive"
+                        : "text-primary",
                   )}
                 >
                   Your pair: {selected || "Not selected"}
@@ -508,7 +509,7 @@ export function ChooseRightAnswersPractice({
                   Answer text: {correctOptionLabel}
                 </p>
                 {isWrong ? (
-                  <p className="text-[11px] leading-snug text-rose-700">
+                  <p className="text-[11px] leading-snug text-destructive">
                     Your selected text: {selectedOptionLabel}
                   </p>
                 ) : null}
@@ -524,7 +525,7 @@ export function ChooseRightAnswersPractice({
         </span>
         <button
           type="button"
-          className="inline-flex h-9 items-center justify-center rounded-md border border-red-300 bg-red-100 px-3 text-xs font-semibold text-red-800 transition hover:bg-red-200"
+          className="inline-flex h-9 items-center justify-center rounded-md border border-primary/35 bg-primary/15 px-3 text-xs font-semibold text-primary transition hover:bg-primary/22 dark:border-primary/45 dark:bg-primary/25 dark:text-primary-foreground dark:hover:bg-primary/35"
           onClick={() => {
             const result = evaluation;
             setSubmitted(exerciseId, true);
@@ -536,10 +537,10 @@ export function ChooseRightAnswersPractice({
       </div>
 
       {submitted ? (
-        <section className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/80 p-3">
+        <section className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/80 dark:border-border dark:bg-muted/35 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="text-sm font-bold text-stone-900">Result</strong>
-            <span className="rounded-md border border-red-300 bg-red-100 px-2 py-1 text-xs font-semibold text-red-800">
+            <span className="rounded-md border border-primary/35 bg-primary/15 px-2 py-1 text-xs font-semibold text-primary dark:border-primary/45 dark:bg-primary/25 dark:text-primary-foreground">
               Score: {evaluation.correctCount}/{evaluation.total} (
               {evaluation.scorePercent}%)
             </span>
@@ -547,28 +548,28 @@ export function ChooseRightAnswersPractice({
 
           {evaluation.wrongQuestions.length > 0 ? (
             <div className="grid gap-1">
-              <p className="text-xs font-semibold text-rose-700">
+              <p className="text-xs font-semibold text-destructive">
                 Wrong Answers ({evaluation.wrongQuestions.length})
               </p>
               {evaluation.wrongQuestions.map((wrong) => (
                 <article
                   key={`wrong-${wrong.questionOrder}-${wrong.promptLabel}`}
-                  className="rounded-md border border-rose-200 bg-rose-50 px-2 py-1"
+                  className="rounded-md border border-destructive/35 bg-destructive/10 px-2 py-1 dark:border-destructive/45 dark:bg-destructive/18"
                 >
-                  <p className="text-xs font-semibold text-rose-800">
+                  <p className="text-xs font-semibold text-destructive">
                     Q{wrong.questionOrder}: {wrong.promptLabel}
                   </p>
-                  <p className="text-[11px] text-rose-700">
+                  <p className="text-[11px] text-destructive">
                     Your answer: {wrong.selectedOptionLabel}
                   </p>
-                  <p className="text-[11px] font-semibold text-emerald-700">
+                  <p className="text-[11px] font-semibold text-primary">
                     Correct answer: {wrong.correctOptionLabel}
                   </p>
                 </article>
               ))}
             </div>
           ) : (
-            <p className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+            <p className="rounded-md border border-primary/35 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary dark:border-primary/45 dark:bg-primary/18 dark:text-primary-foreground">
               Excellent. All answers are correct.
             </p>
           )}
@@ -577,3 +578,5 @@ export function ChooseRightAnswersPractice({
     </section>
   );
 }
+
+

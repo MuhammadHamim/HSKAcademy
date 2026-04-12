@@ -261,7 +261,7 @@ export function RearrangeWordsPractice({
     submitted && evaluation.wrongQuestions.length > 0;
 
   return (
-    <section className="grid gap-2 rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm sm:p-4 lg:gap-1.5 lg:p-3">
+    <section className="exercise-mode-shell grid gap-1.5 rounded-md border border-stone-300 bg-white/95 dark:border-border dark:bg-card/95 p-2.5 shadow-sm sm:p-3 lg:gap-1.5 lg:p-2.5">
       <PracticeHeader
         title={title}
         subtitle={subtitle}
@@ -301,10 +301,10 @@ export function RearrangeWordsPractice({
           )}
         >
           <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-medium tracking-tight text-fuchsia-300">
+            <span className="text-2xl font-medium tracking-tight text-primary">
               EX
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-fuchsia-500">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               demo
             </span>
           </div>
@@ -332,7 +332,7 @@ export function RearrangeWordsPractice({
               secondaryClassName="text-xs leading-snug text-stone-700"
             />
           ) : (
-            <p className="text-[11px] font-semibold text-fuchsia-700">
+            <p className="text-[11px] font-semibold text-primary">
               Sentence hidden by default. Enable Sentence toggle to show target
               sentence.
             </p>
@@ -342,7 +342,7 @@ export function RearrangeWordsPractice({
             {exampleQuestion.tokens.map((token) => (
               <span
                 key={`example-token-${token.id}`}
-                className="inline-flex rounded-md border border-fuchsia-300 bg-white/80 px-2 py-1 text-lg font-semibold text-fuchsia-900"
+                className="inline-flex rounded-md border border-primary/35 dark:border-primary/45 bg-white/80 px-2 py-1 text-lg font-semibold text-foreground dark:text-primary-foreground"
               >
                 {token.textZh}
               </span>
@@ -350,7 +350,7 @@ export function RearrangeWordsPractice({
           </div>
 
           {exampleCorrectOrderLabel ? (
-            <p className="text-[11px] font-semibold text-fuchsia-700">
+            <p className="text-[11px] font-semibold text-primary">
               Correct order: {exampleCorrectOrderLabel}
             </p>
           ) : null}
@@ -358,7 +358,7 @@ export function RearrangeWordsPractice({
       ) : null}
 
       {sortedQuestions.length === 0 ? (
-        <p className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-700">
+        <p className="rounded-md border border-dashed border-stone-300 bg-stone-50 dark:border-border dark:bg-muted/35 px-3 py-2 text-sm text-stone-700">
           No rearrange questions configured.
         </p>
       ) : null}
@@ -407,9 +407,9 @@ export function RearrangeWordsPractice({
               "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
               arrangedTokens.length > 0
                 ? theme.row
-                : "border-stone-200 bg-stone-50/60",
-              showAnswer && isCorrect ? "ring-2 ring-emerald-300" : "",
-              showAnswer && !isCorrect ? "ring-2 ring-rose-300" : "",
+                : "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
+              showAnswer && isCorrect ? "ring-2 ring-primary/35" : "",
+              showAnswer && !isCorrect ? "ring-2 ring-destructive/35" : "",
             )}
           >
             <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
@@ -444,7 +444,7 @@ export function RearrangeWordsPractice({
               </p>
             )}
 
-            <div className="rounded-md border border-stone-300/80 bg-white/80 p-2">
+            <div className="rounded-md border border-stone-300/80 bg-white/80 p-2 dark:border-border dark:bg-card/80">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
                 Your arrangement
               </p>
@@ -555,7 +555,7 @@ export function RearrangeWordsPractice({
             <div className="flex flex-wrap gap-1">
               <button
                 type="button"
-                className="inline-flex h-7 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-50"
+                className="inline-flex h-7 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-50 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/14 dark:hover:text-primary-foreground"
                 onClick={() => {
                   setSubmitted(false);
 
@@ -584,7 +584,7 @@ export function RearrangeWordsPractice({
 
               <button
                 type="button"
-                className="inline-flex h-7 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-50"
+                className="inline-flex h-7 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-50 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/14 dark:hover:text-primary-foreground"
                 onClick={() => {
                   setSubmitted(false);
 
@@ -604,7 +604,7 @@ export function RearrangeWordsPractice({
 
               <button
                 type="button"
-                className="inline-flex h-7 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-50"
+                className="inline-flex h-7 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-50 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/14 dark:hover:text-primary-foreground"
                 onClick={() => {
                   setSubmitted(false);
 
@@ -626,13 +626,13 @@ export function RearrangeWordsPractice({
 
             {showAnswer && !hideInlineAnswerDetails ? (
               <div className="grid gap-0.5">
-                <p className="text-xs font-semibold text-sky-800">
+                <p className="text-xs font-semibold text-foreground">
                   Expected: {expectedSentence || "-"}
                 </p>
                 <p
                   className={combineClasses(
                     "text-xs font-semibold",
-                    isCorrect ? "text-emerald-700" : "text-rose-700",
+                    isCorrect ? "text-primary" : "text-destructive",
                   )}
                 >
                   Yours: {arrangedSentence || "Not answered"}
@@ -656,7 +656,7 @@ export function RearrangeWordsPractice({
         </span>
         <button
           type="button"
-          className="inline-flex h-9 items-center justify-center rounded-md border border-red-300 bg-red-100 px-3 text-xs font-semibold text-red-800 transition hover:bg-red-200"
+          className="inline-flex h-9 items-center justify-center rounded-md border border-primary/35 bg-primary/15 px-3 text-xs font-semibold text-primary transition hover:bg-primary/22 dark:border-primary/45 dark:bg-primary/25 dark:text-primary-foreground dark:hover:bg-primary/35"
           onClick={() => {
             const result = evaluation;
             setSubmitted(true);
@@ -668,10 +668,10 @@ export function RearrangeWordsPractice({
       </div>
 
       {submitted ? (
-        <section className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/80 p-3">
+        <section className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/80 dark:border-border dark:bg-muted/35 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="text-sm font-bold text-stone-900">Result</strong>
-            <span className="rounded-md border border-red-300 bg-red-100 px-2 py-1 text-xs font-semibold text-red-800">
+            <span className="rounded-md border border-primary/35 bg-primary/15 px-2 py-1 text-xs font-semibold text-primary dark:border-primary/45 dark:bg-primary/25 dark:text-primary-foreground">
               Score: {evaluation.correctCount}/{evaluation.total} (
               {evaluation.scorePercent}%)
             </span>
@@ -679,32 +679,32 @@ export function RearrangeWordsPractice({
 
           {evaluation.wrongQuestions.length > 0 ? (
             <div className="grid gap-1">
-              <p className="text-xs font-semibold text-rose-700">
+              <p className="text-xs font-semibold text-destructive">
                 Wrong Answers ({evaluation.wrongQuestions.length})
               </p>
 
               {evaluation.wrongQuestions.map((wrong) => (
                 <article
                   key={`wrong-${wrong.questionOrder}-${wrong.expectedTokenOrder}`}
-                  className="rounded-md border border-rose-200 bg-rose-50 px-2 py-1"
+                  className="rounded-md border border-destructive/35 bg-destructive/10 px-2 py-1 dark:border-destructive/45 dark:bg-destructive/18"
                 >
-                  <p className="text-xs font-semibold text-rose-800">
+                  <p className="text-xs font-semibold text-destructive">
                     Q{wrong.questionOrder}
                   </p>
-                  <p className="text-[11px] text-rose-700">
+                  <p className="text-[11px] text-destructive">
                     Your order: {wrong.yourTokenOrder}
                   </p>
-                  <p className="text-[11px] text-rose-700">
+                  <p className="text-[11px] text-destructive">
                     Your sentence: {wrong.yourSentence || "Not answered"}
                   </p>
-                  <p className="text-[11px] font-semibold text-emerald-700">
+                  <p className="text-[11px] font-semibold text-primary">
                     Correct order: {wrong.expectedTokenOrder}
                   </p>
                 </article>
               ))}
             </div>
           ) : (
-            <p className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+            <p className="rounded-md border border-primary/35 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary dark:border-primary/45 dark:bg-primary/18 dark:text-primary-foreground">
               Excellent. All arrangements are correct.
             </p>
           )}
@@ -713,3 +713,5 @@ export function RearrangeWordsPractice({
     </section>
   );
 }
+
+
