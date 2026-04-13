@@ -28,9 +28,12 @@ export type CacheSource = "redis" | "memory";
 
 const MEMORY_CACHE_MAX_ENTRIES = 1000;
 const REDIS_RETRY_BACKOFF_MS = 30_000;
+const NAMESPACE_VERSION_REFRESH_MS = 5_000;
 
 const memoryCache = new Map<string, MemoryCacheRecord>();
 const memoryNamespaceVersions = new Map<string, number>();
+const namespaceVersionLastSyncAt = new Map<string, number>();
+const namespaceVersionRefreshInFlight = new Map<string, Promise<void>>();
 
 let redisClient: RedisConnection | null = null;
 let nodeRedisClient: NodeRedisConnection | null = null;
@@ -251,6 +254,47 @@ function getMemoryNamespaceVersion(namespace: string): number {
   return 1;
 }
 
+async function refreshNamespaceVersionFromRedis(
+  namespace: string,
+): Promise<void> {
+  const existingRefresh = namespaceVersionRefreshInFlight.get(namespace);
+  if (existingRefresh) {
+    await existingRefresh;
+    return;
+  }
+
+  const refreshPromise = (async () => {
+    const redis = await getRedisClientConnection();
+    if (!redis) {
+      namespaceVersionLastSyncAt.set(namespace, Date.now());
+      return;
+    }
+
+    const versionStorageKey = getVersionStorageKey(namespace);
+
+    try {
+      const current = await redis.get(versionStorageKey);
+      const parsedCurrent = Number.parseInt(current ?? "", 10);
+
+      if (Number.isFinite(parsedCurrent) && parsedCurrent > 0) {
+        memoryNamespaceVersions.set(namespace, Math.trunc(parsedCurrent));
+      } else {
+        await redis.set(versionStorageKey, "1");
+        memoryNamespaceVersions.set(namespace, 1);
+      }
+
+      namespaceVersionLastSyncAt.set(namespace, Date.now());
+    } catch (error) {
+      logger.warn({ error }, "Redis cache namespace version read failed");
+    }
+  })().finally(() => {
+    namespaceVersionRefreshInFlight.delete(namespace);
+  });
+
+  namespaceVersionRefreshInFlight.set(namespace, refreshPromise);
+  await refreshPromise;
+}
+
 function markRedisTemporarilyUnavailable(error: unknown): void {
   redisRetryAfter = Date.now() + REDIS_RETRY_BACKOFF_MS;
   redisClient = null;
@@ -457,29 +501,19 @@ export async function getCacheNamespaceVersion(
     return 1;
   }
 
-  const redis = await getRedisClientConnection();
-  const versionStorageKey = getVersionStorageKey(normalizedNamespace);
-
-  if (redis) {
-    try {
-      const current = await redis.get(versionStorageKey);
-      const parsedCurrent = Number.parseInt(current ?? "", 10);
-
-      if (Number.isFinite(parsedCurrent) && parsedCurrent > 0) {
-        const version = Math.trunc(parsedCurrent);
-        memoryNamespaceVersions.set(normalizedNamespace, version);
-        return version;
-      }
-
-      await redis.set(versionStorageKey, "1");
-      memoryNamespaceVersions.set(normalizedNamespace, 1);
-      return 1;
-    } catch (error) {
-      logger.warn({ error }, "Redis cache namespace version read failed");
-    }
+  if (config.redis.freePlanMode) {
+    return getMemoryNamespaceVersion(normalizedNamespace);
   }
 
-  return getMemoryNamespaceVersion(normalizedNamespace);
+  const localVersion = getMemoryNamespaceVersion(normalizedNamespace);
+  const lastSyncedAt = namespaceVersionLastSyncAt.get(normalizedNamespace) ?? 0;
+
+  if (Date.now() - lastSyncedAt >= NAMESPACE_VERSION_REFRESH_MS) {
+    // Avoid blocking request paths on cold Redis connection handshakes.
+    void refreshNamespaceVersionFromRedis(normalizedNamespace);
+  }
+
+  return localVersion;
 }
 
 export async function bumpCacheNamespaceVersion(
@@ -492,6 +526,11 @@ export async function bumpCacheNamespaceVersion(
 
   const memoryNext = getMemoryNamespaceVersion(normalizedNamespace) + 1;
   memoryNamespaceVersions.set(normalizedNamespace, memoryNext);
+  namespaceVersionLastSyncAt.set(normalizedNamespace, Date.now());
+
+  if (config.redis.freePlanMode) {
+    return memoryNext;
+  }
 
   const redis = await getRedisClientConnection();
   if (!redis) {
@@ -504,6 +543,7 @@ export async function bumpCacheNamespaceVersion(
     const bumped = await redis.incr(versionStorageKey);
     const normalized = Math.max(1, Math.trunc(bumped));
     memoryNamespaceVersions.set(normalizedNamespace, normalized);
+    namespaceVersionLastSyncAt.set(normalizedNamespace, Date.now());
     return normalized;
   } catch (error) {
     logger.warn({ error }, "Redis cache namespace version bump failed");

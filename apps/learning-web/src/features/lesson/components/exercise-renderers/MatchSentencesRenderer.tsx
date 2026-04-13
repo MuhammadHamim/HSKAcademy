@@ -285,6 +285,7 @@ function resolveTitle(exercise: IExercise): string {
 export function MatchSentencesRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const practiceData = useMemo(() => resolvePracticeData(exercise), [exercise]);
   const { visibility, setVisibility } = useExerciseTypeVisibility(
@@ -301,6 +302,7 @@ export function MatchSentencesRenderer({
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
       subtitle="Left side shows example + questions. Right side is the A-F option bank."
+      questionNumberStart={questionNumberStart}
       options={practiceData.options}
       questions={practiceData.questions}
       exampleQuestion={practiceData.exampleQuestion}

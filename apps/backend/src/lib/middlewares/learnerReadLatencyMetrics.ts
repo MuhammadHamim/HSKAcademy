@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { RequestHandler, Response } from "express";
 import logger from "@/lib/logger.js";
 
 type RouteLatencyAccumulator = {
@@ -159,6 +159,21 @@ export const learnerReadLatencyMetrics: RequestHandler = (req, res, next) => {
   }
 
   const startedAt = process.hrtime.bigint();
+  const originalWriteHead = res.writeHead.bind(res);
+
+  res.writeHead = ((...args: Parameters<Response["writeHead"]>) => {
+    const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+    const timingValue = `app;dur=${durationMs.toFixed(2)}`;
+    const existing = res.getHeader("Server-Timing");
+
+    if (typeof existing === "string" && existing.trim().length > 0) {
+      res.setHeader("Server-Timing", `${existing}, ${timingValue}`);
+    } else {
+      res.setHeader("Server-Timing", timingValue);
+    }
+
+    return originalWriteHead(...args);
+  }) as Response["writeHead"];
 
   res.on("finish", () => {
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;

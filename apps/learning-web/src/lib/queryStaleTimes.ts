@@ -1,8 +1,11 @@
-// Keep core learner content hot in-memory for the active browser session.
-export const SESSION_QUERY_STALE_TIME_MS = Number.POSITIVE_INFINITY;
+// Dynamic learner/account data: refresh periodically for consistency.
+export const SESSION_QUERY_STALE_TIME_MS = 60_000;
 
-// Keep visited query data for the full tab session; cache resets on page reload.
-export const SESSION_QUERY_GC_TIME_MS = Number.POSITIVE_INFINITY;
+// Retain inactive queries for back/forward navigation without overgrowing memory.
+export const SESSION_QUERY_GC_TIME_MS = 30 * 60_000;
 
-export const CATALOG_QUERY_STALE_TIME_MS = SESSION_QUERY_STALE_TIME_MS;
-export const LESSON_CONTENT_QUERY_STALE_TIME_MS = SESSION_QUERY_STALE_TIME_MS;
+// Public catalog changes rarely; keep cache warm longer.
+export const CATALOG_QUERY_STALE_TIME_MS = 10 * 60_000;
+
+// Lesson content is mostly static post-publish.
+export const LESSON_CONTENT_QUERY_STALE_TIME_MS = 15 * 60_000;

@@ -281,6 +281,7 @@ function resolveTitle(exercise: IExercise): string {
 export function ListenChooseOptionsRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const questions = useMemo(() => resolveQuestions(exercise), [exercise]);
 
@@ -320,6 +321,7 @@ export function ListenChooseOptionsRenderer({
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
       subtitle="Listen to the audio, then choose the right option (A-C) for each question."
+      questionNumberStart={questionNumberStart}
       questions={questions}
       exampleQuestion={exampleData.exampleQuestion}
       exampleAnswerOptionId={exampleData.exampleAnswerOptionId}

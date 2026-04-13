@@ -15,6 +15,7 @@ import { learnerReadLatencyMetrics } from "@/lib/middlewares/learnerReadLatencyM
 import { registerControllers } from "@/lib/core/registerControllers.js";
 import { connectDB, isDbConnected } from "@/lib/db.js";
 import { pingRedis } from "@/lib/redis/redis.client.js";
+import logger from "@/lib/logger.js";
 
 // ─── Module imports ───────────────────────────────────────────
 import { PingController } from "@/app/modules/ping/ping.controller.js";
@@ -37,6 +38,13 @@ import { LeaderboardController } from "@/app/modules/leaderboard/leaderboard.con
 import { FeedbackController } from "@/app/modules/feedback/feedback.controller.js";
 
 const app: Application = express();
+
+if (process.env.VERCEL) {
+  // Warm DB handshake during function bootstrap to reduce first-request latency.
+  void connectDB().catch((error) => {
+    logger.warn({ error }, "Initial DB warmup failed; request-time retry enabled");
+  });
+}
 
 app.set("trust proxy", 1);
 

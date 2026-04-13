@@ -33,6 +33,31 @@ export interface IDictionarySearchParams {
   hskLevel?: number;
 }
 
+export interface IDictionaryPreloadParams {
+  cursor: number;
+  limit: number;
+  hskOnly: boolean;
+}
+
+export interface IDictionaryPreloadEntry {
+  id: string;
+  traditional: string;
+  simplified: string;
+  pinyinNumbered: string;
+  pinyinToneAgnostic: string;
+  englishDefinitions: string[];
+  hskLevel?: number | null;
+}
+
+export interface IDictionaryPreloadResponse {
+  cursor: number;
+  nextCursor: number | null;
+  limit: number;
+  hskOnly: boolean;
+  totalIndexedEntries: number;
+  items: IDictionaryPreloadEntry[];
+}
+
 export interface IDictionarySearchItem {
   id: string;
   traditional: string;

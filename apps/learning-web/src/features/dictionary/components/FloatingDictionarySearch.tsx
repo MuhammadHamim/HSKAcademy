@@ -1,17 +1,21 @@
 import {
   Suspense,
   lazy,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookText, LoaderCircle, Volume2, WifiOff, X } from "lucide-react";
-import { GenericForm, TextField } from "@repo/forms";
+import { gsap } from "gsap";
+import { BookText, Volume2, WifiOff, X } from "lucide-react";
+import { GenericForm, TextField, type GenericFormRef } from "@repo/forms";
 import { useDebouncedValue } from "@repo/hooks";
 import {
+  preloadDictionaryDataset,
   preloadDictionarySearch,
   useDictionarySearchQuery,
 } from "@repo/queries";
@@ -19,6 +23,7 @@ import type { IDictionarySearchItem } from "@repo/types";
 import { useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { prefersReducedMotion } from "@/lib/motion";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { DictionaryResultCard } from "./DictionaryResultCard";
 import { formatMatchType, formatPinyinWithTone } from "./dictionary-utils";
@@ -30,6 +35,7 @@ import {
 import {
   consumeDictionaryModalOpenRequest,
   DICTIONARY_MODAL_OPEN_EVENT,
+  type DictionaryModalOpenRequest,
 } from "./dictionary-modal-events";
 
 const HanziStrokeOrderList = lazy(async () => {
@@ -38,6 +44,9 @@ const HanziStrokeOrderList = lazy(async () => {
 });
 
 const RESULT_LIMIT = 12;
+const DICTIONARY_CHINESE_CHAR_PATTERN = /[\u3400-\u9fff]/;
+const DICTIONARY_FULL_DATASET_IDLE_TIMEOUT_MS = 20_000;
+const DICTIONARY_FULL_DATASET_FALLBACK_DELAY_MS = 3_500;
 
 const dictionarySearchFormSchema = z.object({
   query: z.string().max(80),
@@ -48,6 +57,28 @@ type DictionarySearchFormValues = z.infer<typeof dictionarySearchFormSchema>;
 const DICTIONARY_FORM_INITIAL_VALUES: DictionarySearchFormValues = {
   query: "",
 };
+
+function normalizeRequestedDictionaryQuery(query: string | undefined): string {
+  if (typeof query !== "string") {
+    return "";
+  }
+
+  return query.trim();
+}
+
+function hasSufficientDictionaryInput(query: string): boolean {
+  const trimmed = query.trim();
+
+  if (trimmed.length === 0) {
+    return false;
+  }
+
+  if (DICTIONARY_CHINESE_CHAR_PATTERN.test(trimmed)) {
+    return true;
+  }
+
+  return trimmed.replace(/\s+/g, "").length >= 2;
+}
 
 function speakChinese(text: string): void {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -214,16 +245,25 @@ export function FloatingDictionarySearch({
   hideTriggerButton = false,
 }: FloatingDictionarySearchProps) {
   const queryClient = useQueryClient();
+  const modalBackdropRef = useRef<HTMLDivElement | null>(null);
+  const modalPanelRef = useRef<HTMLElement | null>(null);
+  const modalTimelineRef = useRef<gsap.core.Timeline | null>(null);
+  const isClosingRef = useRef(false);
+  const formRef = useRef<GenericFormRef<DictionarySearchFormValues> | null>(
+    null,
+  );
+  const pendingQueryRef = useRef<string | null>(null);
   const searchStartedAtRef = useRef<number | null>(null);
   const lastRecordedDataUpdatedAtRef = useRef(0);
   const [open, setOpen] = useState(false);
+  const [isModalMounted, setIsModalMounted] = useState(false);
   const [formValues, setFormValues] = useState<DictionarySearchFormValues>(
     DICTIONARY_FORM_INITIAL_VALUES,
   );
   const [activeIndex, setActiveIndex] = useState(-1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [isPreparingDictionary, setIsPreparingDictionary] = useState(false);
   const hasPreparedDictionary = useRef(false);
+  const hasScheduledFullDatasetPreload = useRef(false);
   const [metricsSummary, setMetricsSummary] =
     useState<DictionaryMetricsSummary>(() =>
       getDictionarySearchMetricsSummary(),
@@ -232,7 +272,7 @@ export function FloatingDictionarySearch({
     typeof navigator !== "undefined" ? !navigator.onLine : false,
   );
 
-  const debouncedQuery = useDebouncedValue(formValues.query, 300);
+  const debouncedQuery = useDebouncedValue(formValues.query, 280);
 
   const searchQuery = useDictionarySearchQuery({
     query: debouncedQuery,
@@ -252,12 +292,16 @@ export function FloatingDictionarySearch({
     return items[0] ?? null;
   }, [activeIndex, items, selectedId]);
 
+  const hasSearchText = debouncedQuery.trim().length > 0;
+  const hasSufficientSearchInput = hasSufficientDictionaryInput(debouncedQuery);
   const statusLabel = searchQuery.isError
     ? "Search unavailable"
-    : isPreparingDictionary && debouncedQuery.trim().length === 0
-      ? "Preparing dictionary"
-      : !searchQuery.data
-        ? "Awaiting input"
+    : !hasSearchText
+      ? "Ready"
+      : !hasSufficientSearchInput
+        ? "Type more"
+        : !searchQuery.data
+        ? "Searching"
         : searchQuery.data.source === "offline-cache"
           ? "Offline cache"
           : searchQuery.data.source === "redis-cache"
@@ -272,9 +316,106 @@ export function FloatingDictionarySearch({
       ? searchQuery.error.message
       : "Unable to fetch dictionary results right now.";
 
+  const mountAndOpenModal = useCallback(() => {
+    setIsModalMounted(true);
+    setOpen(true);
+  }, []);
+
+  const handleCloseDictionary = useCallback(() => {
+    if (isClosingRef.current) {
+      return;
+    }
+
+    const backdrop = modalBackdropRef.current;
+    const panel = modalPanelRef.current;
+
+    if (
+      !isModalMounted ||
+      prefersReducedMotion() ||
+      !backdrop ||
+      !panel ||
+      typeof window === "undefined"
+    ) {
+      setOpen(false);
+      setIsModalMounted(false);
+      return;
+    }
+
+    isClosingRef.current = true;
+    modalTimelineRef.current?.kill();
+
+    const closeTargets = [backdrop, panel];
+    gsap.killTweensOf(closeTargets);
+
+    const closeTimeline = gsap.timeline({
+      defaults: {
+        ease: "power3.in",
+      },
+      onComplete: () => {
+        isClosingRef.current = false;
+        modalTimelineRef.current = null;
+        // Do not clear styles before unmount, otherwise the panel can flash visible for a frame.
+        setOpen(false);
+        setIsModalMounted(false);
+      },
+    });
+
+    modalTimelineRef.current = closeTimeline;
+
+    closeTimeline.to(
+      panel,
+      {
+        autoAlpha: 0,
+        y: 22,
+        scale: 0.9,
+        rotateX: -8,
+        filter: "blur(10px)",
+        duration: 0.18,
+      },
+      0,
+    );
+
+    closeTimeline.to(
+      backdrop,
+      {
+        autoAlpha: 0,
+        backgroundColor: "rgba(2, 8, 23, 0)",
+        duration: 0.16,
+      },
+      0.02,
+    );
+  }, [isModalMounted]);
+
+  const applyDictionaryOpenRequest = (
+    request: DictionaryModalOpenRequest | null,
+  ) => {
+    const nextQuery = normalizeRequestedDictionaryQuery(request?.query);
+
+    if (isClosingRef.current) {
+      isClosingRef.current = false;
+      modalTimelineRef.current?.kill();
+      modalTimelineRef.current = null;
+    }
+
+    mountAndOpenModal();
+
+    if (!nextQuery) {
+      return;
+    }
+
+    pendingQueryRef.current = nextQuery;
+    setFormValues({ query: nextQuery });
+    setActiveIndex(-1);
+    setSelectedId(null);
+
+    if (formRef.current) {
+      formRef.current.reset({ query: nextQuery });
+      pendingQueryRef.current = null;
+    }
+  };
+
   useEffect(() => {
-    const hasSearchText = debouncedQuery.trim().length > 0;
-    if (!hasSearchText) {
+    if (!hasSufficientSearchInput) {
       searchStartedAtRef.current = null;
       return;
     }
@@ -282,11 +423,10 @@ export function FloatingDictionarySearch({
     if (searchStartedAtRef.current == null) {
       searchStartedAtRef.current = Date.now();
     }
-  }, [debouncedQuery]);
+  }, [hasSufficientSearchInput]);
 
   useEffect(() => {
-    const hasSearchText = debouncedQuery.trim().length > 0;
-    if (!hasSearchText || !searchQuery.data) {
+    if (!hasSufficientSearchInput || !searchQuery.data) {
       return;
     }
 
@@ -312,11 +452,11 @@ export function FloatingDictionarySearch({
     });
 
     setMetricsSummary(summary);
-  }, [debouncedQuery, searchQuery.data, searchQuery.dataUpdatedAt]);
+  }, [hasSufficientSearchInput, searchQuery.data, searchQuery.dataUpdatedAt]);
 
   useEffect(() => {
     if (
-      !open ||
+      !isModalMounted ||
       typeof window === "undefined" ||
       typeof document === "undefined"
     ) {
@@ -328,7 +468,7 @@ export function FloatingDictionarySearch({
 
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
-        setOpen(false);
+        handleCloseDictionary();
       }
     };
 
@@ -338,46 +478,229 @@ export function FloatingDictionarySearch({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [open]);
+  }, [handleCloseDictionary, isModalMounted]);
 
   useEffect(() => {
-    if (!open || hasPreparedDictionary.current) {
+    if (!isModalMounted || hasPreparedDictionary.current) {
       return;
     }
 
     let cancelled = false;
-    setIsPreparingDictionary(true);
 
-    void preloadDictionarySearch(queryClient)
-      .catch(() => {
-        // Search still works through on-demand fallback if preload fails.
-      })
-      .finally(() => {
-        if (cancelled) {
-          return;
-        }
+    void Promise.allSettled([
+      preloadDictionarySearch(queryClient),
+      preloadDictionaryDataset({ hskOnly: true }),
+    ]).finally(() => {
+      if (cancelled) {
+        return;
+      }
 
-        hasPreparedDictionary.current = true;
-        setIsPreparingDictionary(false);
-      });
+      hasPreparedDictionary.current = true;
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [open, queryClient]);
+  }, [isModalMounted, queryClient]);
+
+  useEffect(() => {
+    if (!isModalMounted || hasScheduledFullDatasetPreload.current) {
+      return;
+    }
+
+    hasScheduledFullDatasetPreload.current = true;
+
+    let cancelled = false;
+
+    const runFullDatasetPreload = () => {
+      if (cancelled) {
+        return;
+      }
+
+      void preloadDictionaryDataset({ hskOnly: false }).catch(() => {
+        // Keep dictionary responsive with hsk-only/on-demand search when full preload fails.
+      });
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number },
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      const idleHandle = idleWindow.requestIdleCallback(
+        () => {
+          runFullDatasetPreload();
+        },
+        { timeout: DICTIONARY_FULL_DATASET_IDLE_TIMEOUT_MS },
+      );
+
+      return () => {
+        cancelled = true;
+        if (typeof idleWindow.cancelIdleCallback === "function") {
+          idleWindow.cancelIdleCallback(idleHandle);
+        }
+      };
+    }
+
+    const timeoutHandle = window.setTimeout(
+      runFullDatasetPreload,
+      DICTIONARY_FULL_DATASET_FALLBACK_DELAY_MS,
+    );
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutHandle);
+    };
+  }, [isModalMounted]);
+
+  useEffect(() => {
+    if (
+      !isModalMounted ||
+      pendingQueryRef.current == null ||
+      !formRef.current
+    ) {
+      return;
+    }
+
+    formRef.current.reset({ query: pendingQueryRef.current });
+    pendingQueryRef.current = null;
+  }, [isModalMounted]);
+
+  useLayoutEffect(() => {
+    if (!open || !isModalMounted) {
+      return;
+    }
+
+    const backdrop = modalBackdropRef.current;
+    const panel = modalPanelRef.current;
+
+    if (!backdrop || !panel) {
+      return;
+    }
+
+    const motionItems = Array.from(
+      panel.querySelectorAll<HTMLElement>("[data-dictionary-motion-item]"),
+    );
+
+    const animationTargets = [backdrop, panel, ...motionItems];
+
+    modalTimelineRef.current?.kill();
+    gsap.killTweensOf(animationTargets);
+
+    if (prefersReducedMotion()) {
+      gsap.set(animationTargets, {
+        clearProps: "opacity,visibility,transform,filter,backgroundColor",
+      });
+      return;
+    }
+
+    gsap.set(panel, {
+      transformPerspective: 1200,
+      transformOrigin: "50% 55%",
+    });
+
+    const timeline = gsap.timeline();
+    modalTimelineRef.current = timeline;
+
+    timeline.fromTo(
+      backdrop,
+      {
+        autoAlpha: 0,
+        backgroundColor: "rgba(2, 8, 23, 0)",
+      },
+      {
+        autoAlpha: 1,
+        backgroundColor: "rgba(2, 8, 23, 0.42)",
+        duration: 0.24,
+        ease: "power2.out",
+      },
+      0,
+    );
+
+    timeline.fromTo(
+      panel,
+      {
+        autoAlpha: 0,
+        y: 36,
+        scale: 0.82,
+        rotateX: -10,
+        filter: "blur(12px)",
+      },
+      {
+        autoAlpha: 1,
+        y: 0,
+        scale: 1.028,
+        rotateX: 0,
+        filter: "blur(0px)",
+        duration: 0.4,
+        ease: "power3.out",
+      },
+      0.02,
+    );
+
+    timeline.to(
+      panel,
+      {
+        scale: 1,
+        duration: 0.2,
+        ease: "power2.out",
+      },
+      ">-0.02",
+    );
+
+    if (motionItems.length > 0) {
+      timeline.fromTo(
+        motionItems,
+        {
+          autoAlpha: 0,
+          y: 14,
+        },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.28,
+          stagger: 0.045,
+          ease: "power2.out",
+          clearProps: "opacity,visibility,transform",
+        },
+        0.2,
+      );
+    }
+
+    timeline.eventCallback("onComplete", () => {
+      gsap.set([backdrop, panel], {
+        clearProps: "opacity,visibility,transform,filter,backgroundColor",
+      });
+    });
+
+    return () => {
+      timeline.kill();
+      if (modalTimelineRef.current === timeline) {
+        modalTimelineRef.current = null;
+      }
+      gsap.killTweensOf(animationTargets);
+    };
+  }, [isModalMounted, open]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
     }
 
-    if (consumeDictionaryModalOpenRequest()) {
-      setOpen(true);
+    const initialRequest = consumeDictionaryModalOpenRequest();
+    if (initialRequest) {
+      applyDictionaryOpenRequest(initialRequest);
     }
 
-    const handleOpenRequest = () => {
-      consumeDictionaryModalOpenRequest();
-      setOpen(true);
+    const handleOpenRequest = (event: Event) => {
+      const eventRequest = (event as CustomEvent<DictionaryModalOpenRequest>)
+        .detail;
+      const queuedRequest = consumeDictionaryModalOpenRequest();
+      applyDictionaryOpenRequest(queuedRequest ?? eventRequest ?? {});
     };
 
     window.addEventListener(DICTIONARY_MODAL_OPEN_EVENT, handleOpenRequest);
@@ -435,8 +758,8 @@ export function FloatingDictionarySearch({
     };
   }, []);
 
-  const isLoading = searchQuery.isFetching && debouncedQuery.trim().length > 0;
-  const shouldShowLoadingSkeleton = isLoading && items.length === 0;
+  const isLoading = searchQuery.isFetching && hasSufficientSearchInput;
+  const shouldShowLoadingSkeleton = false;
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
@@ -467,7 +790,7 @@ export function FloatingDictionarySearch({
 
     if (event.key === "Escape") {
       event.preventDefault();
-      setOpen(false);
+      handleCloseDictionary();
     }
   };
 
@@ -479,12 +802,12 @@ export function FloatingDictionarySearch({
             type="button"
             className="group relative inline-flex h-12 w-12 items-center justify-center rounded-md border border-orange-300/80 bg-linear-to-br from-amber-300 via-orange-400 to-red-500 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:scale-105"
             onClick={() => {
-              setOpen(true);
+              mountAndOpenModal();
             }}
             aria-label="Open Chinese dictionary"
             title="Open Chinese dictionary"
             aria-haspopup="dialog"
-            aria-expanded={open}
+            aria-expanded={isModalMounted}
             aria-controls="dictionary-search-modal"
           >
             <span
@@ -504,24 +827,29 @@ export function FloatingDictionarySearch({
         </div>
       ) : null}
 
-      {open ? (
-        <div className="fixed inset-0 z-[120] flex items-end justify-center p-2 sm:items-center sm:p-5">
+      {isModalMounted ? (
+        <div className="fixed inset-0 z-120 flex items-end justify-center p-2 sm:items-center sm:p-5">
           <div
+            ref={modalBackdropRef}
             className="absolute inset-0 bg-black/40"
             onClick={() => {
-              setOpen(false);
+              handleCloseDictionary();
             }}
             aria-hidden
           />
 
           <section
+            ref={modalPanelRef}
             id="dictionary-search-modal"
             role="dialog"
             aria-modal="true"
             aria-label="Chinese dictionary search"
             className="relative z-10 grid h-[min(100dvh-1rem,56rem)] w-full max-w-5xl grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] gap-3 overflow-hidden rounded-md border border-stone-200 bg-white p-3 shadow-2xl sm:h-[min(92dvh,46rem)] sm:p-5"
           >
-            <header className="flex items-start justify-between gap-2 border-b border-stone-200 pb-2 sm:pb-3">
+            <header
+              className="flex items-start justify-between gap-2 border-b border-stone-200 pb-2 sm:pb-3"
+              data-dictionary-motion-item
+            >
               <div className="min-w-0">
                 <p className="text-sm font-bold text-stone-900 sm:text-lg">
                   Chinese Dictionary
@@ -536,7 +864,7 @@ export function FloatingDictionarySearch({
                 type="button"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-600 transition hover:border-red-200 hover:text-red-700"
                 onClick={() => {
-                  setOpen(false);
+                  handleCloseDictionary();
                 }}
                 aria-label="Close dictionary modal"
               >
@@ -544,25 +872,31 @@ export function FloatingDictionarySearch({
               </button>
             </header>
 
-            <GenericForm<DictionarySearchFormValues>
-              schema={dictionarySearchFormSchema}
-              initialValues={DICTIONARY_FORM_INITIAL_VALUES}
-              onSubmit={() => undefined}
-              className="grid gap-2"
+            <div data-dictionary-motion-item>
+              <GenericForm<DictionarySearchFormValues>
+                ref={formRef}
+                schema={dictionarySearchFormSchema}
+                initialValues={DICTIONARY_FORM_INITIAL_VALUES}
+                onSubmit={() => undefined}
+                className="grid gap-2"
+              >
+                <DictionarySearchFormSync onValuesChange={setFormValues} />
+
+                <TextField<DictionarySearchFormValues>
+                  name="query"
+                  label="Search"
+                  placeholder="Type 你好, nǐ hǎo, ni hao, nh, or hello"
+                  autoFocus
+                  onKeyDown={handleInputKeyDown}
+                  inputClass="h-10"
+                />
+              </GenericForm>
+            </div>
+
+            <div
+              className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500"
+              data-dictionary-motion-item
             >
-              <DictionarySearchFormSync onValuesChange={setFormValues} />
-
-              <TextField<DictionarySearchFormValues>
-                name="query"
-                label="Search"
-                placeholder="Type 你好, nǐ hǎo, ni hao, nh, or hello"
-                autoFocus
-                onKeyDown={handleInputKeyDown}
-                inputClass="h-10"
-              />
-            </GenericForm>
-
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
               <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-1">
                 {statusLabel}
               </span>
@@ -583,29 +917,23 @@ export function FloatingDictionarySearch({
               ) : null}
             </div>
 
-            <main className="min-h-0">
+            <main className="min-h-0" data-dictionary-motion-item>
               {debouncedQuery.trim().length === 0 ? (
                 <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-3 text-sm text-stone-600">
-                  {isPreparingDictionary ? (
-                    <span className="inline-flex items-center gap-2 text-stone-700">
-                      <LoaderCircle
-                        size={14}
-                        className="animate-spin"
-                        aria-hidden
-                      />
-                      Preparing dictionary in the background...
-                    </span>
-                  ) : (
-                    "Start typing to get autocomplete suggestions. Use arrow keys and Enter to navigate with keyboard."
-                  )}
+                  Start typing to get autocomplete suggestions. Use arrow keys and Enter to navigate with keyboard.
                   <p className="mt-1 text-xs text-stone-500">
-                    Preloading runs before your first query to reduce cold-start
-                    wait time.
+                    Dictionary preloads automatically after app launch for realtime results.
                   </p>
                 </div>
               ) : null}
 
-              {debouncedQuery.trim().length > 0 &&
+              {hasSearchText && !hasSufficientSearchInput ? (
+                <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-3 text-sm text-stone-600">
+                  Type at least 2 letters for pinyin/English search. Single Hanzi search is supported.
+                </div>
+              ) : null}
+
+              {hasSufficientSearchInput &&
               items.length === 0 &&
               !isLoading &&
               !searchQuery.isError ? (
@@ -614,7 +942,7 @@ export function FloatingDictionarySearch({
                 </div>
               ) : null}
 
-              {debouncedQuery.trim().length > 0 && searchQuery.isError ? (
+              {hasSufficientSearchInput && searchQuery.isError ? (
                 <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800">
                   {errorMessage ??
                     "Live dictionary search failed. If you are in local dev, start the backend API and retry."}
@@ -666,13 +994,6 @@ export function FloatingDictionarySearch({
                 </div>
               ) : null}
             </main>
-
-            {isLoading && items.length > 0 ? (
-              <div className="inline-flex items-center gap-2 text-xs text-stone-500">
-                <LoaderCircle size={14} className="animate-spin" aria-hidden />
-                Searching dictionary...
-              </div>
-            ) : null}
           </section>
         </div>
       ) : null}

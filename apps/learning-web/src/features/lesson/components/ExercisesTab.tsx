@@ -70,6 +70,27 @@ function crossedSeventyPercent(
   return previousAnswered / total < 0.7 && nextAnswered / total >= 0.7;
 }
 
+function resolveExerciseQuestionCount(exercise: IExercise): number {
+  const payload = exercise as unknown as {
+    questions?: unknown;
+    example?: unknown;
+  };
+
+  if (Array.isArray(payload.questions)) {
+    let count = payload.questions.filter(Boolean).length;
+
+    // Match Sentences can use the first payload question as the example when
+    // explicit example data is absent, so subtract it from the interactive count.
+    if (exercise.type === "match-sentences" && !payload.example && count > 0) {
+      count -= 1;
+    }
+
+    return Math.max(0, count);
+  }
+
+  return 1;
+}
+
 type ExercisesTabProps = {
   exercises: IExercise[];
   courseId: string;
@@ -176,6 +197,30 @@ export function ExercisesTab({
   };
 
   const currentSectionExercises = sectionExercises[activeSection];
+  const questionNumberRangesByExerciseId = useMemo(() => {
+    const ranges = new Map<
+      string,
+      { start: number; end: number; count: number }
+    >();
+    let cursor = 1;
+
+    currentSectionExercises.forEach((exercise) => {
+      const count = Math.max(0, resolveExerciseQuestionCount(exercise));
+      const start = cursor;
+      const end = count > 0 ? start + count - 1 : start - 1;
+
+      ranges.set(exercise._id, {
+        start,
+        end,
+        count,
+      });
+
+      cursor = count > 0 ? end + 1 : start;
+    });
+
+    return ranges;
+  }, [currentSectionExercises]);
+
   const lessonListeningAudio = resolveLessonAudioUrl(lessonListeningAudioUrl);
   const fallbackListeningAudioUrl = sectionExercises.Listening.map((exercise) =>
     resolveExerciseAudioUrl(exercise),
@@ -419,18 +464,32 @@ export function ExercisesTab({
             </div>
           ) : null}
 
-          {currentSectionExercises.map((exercise) => (
-            <div
-              key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
-              className="grid gap-1"
-              data-exercise-card
-            >
-              <div className="toolbar toolbar-space-between">
-                <span className="badge">Question {exercise.order}</span>
-              </div>
-              <ExerciseRenderer
-                exercise={exercise}
-                onAnswered={(exerciseId, correct) => {
+          {currentSectionExercises.map((exercise) => {
+            const range = questionNumberRangesByExerciseId.get(exercise._id) ?? {
+              start: 1,
+              end: 1,
+              count: 1,
+            };
+
+            return (
+              <div
+                key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
+                className="grid gap-1"
+                data-exercise-card
+              >
+                <div className="toolbar toolbar-space-between">
+                  <span className="badge">
+                    {range.count > 1
+                      ? `Questions ${range.start}-${range.end}`
+                      : range.count === 1
+                        ? `Question ${range.start}`
+                        : "No questions"}
+                  </span>
+                </div>
+                <ExerciseRenderer
+                  exercise={exercise}
+                  questionNumberStart={range.start}
+                  onAnswered={(exerciseId, correct) => {
                   const previous = attemptsByExercise[exerciseId];
                   const nextAttemptNumber = (previous?.attempts ?? 0) + 1;
                   const recoveredFromMistake = Boolean(
@@ -473,11 +532,12 @@ export function ExercisesTab({
                     );
                   }
 
-                  recordAttempt(exerciseId, activeSection, correct);
-                }}
-              />
-            </div>
-          ))}
+                    recordAttempt(exerciseId, activeSection, correct);
+                  }}
+                />
+              </div>
+            );
+          })}
 
           <div className="flex flex-wrap items-end justify-between gap-2.5">
             <div className="grid gap-0.5">

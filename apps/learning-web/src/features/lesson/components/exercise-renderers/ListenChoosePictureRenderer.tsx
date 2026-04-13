@@ -18,6 +18,7 @@ function resolveTitle(exercise: IExercise): string {
 export function ListenChoosePictureRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const options = useMemo(() => resolvePictureChoiceOptions(exercise), [exercise]);
   const questions = useMemo(
@@ -37,6 +38,7 @@ export function ListenChoosePictureRenderer({
     <ListenChoosePicturePractice
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
+      questionNumberStart={questionNumberStart}
       options={options}
       questions={questions}
       visibility={visibility}

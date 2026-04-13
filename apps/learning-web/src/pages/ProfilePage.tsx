@@ -10,6 +10,9 @@ import { ProfileProgressPanel } from "@/features/profile/components/ProfileProgr
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { SESSION_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
+const PROFILE_COURSE_FIELDS =
+  "_id,slug,titleEn,titleZh,level,isPublished,order";
+
 export default function ProfilePage() {
   const accessToken = useLearnerAuthStore((state) => state.accessToken);
   const storedUser = useLearnerAuthStore((state) => state.user);
@@ -23,7 +26,12 @@ export default function ProfilePage() {
   });
 
   const coursesQuery = useCoursesQuery(
-    { sort: "order" },
+    {
+      sort: "order",
+      isPublished: true,
+      limit: 100,
+      fields: PROFILE_COURSE_FIELDS,
+    },
     {
       enabled: Boolean(accessToken),
       staleTime: SESSION_QUERY_STALE_TIME_MS,

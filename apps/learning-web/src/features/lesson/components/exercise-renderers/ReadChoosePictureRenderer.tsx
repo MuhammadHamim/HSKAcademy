@@ -16,6 +16,7 @@ function resolveTitle(exercise: IExercise): string {
 export function ReadChoosePictureRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const options = useMemo(
     () => resolvePictureChoiceOptions(exercise),
@@ -41,6 +42,7 @@ export function ReadChoosePictureRenderer({
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
       subtitle="Read each sentence and select the matching picture (A-F)."
+      questionNumberStart={questionNumberStart}
       options={options}
       questions={questions}
       activityLabelZh="看句子，选择与句子内容一致的图片"

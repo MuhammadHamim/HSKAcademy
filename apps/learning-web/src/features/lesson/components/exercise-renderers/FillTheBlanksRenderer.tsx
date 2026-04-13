@@ -263,6 +263,7 @@ function resolveTitle(exercise: IExercise): string {
 export function FillTheBlanksRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const options = useMemo(() => resolveOptions(exercise), [exercise]);
   const questions = useMemo(
@@ -292,6 +293,7 @@ export function FillTheBlanksRenderer({
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
       subtitle="Choose the proper option letter to complete each sentence."
+      questionNumberStart={questionNumberStart}
       options={resolvedOptions}
       questions={questions}
       exampleQuestion={exampleData.exampleQuestion}

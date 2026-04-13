@@ -10,6 +10,7 @@ import {
   type Resolver,
   type SubmitHandler,
   type UseFormReturn,
+  type Mode,
 } from "react-hook-form";
 import type { Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,6 +39,9 @@ export type GenericFormProps<TValues extends FieldValues> = {
   className?: string;
   id?: string;
   themeClasses?: FormThemeClassOverrides;
+  mode?: Mode;
+  reValidateMode?: "onChange" | "onBlur" | "onSubmit";
+  delayErrorMs?: number;
   ref?: Ref<GenericFormRef<TValues>>;
 };
 
@@ -53,11 +57,17 @@ export const GenericForm = function <TValues extends FieldValues>({
   className,
   id,
   themeClasses,
+  mode,
+  reValidateMode,
+  delayErrorMs,
   ref,
 }: GenericFormProps<TValues>) {
   const methods = useForm<TValues>({
     resolver: zodResolver(schema) as unknown as Resolver<TValues>,
     defaultValues: initialValues,
+    mode,
+    reValidateMode,
+    delayError: delayErrorMs,
   });
 
   const submitHandler = onSubmit as SubmitHandler<TValues>;

@@ -24,7 +24,9 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
   }
 
   const lessonBootstrap = await queryClient.ensureQueryData({
-    ...lessonBootstrapQueryOptions(courseSlug, lessonOrder),
+    ...lessonBootstrapQueryOptions(courseSlug, lessonOrder, {
+      include: "entry",
+    }),
     staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
   });
 
@@ -38,14 +40,18 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
     lessonExercisesQueryOptions(lessonId).queryKey,
     lessonBootstrap.exercises,
   );
-  queryClient.setQueryData(
-    lessonReadingsQueryOptions(lessonId).queryKey,
-    lessonBootstrap.readings,
-  );
-  queryClient.setQueryData(
-    lessonGrammarQueryOptions(lessonId).queryKey,
-    lessonBootstrap.grammar,
-  );
+  if (lessonBootstrap.readings) {
+    queryClient.setQueryData(
+      lessonReadingsQueryOptions(lessonId).queryKey,
+      lessonBootstrap.readings,
+    );
+  }
+  if (lessonBootstrap.grammar) {
+    queryClient.setQueryData(
+      lessonGrammarQueryOptions(lessonId).queryKey,
+      lessonBootstrap.grammar,
+    );
+  }
   queryClient.setQueryData(
     lessonCharactersQueryOptions(lessonId).queryKey,
     lessonBootstrap.characters,

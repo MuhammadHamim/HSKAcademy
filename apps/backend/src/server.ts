@@ -21,13 +21,43 @@ async function main(): Promise<void> {
         `🚀 HSKAcademy API running on port ${config.port} [${config.NODE_ENV}]`,
       );
 
-      // Warm dictionary indexing in the background to avoid first-query latency.
-      void container
-        .resolve(DictionaryService)
-        .reindex(false)
-        .catch((error) => {
-          logger.warn({ error }, "Dictionary warm indexing skipped");
-        });
+      if (config.dictionary.warmupOnStart) {
+        logger.info(
+          {
+            delayMs: config.dictionary.warmupDelayMs,
+          },
+          "Dictionary warmup scheduled in background",
+        );
+
+        const warmupTimer = setTimeout(() => {
+          const dictionaryService = container.resolve(DictionaryService);
+
+          void dictionaryService
+            .reindex(false)
+            .then(async () => {
+              const primeQuery = config.dictionary.warmupPrimeQuery.trim();
+              if (primeQuery.length === 0) {
+                return;
+              }
+
+              await dictionaryService.search({
+                query: primeQuery,
+                limit: 5,
+              });
+            })
+            .catch((error) => {
+              logger.warn({ error }, "Dictionary warm indexing skipped");
+            });
+        }, config.dictionary.warmupDelayMs);
+
+        if (typeof warmupTimer.unref === "function") {
+          warmupTimer.unref();
+        }
+      } else {
+        logger.info(
+          "Dictionary warmup on startup is disabled to prioritize first-response latency",
+        );
+      }
 
       void getRedisConnectionStatus()
         .then((redisStatus) => {

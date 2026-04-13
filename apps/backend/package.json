@@ -14,9 +14,12 @@
     "migrate:cloudinary": "tsx scripts/migrate-cloudinary-media.ts",
     "db:repair-reading-audio-scope": "tsx scripts/repair-reading-audio-scope-assignment.ts",
     "db:backfill-hsk3-exercise-pinyin": "tsx scripts/backfill-hsk3-exercise-pinyin.ts",
+    "db:explain-courses": "tsx scripts/explain-course-list.ts",
     "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts",
     "db:drop-dictionary-collection": "tsx scripts/drop-dictionary-collection.ts",
-    "dictionary:reindex:redis": "tsx scripts/reindex-dictionary-redis.ts"
+    "dictionary:reindex:redis": "tsx scripts/reindex-dictionary-redis.ts",
+    "dictionary:map:hsk": "tsx scripts/build-dictionary-hsk-map.ts",
+    "dictionary:map:hsk:1-4": "tsx scripts/build-dictionary-hsk-map.ts --input data/dictionary.json --output data/dictionary.json --level-min 1 --level-max 4"
   },
   "dependencies": {
     "@repo/types": "*",

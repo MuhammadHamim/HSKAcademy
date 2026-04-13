@@ -19,6 +19,7 @@ function resolveTitle(exercise: IExercise): string {
 export function RearrangeWordsRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const questions = useMemo(
     () => resolveRearrangeWordsQuestions(exercise),
@@ -52,6 +53,7 @@ export function RearrangeWordsRenderer({
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
       subtitle="Tap words in sequence to build the correct sentence."
+      questionNumberStart={questionNumberStart}
       questions={questions}
       exampleQuestion={exampleData.exampleQuestion}
       visibility={resolvedVisibility}

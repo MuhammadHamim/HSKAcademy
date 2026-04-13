@@ -19,7 +19,11 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { logoutAuth, preloadDictionarySearch } from "@repo/queries";
+import {
+  logoutAuth,
+  preloadDictionaryDataset,
+  preloadDictionarySearch,
+} from "@repo/queries";
 import {
   Link,
   NavLink,
@@ -39,6 +43,7 @@ import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { queryClient } from "@/lib/query-client";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { requestDictionaryModalOpen } from "@/features/dictionary/components/dictionary-modal-events";
+import { SelectionDictionaryAction } from "@/features/dictionary/components/SelectionDictionaryAction";
 import { preloadLearningRoute } from "@/Route/route-preload";
 import { LearnerFeedbackModal } from "@/features/feedback/components/LearnerFeedbackModal";
 
@@ -77,6 +82,12 @@ type RailItem = {
   hint: string;
   icon: LucideIcon;
 };
+
+type DictionaryWarmupOptions = {
+  datasetMode?: "none" | "hsk-only" | "full";
+};
+
+const STARTUP_DICTIONARY_PRELOAD_DELAY_MS = 2_500;
 
 function getSkeletonVariant(pathname: string): SkeletonVariant {
   if (pathname.startsWith("/course/") && pathname.includes("/lesson/")) {
@@ -378,15 +389,30 @@ export function RootLayout() {
     };
   }, [clearSession, location.pathname, navigate, setAccessToken]);
 
-  const warmDictionary = useCallback(() => {
-    void loadFloatingDictionarySearch().catch(() => {
-      // Keep UI responsive if code preload fails.
-    });
+  const warmDictionary = useCallback(
+    (options?: DictionaryWarmupOptions) => {
+      const datasetMode = options?.datasetMode ?? "none";
 
-    void preloadDictionarySearch(queryClient).catch(() => {
-      // Interactive search still falls back to on-demand loading.
-    });
-  }, [queryClient]);
+      void loadFloatingDictionarySearch().catch(() => {
+        // Keep UI responsive if code preload fails.
+      });
+
+      void preloadDictionarySearch(queryClient).catch(() => {
+        // Interactive search still falls back to on-demand loading.
+      });
+
+      if (datasetMode === "none") {
+        return;
+      }
+
+      void preloadDictionaryDataset({
+        hskOnly: datasetMode === "hsk-only",
+      }).catch(() => {
+        // Keep dictionary usable via on-demand server search when dataset preload fails.
+      });
+    },
+    [queryClient],
+  );
 
   useEffect(() => {
     if (
@@ -404,38 +430,34 @@ export function RootLayout() {
       }
 
       hasScheduledDictionaryPreload.current = true;
-      warmDictionary();
+      warmDictionary({ datasetMode: "hsk-only" });
     };
 
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
+    let timeoutHandle: number | null = null;
 
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      const idleHandle = idleWindow.requestIdleCallback(
-        () => {
-          startPreload();
-        },
-        { timeout: 2500 },
+    const scheduleAfterLoad = () => {
+      if (cancelled) {
+        return;
+      }
+
+      timeoutHandle = window.setTimeout(
+        startPreload,
+        STARTUP_DICTIONARY_PRELOAD_DELAY_MS,
       );
+    };
 
-      return () => {
-        cancelled = true;
-        if (typeof idleWindow.cancelIdleCallback === "function") {
-          idleWindow.cancelIdleCallback(idleHandle);
-        }
-      };
+    if (document.readyState === "complete") {
+      scheduleAfterLoad();
+    } else {
+      window.addEventListener("load", scheduleAfterLoad, { once: true });
     }
-
-    const timeoutHandle = window.setTimeout(startPreload, 1200);
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timeoutHandle);
+      if (timeoutHandle !== null) {
+        window.clearTimeout(timeoutHandle);
+      }
+      window.removeEventListener("load", scheduleAfterLoad);
     };
   }, [warmDictionary]);
 
@@ -630,13 +652,18 @@ export function RootLayout() {
     }
 
     hasInteractionPreloadedDictionary.current = true;
-    warmDictionary();
+    warmDictionary({ datasetMode: "hsk-only" });
   }, [warmDictionary]);
 
   const handleOpenDictionary = useCallback(() => {
     handleDictionaryIntent();
     setIsDictionaryMounted(true);
     requestDictionaryModalOpen();
+  }, [handleDictionaryIntent]);
+
+  const handleSelectionDictionaryIntent = useCallback(() => {
+    handleDictionaryIntent();
+    setIsDictionaryMounted(true);
   }, [handleDictionaryIntent]);
 
   const handleOpenFeedback = useCallback(() => {
@@ -1003,12 +1030,11 @@ export function RootLayout() {
           </header>
         </div>
 
-        <main className="relative mx-auto w-full overflow-hidden px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:pb-8">
+        <main className="relative mx-auto w-full px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:pb-8">
           <div
             ref={outletTransitionRef}
             key={isLoading ? `loading:${loadingTargetPath}` : location.pathname}
-            className="relative z-0 will-change-transform"
-            style={{ willChange: "transform, filter" }}
+            className="relative z-0"
           >
             {isLoading ? (
               <PageSkeleton variant={getSkeletonVariant(loadingTargetPath)} />
@@ -1040,6 +1066,10 @@ export function RootLayout() {
           accessToken={accessToken}
           sourcePath={`${location.pathname}${location.search}`}
           onOpenChange={setIsFeedbackModalOpen}
+        />
+
+        <SelectionDictionaryAction
+          onDictionaryIntent={handleSelectionDictionaryIntent}
         />
       </div>
     </div>

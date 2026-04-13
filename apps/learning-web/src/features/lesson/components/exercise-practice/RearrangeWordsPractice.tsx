@@ -40,6 +40,7 @@ type RearrangeWordsPracticeProps = {
   exerciseId: string;
   title: string;
   subtitle?: string;
+  questionNumberStart?: number;
   questions: RearrangeWordsQuestion[];
   exampleQuestion?: RearrangeWordsQuestion;
   visibility: RearrangeWordsVisibility;
@@ -138,8 +139,9 @@ function resolveTokenSecondaryLines(
 function evaluateArrangements(args: {
   sortedQuestions: RearrangeWordsQuestion[];
   arrangedByQuestion: Record<string, string[]>;
+  questionNumberStart: number;
 }): RearrangeWordsSubmitResult {
-  const { sortedQuestions, arrangedByQuestion } = args;
+  const { sortedQuestions, arrangedByQuestion, questionNumberStart } = args;
 
   const answeredCount = sortedQuestions.reduce((sum, question) => {
     const arranged = arrangedByQuestion[question.id] ?? EMPTY_ORDER;
@@ -149,7 +151,7 @@ function evaluateArrangements(args: {
   let correctCount = 0;
   const wrongQuestions: RearrangeWordsSubmitResult["wrongQuestions"] = [];
 
-  sortedQuestions.forEach((question) => {
+  sortedQuestions.forEach((question, questionIndex) => {
     const arranged = arrangedByQuestion[question.id] ?? EMPTY_ORDER;
 
     if (areOrdersEqual(arranged, question.correctTokenIds)) {
@@ -160,7 +162,7 @@ function evaluateArrangements(args: {
     const tokenTextById = buildTokenTextById(question.tokens);
 
     wrongQuestions.push({
-      questionOrder: question.order,
+      questionOrder: questionNumberStart + questionIndex,
       expectedSentence: buildSentenceFromIds(
         tokenTextById,
         question.correctTokenIds,
@@ -192,6 +194,7 @@ export function RearrangeWordsPractice({
   exerciseId,
   title,
   subtitle,
+  questionNumberStart = 1,
   questions,
   exampleQuestion,
   visibility,
@@ -223,6 +226,9 @@ export function RearrangeWordsPractice({
     Record<string, string[]>
   >({});
   const [submitted, setSubmitted] = useState(false);
+  const resolvedQuestionNumberStart = Number.isFinite(questionNumberStart)
+    ? Math.max(1, Math.trunc(questionNumberStart))
+    : 1;
 
   useEffect(() => {
     const nextBankOrder: Record<string, string[]> = {};
@@ -241,8 +247,9 @@ export function RearrangeWordsPractice({
       evaluateArrangements({
         sortedQuestions,
         arrangedByQuestion,
+        questionNumberStart: resolvedQuestionNumberStart,
       }),
-    [arrangedByQuestion, sortedQuestions],
+    [arrangedByQuestion, resolvedQuestionNumberStart, sortedQuestions],
   );
 
   const showAnswer = visibility.showAnswers || submitted;
@@ -296,12 +303,12 @@ export function RearrangeWordsPractice({
       {exampleQuestion ? (
         <section
           className={combineClasses(
-            "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+            "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
             PRACTICE_EXAMPLE_THEME.row,
           )}
         >
-          <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-medium tracking-tight text-primary">
+          <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               EX
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
@@ -364,6 +371,7 @@ export function RearrangeWordsPractice({
       ) : null}
 
       {sortedQuestions.map((question, questionIndex) => {
+        const displayQuestionNumber = resolvedQuestionNumberStart + questionIndex;
         const theme = getPracticePairTheme(questionIndex);
         const arrangedTokenIds = arrangedByQuestion[question.id] ?? EMPTY_ORDER;
         const tokenMap = tokenByQuestionId.get(question.id) ?? new Map();
@@ -404,7 +412,7 @@ export function RearrangeWordsPractice({
           <article
             key={question.id}
             className={combineClasses(
-              "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+              "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
               arrangedTokens.length > 0
                 ? theme.row
                 : "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
@@ -412,9 +420,9 @@ export function RearrangeWordsPractice({
               showAnswer && !isCorrect ? "ring-2 ring-destructive/35" : "",
             )}
           >
-            <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span className="text-2xl font-medium tracking-tight text-stone-400">
-                Q{question.order}
+            <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                Q{displayQuestionNumber}
               </span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
                 {arrangedTokens.length}/{question.correctTokenIds.length}

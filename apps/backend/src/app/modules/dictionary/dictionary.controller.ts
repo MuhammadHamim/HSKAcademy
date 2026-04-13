@@ -10,6 +10,8 @@ import validateRequest from "@/lib/middlewares/validateRequest.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { DictionaryService } from "./dictionary.service.js";
 import {
+  DictionaryPreloadQuerySchema,
+  DictionaryPreloadSchema,
   DictionarySearchQuerySchema,
   DictionarySearchSchema,
 } from "./dictionary.validation.js";
@@ -26,6 +28,17 @@ export class DictionaryController {
   async search(req: Request, res: Response) {
     const query = DictionarySearchQuerySchema.parse(req.query);
     const data = await this.dictionaryService.search(query);
+
+    sendResponse(res, {
+      statusCode: 200,
+      data,
+    });
+  }
+
+  @Get("/dictionary/preload", [validateRequest(DictionaryPreloadSchema)])
+  async preload(req: Request, res: Response) {
+    const query = DictionaryPreloadQuerySchema.parse(req.query);
+    const data = await this.dictionaryService.preload(query);
 
     sendResponse(res, {
       statusCode: 200,

@@ -1013,17 +1013,18 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             </p>
           ) : (
             <div className="space-y-2">
-              {filteredReadings.map((item) => (
+              {filteredReadings.map((item, index) => (
                 <div
                   key={item._id}
-                  className="admin-subtle-card border border-border/40 bg-white/60 p-4 shadow-sm backdrop-blur-sm"
+                  className="admin-reveal admin-subtle-card border border-border/40 bg-linear-to-br from-white via-cyan-50/20 to-sky-50/30 p-4 shadow-sm backdrop-blur-sm dark:border-sky-500/30 dark:from-slate-950 dark:via-slate-900 dark:to-sky-950/30"
+                  style={{ animationDelay: `${index * 42}ms` }}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-foreground">
+                      <p className="text-sm font-semibold text-sky-800 dark:text-sky-200">
                         #{item.order} {item.titleEn}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-stone-600 dark:text-muted-foreground">
                         {item.titleZh}
                       </p>
                       <ParentScopeBadges
@@ -1098,13 +1099,14 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             </p>
           ) : (
             <div className="space-y-2">
-              {readings.map((reading) => (
+              {readings.map((reading, index) => (
                 <div
                   key={reading._id}
-                  className="admin-subtle-card flex flex-wrap items-center justify-between gap-2"
+                  className="admin-reveal admin-subtle-card flex flex-wrap items-center justify-between gap-2"
+                  style={{ animationDelay: `${index * 36}ms` }}
                 >
                   <div>
-                    <p className="text-sm font-semibold text-foreground">
+                    <p className="text-sm font-semibold text-sky-800 dark:text-sky-200">
                       #{reading.order} {reading.titleEn}
                     </p>
                     <p className="text-xs text-muted-foreground">

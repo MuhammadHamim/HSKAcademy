@@ -56,10 +56,11 @@ export function GrammarItemsFormSection({
           {grammarArray.fields.map((field, grammarIndex) => (
             <div
               key={field.id}
-              className="rounded-md border border-border/50 bg-card/60 p-4"
+              className="admin-reveal rounded-md border border-border/60 bg-linear-to-br from-white via-cyan-50/30 to-sky-50/40 p-4 dark:border-sky-500/35 dark:from-slate-950 dark:via-slate-900 dark:to-sky-950/35"
+              style={{ animationDelay: `${grammarIndex * 55}ms` }}
             >
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-foreground">
+                <h4 className="text-sm font-semibold text-sky-800 dark:text-sky-200">
                   Grammar #{grammarIndex + 1}
                 </h4>
                 <button
@@ -100,20 +101,27 @@ export function GrammarItemsFormSection({
                   label="Grammar Title"
                   className="xl:col-span-4"
                 />
-                <TextField<CreateGrammarValues>
-                  name={`items.${grammarIndex}.structure` as never}
-                  label="Structure"
-                  className="xl:col-span-12"
-                />
+
+                <div className="xl:col-span-12 rounded-md border border-teal-300/70 bg-linear-to-r from-teal-50 via-emerald-50 to-cyan-50 p-3 dark:border-cyan-500/45 dark:from-[#062930] dark:via-[#064049] dark:to-[#07575f]">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-teal-700 dark:text-cyan-200">
+                    Grammar Structure
+                  </p>
+                  <TextField<CreateGrammarValues>
+                    name={`items.${grammarIndex}.structure` as never}
+                    label="Structure"
+                    className="xl:col-span-12"
+                  />
+                </div>
+
                 <RichTextEditorField<CreateGrammarValues>
                   name={`items.${grammarIndex}.explanation` as never}
                   label="Explanation (Rich Text)"
                   placeholder="Explain usage, edge cases, and notes..."
-                  className="xl:col-span-12"
+                  className="admin-explanation-tone xl:col-span-12"
                 />
               </div>
 
-              <div className="mt-4 space-y-3 rounded-md border border-border/40 bg-muted/20 p-3">
+              <div className="mt-4 space-y-3 rounded-md border border-border/40 bg-muted/20 p-3 dark:border-border/65 dark:bg-slate-900/45">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Examples
@@ -128,7 +136,10 @@ export function GrammarItemsFormSection({
                       {exampleArray.fields.map((exampleField, exampleIndex) => (
                         <div
                           key={exampleField.id}
-                          className="rounded-md border border-border/40 bg-card p-3"
+                          className="admin-reveal rounded-md border border-border/40 bg-card p-3"
+                          style={{
+                            animationDelay: `${grammarIndex * 55 + exampleIndex * 35}ms`,
+                          }}
                         >
                           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

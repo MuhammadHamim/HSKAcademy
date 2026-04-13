@@ -98,12 +98,6 @@ function registerGlobalPlayListener(): void {
   if (!globalLifecycleListenerRegistered) {
     globalLifecycleListenerRegistered = true;
 
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        stopAllAudioPlayback(true);
-      }
-    });
-
     if (typeof window !== "undefined") {
       window.addEventListener("pagehide", () => {
         stopAllAudioPlayback(true);

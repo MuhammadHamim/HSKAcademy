@@ -44,6 +44,7 @@ type ListenChoosePicturePracticeProps = {
   exerciseId: string;
   title: string;
   subtitle?: string;
+  questionNumberStart?: number;
   options: ListenChoosePictureOption[];
   questions: ListenChoosePictureQuestion[];
   activityLabelZh?: string;
@@ -96,6 +97,7 @@ export function ListenChoosePicturePractice({
   exerciseId,
   title,
   subtitle,
+  questionNumberStart = 1,
   options,
   questions,
   activityLabelZh,
@@ -108,6 +110,16 @@ export function ListenChoosePicturePractice({
     () => questions.slice().sort((left, right) => left.order - right.order),
     [questions],
   );
+  const resolvedQuestionNumberStart = Number.isFinite(questionNumberStart)
+    ? Math.max(1, Math.trunc(questionNumberStart))
+    : 1;
+  const questionNumberById = useMemo(() => {
+    const mapped = new Map<string, number>();
+    sortedQuestions.forEach((question, index) => {
+      mapped.set(question.id, resolvedQuestionNumberStart + index);
+    });
+    return mapped;
+  }, [resolvedQuestionNumberStart, sortedQuestions]);
 
   const session = useExerciseSessionStore(
     (state) => state.listenChoosePictureByExercise[exerciseId],
@@ -311,10 +323,17 @@ export function ListenChoosePicturePractice({
       </section>
 
       <section className="grid gap-1 rounded-md border border-stone-300 bg-white p-3 dark:border-border dark:bg-card">
-        <div className="flex items-center justify-between gap-2">
+        <div className="relative flex items-center justify-between gap-2">
           <strong className="text-xs uppercase tracking-wider text-stone-700 dark:text-foreground">
             Example
           </strong>
+
+          <div className="pointer-events-none absolute right-0 top-0 flex flex-col items-end gap-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+              EX
+            </span>
+          </div>
+
           <span className="inline-flex h-8 w-8 items-center justify-center rounded border border-stone-400 bg-stone-50 text-sm font-medium text-stone-700 dark:border-border dark:bg-muted dark:text-foreground">
             D
           </span>
@@ -340,6 +359,7 @@ export function ListenChoosePicturePractice({
         </div>
 
         {sortedQuestions.map((question) => {
+          const displayQuestionNumber = questionNumberById.get(question.id) ?? 0;
           const selected = selectionsByQuestion[question.id] ?? "";
           const isActive = question.id === activeQuestionId;
           const isCorrect =
@@ -356,11 +376,17 @@ export function ListenChoosePicturePractice({
             <article
               key={question.id}
               className={combineClasses(
-                "relative cursor-pointer rounded-md border border-stone-200 bg-stone-50/50 p-2 pr-16 transition dark:border-border dark:bg-muted/35",
+                "relative cursor-pointer rounded-md border border-stone-200 bg-stone-50/50 p-2 pt-5 transition dark:border-border dark:bg-muted/35",
                 isActive ? "ring-2 ring-primary/35" : "",
               )}
               onClick={() => setActiveQuestionId(question.id)}
             >
+              <div className="pointer-events-none absolute right-2 top-1.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                  Q{displayQuestionNumber}
+                </span>
+              </div>
+
               <PracticeResultWatermark
                 visible={showAnswers}
                 state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
@@ -377,7 +403,7 @@ export function ListenChoosePicturePractice({
                   )}
                   onClick={() => setActiveQuestionId(question.id)}
                 >
-                  {question.order}
+                  {displayQuestionNumber}
                 </button>
 
                 <LocalizedTextStack
@@ -403,7 +429,7 @@ export function ListenChoosePicturePractice({
                       : "border-stone-300 bg-white dark:border-border dark:bg-card text-stone-400",
                   )}
                   onClick={() => setActiveQuestionId(question.id)}
-                  aria-label={`Selected answer for question ${question.order}`}
+                  aria-label={`Selected answer for question ${displayQuestionNumber}`}
                 >
                   {selected || " "}
                 </button>
@@ -422,7 +448,7 @@ export function ListenChoosePicturePractice({
       <section className="grid gap-2 rounded-md border border-stone-300 bg-stone-50/70 p-3 dark:border-border dark:bg-muted/35">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-stone-700 dark:text-foreground">
-            Active question: {activeQuestion ? activeQuestion.order : "-"}
+            Active question: {activeQuestion ? (questionNumberById.get(activeQuestion.id) ?? "-") : "-"}
           </span>
           <button
             type="button"

@@ -35,6 +35,17 @@ const envSchema = z.object({
 
   TTS_DEFAULT_VOICE: z.string().default("zh-CN-XiaoxiaoNeural"),
   TTS_MAX_TEXT_LENGTH: z.coerce.number().int().min(20).max(4000).default(500),
+  DICTIONARY_WARMUP_ON_START: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  DICTIONARY_WARMUP_DELAY_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(120000)
+    .default(10000),
+  DICTIONARY_WARMUP_PRIME_QUERY: z.string().trim().max(64).default("你好"),
 
   REDIS_URL: z
     .string()
@@ -180,6 +191,14 @@ const sanitizedEnv = {
     process.env.TTS_MAX_TEXT_LENGTH,
     "500",
   ),
+  DICTIONARY_WARMUP_ON_START:
+    toNonEmptyString(process.env.DICTIONARY_WARMUP_ON_START) ?? "false",
+  DICTIONARY_WARMUP_DELAY_MS: sanitizeNumericString(
+    process.env.DICTIONARY_WARMUP_DELAY_MS,
+    "10000",
+  ),
+  DICTIONARY_WARMUP_PRIME_QUERY:
+    toNonEmptyString(process.env.DICTIONARY_WARMUP_PRIME_QUERY) ?? "你好",
   REDIS_URL: toNonEmptyString(process.env.REDIS_URL),
   UPSTASH_REDIS_REST_URL: toNonEmptyString(process.env.UPSTASH_REDIS_REST_URL),
   UPSTASH_REDIS_REST_TOKEN: toNonEmptyString(
@@ -227,6 +246,11 @@ const config = {
   tts: {
     defaultVoice: resolved.TTS_DEFAULT_VOICE,
     maxTextLength: resolved.TTS_MAX_TEXT_LENGTH,
+  },
+  dictionary: {
+    warmupOnStart: resolved.DICTIONARY_WARMUP_ON_START,
+    warmupDelayMs: resolved.DICTIONARY_WARMUP_DELAY_MS,
+    warmupPrimeQuery: resolved.DICTIONARY_WARMUP_PRIME_QUERY,
   },
   redis: {
     url: resolved.REDIS_URL,

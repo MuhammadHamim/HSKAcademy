@@ -10,7 +10,7 @@ import type { LessonCharacter } from "@repo/queries";
 
 export type LessonLoaderData = {
   course: ICourse;
-  lessons: ILesson[];
+  lessons: Array<Pick<ILesson, "_id" | "order">>;
   lesson: ILesson;
   vocabulary: IVocabulary[];
   exercises?: IExercise[];

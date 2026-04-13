@@ -21,6 +21,32 @@ import { ReadingService } from "@/app/modules/reading/reading.service.js";
 import { GrammarService } from "@/app/modules/grammar/grammar.service.js";
 import { ExerciseService } from "@/app/modules/exercise/exercise.service.js";
 
+function resolveLatestUpdatedAt(
+  items: Array<{ updatedAt?: unknown }> | { updatedAt?: unknown } | null,
+): Date | undefined {
+  const records = Array.isArray(items) ? items : items ? [items] : [];
+
+  const latest = records.reduce<Date | null>((currentLatest, item) => {
+    const rawUpdatedAt = item.updatedAt;
+    if (!rawUpdatedAt) {
+      return currentLatest;
+    }
+
+    const candidate = new Date(String(rawUpdatedAt));
+    if (!Number.isFinite(candidate.getTime())) {
+      return currentLatest;
+    }
+
+    if (!currentLatest || candidate > currentLatest) {
+      return candidate;
+    }
+
+    return currentLatest;
+  }, null);
+
+  return latest ?? undefined;
+}
+
 @singleton()
 @Controller("/api/v1")
 export class LessonController {
@@ -41,7 +67,13 @@ export class LessonController {
       () => this.lessonService.getById(lessonId),
     );
 
-    sendEtagResponse(req, res, { statusCode: 200, data: lesson });
+    sendEtagResponse(req, res, {
+      statusCode: 200,
+      data: lesson,
+      lastModifiedAt: resolveLatestUpdatedAt(
+        lesson as { updatedAt?: unknown } | null,
+      ),
+    });
   }
 
   @Get("/admin/lessons", [requireAuth, requireAdmin])
@@ -64,7 +96,13 @@ export class LessonController {
       () => this.vocabularyService.listByLesson(lessonId),
     );
 
-    sendEtagResponse(req, res, { statusCode: 200, data: vocab });
+    sendEtagResponse(req, res, {
+      statusCode: 200,
+      data: vocab,
+      lastModifiedAt: resolveLatestUpdatedAt(
+        vocab as Array<{ updatedAt?: unknown }>,
+      ),
+    });
   }
 
   @Get("/lessons/:id/readings")
@@ -75,7 +113,13 @@ export class LessonController {
       () => this.readingService.listByLesson(lessonId),
     );
 
-    sendEtagResponse(req, res, { statusCode: 200, data: readings });
+    sendEtagResponse(req, res, {
+      statusCode: 200,
+      data: readings,
+      lastModifiedAt: resolveLatestUpdatedAt(
+        readings as Array<{ updatedAt?: unknown }>,
+      ),
+    });
   }
 
   @Get("/lessons/:id/grammar")
@@ -86,7 +130,13 @@ export class LessonController {
       () => this.grammarService.listByLesson(lessonId),
     );
 
-    sendEtagResponse(req, res, { statusCode: 200, data: grammar });
+    sendEtagResponse(req, res, {
+      statusCode: 200,
+      data: grammar,
+      lastModifiedAt: resolveLatestUpdatedAt(
+        grammar as Array<{ updatedAt?: unknown }>,
+      ),
+    });
   }
 
   @Get("/lessons/:id/exercises")
@@ -97,35 +147,48 @@ export class LessonController {
       () => this.exerciseService.listByLesson(lessonId),
     );
 
-    sendEtagResponse(req, res, { statusCode: 200, data: exercises });
+    sendEtagResponse(req, res, {
+      statusCode: 200,
+      data: exercises,
+      lastModifiedAt: resolveLatestUpdatedAt(
+        exercises as Array<{ updatedAt?: unknown }>,
+      ),
+    });
   }
 
   @Get("/lessons/:id/characters")
   async getCharacters(req: Request, res: Response) {
     const lessonId = String(req.params.id);
-    const characters = await readThroughPublicContentCache(
+    const payload = await readThroughPublicContentCache(
       `lesson:${lessonId}:characters`,
       async () => {
         // Extract unique characters from lesson vocabulary titleZh fields.
         const vocab =
           await this.vocabularyService.listCharacterSourceByLesson(lessonId);
         const chars = new Map<string, string>();
+        const latestUpdatedAt = resolveLatestUpdatedAt(
+          vocab as Array<{ updatedAt?: unknown }>,
+        );
         for (const v of vocab) {
           for (const ch of v.titleZh) {
             if (!chars.has(ch)) chars.set(ch, v.pinyin);
           }
         }
 
-        return Array.from(chars.entries()).map(([char, pinyin]) => ({
-          char,
-          pinyin,
-        }));
+        return {
+          characters: Array.from(chars.entries()).map(([char, pinyin]) => ({
+            char,
+            pinyin,
+          })),
+          lastModifiedAt: latestUpdatedAt,
+        };
       },
     );
 
     sendEtagResponse(req, res, {
       statusCode: 200,
-      data: characters,
+      data: payload.characters,
+      lastModifiedAt: payload.lastModifiedAt,
     });
   }
 
@@ -133,13 +196,19 @@ export class LessonController {
   async getLessonBootstrap(req: Request, res: Response) {
     const courseSlug = String(req.params.slug);
     const lessonOrder = Number(req.params.order);
+    const includeRaw =
+      typeof req.query.include === "string"
+        ? req.query.include.trim().toLowerCase()
+        : "all";
+    const includeMode = includeRaw === "entry" ? "entry" : "all";
+    const includeDeferredTabs = includeMode === "all";
 
     if (!Number.isFinite(lessonOrder) || lessonOrder < 1) {
       throw new AppError(400, "Lesson order must be a positive integer.");
     }
 
     const bootstrap = await readThroughPublicContentCache(
-      `course:${courseSlug}:lesson:${lessonOrder}:bootstrap`,
+      `course:${courseSlug}:lesson:${lessonOrder}:bootstrap:${includeMode}`,
       async () => {
         const { CourseModel } =
           await import("@/app/modules/course/course.model.js");
@@ -155,26 +224,47 @@ export class LessonController {
           throw new AppError(404, `Course '${courseSlug}' not found`);
         }
 
-        const lessons = await LessonModel.find({
-          course: course._id,
-          isPublished: true,
-        })
-          .select({ __v: 0 })
-          .sort({ order: 1 })
-          .lean()
-          .exec();
+        const [lessons, lesson] = await Promise.all([
+          LessonModel.find({
+            course: course._id,
+            isPublished: true,
+          })
+            .select({ _id: 1, order: 1 })
+            .sort({ order: 1 })
+            .lean()
+            .exec(),
+          LessonModel.findOne({
+            course: course._id,
+            isPublished: true,
+            order: lessonOrder,
+          })
+            .select({ __v: 0 })
+            .lean()
+            .exec(),
+        ]);
 
-        const lesson = lessons.find((entry) => entry.order === lessonOrder);
         if (!lesson) {
           throw new AppError(404, `Lesson ${lessonOrder} not found`);
         }
 
-        const [vocabulary, exercises, readings, grammar] = await Promise.all([
+        const [vocabulary, exercises] = await Promise.all([
           this.vocabularyService.listByLesson(String(lesson._id)),
           this.exerciseService.listByLesson(String(lesson._id)),
-          this.readingService.listByLesson(String(lesson._id)),
-          this.grammarService.listByLesson(String(lesson._id)),
         ]);
+
+        let readings:
+          | Awaited<ReturnType<ReadingService["listByLesson"]>>
+          | undefined;
+        let grammar:
+          | Awaited<ReturnType<GrammarService["listByLesson"]>>
+          | undefined;
+
+        if (includeDeferredTabs) {
+          [readings, grammar] = await Promise.all([
+            this.readingService.listByLesson(String(lesson._id)),
+            this.grammarService.listByLesson(String(lesson._id)),
+          ]);
+        }
 
         const chars = new Map<string, string>();
         for (const vocabItem of vocabulary) {
@@ -198,16 +288,32 @@ export class LessonController {
           lesson,
           vocabulary,
           exercises,
-          readings,
-          grammar,
+          ...(includeDeferredTabs
+            ? {
+                readings,
+                grammar,
+              }
+            : {}),
           characters,
         };
       },
     );
 
+    const bootstrapLastModifiedAt = resolveLatestUpdatedAt([
+      bootstrap.course as { updatedAt?: unknown },
+      bootstrap.lesson as { updatedAt?: unknown },
+      ...(bootstrap.vocabulary as Array<{ updatedAt?: unknown }>),
+      ...(bootstrap.exercises as Array<{ updatedAt?: unknown }>),
+      ...((bootstrap.readings as Array<{ updatedAt?: unknown }> | undefined) ??
+        []),
+      ...((bootstrap.grammar as Array<{ updatedAt?: unknown }> | undefined) ??
+        []),
+    ]);
+
     sendEtagResponse(req, res, {
       statusCode: 200,
       data: bootstrap,
+      lastModifiedAt: bootstrapLastModifiedAt,
     });
   }
 

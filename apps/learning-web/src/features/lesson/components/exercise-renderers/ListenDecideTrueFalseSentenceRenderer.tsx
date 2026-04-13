@@ -21,6 +21,7 @@ function resolveTitle(exercise: IExercise): string {
 export function ListenDecideTrueFalseSentenceRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const questions = useMemo(
     () => resolveSentenceTrueFalseQuestions(exercise, "listen-true-false-sentence"),
@@ -59,6 +60,7 @@ export function ListenDecideTrueFalseSentenceRenderer({
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
       subtitle="Listen to the sentence and decide whether each statement is true or false."
+      questionNumberStart={questionNumberStart}
       questions={questions}
       exampleQuestion={exampleData.exampleQuestion}
       exampleAnswerChoiceId={exampleData.exampleAnswerChoiceId}

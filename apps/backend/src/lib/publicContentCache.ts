@@ -10,6 +10,20 @@ const PUBLIC_CONTENT_CACHE_NAMESPACE = "learner-public-content";
 const PUBLIC_CONTENT_CACHE_PREFIX = "learner-public-content";
 const PUBLIC_CONTENT_CACHE_TTL_SECONDS = 900;
 
+type PublicContentCacheStats = {
+  hits: number;
+  misses: number;
+  writes: number;
+  hitRatio: number;
+  generatedAt: string;
+};
+
+const publicContentCacheCounters = {
+  hits: 0,
+  misses: 0,
+  writes: 0,
+};
+
 function normalizePrimitiveCacheValue(value: unknown): string | null {
   if (value === null || value === undefined) {
     return null;
@@ -73,17 +87,34 @@ export async function readThroughPublicContentCache<T>(
   const cached = await getCachedJson<T>(cacheKey);
 
   if (cached) {
+    publicContentCacheCounters.hits += 1;
     return cached.value;
   }
 
+  publicContentCacheCounters.misses += 1;
+
   const freshValue = await loader();
   await setCachedJson(cacheKey, freshValue, PUBLIC_CONTENT_CACHE_TTL_SECONDS);
+  publicContentCacheCounters.writes += 1;
   return freshValue;
 }
 
 export async function invalidatePublicContentCache(): Promise<void> {
   await Promise.all([
     bumpCacheNamespaceVersion(PUBLIC_CONTENT_CACHE_NAMESPACE),
-    invalidateKeysByPattern("hsk:*") ,
+    invalidateKeysByPattern("hsk:*"),
   ]);
+}
+
+export function getPublicContentCacheStats(): PublicContentCacheStats {
+  const totalReads =
+    publicContentCacheCounters.hits + publicContentCacheCounters.misses;
+
+  return {
+    hits: publicContentCacheCounters.hits,
+    misses: publicContentCacheCounters.misses,
+    writes: publicContentCacheCounters.writes,
+    hitRatio: totalReads > 0 ? publicContentCacheCounters.hits / totalReads : 0,
+    generatedAt: new Date().toISOString(),
+  };
 }

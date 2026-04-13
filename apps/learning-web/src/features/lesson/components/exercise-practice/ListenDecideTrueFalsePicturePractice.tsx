@@ -53,6 +53,7 @@ type ListenDecideTrueFalsePicturePracticeProps = {
   exerciseId: string;
   title: string;
   subtitle?: string;
+  questionNumberStart?: number;
   questions: ListenDecideTrueFalsePictureQuestion[];
   exampleQuestion?: ListenDecideTrueFalsePictureQuestion;
   exampleAnswerChoiceId?: DecisionChoiceId;
@@ -91,8 +92,9 @@ function resolveQuestionSecondaryLines(
 function evaluateSelections(args: {
   sortedQuestions: ListenDecideTrueFalsePictureQuestion[];
   selectionsByQuestion: Record<string, string>;
+  questionNumberStart: number;
 }): ListenDecideTrueFalsePictureSubmitResult {
-  const { sortedQuestions, selectionsByQuestion } = args;
+  const { sortedQuestions, selectionsByQuestion, questionNumberStart } = args;
 
   const answeredCount = sortedQuestions.reduce((sum, question) => {
     return selectionsByQuestion[question.id] ? sum + 1 : sum;
@@ -102,7 +104,7 @@ function evaluateSelections(args: {
   const wrongQuestions: ListenDecideTrueFalsePictureSubmitResult["wrongQuestions"] =
     [];
 
-  for (const question of sortedQuestions) {
+  for (const [questionIndex, question] of sortedQuestions.entries()) {
     const selectedChoiceId = selectionsByQuestion[question.id] ?? "";
     const correctChoiceId = question.correctChoiceId ?? "";
 
@@ -120,7 +122,7 @@ function evaluateSelections(args: {
     }
 
     wrongQuestions.push({
-      questionOrder: question.order,
+      questionOrder: questionNumberStart + questionIndex,
       questionLabel: resolveQuestionPrimary(question),
       selectedChoiceLabel: selectedChoiceId
         ? resolveDecisionChoiceLabel(selectedChoiceId)
@@ -149,6 +151,7 @@ export function ListenDecideTrueFalsePicturePractice({
   exerciseId,
   title,
   subtitle,
+  questionNumberStart = 1,
   questions,
   exampleQuestion,
   exampleAnswerChoiceId,
@@ -187,14 +190,18 @@ export function ListenDecideTrueFalsePicturePractice({
   const submitted = session?.submitted ?? false;
 
   const showAnswer = visibility.showAnswers || submitted;
+  const resolvedQuestionNumberStart = Number.isFinite(questionNumberStart)
+    ? Math.max(1, Math.trunc(questionNumberStart))
+    : 1;
 
   const evaluation = useMemo(
     () =>
       evaluateSelections({
         sortedQuestions,
         selectionsByQuestion,
+        questionNumberStart: resolvedQuestionNumberStart,
       }),
-    [selectionsByQuestion, sortedQuestions],
+    [resolvedQuestionNumberStart, selectionsByQuestion, sortedQuestions],
   );
 
   const exampleResolvedChoiceId =
@@ -241,12 +248,12 @@ export function ListenDecideTrueFalsePicturePractice({
       {exampleQuestion ? (
         <section
           className={combineClasses(
-            "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+            "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
             PRACTICE_EXAMPLE_THEME.row,
           )}
         >
-          <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-medium tracking-tight text-primary">
+          <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               EX
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
@@ -317,7 +324,8 @@ export function ListenDecideTrueFalsePicturePractice({
         </p>
       ) : null}
 
-      {sortedQuestions.map((question) => {
+      {sortedQuestions.map((question, questionIndex) => {
+        const displayQuestionNumber = resolvedQuestionNumberStart + questionIndex;
         const selectedChoiceId = selectionsByQuestion[question.id] ?? "";
         const selectedChoice = resolveDecisionChoice(selectedChoiceId);
         const selectedMarker = selectedChoice?.marker ?? "-";
@@ -337,15 +345,15 @@ export function ListenDecideTrueFalsePicturePractice({
           <article
             key={question.id}
             className={combineClasses(
-              "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+              "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
               "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
               isCorrect ? "ring-2 ring-primary/35" : "",
               isWrong ? "ring-2 ring-destructive/35" : "",
             )}
           >
-            <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span className="text-2xl font-medium tracking-tight text-stone-400">
-                Q{question.order}
+            <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                Q{displayQuestionNumber}
               </span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
                 {selectedMarker}

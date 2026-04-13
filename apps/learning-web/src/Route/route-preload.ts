@@ -1,10 +1,20 @@
 import {
   courseBySlugQueryOptions,
+  coursesInfiniteQueryOptions,
   courseLessonsQueryOptions,
   coursesQueryOptions,
+  lessonBootstrapQueryOptions,
 } from "@repo/queries";
 import { queryClient } from "@/lib/query-client";
-import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
+import {
+  CATALOG_QUERY_STALE_TIME_MS,
+  LESSON_CONTENT_QUERY_STALE_TIME_MS,
+} from "@/lib/queryStaleTimes";
+
+const LEARNER_COURSE_FIELDS =
+  "slug,level,titleZh,titleEn,titlePinyin,isPublished,order";
+const LEARNER_COURSE_PAGE_LESSON_FIELDS =
+  "_id,order,type,titleEn,titleZh,titlePinyin";
 
 type LearningRoutePreloader = {
   key: string;
@@ -99,12 +109,55 @@ async function preloadLearningRouteData(
 
   try {
     if (parsedPath.kind === "catalog") {
-      await queryClient.ensureQueryData({
-        ...coursesQueryOptions({ sort: "order" }),
-        staleTime: CATALOG_QUERY_STALE_TIME_MS,
+      await Promise.all([
+        queryClient.ensureQueryData({
+          ...coursesQueryOptions({
+            sort: "order",
+            isPublished: true,
+            pagination: "cursor",
+            limit: 8,
+            fields: LEARNER_COURSE_FIELDS,
+          }),
+          staleTime: CATALOG_QUERY_STALE_TIME_MS,
+        }),
+        queryClient.prefetchInfiniteQuery(
+          coursesInfiniteQueryOptions(
+            {
+              sort: "order",
+              isPublished: true,
+              pagination: "cursor",
+              fields: LEARNER_COURSE_FIELDS,
+            },
+            {
+              limit: 24,
+              staleTime: CATALOG_QUERY_STALE_TIME_MS,
+            },
+          ),
+        ),
+      ]);
+      return;
+    }
+
+    if (parsedPath.kind === "lesson") {
+      await queryClient.prefetchQuery({
+        ...lessonBootstrapQueryOptions(
+          parsedPath.courseSlug,
+          parsedPath.lessonOrder,
+          {
+            include: "entry",
+          },
+        ),
+        staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
       });
       return;
     }
+
+    const lessonQueryParams =
+      parsedPath.kind === "course"
+        ? {
+            fields: LEARNER_COURSE_PAGE_LESSON_FIELDS,
+          }
+        : undefined;
 
     const [course, lessons] = await Promise.all([
       queryClient.ensureQueryData({
@@ -112,21 +165,10 @@ async function preloadLearningRouteData(
         staleTime: CATALOG_QUERY_STALE_TIME_MS,
       }),
       queryClient.ensureQueryData({
-        ...courseLessonsQueryOptions(parsedPath.courseSlug),
+        ...courseLessonsQueryOptions(parsedPath.courseSlug, lessonQueryParams),
         staleTime: CATALOG_QUERY_STALE_TIME_MS,
       }),
     ]);
-
-    if (!course || !lessons || parsedPath.kind !== "lesson") {
-      return;
-    }
-
-    const lesson = lessons.find(
-      (item) => item.order === parsedPath.lessonOrder,
-    );
-    if (!lesson) {
-      return;
-    }
 
     // Route-hover preload stays lightweight: module + catalog context only.
     // Lesson content is loaded in the route loader and tab-level prefetch flow.

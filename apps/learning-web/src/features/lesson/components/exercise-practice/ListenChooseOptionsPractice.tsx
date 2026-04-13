@@ -58,6 +58,7 @@ type ListenChooseOptionsPracticeProps = {
   exerciseId: string;
   title: string;
   subtitle?: string;
+  questionNumberStart?: number;
   questions: ListenChooseOptionsQuestion[];
   exampleQuestion?: ListenChooseOptionsQuestion;
   exampleAnswerOptionId?: string;
@@ -147,8 +148,9 @@ function buildOptionLabelById(
 function evaluateSelections(args: {
   sortedQuestions: ListenChooseOptionsQuestion[];
   selectionsByQuestion: Record<string, string>;
+  questionNumberStart: number;
 }): ListenChooseOptionsSubmitResult {
-  const { sortedQuestions, selectionsByQuestion } = args;
+  const { sortedQuestions, selectionsByQuestion, questionNumberStart } = args;
 
   const answeredCount = sortedQuestions.reduce((sum, question) => {
     return selectionsByQuestion[question.id] ? sum + 1 : sum;
@@ -157,7 +159,7 @@ function evaluateSelections(args: {
   let correctCount = 0;
   const wrongQuestions: ListenChooseOptionsSubmitResult["wrongQuestions"] = [];
 
-  for (const question of sortedQuestions) {
+  for (const [questionIndex, question] of sortedQuestions.entries()) {
     const selected = selectionsByQuestion[question.id] ?? "";
     const correct = question.correctOptionId ?? "";
     const optionLabelById = buildOptionLabelById(question.options);
@@ -172,7 +174,7 @@ function evaluateSelections(args: {
     }
 
     wrongQuestions.push({
-      questionOrder: question.order,
+      questionOrder: questionNumberStart + questionIndex,
       questionLabel: resolveQuestionPrimary(question),
       selectedOptionLabel: selected
         ? (optionLabelById.get(selected) ?? selected)
@@ -201,6 +203,7 @@ export function ListenChooseOptionsPractice({
   exerciseId,
   title,
   subtitle,
+  questionNumberStart = 1,
   questions,
   exampleQuestion,
   exampleAnswerOptionId,
@@ -239,14 +242,18 @@ export function ListenChooseOptionsPractice({
   const submitted = session?.submitted ?? false;
 
   const showAnswer = visibility.showAnswers || submitted;
+  const resolvedQuestionNumberStart = Number.isFinite(questionNumberStart)
+    ? Math.max(1, Math.trunc(questionNumberStart))
+    : 1;
 
   const evaluation = useMemo(
     () =>
       evaluateSelections({
         sortedQuestions,
         selectionsByQuestion,
+        questionNumberStart: resolvedQuestionNumberStart,
       }),
-    [selectionsByQuestion, sortedQuestions],
+    [resolvedQuestionNumberStart, selectionsByQuestion, sortedQuestions],
   );
 
   const exampleOptionById = useMemo(
@@ -300,12 +307,12 @@ export function ListenChooseOptionsPractice({
       {exampleQuestion ? (
         <section
           className={combineClasses(
-            "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+            "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
             PRACTICE_EXAMPLE_THEME.row,
           )}
         >
-          <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-medium tracking-tight text-primary">
+          <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               EX
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
@@ -393,7 +400,8 @@ export function ListenChooseOptionsPractice({
         </p>
       ) : null}
 
-      {sortedQuestions.map((question) => {
+      {sortedQuestions.map((question, questionIndex) => {
+        const displayQuestionNumber = resolvedQuestionNumberStart + questionIndex;
         const selected = selectionsByQuestion[question.id] ?? "";
 
         const optionLabelById = buildOptionLabelById(question.options);
@@ -419,15 +427,15 @@ export function ListenChooseOptionsPractice({
           <article
             key={question.id}
             className={combineClasses(
-              "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+              "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
               "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
               isCorrect ? "ring-2 ring-primary/35" : "",
               isWrong ? "ring-2 ring-destructive/35" : "",
             )}
           >
-            <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span className="text-2xl font-medium tracking-tight text-stone-400">
-                Q{question.order}
+            <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                Q{displayQuestionNumber}
               </span>
               <span
                 className={combineClasses(

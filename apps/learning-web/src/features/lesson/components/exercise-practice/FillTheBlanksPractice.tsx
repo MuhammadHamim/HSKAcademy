@@ -44,6 +44,7 @@ type FillTheBlanksPracticeProps = {
   exerciseId: string;
   title: string;
   subtitle?: string;
+  questionNumberStart?: number;
   options: FillTheBlanksOption[];
   questions: FillTheBlanksQuestion[];
   exampleQuestion?: FillTheBlanksQuestion;
@@ -113,6 +114,7 @@ export function FillTheBlanksPractice({
   exerciseId,
   title,
   subtitle,
+  questionNumberStart = 1,
   options,
   questions,
   exampleQuestion,
@@ -164,6 +166,9 @@ export function FillTheBlanksPractice({
   const selectionsByQuestion =
     session?.selectionsByQuestion ?? EMPTY_SELECTIONS;
   const submitted = session?.submitted ?? false;
+  const resolvedQuestionNumberStart = Number.isFinite(questionNumberStart)
+    ? Math.max(1, Math.trunc(questionNumberStart))
+    : 1;
 
   const answeredCount = sortedQuestions.reduce((sum, question) => {
     const selected = selectionsByQuestion[question.id];
@@ -287,12 +292,12 @@ export function FillTheBlanksPractice({
       {activeExampleQuestion ? (
         <section
           className={combineClasses(
-            "relative grid gap-0.5 rounded-md border p-2 pr-16 lg:gap-0 lg:p-1.5 lg:pr-14",
+            "relative grid gap-0.5 rounded-md border p-2 pt-5 lg:gap-0 lg:p-1.5",
             PRACTICE_EXAMPLE_THEME.row,
           )}
         >
-          <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-medium tracking-tight text-primary">
+          <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               EX
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
@@ -330,7 +335,8 @@ export function FillTheBlanksPractice({
         </strong>
       ) : null}
 
-      {sortedQuestions.map((question) => {
+      {sortedQuestions.map((question, questionIndex) => {
+        const displayQuestionNumber = resolvedQuestionNumberStart + questionIndex;
         const selected = selectionsByQuestion[question.id] ?? "";
         const questionSupplementaryLines = resolveQuestionSupplementaryLines(
           question,
@@ -362,15 +368,15 @@ export function FillTheBlanksPractice({
           <article
             key={question.id}
             className={combineClasses(
-              "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+              "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
               "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
               isCorrect ? "ring-2 ring-primary/35" : "",
               isWrong ? "ring-2 ring-destructive/35" : "",
             )}
           >
-            <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span className="text-2xl font-medium tracking-tight text-stone-400">
-                Q{question.order}
+            <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                Q{displayQuestionNumber}
               </span>
               <span
                 className={combineClasses(

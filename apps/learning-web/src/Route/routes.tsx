@@ -6,7 +6,6 @@ import {
   PageSkeleton,
   type SkeletonVariant,
 } from "@/components/loading/PageSkeleton";
-import { coursesLoader } from "@/pages/CoursesPage.loader";
 import { courseLoader } from "@/pages/CoursePage.loader";
 import { lessonLoader } from "@/pages/LessonPage.loader";
 import {
@@ -35,9 +34,14 @@ function SuspenseWrapper({
   );
 }
 
+const INITIAL_ROUTE_FALLBACK = (
+  <PageSkeleton className="mt-4" variant="home" />
+);
+
 export const routes: RouteObject[] = [
   {
     path: "/login",
+    hydrateFallbackElement: INITIAL_ROUTE_FALLBACK,
     element: (
       <SuspenseWrapper variant="home">
         <LoginPage />
@@ -47,6 +51,7 @@ export const routes: RouteObject[] = [
   },
   {
     path: "/register",
+    hydrateFallbackElement: INITIAL_ROUTE_FALLBACK,
     element: (
       <SuspenseWrapper variant="home">
         <RegisterPage />
@@ -56,6 +61,7 @@ export const routes: RouteObject[] = [
   },
   {
     path: "/forgot-password",
+    hydrateFallbackElement: INITIAL_ROUTE_FALLBACK,
     element: (
       <SuspenseWrapper variant="home">
         <ForgotPasswordPage />
@@ -65,6 +71,7 @@ export const routes: RouteObject[] = [
   },
   {
     path: "/reset-password",
+    hydrateFallbackElement: INITIAL_ROUTE_FALLBACK,
     element: (
       <SuspenseWrapper variant="home">
         <ResetPasswordPage />
@@ -74,12 +81,13 @@ export const routes: RouteObject[] = [
   },
   {
     path: "/",
+    hydrateFallbackElement: INITIAL_ROUTE_FALLBACK,
     element: <RootLayout />,
     errorElement: <RouteErrorBoundary />,
     children: [
       {
         index: true,
-        loader: coursesLoader,
+        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="home" />,
         element: (
           <SuspenseWrapper variant="home">
             <HomePage />
@@ -88,7 +96,9 @@ export const routes: RouteObject[] = [
       },
       {
         path: "courses",
-        loader: coursesLoader,
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="courses" />
+        ),
         element: (
           <SuspenseWrapper variant="courses">
             <CoursesPage />
@@ -97,6 +107,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "profile",
+        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="home" />,
         element: (
           <SuspenseWrapper variant="home">
             <ProfilePage />
@@ -105,6 +116,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "course/:courseSlug",
+        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="course" />,
         loader: courseLoader,
         element: (
           <SuspenseWrapper variant="course">
@@ -114,6 +126,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "course/:courseSlug/lesson/:lessonOrder",
+        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="lesson" />,
         loader: lessonLoader,
         element: (
           <SuspenseWrapper variant="lesson">

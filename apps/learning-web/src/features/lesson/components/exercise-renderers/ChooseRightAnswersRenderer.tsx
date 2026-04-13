@@ -257,6 +257,7 @@ function resolveTitle(exercise: IExercise): string {
 export function ChooseRightAnswersRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const questions = useMemo(() => resolveQuestions(exercise), [exercise]);
   const exampleData = useMemo(() => resolveExample(exercise), [exercise]);
@@ -275,6 +276,7 @@ export function ChooseRightAnswersRenderer({
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
       subtitle="Read each passage and choose the right answer option (A-C)."
+      questionNumberStart={questionNumberStart}
       questions={questions}
       exampleQuestion={exampleData.exampleQuestion}
       exampleAnswerOptionId={exampleData.exampleAnswerOptionId}

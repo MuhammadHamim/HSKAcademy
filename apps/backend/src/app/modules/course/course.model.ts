@@ -25,6 +25,8 @@ const CourseSchema = new Schema<ICourseDocument>(
 CourseSchema.index({ level: 1 });
 CourseSchema.index({ order: 1 });
 CourseSchema.index({ isPublished: 1, order: 1 });
+CourseSchema.index({ isPublished: 1, level: 1, order: 1, _id: 1 });
+CourseSchema.index({ order: 1, _id: 1 });
 
 export const CourseModel = mongoose.model<ICourseDocument>(
   "Course",

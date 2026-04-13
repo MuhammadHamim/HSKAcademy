@@ -1,5 +1,7 @@
 import {
   QueryClient,
+  keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   type QueryKey,
@@ -35,6 +37,10 @@ import type {
   LessonAudioGenerationResult,
   ImportContentType,
   ExerciseAutoFillResponse,
+  DictionaryMatchType,
+  IDictionaryPreloadChunkResponse,
+  IDictionaryPreloadEntry,
+  IDictionarySearchItem,
   IDictionarySearchParams,
   IDictionarySearchResponse,
   ThemePreference,
@@ -134,6 +140,17 @@ const authHeaders = (token?: string) => {
 };
 
 const unwrap = <T>(response: { data: ApiResponse<T> }) => response.data.data;
+const unwrapWithMeta = <T>(response: { data: ApiResponse<T> }) => response.data;
+
+export type CursorPaginatedResult<T> = {
+  items: T[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
 
 const toQueryParams = (
   params?: Record<string, string | number | boolean | undefined>,
@@ -152,9 +169,15 @@ const toQueryParams = (
 export const hskQueryKeys = {
   courses: ["courses"] as const,
   courseBySlug: (slug: string) => ["course", slug] as const,
-  courseLessons: (slug: string) => ["course-lessons", slug] as const,
-  lessonBootstrap: (courseSlug: string, lessonOrder: number) =>
-    ["lesson-bootstrap", courseSlug, lessonOrder] as const,
+  courseLessons: (
+    slug: string,
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => ["course-lessons", slug, params ?? {}] as const,
+  lessonBootstrap: (
+    courseSlug: string,
+    lessonOrder: number,
+    include: "all" | "entry" = "all",
+  ) => ["lesson-bootstrap", courseSlug, lessonOrder, include] as const,
   lessonById: (lessonId: string) => ["lesson", lessonId] as const,
   lessonVocabulary: (lessonId: string) =>
     ["lesson-vocabulary", lessonId] as const,
@@ -194,14 +217,35 @@ const PUBLIC_CATALOG_STALE_TIME_MS = 60_000;
 const LESSON_CONTENT_STALE_TIME_MS = 0;
 const DICTIONARY_OFFLINE_CACHE_PREFIX = "hsk:dictionary:search:";
 const DICTIONARY_OFFLINE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const DICTIONARY_CHINESE_CHAR_PATTERN = /[\u3400-\u9fff]/;
 const DICTIONARY_OFFLINE_CACHE_DB_NAME = "hsk-dictionary-cache";
 const DICTIONARY_OFFLINE_CACHE_DB_VERSION = 1;
 const DICTIONARY_OFFLINE_CACHE_STORE_NAME = "search-cache";
 const DICTIONARY_PRELOAD_DEFAULT_QUERY = "你";
 const DICTIONARY_PRELOAD_DEFAULT_LIMIT = 1;
 const DICTIONARY_PRELOAD_STALE_TIME_MS = 5 * 60 * 1000;
-const DICTIONARY_SESSION_CACHE_PREFIX = "hsk:dictionary:session:";
+const DICTIONARY_SESSION_CACHE_PREFIX = "hsk:dictionary:session:v2:";
 const DICTIONARY_SESSION_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const DICTIONARY_DATASET_PRELOAD_LIMIT = 1000;
+const DICTIONARY_DATASET_PRELOAD_MAX_LIMIT = 2000;
+
+type DictionarySessionSearchEntry = IDictionaryPreloadEntry & {
+  simplifiedLower: string;
+  traditionalLower: string;
+  pinyinNumberedLower: string;
+  pinyinToneAgnosticLower: string;
+  pinyinToneAgnosticCompact: string;
+  pinyinInitials: string;
+  englishDefinitionsLower: string[];
+};
+
+type DictionarySessionDatasetState = {
+  status: "idle" | "loading" | "ready" | "failed";
+  entries: DictionarySessionSearchEntry[];
+  totalIndexedEntries: number;
+  loadedAt: number;
+  hskOnly: boolean;
+};
 
 type DictionaryOfflineCacheRecord = {
   savedAt: number;
@@ -225,6 +269,14 @@ const DICTIONARY_CACHE_BUILD_ID = resolveDictionaryCacheBuildId();
 
 let dictionaryOfflineCacheDbPromise: Promise<IDBDatabase | null> | null = null;
 const dictionaryPreloadInFlight = new Map<string, Promise<void>>();
+let dictionaryDatasetPreloadPromise: Promise<void> | null = null;
+let dictionarySessionDataset: DictionarySessionDatasetState = {
+  status: "idle",
+  entries: [],
+  totalIndexedEntries: 0,
+  loadedAt: 0,
+  hskOnly: true,
+};
 
 function resolveDictionaryCacheBuildId(): string {
   const env = (
@@ -409,6 +461,403 @@ function readDictionarySessionCache(
   } catch {
     return null;
   }
+}
+
+function normalizePinyinToneAgnostic(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ü/g, "u")
+    .toLowerCase();
+}
+
+function compactLatinNumeric(input: string): string {
+  return input.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function extractPinyinInitials(input: string): string {
+  const syllables = input.split(/[^a-z0-9]+/).filter(Boolean);
+  return syllables.map((syllable) => syllable[0] ?? "").join("");
+}
+
+function hasChineseCharacters(input: string): boolean {
+  return /[\u3400-\u9fff]/.test(input);
+}
+
+function toDictionarySessionSearchEntry(
+  entry: IDictionaryPreloadEntry,
+): DictionarySessionSearchEntry {
+  const pinyinToneAgnosticLower = normalizePinyinToneAgnostic(
+    entry.pinyinToneAgnostic,
+  );
+
+  return {
+    ...entry,
+    simplifiedLower: entry.simplified.toLowerCase(),
+    traditionalLower: entry.traditional.toLowerCase(),
+    pinyinNumberedLower: entry.pinyinNumbered.toLowerCase(),
+    pinyinToneAgnosticLower,
+    pinyinToneAgnosticCompact: compactLatinNumeric(pinyinToneAgnosticLower),
+    pinyinInitials: extractPinyinInitials(pinyinToneAgnosticLower),
+    englishDefinitionsLower: entry.englishDefinitions.map((definition) =>
+      definition.toLowerCase(),
+    ),
+  };
+}
+
+function scorePreloadedDictionaryEntry(input: {
+  entry: DictionarySessionSearchEntry;
+  normalizedQuery: string;
+  compactLatinQuery: string;
+  containsChinese: boolean;
+}): { score: number; matchType: DictionaryMatchType } | null {
+  const { entry, normalizedQuery, compactLatinQuery, containsChinese } = input;
+
+  let bestScore = 0;
+  let bestMatchType: DictionaryMatchType = "fuzzy";
+
+  const updateBest = (score: number, matchType: DictionaryMatchType) => {
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatchType = matchType;
+    }
+  };
+
+  if (containsChinese) {
+    if (
+      entry.simplified === normalizedQuery ||
+      entry.traditional === normalizedQuery
+    ) {
+      updateBest(260, "exact-hanzi");
+    } else if (
+      entry.simplified.startsWith(normalizedQuery) ||
+      entry.traditional.startsWith(normalizedQuery)
+    ) {
+      updateBest(230, "exact-hanzi");
+    } else if (
+      entry.simplifiedLower.includes(normalizedQuery) ||
+      entry.traditionalLower.includes(normalizedQuery)
+    ) {
+      updateBest(180, "fuzzy");
+    }
+  }
+
+  if (entry.pinyinNumberedLower === normalizedQuery) {
+    updateBest(220, "exact-pinyin");
+  }
+
+  if (
+    entry.pinyinToneAgnosticLower === normalizedQuery ||
+    (compactLatinQuery.length > 0 &&
+      entry.pinyinToneAgnosticCompact === compactLatinQuery)
+  ) {
+    updateBest(210, "tone-agnostic");
+  }
+
+  if (compactLatinQuery.length >= 2) {
+    if (entry.pinyinToneAgnosticCompact.startsWith(compactLatinQuery)) {
+      updateBest(185, "partial-pinyin");
+    } else if (entry.pinyinToneAgnosticCompact.includes(compactLatinQuery)) {
+      updateBest(155, "partial-pinyin");
+    }
+
+    if (entry.pinyinInitials.startsWith(compactLatinQuery)) {
+      updateBest(175, "pinyin-initials");
+    }
+  }
+
+  for (const definition of entry.englishDefinitionsLower) {
+    if (definition === normalizedQuery) {
+      updateBest(205, "english-exact");
+      continue;
+    }
+
+    if (definition.startsWith(normalizedQuery)) {
+      updateBest(170, "english-prefix");
+      continue;
+    }
+
+    if (definition.includes(normalizedQuery)) {
+      updateBest(140, "fuzzy");
+    }
+  }
+
+  if (bestScore <= 0) {
+    return null;
+  }
+
+  return {
+    score: bestScore,
+    matchType: bestMatchType,
+  };
+}
+
+function searchPreloadedDictionaryDataset(
+  params: Required<Pick<IDictionarySearchParams, "query">> & {
+    limit: number;
+    hskLevel?: number;
+  },
+): IDictionarySearchResponse | null {
+  if (
+    (dictionarySessionDataset.status !== "ready" &&
+      dictionarySessionDataset.status !== "loading") ||
+    dictionarySessionDataset.entries.length === 0
+  ) {
+    return null;
+  }
+
+  const query = params.query.trim();
+  if (!query) {
+    return null;
+  }
+
+  const startedAt = Date.now();
+  const normalizedQuery = query.toLowerCase();
+  const compactLatinQuery = compactLatinNumeric(
+    normalizePinyinToneAgnostic(normalizedQuery),
+  );
+  const containsChinese = hasChineseCharacters(query);
+
+  const scoredItems: Array<{
+    entry: DictionarySessionSearchEntry;
+    score: number;
+    matchType: DictionaryMatchType;
+  }> = [];
+
+  for (const entry of dictionarySessionDataset.entries) {
+    if (
+      params.hskLevel != null &&
+      (entry.hskLevel == null || entry.hskLevel !== params.hskLevel)
+    ) {
+      continue;
+    }
+
+    const scored = scorePreloadedDictionaryEntry({
+      entry,
+      normalizedQuery,
+      compactLatinQuery,
+      containsChinese,
+    });
+
+    if (!scored) {
+      continue;
+    }
+
+    scoredItems.push({
+      entry,
+      score: scored.score,
+      matchType: scored.matchType,
+    });
+  }
+
+  if (scoredItems.length === 0) {
+    return null;
+  }
+
+  scoredItems.sort((left, right) => {
+    if (right.score !== left.score) {
+      return right.score - left.score;
+    }
+
+    if (left.entry.simplified.length !== right.entry.simplified.length) {
+      return left.entry.simplified.length - right.entry.simplified.length;
+    }
+
+    return left.entry.simplified.localeCompare(
+      right.entry.simplified,
+      "zh-Hans-CN",
+    );
+  });
+
+  const items: IDictionarySearchItem[] = scoredItems
+    .slice(0, params.limit)
+    .map(({ entry, score, matchType }) => ({
+      id: entry.id,
+      traditional: entry.traditional,
+      simplified: entry.simplified,
+      pinyinNumbered: entry.pinyinNumbered,
+      pinyinToneAgnostic: entry.pinyinToneAgnostic,
+      englishDefinitions: entry.englishDefinitions,
+      hskLevel: entry.hskLevel,
+      score,
+      matchType,
+    }));
+
+  return {
+    query,
+    limit: params.limit,
+    hskLevel: params.hskLevel,
+    source: "memory-cache",
+    durationMs: Date.now() - startedAt,
+    totalCandidates: scoredItems.length,
+    totalIndexedEntries:
+      dictionarySessionDataset.totalIndexedEntries ||
+      dictionarySessionDataset.entries.length,
+    items,
+  };
+}
+
+async function fetchDictionaryPreloadChunk(params: {
+  cursor: number;
+  limit: number;
+  hskOnly: boolean;
+}): Promise<IDictionaryPreloadChunkResponse> {
+  const search = toQueryParams(params).toString();
+  const response = await apiClient.get<
+    ApiResponse<IDictionaryPreloadChunkResponse>
+  >(`/dictionary/preload?${search}`);
+  return unwrap(response);
+}
+
+export type DictionaryDatasetPreloadParams = {
+  limit?: number;
+  hskOnly?: boolean;
+};
+
+function normalizeDictionaryDatasetPreloadParams(
+  params?: DictionaryDatasetPreloadParams,
+): {
+  limit: number;
+  hskOnly: boolean;
+} {
+  const rawLimit = params?.limit ?? DICTIONARY_DATASET_PRELOAD_LIMIT;
+  const limit = Math.min(
+    Math.max(Math.trunc(rawLimit), 50),
+    DICTIONARY_DATASET_PRELOAD_MAX_LIMIT,
+  );
+
+  return {
+    limit,
+    hskOnly: params?.hskOnly ?? false,
+  };
+}
+
+function doesDictionaryDatasetSatisfyRequest(
+  state: DictionarySessionDatasetState,
+  requestedHskOnly: boolean,
+): boolean {
+  if (state.status !== "ready" || state.entries.length === 0) {
+    return false;
+  }
+
+  if (!requestedHskOnly) {
+    return !state.hskOnly;
+  }
+
+  return true;
+}
+
+export async function preloadDictionaryDataset(
+  params?: DictionaryDatasetPreloadParams,
+): Promise<void> {
+  const normalized = normalizeDictionaryDatasetPreloadParams(params);
+
+  if (
+    doesDictionaryDatasetSatisfyRequest(
+      dictionarySessionDataset,
+      normalized.hskOnly,
+    )
+  ) {
+    return;
+  }
+
+  if (dictionaryDatasetPreloadPromise) {
+    await dictionaryDatasetPreloadPromise;
+
+    if (
+      doesDictionaryDatasetSatisfyRequest(
+        dictionarySessionDataset,
+        normalized.hskOnly,
+      )
+    ) {
+      return;
+    }
+  }
+
+  const previousState = dictionarySessionDataset;
+  const preservePreviousReadyDatasetDuringUpgrade =
+    !normalized.hskOnly &&
+    previousState.status === "ready" &&
+    previousState.entries.length > 0 &&
+    previousState.hskOnly;
+
+  const loadingState: DictionarySessionDatasetState = {
+    status: "loading",
+    entries: [],
+    totalIndexedEntries: 0,
+    loadedAt: 0,
+    hskOnly: normalized.hskOnly,
+  };
+
+  if (!preservePreviousReadyDatasetDuringUpgrade) {
+    dictionarySessionDataset = loadingState;
+  }
+
+  const preloadPromise = (async () => {
+    let cursor: number | null = 0;
+    let guard = 0;
+
+    while (cursor != null && guard < 10_000) {
+      guard += 1;
+
+      const chunk = await fetchDictionaryPreloadChunk({
+        cursor,
+        limit: normalized.limit,
+        hskOnly: normalized.hskOnly,
+      });
+
+      loadingState.totalIndexedEntries = chunk.totalIndexedEntries;
+      for (const item of chunk.items) {
+        loadingState.entries.push(toDictionarySessionSearchEntry(item));
+      }
+
+      if (chunk.nextCursor === cursor) {
+        break;
+      }
+
+      cursor = chunk.nextCursor;
+
+      if (cursor != null && typeof window !== "undefined") {
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 0);
+        });
+      }
+    }
+
+    dictionarySessionDataset = {
+      status: "ready",
+      entries: loadingState.entries,
+      totalIndexedEntries:
+        loadingState.totalIndexedEntries || loadingState.entries.length,
+      loadedAt: Date.now(),
+      hskOnly: normalized.hskOnly,
+    };
+  })()
+    .catch(() => {
+      if (preservePreviousReadyDatasetDuringUpgrade) {
+        dictionarySessionDataset = previousState;
+        return;
+      }
+
+      if (previousState.status === "ready") {
+        dictionarySessionDataset = previousState;
+        return;
+      }
+
+      dictionarySessionDataset = {
+        status: "failed",
+        entries: [],
+        totalIndexedEntries: 0,
+        loadedAt: 0,
+        hskOnly: normalized.hskOnly,
+      };
+    })
+    .finally(() => {
+      dictionaryDatasetPreloadPromise = null;
+    });
+
+  dictionaryDatasetPreloadPromise = preloadPromise;
+  await preloadPromise;
 }
 
 function readDictionaryOfflineCacheFromLocalStorage(
@@ -649,6 +1098,29 @@ export async function fetchCourses(
   return unwrap(response);
 }
 
+export async function fetchCoursesPage(
+  params?: Record<string, string | number | boolean | undefined>,
+): Promise<CursorPaginatedResult<ICourse>> {
+  const response = await apiClient.get<ApiResponse<ICourse[]>>(
+    `/courses?${toQueryParams(params).toString()}`,
+  );
+  const payload = unwrapWithMeta(response);
+  const meta = payload.meta;
+
+  return {
+    items: payload.data,
+    nextCursor:
+      typeof meta?.nextCursor === "string" && meta.nextCursor.length > 0
+        ? meta.nextCursor
+        : null,
+    hasMore: Boolean(meta?.hasMore),
+    total: typeof meta?.total === "number" ? meta.total : payload.data.length,
+    page: typeof meta?.page === "number" ? meta.page : 1,
+    limit: typeof meta?.limit === "number" ? meta.limit : payload.data.length,
+    totalPages: typeof meta?.totalPages === "number" ? meta.totalPages : 1,
+  };
+}
+
 export async function fetchCourseBySlug(courseSlug: string) {
   const response = await apiClient.get<ApiResponse<ICourse>>(
     `/courses/${courseSlug}`,
@@ -656,9 +1128,15 @@ export async function fetchCourseBySlug(courseSlug: string) {
   return unwrap(response);
 }
 
-export async function fetchCourseLessons(courseSlug: string) {
+export async function fetchCourseLessons(
+  courseSlug: string,
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  const query = toQueryParams(params).toString();
+  const suffix = query ? `?${query}` : "";
+
   const response = await apiClient.get<ApiResponse<ILesson[]>>(
-    `/courses/${courseSlug}/lessons`,
+    `/courses/${courseSlug}/lessons${suffix}`,
   );
   return unwrap(response);
 }
@@ -703,6 +1181,9 @@ export type LessonCharacter = {
   pinyin?: string;
 };
 
+export type LessonBootstrapIncludeMode = "all" | "entry";
+export type LessonBootstrapLessonItem = Pick<ILesson, "_id" | "order">;
+
 export async function fetchLessonCharacters(lessonId: string) {
   const response = await apiClient.get<ApiResponse<LessonCharacter[]>>(
     `/lessons/${lessonId}/characters`,
@@ -712,27 +1193,32 @@ export async function fetchLessonCharacters(lessonId: string) {
 
 export type LessonBootstrapPayload = {
   course: ICourse;
-  lessons: ILesson[];
+  lessons: LessonBootstrapLessonItem[];
   lesson: ILesson;
   vocabulary: IVocabulary[];
   exercises: IExercise[];
-  readings: IReading[];
-  grammar: IGrammar[];
+  readings?: IReading[];
+  grammar?: IGrammar[];
   characters: LessonCharacter[];
 };
 
 export async function fetchLessonBootstrap(
   courseSlug: string,
   lessonOrder: number,
+  options?: { include?: LessonBootstrapIncludeMode },
 ) {
+  const query = toQueryParams({ include: options?.include }).toString();
+  const suffix = query ? `?${query}` : "";
+
   const response = await apiClient.get<ApiResponse<LessonBootstrapPayload>>(
-    `/courses/${courseSlug}/lessons/${lessonOrder}/bootstrap`,
+    `/courses/${courseSlug}/lessons/${lessonOrder}/bootstrap${suffix}`,
   );
   return unwrap(response);
 }
 
 export async function fetchDictionarySearch(
   params: IDictionarySearchParams,
+  signal?: AbortSignal,
 ): Promise<IDictionarySearchResponse> {
   const query = params.query.trim();
   if (!query) {
@@ -755,7 +1241,11 @@ export async function fetchDictionarySearch(
 
   const cacheKey = buildDictionaryOfflineCacheKey(normalized);
   const sessionCacheKey = buildDictionarySessionCacheKey(cacheKey);
-  const search = toQueryParams(normalized).toString();
+  const search = toQueryParams({
+    q: query,
+    limit: normalized.limit,
+    hskLevel: normalized.hskLevel,
+  }).toString();
 
   const sessionPayload = readDictionarySessionCache(sessionCacheKey);
   if (sessionPayload && hasUsableOfflineDictionaryPayload(sessionPayload)) {
@@ -765,7 +1255,9 @@ export async function fetchDictionarySearch(
   try {
     const response = await apiClient.get<
       ApiResponse<IDictionarySearchResponse>
-    >(`/dictionary/search?${search}`);
+    >(`/dictionary/search?${search}`, {
+      signal,
+    });
     const payload = unwrap(response);
 
     if (hasUsableOfflineDictionaryPayload(payload)) {
@@ -791,6 +1283,12 @@ export async function fetchDictionarySearch(
 
     return payload;
   } catch (error) {
+    const preloadedPayload = searchPreloadedDictionaryDataset(normalized);
+    if (preloadedPayload && preloadedPayload.items.length > 0) {
+      writeDictionarySessionCache(sessionCacheKey, preloadedPayload);
+      return preloadedPayload;
+    }
+
     const offlinePayload = await readDictionaryOfflineCache(cacheKey);
     if (offlinePayload && hasUsableOfflineDictionaryPayload(offlinePayload)) {
       writeDictionarySessionCache(sessionCacheKey, offlinePayload);
@@ -810,6 +1308,16 @@ export function coursesQueryOptions(
   } as const;
 }
 
+export function coursesPageQueryOptions(
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  return {
+    queryKey: ["courses-page", params ?? {}],
+    queryFn: () => fetchCoursesPage(params),
+    staleTime: PUBLIC_CATALOG_STALE_TIME_MS,
+  } as const;
+}
+
 export function courseBySlugQueryOptions(courseSlug: string) {
   return {
     queryKey: hskQueryKeys.courseBySlug(courseSlug),
@@ -818,10 +1326,13 @@ export function courseBySlugQueryOptions(courseSlug: string) {
   } as const;
 }
 
-export function courseLessonsQueryOptions(courseSlug: string) {
+export function courseLessonsQueryOptions(
+  courseSlug: string,
+  params?: Record<string, string | number | boolean | undefined>,
+) {
   return {
-    queryKey: hskQueryKeys.courseLessons(courseSlug),
-    queryFn: () => fetchCourseLessons(courseSlug),
+    queryKey: hskQueryKeys.courseLessons(courseSlug, params),
+    queryFn: () => fetchCourseLessons(courseSlug, params),
     staleTime: PUBLIC_CATALOG_STALE_TIME_MS,
   } as const;
 }
@@ -829,10 +1340,13 @@ export function courseLessonsQueryOptions(courseSlug: string) {
 export function lessonBootstrapQueryOptions(
   courseSlug: string,
   lessonOrder: number,
+  options?: { include?: LessonBootstrapIncludeMode },
 ) {
+  const include = options?.include ?? "all";
+
   return {
-    queryKey: hskQueryKeys.lessonBootstrap(courseSlug, lessonOrder),
-    queryFn: () => fetchLessonBootstrap(courseSlug, lessonOrder),
+    queryKey: hskQueryKeys.lessonBootstrap(courseSlug, lessonOrder, include),
+    queryFn: () => fetchLessonBootstrap(courseSlug, lessonOrder, { include }),
     staleTime: LESSON_CONTENT_STALE_TIME_MS,
   } as const;
 }
@@ -891,13 +1405,17 @@ export function dictionarySearchQueryOptions(params: IDictionarySearchParams) {
 
   return {
     queryKey: hskQueryKeys.dictionarySearch(query, limit, params.hskLevel),
-    queryFn: () =>
-      fetchDictionarySearch({
-        ...params,
-        query,
-        limit,
-      }),
-    staleTime: 20_000,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      fetchDictionarySearch(
+        {
+          ...params,
+          query,
+          limit,
+        },
+        signal,
+      ),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 30 * 60_000,
   } as const;
 }
 
@@ -974,12 +1492,73 @@ export function useCoursesQuery(
     enabled?: boolean;
     staleTime?: number;
     gcTime?: number;
+    keepPreviousData?: boolean;
   },
 ) {
+  const shouldKeepPreviousData = options?.keepPreviousData ?? false;
+  const queryOptions = options
+    ? {
+        enabled: options.enabled,
+        staleTime: options.staleTime,
+        gcTime: options.gcTime,
+      }
+    : undefined;
+
   return useQuery({
     ...coursesQueryOptions(params),
-    ...options,
+    ...queryOptions,
+    placeholderData: shouldKeepPreviousData ? keepPreviousData : undefined,
   });
+}
+
+export function useCoursesInfiniteQuery(
+  params?: Record<string, string | number | boolean | undefined>,
+  options?: {
+    enabled?: boolean;
+    staleTime?: number;
+    gcTime?: number;
+    initialCursor?: string | null;
+    limit?: number;
+  },
+) {
+  return useInfiniteQuery(coursesInfiniteQueryOptions(params, options));
+}
+
+export function coursesInfiniteQueryOptions(
+  params?: Record<string, string | number | boolean | undefined>,
+  options?: {
+    enabled?: boolean;
+    staleTime?: number;
+    gcTime?: number;
+    initialCursor?: string | null;
+    limit?: number;
+  },
+) {
+  const limit = options?.limit ?? 20;
+  const initialCursor = options?.initialCursor ?? null;
+  const requestedPagination = params?.pagination;
+  const paginationMode =
+    typeof requestedPagination === "string" &&
+    requestedPagination.trim().length > 0
+      ? requestedPagination
+      : "cursor";
+
+  return {
+    queryKey: ["courses-infinite", params ?? {}, limit],
+    initialPageParam: initialCursor,
+    queryFn: ({ pageParam }: { pageParam: string | null | undefined }) =>
+      fetchCoursesPage({
+        ...(params ?? {}),
+        pagination: paginationMode,
+        limit,
+        ...(pageParam ? { cursor: String(pageParam) } : {}),
+      }),
+    getNextPageParam: (lastPage: CursorPaginatedResult<ICourse>) =>
+      lastPage.hasMore ? lastPage.nextCursor : undefined,
+    enabled: options?.enabled,
+    staleTime: options?.staleTime,
+    gcTime: options?.gcTime,
+  } as const;
 }
 
 export function useCourseBySlugQuery(courseSlug: string) {
@@ -991,11 +1570,36 @@ export function useCourseBySlugQuery(courseSlug: string) {
 
 export function useDictionarySearchQuery(params: IDictionarySearchParams) {
   const query = params.query.trim();
+  const limit = params.limit ?? 12;
+  const canSearch = hasSufficientDictionarySearchInput(query);
+  const placeholderPayload = canSearch
+    ? searchPreloadedDictionaryDataset({
+        query,
+        limit,
+        hskLevel: params.hskLevel,
+      })
+    : null;
 
   return useQuery({
     ...dictionarySearchQueryOptions(params),
-    enabled: query.length > 0,
+    enabled: canSearch,
+    placeholderData: (previousData) =>
+      previousData ?? placeholderPayload ?? undefined,
   });
+}
+
+function hasSufficientDictionarySearchInput(query: string): boolean {
+  const trimmed = query.trim();
+
+  if (trimmed.length === 0) {
+    return false;
+  }
+
+  if (DICTIONARY_CHINESE_CHAR_PATTERN.test(trimmed)) {
+    return true;
+  }
+
+  return trimmed.replace(/\s+/g, "").length >= 2;
 }
 
 export function useAdminListQuery<T>(

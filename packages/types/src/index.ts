@@ -11,6 +11,9 @@ export interface PaginationMeta {
   page: number;
   limit: number;
   totalPages: number;
+  nextCursor?: string | null;
+  hasMore?: boolean;
+  paginationType?: "offset" | "cursor";
 }
 
 // ─── Common ───────────────────────────────────────────────────
@@ -670,4 +673,23 @@ export interface IDictionarySearchParams {
   query: string;
   limit?: number;
   hskLevel?: number;
+}
+
+export interface IDictionaryPreloadEntry {
+  id: ID;
+  traditional: string;
+  simplified: string;
+  pinyinNumbered: string;
+  pinyinToneAgnostic: string;
+  englishDefinitions: string[];
+  hskLevel?: number | null;
+}
+
+export interface IDictionaryPreloadChunkResponse {
+  cursor: number;
+  nextCursor: number | null;
+  limit: number;
+  hskOnly: boolean;
+  totalIndexedEntries: number;
+  items: IDictionaryPreloadEntry[];
 }

@@ -50,6 +50,7 @@ type MatchSentencesPracticeProps = {
   exerciseId: string;
   title: string;
   subtitle?: string;
+  questionNumberStart?: number;
   options: MatchSentencesOption[];
   questions: MatchSentencesQuestion[];
   exampleQuestion?: MatchSentencesQuestion;
@@ -204,8 +205,14 @@ function evaluateAssignments(args: {
   sortedQuestions: MatchSentencesQuestion[];
   assignmentsByQuestion: Record<string, string>;
   optionLabelById: Map<string, string>;
+  questionNumberStart: number;
 }): MatchSentencesSubmitResult {
-  const { sortedQuestions, assignmentsByQuestion, optionLabelById } = args;
+  const {
+    sortedQuestions,
+    assignmentsByQuestion,
+    optionLabelById,
+    questionNumberStart,
+  } = args;
 
   const answeredCount = sortedQuestions.reduce((sum, question) => {
     return assignmentsByQuestion[question.id] ? sum + 1 : sum;
@@ -214,7 +221,7 @@ function evaluateAssignments(args: {
   const wrongPairs: MatchSentencesSubmitResult["wrongPairs"] = [];
   let correctCount = 0;
 
-  for (const question of sortedQuestions) {
+  for (const [questionIndex, question] of sortedQuestions.entries()) {
     const selectedOptionId = assignmentsByQuestion[question.id] ?? "";
     const correctOptionId = question.correctOptionId ?? "";
 
@@ -232,7 +239,7 @@ function evaluateAssignments(args: {
     }
 
     wrongPairs.push({
-      questionOrder: question.order,
+      questionOrder: questionNumberStart + questionIndex,
       questionLabel: displayQuestionPrimary(question),
       selectedOptionLabel: selectedOptionId
         ? (optionLabelById.get(selectedOptionId) ?? selectedOptionId)
@@ -261,6 +268,7 @@ export function MatchSentencesPractice({
   exerciseId,
   title,
   subtitle,
+  questionNumberStart = 1,
   options,
   questions,
   exampleQuestion,
@@ -275,6 +283,9 @@ export function MatchSentencesPractice({
     () => questions.slice().sort((left, right) => left.order - right.order),
     [questions],
   );
+  const resolvedQuestionNumberStart = Number.isFinite(questionNumberStart)
+    ? Math.max(1, Math.trunc(questionNumberStart))
+    : 1;
 
   const questionIndexById = useMemo(() => {
     const mapped = new Map<string, number>();
@@ -286,11 +297,11 @@ export function MatchSentencesPractice({
 
   const questionOrderById = useMemo(() => {
     const mapped = new Map<string, number>();
-    sortedQuestions.forEach((question) => {
-      mapped.set(question.id, question.order);
+    sortedQuestions.forEach((question, index) => {
+      mapped.set(question.id, resolvedQuestionNumberStart + index);
     });
     return mapped;
-  }, [sortedQuestions]);
+  }, [resolvedQuestionNumberStart, sortedQuestions]);
 
   const optionLabelById = useMemo(
     () => buildOptionLabelById(options),
@@ -358,8 +369,14 @@ export function MatchSentencesPractice({
         sortedQuestions,
         assignmentsByQuestion,
         optionLabelById,
+        questionNumberStart: resolvedQuestionNumberStart,
       }),
-    [assignmentsByQuestion, optionLabelById, sortedQuestions],
+    [
+      assignmentsByQuestion,
+      optionLabelById,
+      resolvedQuestionNumberStart,
+      sortedQuestions,
+    ],
   );
 
   const answeredCount = evaluation.answeredCount;
@@ -435,7 +452,7 @@ export function MatchSentencesPractice({
             </strong>
             <div className="flex items-center gap-1">
               <span className="rounded-md border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-700 dark:border-border dark:bg-muted dark:text-foreground">
-                Active: {activeQuestion ? `Q${activeQuestion.order}` : "None"}
+                Active: {activeQuestion ? `Q${questionOrderById.get(activeQuestion.id) ?? "-"}` : "None"}
               </span>
               <span className="rounded-md border border-destructive/35 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-destructive dark:border-destructive/45 dark:bg-destructive/18">
                 Pick question first
@@ -446,12 +463,12 @@ export function MatchSentencesPractice({
           {exampleQuestion ? (
             <article
               className={combineClasses(
-                "relative grid gap-0 rounded-md border p-1.5 pr-16 lg:p-1.5 lg:pr-14",
+                "relative grid gap-0 rounded-md border p-1.5 pt-5 lg:p-1.5",
                 MATCH_EXAMPLE_THEME.row,
               )}
             >
-              <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-                <span className="text-2xl font-medium tracking-tight text-[#334155] dark:text-[#cbd5e1]">
+              <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#334155] dark:text-[#cbd5e1]">
                   EX
                 </span>
                 {exampleAnswerOptionId ? (
@@ -483,6 +500,7 @@ export function MatchSentencesPractice({
           ) : null}
 
           {sortedQuestions.map((question) => {
+            const displayQuestionNumber = questionOrderById.get(question.id) ?? 0;
             const questionIndex = questionIndexById.get(question.id) ?? 0;
             const theme = getMatchPairTheme(questionIndex);
             const selectedOptionId = assignmentsByQuestion[question.id] ?? "";
@@ -509,7 +527,7 @@ export function MatchSentencesPractice({
                 key={question.id}
                 type="button"
                 className={combineClasses(
-                  "relative group grid gap-0 rounded-md border p-1.5 pr-16 text-left transition-all duration-200 lg:p-1.5 lg:pr-14",
+                  "relative group grid gap-0 rounded-md border p-1.5 pt-5 text-left transition-all duration-200 xl:p-1.5",
                   "hover:-translate-y-0.5 hover:shadow-sm",
                   selectedOptionId
                     ? theme.row
@@ -520,18 +538,9 @@ export function MatchSentencesPractice({
                 )}
                 onClick={() => setActiveQuestionId(question.id)}
               >
-                <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-                  <span
-                    className={combineClasses(
-                      "text-2xl font-medium tracking-tight",
-                      isActive
-                        ? "text-destructive/80"
-                        : selectedOptionId
-                          ? "text-stone-400"
-                          : "text-stone-300",
-                    )}
-                  >
-                    Q{question.order}
+                <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                    Q{displayQuestionNumber}
                   </span>
                   <span
                     className={combineClasses(

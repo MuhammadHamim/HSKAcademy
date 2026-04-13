@@ -55,6 +55,7 @@ type ReadChoosePicturePracticeProps = {
   exerciseId: string;
   title: string;
   subtitle?: string;
+  questionNumberStart?: number;
   options: ReadChoosePictureOption[];
   questions: ReadChoosePictureQuestion[];
   exampleQuestion?: ReadChoosePictureQuestion;
@@ -133,8 +134,10 @@ function evaluateSelections(args: {
   sortedQuestions: ReadChoosePictureQuestion[];
   selectionsByQuestion: Record<string, string>;
   optionById: Map<string, ReadChoosePictureOption>;
+  questionNumberStart: number;
 }): ReadChoosePictureSubmitResult {
-  const { sortedQuestions, selectionsByQuestion, optionById } = args;
+  const { sortedQuestions, selectionsByQuestion, optionById, questionNumberStart } =
+    args;
 
   const answeredCount = sortedQuestions.reduce((sum, question) => {
     return selectionsByQuestion[question.id] ? sum + 1 : sum;
@@ -143,7 +146,7 @@ function evaluateSelections(args: {
   let correctCount = 0;
   const wrongQuestions: ReadChoosePictureSubmitResult["wrongQuestions"] = [];
 
-  for (const question of sortedQuestions) {
+  for (const [questionIndex, question] of sortedQuestions.entries()) {
     const selectedOptionId = selectionsByQuestion[question.id] ?? "";
     const correctOptionId = question.correctOptionId ?? "";
 
@@ -161,7 +164,7 @@ function evaluateSelections(args: {
     }
 
     wrongQuestions.push({
-      questionOrder: question.order,
+      questionOrder: questionNumberStart + questionIndex,
       questionLabel: resolveQuestionPrimary(question),
       selectedOptionLabel: resolveChoiceLabel(optionById, selectedOptionId),
       correctOptionLabel: resolveChoiceLabel(optionById, correctOptionId),
@@ -186,6 +189,7 @@ export function ReadChoosePicturePractice({
   exerciseId,
   title,
   subtitle,
+  questionNumberStart = 1,
   options,
   questions,
   exampleQuestion,
@@ -232,6 +236,9 @@ export function ReadChoosePicturePractice({
     session?.selectionsByQuestion ?? EMPTY_SELECTIONS;
   const submitted = session?.submitted ?? false;
   const showAnswer = visibility.showAnswers || submitted;
+  const resolvedQuestionNumberStart = Number.isFinite(questionNumberStart)
+    ? Math.max(1, Math.trunc(questionNumberStart))
+    : 1;
 
   const evaluation = useMemo(
     () =>
@@ -239,8 +246,9 @@ export function ReadChoosePicturePractice({
         sortedQuestions,
         selectionsByQuestion,
         optionById,
+        questionNumberStart: resolvedQuestionNumberStart,
       }),
-    [optionById, selectionsByQuestion, sortedQuestions],
+    [optionById, resolvedQuestionNumberStart, selectionsByQuestion, sortedQuestions],
   );
 
   const exampleAnswerLabel = resolveChoiceLabel(
@@ -358,12 +366,12 @@ export function ReadChoosePicturePractice({
       {exampleQuestion ? (
         <section
           className={combineClasses(
-            "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+            "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
             PRACTICE_EXAMPLE_THEME.row,
           )}
         >
-          <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-            <span className="text-2xl font-medium tracking-tight text-primary">
+          <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
               EX
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
@@ -408,7 +416,8 @@ export function ReadChoosePicturePractice({
         </p>
       ) : null}
 
-      {sortedQuestions.map((question) => {
+      {sortedQuestions.map((question, questionIndex) => {
+        const displayQuestionNumber = resolvedQuestionNumberStart + questionIndex;
         const selectedOptionId = selectionsByQuestion[question.id] ?? "";
 
         const isCorrect =
@@ -425,15 +434,15 @@ export function ReadChoosePicturePractice({
           <article
             key={question.id}
             className={combineClasses(
-              "relative grid gap-1 rounded-md border p-2 pr-16 lg:gap-0.5 lg:p-1.5 lg:pr-14",
+              "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
               "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
               isCorrect ? "ring-2 ring-primary/35" : "",
               isWrong ? "ring-2 ring-destructive/35" : "",
             )}
           >
-            <div className="pointer-events-none absolute inset-y-0 right-2 flex flex-col items-end justify-center gap-0.5">
-              <span className="text-2xl font-medium tracking-tight text-stone-400">
-                {question.order}
+            <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                Q{displayQuestionNumber}
               </span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
                 {selectedOptionId || "-"}

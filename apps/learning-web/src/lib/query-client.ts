@@ -12,6 +12,6 @@ queryClient.setDefaultOptions({
     staleTime: SESSION_QUERY_STALE_TIME_MS,
     gcTime: SESSION_QUERY_GC_TIME_MS,
     refetchOnMount: false,
-    refetchOnReconnect: false,
+    refetchOnReconnect: true,
   },
 });

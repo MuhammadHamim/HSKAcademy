@@ -1,92 +1,104 @@
+import { constants as fsConstants } from "node:fs";
+import { access, readFile } from "node:fs/promises";
+import path from "node:path";
 import ccCedict from "cc-cedict";
-import { injectable } from "tsyringe";
-import { CourseModel } from "@/app/modules/course/course.model.js";
+import { singleton } from "tsyringe";
 import { VocabularyModel } from "@/app/modules/vocabulary/vocabulary.model.js";
-import {
-  getCachedJson,
-  getRedisClientConnection,
-  setCachedJson,
-  type RedisConnection,
-} from "@/lib/cache.js";
 import AppError from "@/lib/errors/AppError.js";
 import logger from "@/lib/logger.js";
 import type {
-  IDictionaryEntry,
+  DictionaryMatchType,
+  IDictionaryPreloadEntry,
+  IDictionaryPreloadParams,
+  IDictionaryPreloadResponse,
   IDictionaryReindexResult,
   IDictionarySearchItem,
   IDictionarySearchParams,
   IDictionarySearchResponse,
 } from "./dictionary.interface.js";
-import {
-  buildQueryLookupTokens,
-  buildSearchTokens,
-  normalizeDictionaryQuery,
-  scoreDictionaryEntry,
-  type NormalizedDictionaryQuery,
-} from "./dictionary.search.js";
 
-type CedictRow = [
-  string,
-  string,
-  string,
-  string | string[],
-  number[],
-  number[],
-];
+type RawDictionaryEntry = Record<string, unknown>;
+type CedictRow = [string, string, string, string | string[], ...Array<unknown>];
 
-type DictionaryCandidate = IDictionaryEntry & { _id: string };
-type DictionaryLookupTokens = ReturnType<typeof buildQueryLookupTokens>;
-type DictionaryRuntimeBackend = "redis" | "memory";
-
-type CandidateCollector = {
-  candidateMap: Map<string, DictionaryCandidate>;
-  hskLevel?: number;
-  remaining: number;
-};
-
-type RedisCandidateCollector = {
-  candidateIds: Set<string>;
-  remaining: number;
+type IndexedDictionaryEntry = {
+  id: string;
+  simplified: string;
+  traditional: string;
+  pinyinNumbered: string;
+  pinyinToneAgnostic: string;
+  pinyinToneAgnosticCompact: string;
+  pinyinNumberedCompact: string;
+  pinyinInitials: string;
+  englishDefinitions: string[];
+  englishNormalized: string[];
+  englishWords: string[];
+  hskLevel: number | null;
 };
 
 type DictionaryIndexes = {
-  simplified: Map<string, string[]>;
-  traditional: Map<string, string[]>;
-  simplifiedPrefix: Map<string, string[]>;
-  traditionalPrefix: Map<string, string[]>;
-  exact: Map<string, string[]>;
-  exactPrefix: Map<string, string[]>;
-  toneAgnostic: Map<string, string[]>;
-  initials: Map<string, string[]>;
-  partial: Map<string, string[]>;
-  englishExact: Map<string, string[]>;
-  englishWordBoundary: Map<string, string[]>;
-  englishRelatedPrefix: Map<string, string[]>;
+  chineseExact: Map<string, number[]>;
+  chinesePrefix: Map<string, number[]>;
+  pinyinExact: Map<string, number[]>;
+  pinyinPrefix: Map<string, number[]>;
+  pinyinInitials: Map<string, number[]>;
+  englishExact: Map<string, number[]>;
+  englishWord: Map<string, number[]>;
+  englishPrefix: Map<string, number[]>;
 };
 
-type RedisIndexName = keyof DictionaryIndexes;
-
-type RedisDictionaryMeta = {
-  status: string;
-  totalRows: number;
-  totalIndexedEntries: number;
+type DictionarySearchContext = {
+  queryRaw: string;
+  queryChinese: string;
+  containsChinese: boolean;
+  queryPinyinBase: string;
+  queryPinyinBaseCompact: string;
+  queryPinyinNumbered: string;
+  queryPinyinNumberedCompact: string;
+  queryInitials: string;
+  queryEnglish: string;
+  queryEnglishWords: string[];
 };
 
-const PREFIX_INDEX_MAX_LENGTH = 6;
-const REDIS_INDEX_VERSION = "v6";
-const REDIS_NAMESPACE = `dictionary:index:${REDIS_INDEX_VERSION}`;
-const REDIS_META_HASH = `${REDIS_NAMESPACE}:meta`;
-const REDIS_ENTRIES_HASH = `${REDIS_NAMESPACE}:entries`;
-const REDIS_HASH_WRITE_BATCH_SIZE = 300;
-const REDIS_HASH_READ_BATCH_SIZE = 120;
-const ENGLISH_WORD_PATTERN = /[a-z0-9]+/g;
-const ENGLISH_STOP_WORDS = new Set([
+type DictionarySourceLoadResult = {
+  rows: unknown[];
+  sourceLabel: string;
+};
+
+type CachedEntry<T> = {
+  value: T;
+  expiresAt: number;
+};
+
+type VocabularyLevelRow = {
+  titleZh: string;
+  level: number;
+};
+
+const CHINESE_CHAR_PATTERN = /[\u3400-\u9fff]/;
+const NON_CHINESE_SPACE_PATTERN = /\s+/g;
+const NON_ALPHANUMERIC_PATTERN = /[^a-z0-9\s]/g;
+const NON_PINYIN_PATTERN = /[^a-z0-9\s]/g;
+
+const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+const SEARCH_CACHE_MAX_ENTRIES = 500;
+const SEARCH_DEFAULT_LIMIT = 25;
+const SEARCH_MAX_LIMIT = 100;
+const PRELOAD_MAX_LIMIT = 2000;
+const ENGLISH_PREFIX_MAX_LENGTH = 10;
+const CHINESE_PREFIX_MAX_LENGTH = 8;
+const PINYIN_PREFIX_MAX_LENGTH = 12;
+const MAX_CANDIDATES_TO_SCORE = 8000;
+const REINDEX_YIELD_EVERY_ROWS = 1500;
+
+const COMMON_ENGLISH_STOP_WORDS = new Set([
   "a",
   "an",
   "and",
+  "are",
   "as",
   "at",
   "be",
+  "by",
   "for",
   "from",
   "in",
@@ -98,40 +110,335 @@ const ENGLISH_STOP_WORDS = new Set([
   "that",
   "the",
   "to",
+  "was",
+  "were",
   "with",
 ]);
 
-const REDIS_INDEX_HASHES: Record<RedisIndexName, string> = {
-  simplified: `${REDIS_NAMESPACE}:index:simplified`,
-  traditional: `${REDIS_NAMESPACE}:index:traditional`,
-  simplifiedPrefix: `${REDIS_NAMESPACE}:index:simplifiedPrefix`,
-  traditionalPrefix: `${REDIS_NAMESPACE}:index:traditionalPrefix`,
-  exact: `${REDIS_NAMESPACE}:index:exact`,
-  exactPrefix: `${REDIS_NAMESPACE}:index:exactPrefix`,
-  toneAgnostic: `${REDIS_NAMESPACE}:index:toneAgnostic`,
-  initials: `${REDIS_NAMESPACE}:index:initials`,
-  partial: `${REDIS_NAMESPACE}:index:partial`,
-  englishExact: `${REDIS_NAMESPACE}:index:englishExact`,
-  englishWordBoundary: `${REDIS_NAMESPACE}:index:englishWordBoundary`,
-  englishRelatedPrefix: `${REDIS_NAMESPACE}:index:englishRelatedPrefix`,
+const TONE_MARK_TO_NUMBERED: Record<string, string> = {
+  "\u0101": "a1",
+  "\u00e1": "a2",
+  "\u01ce": "a3",
+  "\u00e0": "a4",
+  "\u0113": "e1",
+  "\u00e9": "e2",
+  "\u011b": "e3",
+  "\u00e8": "e4",
+  "\u012b": "i1",
+  "\u00ed": "i2",
+  "\u01d0": "i3",
+  "\u00ec": "i4",
+  "\u014d": "o1",
+  "\u00f3": "o2",
+  "\u01d2": "o3",
+  "\u00f2": "o4",
+  "\u016b": "u1",
+  "\u00fa": "u2",
+  "\u01d4": "u3",
+  "\u00f9": "u4",
+  "\u01d6": "v1",
+  "\u01d8": "v2",
+  "\u01da": "v3",
+  "\u01dc": "v4",
+  "\u00fc": "v",
 };
 
-@injectable()
+const TONE_MARK_TO_BASE: Record<string, string> = {
+  "\u0101": "a",
+  "\u00e1": "a",
+  "\u01ce": "a",
+  "\u00e0": "a",
+  "\u0113": "e",
+  "\u00e9": "e",
+  "\u011b": "e",
+  "\u00e8": "e",
+  "\u012b": "i",
+  "\u00ed": "i",
+  "\u01d0": "i",
+  "\u00ec": "i",
+  "\u014d": "o",
+  "\u00f3": "o",
+  "\u01d2": "o",
+  "\u00f2": "o",
+  "\u016b": "u",
+  "\u00fa": "u",
+  "\u01d4": "u",
+  "\u00f9": "u",
+  "\u01d6": "v",
+  "\u01d8": "v",
+  "\u01da": "v",
+  "\u01dc": "v",
+  "\u00fc": "v",
+};
+
+class ExpiringLruCache<T> {
+  private readonly cache = new Map<string, CachedEntry<T>>();
+
+  constructor(
+    private readonly maxEntries: number,
+    private readonly ttlMs: number,
+  ) {}
+
+  get(key: string): T | null {
+    const cached = this.cache.get(key);
+    if (!cached) {
+      return null;
+    }
+
+    if (Date.now() > cached.expiresAt) {
+      this.cache.delete(key);
+      return null;
+    }
+
+    this.cache.delete(key);
+    this.cache.set(key, cached);
+
+    return cached.value;
+  }
+
+  set(key: string, value: T): void {
+    const payload: CachedEntry<T> = {
+      value,
+      expiresAt: Date.now() + this.ttlMs,
+    };
+
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    }
+
+    this.cache.set(key, payload);
+
+    while (this.cache.size > this.maxEntries) {
+      const oldestKey = this.cache.keys().next().value;
+      if (typeof oldestKey !== "string") {
+        break;
+      }
+      this.cache.delete(oldestKey);
+    }
+  }
+
+  clear(): void {
+    this.cache.clear();
+  }
+}
+
+function normalizeWhitespace(input: string): string {
+  return input.trim().replace(/\s+/g, " ");
+}
+
+function compactAlphaNumeric(input: string): string {
+  return input.replace(/[^a-z0-9]/g, "");
+}
+
+function normalizeChinese(input: string): string {
+  return input.trim().replace(NON_CHINESE_SPACE_PATTERN, "");
+}
+
+function normalizeEnglishText(input: string): string {
+  return normalizeWhitespace(
+    input.toLowerCase().replace(NON_ALPHANUMERIC_PATTERN, " "),
+  );
+}
+
+function normalizePinyinNumbered(input: string): string {
+  const lowered = input.toLowerCase();
+  let normalized = "";
+
+  for (const char of lowered) {
+    const toneNumbered = TONE_MARK_TO_NUMBERED[char];
+    if (toneNumbered) {
+      normalized += toneNumbered;
+      continue;
+    }
+
+    if (char === "\u00fc") {
+      normalized += "v";
+      continue;
+    }
+
+    if ((char >= "a" && char <= "z") || (char >= "0" && char <= "9")) {
+      normalized += char;
+      continue;
+    }
+
+    normalized += " ";
+  }
+
+  return normalizeWhitespace(normalized.replace(NON_PINYIN_PATTERN, " "));
+}
+
+function normalizePinyinBase(input: string): string {
+  const lowered = input.toLowerCase();
+  let normalized = "";
+
+  for (const char of lowered) {
+    const toneBase = TONE_MARK_TO_BASE[char];
+    if (toneBase) {
+      normalized += toneBase;
+      continue;
+    }
+
+    if (char === "\u00fc") {
+      normalized += "v";
+      continue;
+    }
+
+    if (char >= "1" && char <= "5") {
+      continue;
+    }
+
+    if (char >= "a" && char <= "z") {
+      normalized += char;
+      continue;
+    }
+
+    normalized += " ";
+  }
+
+  return normalizeWhitespace(normalized.replace(NON_PINYIN_PATTERN, " "));
+}
+
+function extractPinyinInitials(pinyinBase: string): string {
+  const syllables = pinyinBase.split(" ").filter(Boolean);
+  return syllables.map((syllable) => syllable[0] ?? "").join("");
+}
+
+function toOptionalNumber(input: unknown): number | null {
+  if (typeof input === "number" && Number.isFinite(input)) {
+    const rounded = Math.trunc(input);
+    return rounded > 0 ? rounded : null;
+  }
+
+  if (typeof input === "string") {
+    const parsed = Number.parseInt(input.trim(), 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+
+  return null;
+}
+
+function uniqueStrings(values: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const value of values) {
+    const normalized = value.trim();
+    if (!normalized || seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    result.push(normalized);
+  }
+
+  return result;
+}
+
+function splitEnglishDefinitionsFromString(value: string): string[] {
+  const trimmed = value.trim().replace(/^\/+|\/+$/g, "");
+  if (!trimmed) {
+    return [];
+  }
+
+  const parts = trimmed
+    .split(/[\/;\n]/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+
+  if (parts.length > 0) {
+    return parts;
+  }
+
+  return [trimmed];
+}
+
+function normalizeEnglishDefinitions(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    const results: string[] = [];
+    for (const item of value) {
+      if (typeof item !== "string") {
+        continue;
+      }
+      for (const definition of splitEnglishDefinitionsFromString(item)) {
+        results.push(definition);
+      }
+    }
+    return uniqueStrings(results);
+  }
+
+  if (typeof value === "string") {
+    return uniqueStrings(splitEnglishDefinitionsFromString(value));
+  }
+
+  return [];
+}
+
+function readStringField(
+  entry: RawDictionaryEntry,
+  keys: string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = entry[key];
+    if (typeof value !== "string") {
+      continue;
+    }
+
+    const normalized = value.trim();
+    if (normalized.length > 0) {
+      return normalized;
+    }
+  }
+
+  return undefined;
+}
+
+function readEnglishField(entry: RawDictionaryEntry): string[] {
+  const candidates: unknown[] = [
+    entry.english,
+    entry.englishDefinitions,
+    entry.definitions,
+    entry.definition,
+    entry.gloss,
+    entry.translation,
+  ];
+
+  for (const candidate of candidates) {
+    const normalized = normalizeEnglishDefinitions(candidate);
+    if (normalized.length > 0) {
+      return normalized;
+    }
+  }
+
+  return [];
+}
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
+@singleton()
 export class DictionaryService {
-  private bootstrapPromise: Promise<IDictionaryReindexResult> | null = null;
+  private entries: IndexedDictionaryEntry[] = [];
+  private indexes: DictionaryIndexes = this.createEmptyIndexes();
+  private indexingPromise: Promise<IDictionaryReindexResult> | null = null;
   private isIndexed = false;
   private cedictRowCount = 0;
   private totalIndexedEntries = 0;
-  private runtimeBackend: DictionaryRuntimeBackend | null = null;
-  private candidates: DictionaryCandidate[] = [];
-  private candidateById = new Map<string, DictionaryCandidate>();
-  private indexes: DictionaryIndexes = this.createEmptyIndexes();
+  private hskMappedRows = 0;
+  private readonly searchCache =
+    new ExpiringLruCache<IDictionarySearchResponse>(
+      SEARCH_CACHE_MAX_ENTRIES,
+      SEARCH_CACHE_TTL_MS,
+    );
 
   async search(
     params: IDictionarySearchParams,
   ): Promise<IDictionarySearchResponse> {
     const startedAt = Date.now();
-    const query = params.query.trim();
+    const query = normalizeWhitespace(params.query);
 
     if (!query) {
       throw new AppError(400, "Search query is required");
@@ -139,181 +446,153 @@ export class DictionaryService {
 
     await this.ensureDictionaryIndexed();
 
-    const normalizedQuery = normalizeDictionaryQuery(query);
-    const effectiveLimit =
-      normalizedQuery.inputType === "english"
-        ? Math.min(params.limit, 20)
-        : params.limit;
-    const cacheKey = this.buildCacheKey({
-      query: normalizedQuery.rawLower,
-      limit: effectiveLimit,
+    const limit = Math.min(
+      Math.max(Math.trunc(params.limit || SEARCH_DEFAULT_LIMIT), 1),
+      SEARCH_MAX_LIMIT,
+    );
+
+    const cacheKey = this.buildSearchCacheKey({
+      query,
+      limit,
       hskLevel: params.hskLevel,
     });
 
-    const cached = await getCachedJson<IDictionarySearchResponse>(cacheKey);
-
+    const cached = this.searchCache.get(cacheKey);
     if (cached) {
       return {
-        ...cached.value,
-        source: cached.source === "redis" ? "redis-cache" : "memory-cache",
+        ...cached,
+        source: "memory-cache",
         durationMs: Date.now() - startedAt,
       };
     }
 
-    const lookupTokens = buildQueryLookupTokens(normalizedQuery);
-    const targetCandidateCount = Math.max(
-      effectiveLimit * 10,
-      normalizedQuery.inputType === "english" ? 90 : 70,
-    );
-    const exactCandidateLimit = Math.min(
-      targetCandidateCount,
-      normalizedQuery.inputType === "english" ? 120 : 90,
-    );
-    const indexedFuzzyLimit = Math.max(
-      targetCandidateCount,
-      normalizedQuery.inputType === "english" ? 120 : 90,
-    );
-    const broadFallbackLimit = Math.min(72, Math.max(effectiveLimit * 5, 36));
-
-    const candidateMap = await this.collectCandidatesForSearch({
-      resultLimit: effectiveLimit,
+    const context = this.buildSearchContext(query);
+    const candidateIndexes = this.collectCandidateIndexes(context);
+    const scored = this.scoreCandidates({
+      candidateIndexes,
+      context,
       hskLevel: params.hskLevel,
-      lookupTokens,
-      normalizedQuery,
-      targetCandidateCount,
-      exactCandidateLimit,
-      indexedFuzzyLimit,
-      broadFallbackLimit,
     });
 
-    const scoredItems = Array.from(candidateMap.values())
-      .map((candidate) => ({
-        candidate,
-        ...scoreDictionaryEntry(candidate, normalizedQuery),
-      }))
-      .sort((left, right) => {
-        if (right.score !== left.score) {
-          return right.score - left.score;
-        }
-
-        if (
-          left.candidate.simplified.length !== right.candidate.simplified.length
-        ) {
-          return (
-            left.candidate.simplified.length - right.candidate.simplified.length
-          );
-        }
-
-        return left.candidate.simplified.localeCompare(
-          right.candidate.simplified,
-          "zh-Hans-CN",
-        );
-      });
-
-    const items: IDictionarySearchItem[] = scoredItems
-      .slice(0, effectiveLimit)
-      .map(({ candidate, score, matchType }) => ({
-        id: candidate._id,
-        traditional: candidate.traditional,
-        simplified: candidate.simplified,
-        pinyinNumbered: candidate.pinyinNumbered,
-        pinyinToneAgnostic: candidate.pinyinToneAgnostic,
-        englishDefinitions: candidate.englishDefinitions,
-        hskLevel: candidate.hskLevel,
+    const items: IDictionarySearchItem[] = scored
+      .slice(0, limit)
+      .map(({ entry, score, matchType }) => ({
+        id: entry.id,
+        traditional: entry.traditional,
+        simplified: entry.simplified,
+        pinyinNumbered: entry.pinyinNumbered,
+        pinyinToneAgnostic: entry.pinyinToneAgnostic,
+        englishDefinitions: entry.englishDefinitions,
+        hskLevel: entry.hskLevel,
         score,
         matchType,
       }));
 
     const response: IDictionarySearchResponse = {
       query,
-      limit: effectiveLimit,
+      limit,
       hskLevel: params.hskLevel,
-      source: "database",
+      source: "memory-cache",
       durationMs: Date.now() - startedAt,
-      totalCandidates: candidateMap.size,
+      totalCandidates: scored.length,
       totalIndexedEntries: this.totalIndexedEntries,
       items,
     };
 
-    await setCachedJson(cacheKey, response);
+    this.searchCache.set(cacheKey, response);
 
     return response;
   }
 
+  async preload(
+    params: IDictionaryPreloadParams,
+  ): Promise<IDictionaryPreloadResponse> {
+    await this.ensureDictionaryIndexed();
+
+    const cursor = Math.max(0, Math.trunc(params.cursor));
+    const limit = Math.min(
+      Math.max(Math.trunc(params.limit || SEARCH_DEFAULT_LIMIT), 1),
+      PRELOAD_MAX_LIMIT,
+    );
+    const hskOnly = params.hskOnly === true;
+
+    const items: IDictionaryPreloadEntry[] = [];
+    let pointer = cursor;
+
+    while (pointer < this.entries.length && items.length < limit) {
+      const entry = this.entries[pointer];
+      pointer += 1;
+
+      if (!entry) {
+        continue;
+      }
+
+      if (hskOnly && entry.hskLevel == null) {
+        continue;
+      }
+
+      items.push({
+        id: entry.id,
+        traditional: entry.traditional,
+        simplified: entry.simplified,
+        pinyinNumbered: entry.pinyinNumbered,
+        pinyinToneAgnostic: entry.pinyinToneAgnostic,
+        englishDefinitions: entry.englishDefinitions,
+        hskLevel: entry.hskLevel,
+      });
+    }
+
+    return {
+      cursor,
+      nextCursor: pointer >= this.entries.length ? null : pointer,
+      limit,
+      hskOnly,
+      totalIndexedEntries: this.totalIndexedEntries,
+      items,
+    };
+  }
+
   async warmup(): Promise<{
-    backend: DictionaryRuntimeBackend;
+    backend: "memory";
     totalIndexedEntries: number;
   }> {
     await this.ensureDictionaryIndexed();
 
     return {
-      backend: this.runtimeBackend ?? "memory",
+      backend: "memory",
       totalIndexedEntries: this.totalIndexedEntries,
     };
   }
 
   async reindex(force = true): Promise<IDictionaryReindexResult> {
-    if (!force && this.bootstrapPromise) {
-      return this.bootstrapPromise;
-    }
-
-    if (this.bootstrapPromise) {
-      return this.bootstrapPromise;
-    }
-
     if (!force && this.isIndexed && this.totalIndexedEntries > 0) {
       return {
-        totalRows: this.cedictRowCount || this.totalIndexedEntries,
-        processedRows: 0,
-        insertedRows: 0,
-        skippedDuplicateRows: 0,
-        hskMappedRows: 0,
+        totalRows: this.cedictRowCount,
+        processedRows: this.totalIndexedEntries,
+        insertedRows: this.totalIndexedEntries,
+        skippedDuplicateRows: Math.max(
+          0,
+          this.cedictRowCount - this.totalIndexedEntries,
+        ),
+        hskMappedRows: this.hskMappedRows,
         totalIndexedEntries: this.totalIndexedEntries,
         durationMs: 0,
       };
     }
 
-    this.bootstrapPromise = this.performReindex().finally(() => {
-      this.bootstrapPromise = null;
+    if (this.indexingPromise) {
+      return this.indexingPromise;
+    }
+
+    this.indexingPromise = this.performReindex().finally(() => {
+      this.indexingPromise = null;
     });
 
-    return this.bootstrapPromise;
+    return this.indexingPromise;
   }
 
   private async ensureDictionaryIndexed(): Promise<void> {
     if (this.isIndexed && this.totalIndexedEntries > 0) {
-      return;
-    }
-
-    const redis = await getRedisClientConnection();
-
-    if (redis) {
-      const meta = await this.readRedisMeta(redis);
-
-      if (meta && meta.status === "ready" && meta.totalIndexedEntries > 0) {
-        const isHealthy = await this.isRedisIndexHealthy(redis);
-
-        if (!isHealthy) {
-          logger.warn(
-            {
-              expectedIndexedEntries: meta.totalIndexedEntries,
-            },
-            "Dictionary Redis metadata is ready but index integrity check failed; rebuilding index",
-          );
-        } else {
-          this.runtimeBackend = "redis";
-          this.totalIndexedEntries = meta.totalIndexedEntries;
-          this.cedictRowCount = meta.totalRows;
-          this.isIndexed = true;
-          return;
-        }
-      }
-    }
-
-    if (this.candidates.length > 0) {
-      this.runtimeBackend = "memory";
-      this.totalIndexedEntries = this.candidates.length;
-      this.isIndexed = true;
       return;
     }
 
@@ -322,154 +601,79 @@ export class DictionaryService {
 
   private async performReindex(): Promise<IDictionaryReindexResult> {
     const startedAt = Date.now();
-    const hskLevelMap = await this.loadHskLevelMap();
-    const cedictRows = ccCedict.data.all as CedictRow[];
+    const { rows, sourceLabel } = await this.loadDictionaryRows();
+    const hskByWord = await this.loadHskVocabularyMapFromDatabase();
 
-    const nextCandidates: DictionaryCandidate[] = [];
-    const nextCandidateById = new Map<string, DictionaryCandidate>();
-    const nextIndexes = this.createEmptyIndexes();
+    const nextEntries: IndexedDictionaryEntry[] = [];
+    const dedupe = new Set<string>();
 
     let processedRows = 0;
     let insertedRows = 0;
     let skippedDuplicateRows = 0;
     let hskMappedRows = 0;
 
-    const seenKeys = new Set<string>();
+    for (let index = 0; index < rows.length; index += 1) {
+      processedRows += 1;
+      const normalized = this.normalizeRawEntry(rows[index], index, hskByWord);
 
-    for (const row of cedictRows) {
-      const [traditionalRaw, simplifiedRaw, pinyinRaw, englishRaw] = row;
-
-      const traditional = String(traditionalRaw ?? "").trim();
-      const simplified = String(simplifiedRaw ?? "").trim();
-      const pinyinNumbered = String(pinyinRaw ?? "").trim();
-
-      if (!traditional || !simplified || !pinyinNumbered) {
+      if (!normalized) {
         continue;
       }
 
-      const duplicateKey = `${traditional}::${simplified}::${pinyinNumbered}`;
-      if (seenKeys.has(duplicateKey)) {
+      const dedupeKey = `${normalized.simplified}::${normalized.traditional}::${normalized.pinyinNumbered}::${normalized.englishDefinitions[0] ?? ""}`;
+      if (dedupe.has(dedupeKey)) {
         skippedDuplicateRows += 1;
         continue;
       }
+      dedupe.add(dedupeKey);
 
-      seenKeys.add(duplicateKey);
-
-      const englishDefinitions = (
-        Array.isArray(englishRaw) ? englishRaw : [englishRaw]
-      )
-        .map((definition) => String(definition).trim())
-        .filter((definition) => definition.length > 0);
-
-      const tokenized = buildSearchTokens({
-        traditional,
-        simplified,
-        pinyinNumbered,
-        englishDefinitions,
-      });
-
-      const hskLevel =
-        hskLevelMap.get(simplified) ?? hskLevelMap.get(traditional) ?? null;
-
-      if (hskLevel != null) {
+      if (normalized.hskLevel != null) {
         hskMappedRows += 1;
       }
 
-      const entryId = String(nextCandidates.length + 1);
-      const candidate: DictionaryCandidate = {
-        _id: entryId,
-        traditional,
-        simplified,
-        pinyinNumbered,
-        pinyinToneAgnostic: tokenized.pinyinToneAgnostic,
-        englishDefinitions,
-        englishNormalized: tokenized.englishNormalized,
-        hskLevel,
-        searchTokens: {
-          exact: tokenized.searchTokens.exact,
-          toneAgnostic: tokenized.searchTokens.toneAgnostic,
-          initials: tokenized.searchTokens.initials,
-          partial: [],
-          english: tokenized.searchTokens.english,
-        },
-      };
-
-      nextCandidates.push(candidate);
-      nextCandidateById.set(entryId, candidate);
-      this.indexCandidate(
-        nextIndexes,
-        candidate,
-        tokenized.searchTokens.partial,
-      );
-
-      processedRows += 1;
+      nextEntries.push(normalized);
       insertedRows += 1;
-    }
 
-    let persistedToRedis = false;
-    const redis = await getRedisClientConnection();
-
-    if (redis) {
-      try {
-        await this.persistRedisIndex(redis, {
-          candidates: nextCandidates,
-          indexes: nextIndexes,
-          totalRows: cedictRows.length,
-          processedRows,
-          insertedRows,
-          skippedDuplicateRows,
-          hskMappedRows,
-          startedAt,
-        });
-        persistedToRedis = true;
-      } catch (error) {
-        logger.warn(
-          { error },
-          "Failed to persist dictionary index to Redis, keeping memory backend",
-        );
+      if (index > 0 && index % REINDEX_YIELD_EVERY_ROWS === 0) {
+        await yieldToEventLoop();
       }
     }
 
-    if (persistedToRedis && redis) {
-      const isHealthy = await this.isRedisIndexHealthy(redis);
+    const nextIndexes = this.createEmptyIndexes();
 
-      if (!isHealthy) {
-        logger.warn(
-          "Dictionary Redis index integrity probe failed after publish, using memory backend for this runtime",
-        );
-        persistedToRedis = false;
+    for (let index = 0; index < nextEntries.length; index += 1) {
+      const entry = nextEntries[index];
+      if (!entry) {
+        continue;
+      }
+      this.indexEntry(nextIndexes, entry, index);
+
+      if (index > 0 && index % REINDEX_YIELD_EVERY_ROWS === 0) {
+        await yieldToEventLoop();
       }
     }
 
-    if (persistedToRedis) {
-      this.runtimeBackend = "redis";
-      this.candidates = [];
-      this.candidateById = new Map<string, DictionaryCandidate>();
-      this.indexes = this.createEmptyIndexes();
-    } else {
-      this.runtimeBackend = "memory";
-      this.candidates = nextCandidates;
-      this.candidateById = nextCandidateById;
-      this.indexes = nextIndexes;
-    }
-
-    this.cedictRowCount = cedictRows.length;
-    this.totalIndexedEntries = nextCandidates.length;
+    this.entries = nextEntries;
+    this.indexes = nextIndexes;
+    this.cedictRowCount = rows.length;
+    this.totalIndexedEntries = nextEntries.length;
+    this.hskMappedRows = hskMappedRows;
     this.isIndexed = true;
+    this.searchCache.clear();
 
     const result: IDictionaryReindexResult = {
-      totalRows: cedictRows.length,
+      totalRows: rows.length,
       processedRows,
       insertedRows,
       skippedDuplicateRows,
       hskMappedRows,
-      totalIndexedEntries: nextCandidates.length,
+      totalIndexedEntries: nextEntries.length,
       durationMs: Date.now() - startedAt,
     };
 
     logger.info(
       {
-        backend: this.runtimeBackend,
+        source: sourceLabel,
         totalRows: result.totalRows,
         processedRows: result.processedRows,
         insertedRows: result.insertedRows,
@@ -478,1364 +682,772 @@ export class DictionaryService {
         totalIndexedEntries: result.totalIndexedEntries,
         durationMs: result.durationMs,
       },
-      persistedToRedis
-        ? "CC-CEDICT dictionary index published to Redis"
-        : "CC-CEDICT dictionary index ready in memory",
+      "Dictionary index ready in memory",
     );
 
     return result;
   }
 
-  private async collectCandidatesForSearch(params: {
-    resultLimit: number;
-    hskLevel?: number;
-    lookupTokens: DictionaryLookupTokens;
-    normalizedQuery: NormalizedDictionaryQuery;
-    targetCandidateCount: number;
-    exactCandidateLimit: number;
-    indexedFuzzyLimit: number;
-    broadFallbackLimit: number;
-  }): Promise<Map<string, DictionaryCandidate>> {
-    if (this.runtimeBackend === "redis") {
-      const redis = await getRedisClientConnection();
+  private async loadDictionaryRows(): Promise<DictionarySourceLoadResult> {
+    const configured = process.env.DICTIONARY_JSON_PATH?.trim();
+    const rawCandidatePaths = configured
+      ? [path.resolve(process.cwd(), configured)]
+      : [
+          path.resolve(process.cwd(), "data/dictionary.json"),
+          path.resolve(process.cwd(), "apps/backend/data/dictionary.json"),
+          path.resolve(process.cwd(), "../backend/data/dictionary.json"),
+          path.resolve(
+            process.cwd(),
+            "../../apps/backend/data/dictionary.json",
+          ),
+        ];
 
-      if (redis) {
-        return this.collectRedisCandidates(redis, params);
-      }
+    const candidatePaths = Array.from(new Set(rawCandidatePaths));
+    const readablePaths: string[] = [];
 
-      logger.warn(
-        "Dictionary Redis backend unavailable during search, switching to memory fallback",
-      );
-
-      if (this.candidates.length === 0) {
-        await this.reindex(true);
-      }
-
-      if (this.runtimeBackend === "redis") {
-        const retryRedis = await getRedisClientConnection();
-
-        if (retryRedis) {
-          return this.collectRedisCandidates(retryRedis, params);
-        }
-      }
-
-      if (this.candidates.length === 0) {
-        throw new AppError(503, "Dictionary index backend is unavailable");
-      }
-
-      this.runtimeBackend = "memory";
-      this.totalIndexedEntries = this.candidates.length;
-    }
-
-    return this.collectMemoryCandidates(params);
-  }
-
-  private collectMemoryCandidates(params: {
-    resultLimit: number;
-    hskLevel?: number;
-    lookupTokens: DictionaryLookupTokens;
-    normalizedQuery: NormalizedDictionaryQuery;
-    targetCandidateCount: number;
-    exactCandidateLimit: number;
-    indexedFuzzyLimit: number;
-    broadFallbackLimit: number;
-  }): Map<string, DictionaryCandidate> {
-    const candidateMap = new Map<string, DictionaryCandidate>();
-
-    this.collectExactCandidates({
-      candidateMap,
-      hskLevel: params.hskLevel,
-      lookupTokens: params.lookupTokens,
-      normalizedQuery: params.normalizedQuery,
-      limit: params.exactCandidateLimit,
-    });
-
-    if (candidateMap.size < params.targetCandidateCount) {
-      this.collectIndexedFuzzyCandidates({
-        candidateMap,
-        hskLevel: params.hskLevel,
-        lookupTokens: params.lookupTokens,
-        normalizedQuery: params.normalizedQuery,
-        limit: params.indexedFuzzyLimit,
-      });
-    }
-
-    const shouldRunBroadFallback =
-      params.normalizedQuery.inputType === "english"
-        ? candidateMap.size === 0
-        : candidateMap.size < params.resultLimit;
-
-    if (shouldRunBroadFallback) {
-      this.collectBroadFallbackCandidates({
-        candidateMap,
-        hskLevel: params.hskLevel,
-        lookupTokens: params.lookupTokens,
-        normalizedQuery: params.normalizedQuery,
-        limit: params.broadFallbackLimit,
-      });
-    }
-
-    return candidateMap;
-  }
-
-  private async collectRedisCandidates(
-    redis: RedisConnection,
-    params: {
-      resultLimit: number;
-      hskLevel?: number;
-      lookupTokens: DictionaryLookupTokens;
-      normalizedQuery: NormalizedDictionaryQuery;
-      targetCandidateCount: number;
-      exactCandidateLimit: number;
-      indexedFuzzyLimit: number;
-      broadFallbackLimit: number;
-    },
-  ): Promise<Map<string, DictionaryCandidate>> {
-    return this.collectRedisCandidatesInternal(redis, params, false);
-  }
-
-  private async collectRedisCandidatesInternal(
-    redis: RedisConnection,
-    params: {
-      resultLimit: number;
-      hskLevel?: number;
-      lookupTokens: DictionaryLookupTokens;
-      normalizedQuery: NormalizedDictionaryQuery;
-      targetCandidateCount: number;
-      exactCandidateLimit: number;
-      indexedFuzzyLimit: number;
-      broadFallbackLimit: number;
-    },
-    attemptedRepair: boolean,
-  ): Promise<Map<string, DictionaryCandidate>> {
-    const candidateIds = new Set<string>();
-
-    await this.collectRedisExactCandidates(redis, {
-      candidateIds,
-      lookupTokens: params.lookupTokens,
-      normalizedQuery: params.normalizedQuery,
-      limit: params.exactCandidateLimit,
-    });
-
-    if (candidateIds.size < params.targetCandidateCount) {
-      await this.collectRedisIndexedFuzzyCandidates(redis, {
-        candidateIds,
-        lookupTokens: params.lookupTokens,
-        normalizedQuery: params.normalizedQuery,
-        limit: params.indexedFuzzyLimit,
-      });
-    }
-
-    const shouldRunBroadFallback =
-      params.normalizedQuery.inputType === "english"
-        ? candidateIds.size === 0
-        : candidateIds.size < params.targetCandidateCount;
-
-    if (shouldRunBroadFallback) {
-      await this.collectRedisBroadFallbackCandidates(redis, {
-        candidateIds,
-        lookupTokens: params.lookupTokens,
-        normalizedQuery: params.normalizedQuery,
-        limit: params.broadFallbackLimit,
-      });
-    }
-
-    const candidateMap = await this.loadRedisCandidatesByIds(
-      redis,
-      Array.from(candidateIds),
-      params.hskLevel,
-    );
-
-    if (candidateIds.size > 0 && candidateMap.size === 0 && !attemptedRepair) {
-      logger.warn(
-        {
-          candidateIds: candidateIds.size,
-        },
-        "Dictionary Redis index returned candidate ids but no candidate payloads; attempting self-heal reindex",
-      );
-
-      await this.reindex(true);
-
-      if (this.runtimeBackend === "redis") {
-        const retryRedis = await getRedisClientConnection();
-
-        if (retryRedis) {
-          return this.collectRedisCandidatesInternal(retryRedis, params, true);
-        }
-      }
-
-      if (this.candidates.length > 0) {
-        return this.collectMemoryCandidates({
-          resultLimit: params.resultLimit,
-          hskLevel: params.hskLevel,
-          lookupTokens: params.lookupTokens,
-          normalizedQuery: params.normalizedQuery,
-          targetCandidateCount: params.targetCandidateCount,
-          exactCandidateLimit: params.exactCandidateLimit,
-          indexedFuzzyLimit: params.indexedFuzzyLimit,
-          broadFallbackLimit: params.broadFallbackLimit,
-        });
+    for (const candidatePath of candidatePaths) {
+      if (await this.canReadFile(candidatePath)) {
+        readablePaths.push(candidatePath);
       }
     }
 
-    return candidateMap;
-  }
-
-  private async collectRedisExactCandidates(
-    redis: RedisConnection,
-    params: {
-      candidateIds: Set<string>;
-      lookupTokens: DictionaryLookupTokens;
-      normalizedQuery: NormalizedDictionaryQuery;
-      limit: number;
-    },
-  ): Promise<void> {
-    const { candidateIds, lookupTokens, normalizedQuery, limit } = params;
-    const collector = this.createRedisCollector(candidateIds, limit);
-
-    if (normalizedQuery.containsChinese && normalizedQuery.raw) {
-      await this.collectFromRedisIndex(
-        redis,
-        "simplified",
-        [normalizedQuery.raw],
-        collector,
-      );
-      await this.collectFromRedisIndex(
-        redis,
-        "traditional",
-        [normalizedQuery.raw],
-        collector,
-      );
-    }
-
-    if (
-      lookupTokens.exactTokens.length > 0 &&
-      (normalizedQuery.containsChinese || normalizedQuery.isLikelyPinyin)
-    ) {
-      await this.collectFromRedisIndex(
-        redis,
-        "exact",
-        lookupTokens.exactTokens.slice(0, 24),
-        collector,
-      );
-    }
-
-    if (lookupTokens.toneTokens.length > 0) {
-      await this.collectFromRedisIndex(
-        redis,
-        "toneAgnostic",
-        lookupTokens.toneTokens.slice(0, 16),
-        collector,
-      );
-    }
-
-    if (lookupTokens.initialsTokens.length > 0) {
-      await this.collectFromRedisIndex(
-        redis,
-        "initials",
-        lookupTokens.initialsTokens.slice(0, 8),
-        collector,
-      );
-    }
-
-    if (
-      normalizedQuery.inputType === "english" &&
-      normalizedQuery.englishNormalized
-    ) {
-      await this.collectFromRedisIndex(
-        redis,
-        "englishExact",
-        [normalizedQuery.englishNormalized],
-        collector,
-      );
-    }
-  }
-
-  private async collectRedisIndexedFuzzyCandidates(
-    redis: RedisConnection,
-    params: {
-      candidateIds: Set<string>;
-      lookupTokens: DictionaryLookupTokens;
-      normalizedQuery: NormalizedDictionaryQuery;
-      limit: number;
-    },
-  ): Promise<void> {
-    const { candidateIds, normalizedQuery, limit } = params;
-    const collector = this.createRedisCollector(candidateIds, limit);
-
-    if (normalizedQuery.containsChinese && normalizedQuery.raw) {
-      await this.collectFromRedisWordPrefixIndex(
-        redis,
-        "simplifiedPrefix",
-        normalizedQuery.raw,
-        collector,
-      );
-
-      await this.collectFromRedisWordPrefixIndex(
-        redis,
-        "traditionalPrefix",
-        normalizedQuery.raw,
-        collector,
-      );
-    }
-
-    if (
-      normalizedQuery.isLikelyPinyin &&
-      normalizedQuery.pinyinCompact.length >= 2
-    ) {
-      await this.collectFromRedisExactPrefix(
-        redis,
-        normalizedQuery.pinyinCompact,
-        collector,
-      );
-    }
-
-    if (
-      normalizedQuery.inputType === "english" &&
-      normalizedQuery.englishWords.length > 0
-    ) {
-      const lookupWords = this.buildEnglishLookupWords(
-        normalizedQuery.englishWords,
-      );
-
-      if (lookupWords.length === 0) {
-        return;
-      }
-
-      await this.collectFromRedisIndex(
-        redis,
-        "englishWordBoundary",
-        lookupWords,
-        collector,
-      );
-    }
-  }
-
-  private async collectRedisBroadFallbackCandidates(
-    redis: RedisConnection,
-    params: {
-      candidateIds: Set<string>;
-      lookupTokens: DictionaryLookupTokens;
-      normalizedQuery: NormalizedDictionaryQuery;
-      limit: number;
-    },
-  ): Promise<void> {
-    const { candidateIds, lookupTokens, normalizedQuery, limit } = params;
-    const collector = this.createRedisCollector(candidateIds, limit);
-
-    if (
-      normalizedQuery.isLikelyPinyin &&
-      normalizedQuery.pinyinCompact.length >= 3 &&
-      lookupTokens.partialTokens.length > 0
-    ) {
-      await this.collectFromRedisIndex(
-        redis,
-        "partial",
-        lookupTokens.partialTokens.slice(0, 16),
-        collector,
-      );
-    }
-
-    if (normalizedQuery.containsChinese && normalizedQuery.raw.length >= 2) {
-      await this.collectFromRedisIndex(
-        redis,
-        "exact",
-        this.buildChineseLookupTokens(normalizedQuery.raw),
-        collector,
-      );
-    }
-
-    if (normalizedQuery.inputType === "english") {
-      const fallbackTokens = this.buildEnglishFallbackTokens(
-        this.buildEnglishLookupWords(normalizedQuery.englishWords),
-      );
-
-      if (fallbackTokens.length === 0) {
-        return;
-      }
-
-      await this.collectFromRedisIndex(
-        redis,
-        "englishRelatedPrefix",
-        fallbackTokens,
-        collector,
-      );
-    }
-  }
-
-  private createRedisCollector(
-    candidateIds: Set<string>,
-    limit: number,
-  ): RedisCandidateCollector {
-    return {
-      candidateIds,
-      remaining: Math.max(0, limit),
-    };
-  }
-
-  private addRedisCandidateId(
-    candidateId: string,
-    collector: RedisCandidateCollector,
-  ): void {
-    if (collector.remaining <= 0 || collector.candidateIds.has(candidateId)) {
-      return;
-    }
-
-    collector.candidateIds.add(candidateId);
-    collector.remaining -= 1;
-  }
-
-  private async collectFromRedisIndex(
-    redis: RedisConnection,
-    indexName: RedisIndexName,
-    tokens: string[],
-    collector: RedisCandidateCollector,
-  ): Promise<void> {
-    if (collector.remaining <= 0 || tokens.length === 0) {
-      return;
-    }
-
-    const normalizedTokens = Array.from(
-      new Set(tokens.map((token) => token.trim()).filter(Boolean)),
-    );
-
-    if (normalizedTokens.length === 0) {
-      return;
-    }
-
-    const hashKey = REDIS_INDEX_HASHES[indexName];
-
-    for (
-      let chunkStart = 0;
-      chunkStart < normalizedTokens.length && collector.remaining > 0;
-      chunkStart += REDIS_HASH_READ_BATCH_SIZE
-    ) {
-      const chunk = normalizedTokens.slice(
-        chunkStart,
-        chunkStart + REDIS_HASH_READ_BATCH_SIZE,
-      );
-      const payloads = await redis.hmGet(hashKey, chunk);
-
-      for (const payload of payloads) {
-        if (collector.remaining <= 0) {
-          return;
-        }
-
-        if (typeof payload !== "string" || !payload) {
-          continue;
-        }
-
-        for (const candidateId of this.parseRedisIndexPayload(payload)) {
-          if (collector.remaining <= 0) {
-            return;
-          }
-
-          this.addRedisCandidateId(candidateId, collector);
-        }
-      }
-    }
-  }
-
-  private async collectFromRedisWordPrefixIndex(
-    redis: RedisConnection,
-    indexName: "simplifiedPrefix" | "traditionalPrefix",
-    query: string,
-    collector: RedisCandidateCollector,
-  ): Promise<void> {
-    if (!query || collector.remaining <= 0) {
-      return;
-    }
-
-    const chars = Array.from(query.trim());
-    const prefix = chars.slice(0, PREFIX_INDEX_MAX_LENGTH).join("");
-
-    if (!prefix) {
-      return;
-    }
-
-    await this.collectFromRedisIndex(redis, indexName, [prefix], collector);
-  }
-
-  private async collectFromRedisExactPrefix(
-    redis: RedisConnection,
-    prefixToken: string,
-    collector: RedisCandidateCollector,
-  ): Promise<void> {
-    if (collector.remaining <= 0) {
-      return;
-    }
-
-    const normalizedPrefix = prefixToken.toLowerCase().replace(/\s+/g, "");
-
-    if (!normalizedPrefix || normalizedPrefix.length < 2) {
-      return;
-    }
-
-    const prefix =
-      normalizedPrefix.length <= PREFIX_INDEX_MAX_LENGTH
-        ? normalizedPrefix
-        : normalizedPrefix.slice(0, PREFIX_INDEX_MAX_LENGTH);
-
-    await this.collectFromRedisIndex(redis, "exactPrefix", [prefix], collector);
-  }
-
-  private async loadRedisCandidatesByIds(
-    redis: RedisConnection,
-    candidateIds: string[],
-    hskLevel: number | undefined,
-  ): Promise<Map<string, DictionaryCandidate>> {
-    const candidateMap = new Map<string, DictionaryCandidate>();
-
-    if (candidateIds.length === 0) {
-      return candidateMap;
-    }
-
-    for (
-      let chunkStart = 0;
-      chunkStart < candidateIds.length;
-      chunkStart += REDIS_HASH_READ_BATCH_SIZE
-    ) {
-      const chunk = candidateIds.slice(
-        chunkStart,
-        chunkStart + REDIS_HASH_READ_BATCH_SIZE,
-      );
-
-      if (chunk.length === 0) {
-        continue;
-      }
-
-      const payloads = await redis.hmGet(REDIS_ENTRIES_HASH, chunk);
-
-      for (let index = 0; index < chunk.length; index += 1) {
-        const payload = payloads[index];
-
-        if (typeof payload !== "string" || !payload) {
-          continue;
-        }
-
-        try {
-          const candidate = JSON.parse(payload) as DictionaryCandidate;
-
-          if (!candidate._id) {
-            candidate._id = chunk[index];
-          }
-
-          if (
-            hskLevel != null &&
-            candidate.hskLevel != null &&
-            candidate.hskLevel !== hskLevel
-          ) {
-            continue;
-          }
-
-          if (hskLevel != null && candidate.hskLevel == null) {
-            continue;
-          }
-
-          candidateMap.set(candidate._id, candidate);
-        } catch {
-          // Ignore malformed candidate payloads and continue serving search.
-        }
-      }
-    }
-
-    return candidateMap;
-  }
-
-  private async readRedisMeta(
-    redis: RedisConnection,
-  ): Promise<RedisDictionaryMeta | null> {
-    try {
-      const payload = await redis.hGetAll(REDIS_META_HASH);
-
-      if (!payload || Object.keys(payload).length === 0) {
-        return null;
+    if (readablePaths.length === 0) {
+      if (configured) {
+        logger.warn(
+          {
+            path: candidatePaths[0],
+          },
+          "Configured dictionary JSON file not found or unreadable; using bundled cc-cedict data",
+        );
+      } else {
+        logger.info(
+          "No custom dictionary JSON file found; using bundled cc-cedict data",
+        );
       }
 
       return {
-        status: payload.status ?? "unknown",
-        totalRows: this.parseInt(payload.totalRows),
-        totalIndexedEntries: this.parseInt(payload.totalIndexedEntries),
+        rows: (ccCedict.data.all as CedictRow[]) ?? [],
+        sourceLabel: "cc-cedict",
       };
-    } catch (error) {
-      logger.warn({ error }, "Dictionary Redis metadata read failed");
-      return null;
     }
+
+    for (const candidatePath of readablePaths) {
+      try {
+        const raw = await readFile(candidatePath, "utf8");
+        const parsed = JSON.parse(raw) as unknown;
+        const rows = this.extractRowsFromParsedJson(parsed);
+
+        if (rows.length === 0) {
+          throw new Error("Dictionary JSON is empty");
+        }
+
+        return {
+          rows,
+          sourceLabel: candidatePath,
+        };
+      } catch (error) {
+        logger.warn(
+          {
+            path: candidatePath,
+            error,
+          },
+          "Dictionary JSON load attempt failed",
+        );
+      }
+    }
+
+    logger.warn(
+      {
+        paths: readablePaths,
+      },
+      "Dictionary JSON file(s) could not be parsed; falling back to bundled cc-cedict data",
+    );
+
+    return {
+      rows: (ccCedict.data.all as CedictRow[]) ?? [],
+      sourceLabel: "cc-cedict",
+    };
   }
 
-  private async isRedisIndexHealthy(redis: RedisConnection): Promise<boolean> {
+  private async canReadFile(filePath: string): Promise<boolean> {
     try {
-      const [entryProbe, hanziProbe, englishProbe] = await Promise.all([
-        redis.hmGet(REDIS_ENTRIES_HASH, ["1"]),
-        redis.hmGet(REDIS_INDEX_HASHES.simplified, ["你"]),
-        redis.hmGet(REDIS_INDEX_HASHES.englishWordBoundary, ["hello"]),
-      ]);
-
-      const hasEntryPayload =
-        typeof entryProbe[0] === "string" && entryProbe[0].length > 0;
-      const hasHanziIndex =
-        this.parseRedisIndexPayload(String(hanziProbe[0] ?? "")).length > 0;
-      const hasEnglishIndex =
-        this.parseRedisIndexPayload(String(englishProbe[0] ?? "")).length > 0;
-
-      return hasEntryPayload && hasHanziIndex && hasEnglishIndex;
-    } catch (error) {
-      logger.warn({ error }, "Dictionary Redis integrity probe failed");
+      await access(filePath, fsConstants.R_OK);
+      return true;
+    } catch {
       return false;
     }
   }
 
-  private async persistRedisIndex(
-    redis: RedisConnection,
-    payload: {
-      candidates: DictionaryCandidate[];
-      indexes: DictionaryIndexes;
-      totalRows: number;
-      processedRows: number;
-      insertedRows: number;
-      skippedDuplicateRows: number;
-      hskMappedRows: number;
-      startedAt: number;
-    },
-  ): Promise<void> {
-    const nowIso = new Date().toISOString();
-
-    await redis.hSet(REDIS_META_HASH, {
-      status: "building",
-      version: REDIS_INDEX_VERSION,
-      updatedAt: nowIso,
-      totalRows: String(payload.totalRows),
-      totalIndexedEntries: "0",
-    });
-
-    await redis.del([REDIS_ENTRIES_HASH, ...Object.values(REDIS_INDEX_HASHES)]);
-
-    await this.writeCandidatesToRedis(redis, payload.candidates);
-
-    for (const [indexName, index] of Object.entries(payload.indexes) as Array<
-      [RedisIndexName, Map<string, string[]>]
-    >) {
-      await this.writeIndexToRedis(redis, REDIS_INDEX_HASHES[indexName], index);
+  private extractRowsFromParsedJson(parsed: unknown): unknown[] {
+    if (Array.isArray(parsed)) {
+      return parsed;
     }
 
-    await redis.hSet(REDIS_META_HASH, {
-      status: "ready",
-      version: REDIS_INDEX_VERSION,
-      updatedAt: nowIso,
-      totalRows: String(payload.totalRows),
-      processedRows: String(payload.processedRows),
-      insertedRows: String(payload.insertedRows),
-      skippedDuplicateRows: String(payload.skippedDuplicateRows),
-      hskMappedRows: String(payload.hskMappedRows),
-      totalIndexedEntries: String(payload.candidates.length),
-      durationMs: String(Date.now() - payload.startedAt),
-    });
-  }
+    if (parsed && typeof parsed === "object") {
+      const payload = parsed as Record<string, unknown>;
+      const candidateKeys = ["entries", "data", "items", "dictionary"];
 
-  private async writeCandidatesToRedis(
-    redis: RedisConnection,
-    candidates: DictionaryCandidate[],
-  ): Promise<void> {
-    let chunk: Record<string, string> = {};
-    let chunkSize = 0;
-
-    for (const candidate of candidates) {
-      chunk[candidate._id] = JSON.stringify(candidate);
-      chunkSize += 1;
-
-      if (chunkSize >= REDIS_HASH_WRITE_BATCH_SIZE) {
-        await redis.hSet(REDIS_ENTRIES_HASH, chunk);
-        chunk = {};
-        chunkSize = 0;
+      for (const key of candidateKeys) {
+        const candidate = payload[key];
+        if (Array.isArray(candidate)) {
+          return candidate;
+        }
       }
     }
 
-    if (chunkSize > 0) {
-      await redis.hSet(REDIS_ENTRIES_HASH, chunk);
-    }
+    return [];
   }
 
-  private async writeIndexToRedis(
-    redis: RedisConnection,
-    hashKey: string,
-    index: Map<string, string[]>,
-  ): Promise<void> {
-    let chunk: Record<string, string> = {};
-    let chunkSize = 0;
-
-    for (const [token, candidateIds] of index.entries()) {
-      chunk[token] = JSON.stringify(candidateIds);
-      chunkSize += 1;
-
-      if (chunkSize >= REDIS_HASH_WRITE_BATCH_SIZE) {
-        await redis.hSet(hashKey, chunk);
-        chunk = {};
-        chunkSize = 0;
-      }
+  private normalizeRawEntry(
+    raw: unknown,
+    rowIndex: number,
+    hskByWord: Map<string, number>,
+  ): IndexedDictionaryEntry | null {
+    if (Array.isArray(raw)) {
+      return this.normalizeCedictArrayRow(raw, rowIndex, hskByWord);
     }
 
-    if (chunkSize > 0) {
-      await redis.hSet(hashKey, chunk);
-    }
-  }
-
-  private parseRedisIndexPayload(payload: string): string[] {
-    try {
-      const parsed = JSON.parse(payload);
-
-      if (!Array.isArray(parsed)) {
-        return [];
-      }
-
-      return parsed
-        .map((candidateId) => String(candidateId).trim())
-        .filter((candidateId) => candidateId.length > 0);
-    } catch {
-      return [];
-    }
-  }
-
-  private buildChineseLookupTokens(query: string): string[] {
-    const normalized = query.trim();
-
-    if (!normalized) {
-      return [];
+    if (!raw || typeof raw !== "object") {
+      return null;
     }
 
-    const chars = Array.from(normalized);
-    const maxWindow = Math.min(4, chars.length);
-    const tokenSet = new Set<string>([normalized]);
+    const entry = raw as RawDictionaryEntry;
 
-    for (let size = 1; size <= maxWindow; size += 1) {
-      for (let start = 0; start <= chars.length - size; start += 1) {
-        tokenSet.add(chars.slice(start, start + size).join(""));
-      }
+    const simplified = readStringField(entry, [
+      "simplified",
+      "chinese",
+      "hanzi",
+      "word",
+      "simplifiedChinese",
+    ]);
+    const traditional =
+      readStringField(entry, ["traditional", "traditionalChinese"]) ??
+      simplified;
+
+    if (!simplified && !traditional) {
+      return null;
     }
 
-    return Array.from(tokenSet);
-  }
+    const pinyinTone =
+      readStringField(entry, [
+        "pinyin_tone",
+        "pinyinTone",
+        "pinyin",
+        "pinyinMarked",
+      ]) ?? "";
+    const pinyinNumberedRaw =
+      readStringField(entry, [
+        "pinyin_numbered",
+        "pinyinNumbered",
+        "pinyinNumeric",
+      ]) ?? pinyinTone;
 
-  private buildEnglishFallbackTokens(words: string[]): string[] {
-    if (words.length === 0) {
-      return [];
+    const englishDefinitions = readEnglishField(entry);
+    if (englishDefinitions.length === 0) {
+      return null;
     }
 
-    const tokenSet = new Set<string>();
+    const pinyinNumbered = normalizePinyinNumbered(pinyinNumberedRaw);
+    const pinyinToneAgnostic = normalizePinyinBase(pinyinNumberedRaw);
 
-    for (const word of words.slice(0, 3)) {
-      if (!word) {
-        continue;
-      }
-
-      const maxLength = Math.min(PREFIX_INDEX_MAX_LENGTH, word.length - 1);
-      for (let size = 2; size <= maxLength; size += 1) {
-        tokenSet.add(word.slice(0, size));
-      }
-    }
-
-    return Array.from(tokenSet);
-  }
-
-  private parseInt(value: string | undefined): number {
-    if (!value) {
-      return 0;
-    }
-
-    const parsed = Number.parseInt(value, 10);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
-  private buildCacheKey(params: {
-    query: string;
-    limit: number;
-    hskLevel?: number;
-  }): string {
-    const queryPart = encodeURIComponent(params.query);
-    const hskPart = params.hskLevel ?? "all";
-    return `dictionary:search:${REDIS_INDEX_VERSION}:${params.limit}:${hskPart}:${queryPart}`;
-  }
-
-  private collectExactCandidates(params: {
-    candidateMap: Map<string, DictionaryCandidate>;
-    hskLevel?: number;
-    lookupTokens: DictionaryLookupTokens;
-    normalizedQuery: NormalizedDictionaryQuery;
-    limit: number;
-  }): void {
-    const { candidateMap, hskLevel, lookupTokens, normalizedQuery, limit } =
-      params;
-    const collector = this.createCollector(candidateMap, hskLevel, limit);
-
-    if (normalizedQuery.containsChinese && normalizedQuery.raw) {
-      this.collectFromIndex(
-        this.indexes.simplified,
-        [normalizedQuery.raw],
-        collector,
-      );
-      this.collectFromIndex(
-        this.indexes.traditional,
-        [normalizedQuery.raw],
-        collector,
-      );
-    }
-
-    if (
-      lookupTokens.exactTokens.length > 0 &&
-      (normalizedQuery.containsChinese || normalizedQuery.isLikelyPinyin)
-    ) {
-      this.collectFromIndex(
-        this.indexes.exact,
-        lookupTokens.exactTokens.slice(0, 24),
-        collector,
-      );
-    }
-
-    if (lookupTokens.toneTokens.length > 0) {
-      this.collectFromIndex(
-        this.indexes.toneAgnostic,
-        lookupTokens.toneTokens.slice(0, 16),
-        collector,
-      );
-    }
-
-    if (lookupTokens.initialsTokens.length > 0) {
-      this.collectFromIndex(
-        this.indexes.initials,
-        lookupTokens.initialsTokens.slice(0, 8),
-        collector,
-      );
-    }
-
-    if (
-      normalizedQuery.inputType === "english" &&
-      normalizedQuery.englishNormalized
-    ) {
-      this.collectFromIndex(
-        this.indexes.englishExact,
-        [normalizedQuery.englishNormalized],
-        collector,
-      );
-    }
-  }
-
-  private collectIndexedFuzzyCandidates(params: {
-    candidateMap: Map<string, DictionaryCandidate>;
-    hskLevel?: number;
-    lookupTokens: DictionaryLookupTokens;
-    normalizedQuery: NormalizedDictionaryQuery;
-    limit: number;
-  }): void {
-    const { candidateMap, hskLevel, normalizedQuery, limit } = params;
-    const collector = this.createCollector(candidateMap, hskLevel, limit);
-
-    if (normalizedQuery.containsChinese && normalizedQuery.raw) {
-      this.collectFromWordPrefixIndex({
-        prefixIndex: this.indexes.simplifiedPrefix,
-        wordField: "simplified",
-        query: normalizedQuery.raw,
-        collector,
+    const hskLevel =
+      toOptionalNumber(entry.hskLevel ?? entry.hsk ?? entry.level) ??
+      this.resolveMappedHskLevel({
+        simplified: simplified ?? traditional ?? "",
+        traditional: traditional ?? simplified ?? "",
+        hskByWord,
       });
 
-      this.collectFromWordPrefixIndex({
-        prefixIndex: this.indexes.traditionalPrefix,
-        wordField: "traditional",
-        query: normalizedQuery.raw,
-        collector,
-      });
-    }
+    const id = readStringField(entry, ["id", "_id"]) ?? String(rowIndex + 1);
 
-    if (
-      normalizedQuery.isLikelyPinyin &&
-      normalizedQuery.pinyinCompact.length >= 2
-    ) {
-      this.collectFromExactPrefix(normalizedQuery.pinyinCompact, collector);
-    }
+    const englishNormalized = uniqueStrings(
+      englishDefinitions
+        .map((definition) => normalizeEnglishText(definition))
+        .filter((definition) => definition.length > 0),
+    );
 
-    if (
-      normalizedQuery.inputType === "english" &&
-      normalizedQuery.englishWords.length > 0
-    ) {
-      const lookupWords = this.buildEnglishLookupWords(
-        normalizedQuery.englishWords,
-      );
+    const englishWords = uniqueStrings(
+      englishNormalized.flatMap((definition) =>
+        definition
+          .split(" ")
+          .filter(
+            (word) => word.length >= 2 && !COMMON_ENGLISH_STOP_WORDS.has(word),
+          ),
+      ),
+    );
 
-      if (lookupWords.length === 0) {
-        return;
-      }
-
-      this.collectFromIndex(
-        this.indexes.englishWordBoundary,
-        lookupWords,
-        collector,
-      );
-    }
-  }
-
-  private collectBroadFallbackCandidates(params: {
-    candidateMap: Map<string, DictionaryCandidate>;
-    hskLevel?: number;
-    lookupTokens: DictionaryLookupTokens;
-    normalizedQuery: NormalizedDictionaryQuery;
-    limit: number;
-  }): void {
-    const { candidateMap, hskLevel, lookupTokens, normalizedQuery, limit } =
-      params;
-    const collector = this.createCollector(candidateMap, hskLevel, limit);
-
-    if (
-      normalizedQuery.isLikelyPinyin &&
-      normalizedQuery.pinyinCompact.length >= 3 &&
-      lookupTokens.partialTokens.length > 0
-    ) {
-      this.collectFromIndex(
-        this.indexes.partial,
-        lookupTokens.partialTokens.slice(0, 16),
-        collector,
-      );
-    }
-
-    if (normalizedQuery.containsChinese && normalizedQuery.raw.length >= 2) {
-      this.collectByChineseContains(normalizedQuery.raw, collector);
-    }
-
-    if (
-      normalizedQuery.inputType === "english" &&
-      normalizedQuery.englishWords.length > 0
-    ) {
-      const fallbackTokens = this.buildEnglishFallbackTokens(
-        this.buildEnglishLookupWords(normalizedQuery.englishWords),
-      );
-
-      if (fallbackTokens.length === 0) {
-        return;
-      }
-
-      this.collectFromIndex(
-        this.indexes.englishRelatedPrefix,
-        fallbackTokens,
-        collector,
-      );
-    }
-  }
-
-  private createCollector(
-    candidateMap: Map<string, DictionaryCandidate>,
-    hskLevel: number | undefined,
-    limit: number,
-  ): CandidateCollector {
     return {
-      candidateMap,
+      id,
+      simplified: simplified ?? traditional ?? "",
+      traditional: traditional ?? simplified ?? "",
+      pinyinNumbered,
+      pinyinToneAgnostic,
+      pinyinToneAgnosticCompact: compactAlphaNumeric(pinyinToneAgnostic),
+      pinyinNumberedCompact: compactAlphaNumeric(pinyinNumbered),
+      pinyinInitials: extractPinyinInitials(pinyinToneAgnostic),
+      englishDefinitions,
+      englishNormalized,
+      englishWords,
       hskLevel,
-      remaining: Math.max(0, limit),
     };
   }
 
-  private addCandidate(
-    candidateId: string,
-    collector: CandidateCollector,
-  ): void {
-    if (collector.remaining <= 0 || collector.candidateMap.has(candidateId)) {
-      return;
+  private normalizeCedictArrayRow(
+    row: unknown[],
+    rowIndex: number,
+    hskByWord: Map<string, number>,
+  ): IndexedDictionaryEntry | null {
+    const traditional = String(row[0] ?? "").trim();
+    const simplified = String(row[1] ?? "").trim();
+    const pinyinRaw = String(row[2] ?? "").trim();
+    const englishDefinitions = normalizeEnglishDefinitions(row[3]);
+
+    if (!simplified || englishDefinitions.length === 0) {
+      return null;
     }
 
-    const candidate = this.candidateById.get(candidateId);
+    const pinyinNumbered = normalizePinyinNumbered(pinyinRaw);
+    const pinyinToneAgnostic = normalizePinyinBase(pinyinRaw);
 
-    if (!candidate) {
-      return;
-    }
+    const englishNormalized = uniqueStrings(
+      englishDefinitions
+        .map((definition) => normalizeEnglishText(definition))
+        .filter((definition) => definition.length > 0),
+    );
 
-    if (
-      collector.hskLevel != null &&
-      candidate.hskLevel !== collector.hskLevel
-    ) {
-      return;
-    }
+    const englishWords = uniqueStrings(
+      englishNormalized.flatMap((definition) =>
+        definition
+          .split(" ")
+          .filter(
+            (word) => word.length >= 2 && !COMMON_ENGLISH_STOP_WORDS.has(word),
+          ),
+      ),
+    );
 
-    collector.candidateMap.set(candidateId, candidate);
-    collector.remaining -= 1;
+    const hskLevel =
+      toOptionalNumber(row[4]) ??
+      this.resolveMappedHskLevel({
+        simplified,
+        traditional,
+        hskByWord,
+      });
+
+    return {
+      id: String(rowIndex + 1),
+      simplified,
+      traditional: traditional || simplified,
+      pinyinNumbered,
+      pinyinToneAgnostic,
+      pinyinToneAgnosticCompact: compactAlphaNumeric(pinyinToneAgnostic),
+      pinyinNumberedCompact: compactAlphaNumeric(pinyinNumbered),
+      pinyinInitials: extractPinyinInitials(pinyinToneAgnostic),
+      englishDefinitions,
+      englishNormalized,
+      englishWords,
+      hskLevel,
+    };
   }
 
-  private collectFromIndex(
-    index: Map<string, string[]>,
-    tokens: string[],
-    collector: CandidateCollector,
-  ): void {
-    if (collector.remaining <= 0 || tokens.length === 0) {
-      return;
+  private resolveMappedHskLevel(input: {
+    simplified: string;
+    traditional: string;
+    hskByWord: Map<string, number>;
+  }): number | null {
+    const simplifiedKey = normalizeChinese(input.simplified);
+    const traditionalKey = normalizeChinese(input.traditional);
+    const levels: number[] = [];
+
+    const simplifiedLevel = input.hskByWord.get(simplifiedKey);
+    if (typeof simplifiedLevel === "number") {
+      levels.push(simplifiedLevel);
     }
 
-    const seenTokens = new Set<string>();
+    const traditionalLevel = input.hskByWord.get(traditionalKey);
+    if (typeof traditionalLevel === "number") {
+      levels.push(traditionalLevel);
+    }
 
-    for (const token of tokens) {
-      if (collector.remaining <= 0) {
-        return;
-      }
+    if (levels.length === 0) {
+      return null;
+    }
 
-      const normalizedToken = token.trim();
+    return Math.min(...levels);
+  }
 
-      if (!normalizedToken || seenTokens.has(normalizedToken)) {
-        continue;
-      }
+  private async loadHskVocabularyMapFromDatabase(): Promise<
+    Map<string, number>
+  > {
+    const hskByWord = new Map<string, number>();
 
-      seenTokens.add(normalizedToken);
+    try {
+      const rows = await VocabularyModel.aggregate<VocabularyLevelRow>([
+        {
+          $lookup: {
+            from: "courses",
+            localField: "course",
+            foreignField: "_id",
+            as: "courseDoc",
+          },
+        },
+        {
+          $unwind: "$courseDoc",
+        },
+        {
+          $match: {
+            "courseDoc.level": { $gte: 1, $lte: 9 },
+          },
+        },
+        {
+          $project: {
+            _id: 0,
+            titleZh: 1,
+            level: "$courseDoc.level",
+          },
+        },
+      ]).exec();
 
-      const candidateIds = index.get(normalizedToken);
+      for (const row of rows) {
+        const titleZh = normalizeChinese(
+          typeof row.titleZh === "string" ? row.titleZh : "",
+        );
+        const level = toOptionalNumber(row.level);
 
-      if (!candidateIds) {
-        continue;
-      }
-
-      for (const candidateId of candidateIds) {
-        if (collector.remaining <= 0) {
-          return;
+        if (!titleZh || level == null) {
+          continue;
         }
 
-        this.addCandidate(candidateId, collector);
-      }
-    }
-  }
-
-  private collectFromWordPrefixIndex(params: {
-    prefixIndex: Map<string, string[]>;
-    wordField: "simplified" | "traditional";
-    query: string;
-    collector: CandidateCollector;
-  }): void {
-    const { prefixIndex, wordField, query, collector } = params;
-
-    if (!query || collector.remaining <= 0) {
-      return;
-    }
-
-    if (query.length <= PREFIX_INDEX_MAX_LENGTH) {
-      this.collectFromIndex(prefixIndex, [query], collector);
-      return;
-    }
-
-    const prefix = query.slice(0, PREFIX_INDEX_MAX_LENGTH);
-    const candidateIds = prefixIndex.get(prefix);
-
-    if (!candidateIds) {
-      return;
-    }
-
-    for (const candidateId of candidateIds) {
-      if (collector.remaining <= 0) {
-        return;
+        const existing = hskByWord.get(titleZh);
+        if (existing == null || level < existing) {
+          hskByWord.set(titleZh, level);
+        }
       }
 
-      const candidate = this.candidateById.get(candidateId);
-
-      if (!candidate || !candidate[wordField].startsWith(query)) {
-        continue;
-      }
-
-      this.addCandidate(candidateId, collector);
-    }
-  }
-
-  private collectFromExactPrefix(
-    prefixToken: string,
-    collector: CandidateCollector,
-  ): void {
-    if (collector.remaining <= 0) {
-      return;
-    }
-
-    const normalizedPrefix = prefixToken.toLowerCase().replace(/\s+/g, "");
-
-    if (!normalizedPrefix || normalizedPrefix.length < 2) {
-      return;
-    }
-
-    if (normalizedPrefix.length <= PREFIX_INDEX_MAX_LENGTH) {
-      this.collectFromIndex(
-        this.indexes.exactPrefix,
-        [normalizedPrefix],
-        collector,
+      logger.info(
+        {
+          mappedWords: hskByWord.size,
+          vocabularyRows: rows.length,
+        },
+        "Loaded HSK dictionary mapping from vocabulary database",
       );
-      return;
-    }
-
-    const fallbackPrefix = normalizedPrefix.slice(0, PREFIX_INDEX_MAX_LENGTH);
-    const candidateIds = this.indexes.exactPrefix.get(fallbackPrefix);
-
-    if (!candidateIds) {
-      return;
-    }
-
-    for (const candidateId of candidateIds) {
-      if (collector.remaining <= 0) {
-        return;
-      }
-
-      const candidate = this.candidateById.get(candidateId);
-
-      if (!candidate) {
-        continue;
-      }
-
-      const hasMatch = candidate.searchTokens.exact.some((token) =>
-        token.toLowerCase().replace(/\s+/g, "").startsWith(normalizedPrefix),
+    } catch (error) {
+      logger.warn(
+        { error },
+        "Failed to load HSK mapping from vocabulary database; using source-only mapping",
       );
-
-      if (!hasMatch) {
-        continue;
-      }
-
-      this.addCandidate(candidateId, collector);
-    }
-  }
-
-  private collectByChineseContains(
-    query: string,
-    collector: CandidateCollector,
-  ): void {
-    if (!query || collector.remaining <= 0) {
-      return;
     }
 
-    if (query.length <= 4) {
-      this.collectFromIndex(this.indexes.exact, [query], collector);
-      return;
-    }
-
-    for (const candidate of this.candidates) {
-      if (collector.remaining <= 0) {
-        return;
-      }
-
-      if (
-        candidate.simplified.includes(query) ||
-        candidate.traditional.includes(query)
-      ) {
-        this.addCandidate(candidate._id, collector);
-      }
-    }
+    return hskByWord;
   }
 
   private createEmptyIndexes(): DictionaryIndexes {
     return {
-      simplified: new Map<string, string[]>(),
-      traditional: new Map<string, string[]>(),
-      simplifiedPrefix: new Map<string, string[]>(),
-      traditionalPrefix: new Map<string, string[]>(),
-      exact: new Map<string, string[]>(),
-      exactPrefix: new Map<string, string[]>(),
-      toneAgnostic: new Map<string, string[]>(),
-      initials: new Map<string, string[]>(),
-      partial: new Map<string, string[]>(),
-      englishExact: new Map<string, string[]>(),
-      englishWordBoundary: new Map<string, string[]>(),
-      englishRelatedPrefix: new Map<string, string[]>(),
+      chineseExact: new Map<string, number[]>(),
+      chinesePrefix: new Map<string, number[]>(),
+      pinyinExact: new Map<string, number[]>(),
+      pinyinPrefix: new Map<string, number[]>(),
+      pinyinInitials: new Map<string, number[]>(),
+      englishExact: new Map<string, number[]>(),
+      englishWord: new Map<string, number[]>(),
+      englishPrefix: new Map<string, number[]>(),
     };
   }
 
-  private indexCandidate(
+  private indexEntry(
     indexes: DictionaryIndexes,
-    candidate: DictionaryCandidate,
-    partialTokens: string[],
+    entry: IndexedDictionaryEntry,
+    entryIndex: number,
   ): void {
-    this.addIndexValue(indexes.simplified, candidate.simplified, candidate._id);
+    const simplified = normalizeChinese(entry.simplified);
+    const traditional = normalizeChinese(entry.traditional);
+
+    this.addIndexValue(indexes.chineseExact, simplified, entryIndex);
+    this.addIndexValue(indexes.chineseExact, traditional, entryIndex);
+    this.addChinesePrefixes(indexes.chinesePrefix, simplified, entryIndex);
+    this.addChinesePrefixes(indexes.chinesePrefix, traditional, entryIndex);
+
     this.addIndexValue(
-      indexes.traditional,
-      candidate.traditional,
-      candidate._id,
+      indexes.pinyinExact,
+      entry.pinyinToneAgnostic,
+      entryIndex,
+    );
+    this.addIndexValue(
+      indexes.pinyinExact,
+      entry.pinyinToneAgnosticCompact,
+      entryIndex,
+    );
+    this.addIndexValue(
+      indexes.pinyinExact,
+      entry.pinyinNumberedCompact,
+      entryIndex,
     );
 
-    this.addWordPrefixes(
-      indexes.simplifiedPrefix,
-      candidate.simplified,
-      candidate._id,
+    this.addAsciiPrefixes(
+      indexes.pinyinPrefix,
+      entry.pinyinToneAgnosticCompact,
+      entryIndex,
+      PINYIN_PREFIX_MAX_LENGTH,
     );
-    this.addWordPrefixes(
-      indexes.traditionalPrefix,
-      candidate.traditional,
-      candidate._id,
+    this.addAsciiPrefixes(
+      indexes.pinyinPrefix,
+      entry.pinyinNumberedCompact,
+      entryIndex,
+      PINYIN_PREFIX_MAX_LENGTH,
     );
 
-    for (const token of candidate.searchTokens.exact) {
-      this.addIndexValue(indexes.exact, token, candidate._id);
-      this.addAsciiPrefixes(indexes.exactPrefix, token, candidate._id);
+    this.addIndexValue(
+      indexes.pinyinInitials,
+      entry.pinyinInitials,
+      entryIndex,
+    );
+
+    for (const definition of entry.englishNormalized) {
+      this.addIndexValue(indexes.englishExact, definition, entryIndex);
     }
 
-    for (const token of candidate.searchTokens.toneAgnostic) {
-      this.addIndexValue(indexes.toneAgnostic, token, candidate._id);
-    }
-
-    for (const token of candidate.searchTokens.initials) {
-      this.addIndexValue(indexes.initials, token, candidate._id);
-    }
-
-    for (const token of partialTokens) {
-      this.addIndexValue(indexes.partial, token, candidate._id);
-    }
-
-    this.addEnglishIndexes(indexes, candidate);
-  }
-
-  private addEnglishIndexes(
-    indexes: DictionaryIndexes,
-    candidate: DictionaryCandidate,
-  ): void {
-    const seenWords = new Set<string>();
-
-    for (const definition of candidate.englishNormalized) {
-      const normalizedDefinition = definition.trim();
-
-      if (!normalizedDefinition) {
-        continue;
-      }
-
-      this.addIndexValue(
-        indexes.englishExact,
-        normalizedDefinition,
-        candidate._id,
+    for (const word of entry.englishWords) {
+      this.addIndexValue(indexes.englishWord, word, entryIndex);
+      this.addAsciiPrefixes(
+        indexes.englishPrefix,
+        word,
+        entryIndex,
+        ENGLISH_PREFIX_MAX_LENGTH,
       );
-
-      const words = this.extractEnglishWords(normalizedDefinition);
-
-      for (const word of words) {
-        if (!seenWords.has(word)) {
-          this.addIndexValue(indexes.englishWordBoundary, word, candidate._id);
-          seenWords.add(word);
-        }
-
-        const maxLength = Math.min(PREFIX_INDEX_MAX_LENGTH, word.length - 1);
-
-        for (let size = 2; size <= maxLength; size += 1) {
-          this.addIndexValue(
-            indexes.englishRelatedPrefix,
-            word.slice(0, size),
-            candidate._id,
-          );
-        }
-      }
     }
-  }
-
-  private extractEnglishWords(value: string): string[] {
-    const matches = value.match(ENGLISH_WORD_PATTERN);
-
-    if (!matches) {
-      return [];
-    }
-
-    return Array.from(
-      new Set(
-        matches.map((word) => word.trim()).filter((word) => word.length > 1),
-      ),
-    );
-  }
-
-  private buildEnglishLookupWords(words: string[]): string[] {
-    const uniqueWords = Array.from(
-      new Set(
-        words.map((word) => word.trim()).filter((word) => word.length > 1),
-      ),
-    );
-
-    if (uniqueWords.length === 0) {
-      return [];
-    }
-
-    const nonStopWords = uniqueWords.filter(
-      (word) => !ENGLISH_STOP_WORDS.has(word),
-    );
-    const prioritizedWords =
-      nonStopWords.length > 0 ? nonStopWords : uniqueWords;
-
-    return prioritizedWords.sort((left, right) => right.length - left.length);
   }
 
   private addIndexValue(
-    index: Map<string, string[]>,
-    key: string,
-    candidateId: string,
+    index: Map<string, number[]>,
+    token: string,
+    entryIndex: number,
   ): void {
-    if (!key) {
-      return;
-    }
-
-    const list = index.get(key);
-
-    if (list) {
-      list.push(candidateId);
-      return;
-    }
-
-    index.set(key, [candidateId]);
-  }
-
-  private addWordPrefixes(
-    index: Map<string, string[]>,
-    word: string,
-    candidateId: string,
-  ): void {
-    const normalized = word.trim();
-
+    const normalized = token.trim();
     if (!normalized) {
       return;
     }
 
-    const chars = Array.from(normalized);
-    const maxLength = Math.min(PREFIX_INDEX_MAX_LENGTH, chars.length);
+    const existing = index.get(normalized);
+    if (!existing) {
+      index.set(normalized, [entryIndex]);
+      return;
+    }
+
+    const last = existing[existing.length - 1];
+    if (last !== entryIndex) {
+      existing.push(entryIndex);
+    }
+  }
+
+  private addChinesePrefixes(
+    index: Map<string, number[]>,
+    word: string,
+    entryIndex: number,
+  ): void {
+    const chars = Array.from(word);
+    const maxLength = Math.min(CHINESE_PREFIX_MAX_LENGTH, chars.length);
 
     for (let size = 1; size <= maxLength; size += 1) {
-      this.addIndexValue(index, chars.slice(0, size).join(""), candidateId);
+      this.addIndexValue(index, chars.slice(0, size).join(""), entryIndex);
     }
   }
 
   private addAsciiPrefixes(
-    index: Map<string, string[]>,
-    value: string,
-    candidateId: string,
+    index: Map<string, number[]>,
+    token: string,
+    entryIndex: number,
+    maxLength: number,
   ): void {
-    const normalized = value.toLowerCase().replace(/\s+/g, "");
+    const normalized = compactAlphaNumeric(token);
+    const cappedMax = Math.min(maxLength, normalized.length);
 
-    if (!normalized || !/^[a-z0-9v]+$/.test(normalized)) {
-      return;
-    }
-
-    const maxLength = Math.min(PREFIX_INDEX_MAX_LENGTH, normalized.length);
-
-    for (let size = 2; size <= maxLength; size += 1) {
-      this.addIndexValue(index, normalized.slice(0, size), candidateId);
+    for (let size = 2; size <= cappedMax; size += 1) {
+      this.addIndexValue(index, normalized.slice(0, size), entryIndex);
     }
   }
 
-  private async loadHskLevelMap(): Promise<Map<string, number>> {
-    const [courseRows, vocabularyRows] = await Promise.all([
-      CourseModel.find({}, { _id: 1, level: 1 })
-        .lean<Array<{ _id: unknown; level: number }>>()
-        .exec(),
-      VocabularyModel.find({}, { course: 1, titleZh: 1 })
-        .lean<Array<{ course: unknown; titleZh: string }>>()
-        .exec(),
-    ]);
+  private buildSearchContext(query: string): DictionarySearchContext {
+    const queryRaw = normalizeWhitespace(query);
+    const queryChinese = normalizeChinese(queryRaw);
+    const queryPinyinBase = normalizePinyinBase(queryRaw);
+    const queryPinyinNumbered = normalizePinyinNumbered(queryRaw);
+    const queryEnglish = normalizeEnglishText(queryRaw);
 
-    const courseLevelMap = new Map<string, number>();
+    return {
+      queryRaw,
+      queryChinese,
+      containsChinese: CHINESE_CHAR_PATTERN.test(queryRaw),
+      queryPinyinBase,
+      queryPinyinBaseCompact: compactAlphaNumeric(queryPinyinBase),
+      queryPinyinNumbered,
+      queryPinyinNumberedCompact: compactAlphaNumeric(queryPinyinNumbered),
+      queryInitials: extractPinyinInitials(queryPinyinBase),
+      queryEnglish,
+      queryEnglishWords: uniqueStrings(
+        queryEnglish
+          .split(" ")
+          .filter(
+            (word) => word.length >= 2 && !COMMON_ENGLISH_STOP_WORDS.has(word),
+          ),
+      ),
+    };
+  }
 
-    for (const course of courseRows) {
-      courseLevelMap.set(String(course._id), course.level);
+  private collectCandidateIndexes(context: DictionarySearchContext): number[] {
+    const candidateIndexes = new Set<number>();
+
+    const addFromIndex = (index: Map<string, number[]>, token: string) => {
+      const ids = index.get(token);
+      if (!ids) {
+        return;
+      }
+      for (const id of ids) {
+        candidateIndexes.add(id);
+      }
+    };
+
+    if (context.containsChinese && context.queryChinese) {
+      addFromIndex(this.indexes.chineseExact, context.queryChinese);
+
+      if (context.queryChinese.length <= CHINESE_PREFIX_MAX_LENGTH) {
+        addFromIndex(this.indexes.chinesePrefix, context.queryChinese);
+      } else {
+        addFromIndex(
+          this.indexes.chinesePrefix,
+          context.queryChinese.slice(0, CHINESE_PREFIX_MAX_LENGTH),
+        );
+      }
     }
 
-    const hskLevelMap = new Map<string, number>();
+    if (context.queryPinyinBaseCompact.length >= 2) {
+      addFromIndex(this.indexes.pinyinExact, context.queryPinyinBase);
+      addFromIndex(this.indexes.pinyinExact, context.queryPinyinBaseCompact);
+      addFromIndex(this.indexes.pinyinPrefix, context.queryPinyinBaseCompact);
+    }
 
-    for (const vocabularyRow of vocabularyRows) {
-      const level = courseLevelMap.get(String(vocabularyRow.course));
-      const word = String(vocabularyRow.titleZh ?? "").trim();
+    if (context.queryPinyinNumberedCompact.length >= 2) {
+      addFromIndex(
+        this.indexes.pinyinExact,
+        context.queryPinyinNumberedCompact,
+      );
+      addFromIndex(
+        this.indexes.pinyinPrefix,
+        context.queryPinyinNumberedCompact,
+      );
+    }
 
-      if (!word || level == null) {
+    if (context.queryInitials.length >= 2) {
+      addFromIndex(this.indexes.pinyinInitials, context.queryInitials);
+    }
+
+    if (context.queryEnglish.length >= 2) {
+      addFromIndex(this.indexes.englishExact, context.queryEnglish);
+      addFromIndex(this.indexes.englishPrefix, context.queryEnglish);
+    }
+
+    for (const word of context.queryEnglishWords) {
+      addFromIndex(this.indexes.englishWord, word);
+      addFromIndex(this.indexes.englishPrefix, word);
+    }
+
+    const candidates = Array.from(candidateIndexes);
+    if (candidates.length <= MAX_CANDIDATES_TO_SCORE) {
+      return candidates;
+    }
+
+    return candidates.slice(0, MAX_CANDIDATES_TO_SCORE);
+  }
+
+  private scoreCandidates(input: {
+    candidateIndexes: number[];
+    context: DictionarySearchContext;
+    hskLevel?: number;
+  }): Array<{
+    entry: IndexedDictionaryEntry;
+    score: number;
+    matchType: DictionaryMatchType;
+  }> {
+    const scored: Array<{
+      entry: IndexedDictionaryEntry;
+      score: number;
+      matchType: DictionaryMatchType;
+    }> = [];
+
+    for (const index of input.candidateIndexes) {
+      const entry = this.entries[index];
+      if (!entry) {
         continue;
       }
 
-      const existing = hskLevelMap.get(word);
-      if (existing == null || level < existing) {
-        hskLevelMap.set(word, level);
+      if (
+        input.hskLevel != null &&
+        (entry.hskLevel == null || entry.hskLevel !== input.hskLevel)
+      ) {
+        continue;
+      }
+
+      const scoredCandidate = this.scoreEntry(entry, input.context);
+      if (!scoredCandidate) {
+        continue;
+      }
+
+      scored.push({
+        entry,
+        score: scoredCandidate.score,
+        matchType: scoredCandidate.matchType,
+      });
+    }
+
+    scored.sort((left, right) => {
+      const leftHsk = left.entry.hskLevel;
+      const rightHsk = right.entry.hskLevel;
+
+      if (leftHsk == null && rightHsk != null) {
+        return 1;
+      }
+
+      if (leftHsk != null && rightHsk == null) {
+        return -1;
+      }
+
+      if (leftHsk != null && rightHsk != null && leftHsk !== rightHsk) {
+        return leftHsk - rightHsk;
+      }
+
+      if (right.score !== left.score) {
+        return right.score - left.score;
+      }
+
+      if (left.entry.simplified.length !== right.entry.simplified.length) {
+        return left.entry.simplified.length - right.entry.simplified.length;
+      }
+
+      return left.entry.simplified.localeCompare(
+        right.entry.simplified,
+        "zh-Hans-CN",
+      );
+    });
+
+    return scored;
+  }
+
+  private scoreEntry(
+    entry: IndexedDictionaryEntry,
+    context: DictionarySearchContext,
+  ): { score: number; matchType: DictionaryMatchType } | null {
+    let score = 0;
+    let priority = 0;
+    let matchType: DictionaryMatchType = "fuzzy";
+
+    const setMatchType = (
+      candidate: DictionaryMatchType,
+      candidatePriority: number,
+      boost: number,
+    ) => {
+      score += boost;
+      if (candidatePriority > priority) {
+        priority = candidatePriority;
+        matchType = candidate;
+      }
+    };
+
+    if (context.containsChinese && context.queryChinese) {
+      const simplified = normalizeChinese(entry.simplified);
+      const traditional = normalizeChinese(entry.traditional);
+
+      if (
+        simplified === context.queryChinese ||
+        traditional === context.queryChinese
+      ) {
+        setMatchType("exact-hanzi", 8, 1500);
+      } else if (
+        simplified.startsWith(context.queryChinese) ||
+        traditional.startsWith(context.queryChinese)
+      ) {
+        setMatchType("exact-hanzi", 7, 1100);
+      } else if (
+        simplified.includes(context.queryChinese) ||
+        traditional.includes(context.queryChinese)
+      ) {
+        setMatchType("fuzzy", 1, 520);
       }
     }
 
-    return hskLevelMap;
+    if (context.queryPinyinNumberedCompact) {
+      if (entry.pinyinNumberedCompact === context.queryPinyinNumberedCompact) {
+        setMatchType("exact-pinyin", 7, 1300);
+      } else if (
+        entry.pinyinNumberedCompact.startsWith(
+          context.queryPinyinNumberedCompact,
+        )
+      ) {
+        setMatchType("partial-pinyin", 4, 700);
+      }
+    }
+
+    if (context.queryPinyinBaseCompact) {
+      if (entry.pinyinToneAgnosticCompact === context.queryPinyinBaseCompact) {
+        setMatchType("tone-agnostic", 6, 980);
+      } else if (
+        entry.pinyinToneAgnosticCompact.startsWith(
+          context.queryPinyinBaseCompact,
+        )
+      ) {
+        setMatchType("partial-pinyin", 4, 640);
+      } else if (
+        entry.pinyinToneAgnosticCompact.includes(context.queryPinyinBaseCompact)
+      ) {
+        setMatchType("partial-pinyin", 4, 430);
+      }
+    }
+
+    if (
+      context.queryInitials.length >= 2 &&
+      entry.pinyinInitials.startsWith(context.queryInitials)
+    ) {
+      setMatchType("pinyin-initials", 5, 820);
+    }
+
+    if (context.queryEnglish) {
+      for (const definition of entry.englishNormalized) {
+        if (definition === context.queryEnglish) {
+          setMatchType("english-exact", 3, 1180);
+          continue;
+        }
+
+        if (definition.startsWith(context.queryEnglish)) {
+          setMatchType("english-prefix", 2, 840);
+          continue;
+        }
+
+        if (definition.includes(context.queryEnglish)) {
+          setMatchType("fuzzy", 1, 300);
+        }
+      }
+    }
+
+    if (score <= 0) {
+      return null;
+    }
+
+    if (entry.hskLevel != null) {
+      score += 500;
+      score += Math.max(0, 120 - entry.hskLevel * 15);
+    }
+
+    return {
+      score,
+      matchType,
+    };
+  }
+
+  private buildSearchCacheKey(input: {
+    query: string;
+    limit: number;
+    hskLevel?: number;
+  }): string {
+    const normalizedQuery = input.query.toLowerCase();
+    const hskPart = input.hskLevel != null ? String(input.hskLevel) : "all";
+
+    return `dictionary:memory:${input.limit}:${hskPart}:${normalizedQuery}`;
   }
 }

@@ -8,6 +8,7 @@ type EtagResponsePayload<T> = {
   message?: string;
   data: T;
   meta?: Record<string, unknown>;
+  lastModifiedAt?: string | Date;
 };
 
 function buildResponseBody<T>(payload: EtagResponsePayload<T>) {
@@ -25,7 +26,9 @@ function buildResponseBody<T>(payload: EtagResponsePayload<T>) {
 }
 
 function buildWeakEtag(body: unknown): string {
-  const digest = createHash("sha1").update(JSON.stringify(body)).digest("base64");
+  const digest = createHash("sha1")
+    .update(JSON.stringify(body))
+    .digest("base64");
   return `W/"${digest}"`;
 }
 
@@ -46,6 +49,40 @@ function requestMatchesEtag(req: Request, etag: string): boolean {
     .some((value) => value === etag || value === "*");
 }
 
+function normalizeLastModifiedHeader(value: string | Date): string | null {
+  const date = value instanceof Date ? value : new Date(value);
+  const timestamp = date.getTime();
+
+  if (!Number.isFinite(timestamp)) {
+    return null;
+  }
+
+  return new Date(timestamp).toUTCString();
+}
+
+function requestMatchesLastModified(
+  req: Request,
+  lastModifiedHeader: string,
+): boolean {
+  const ifModifiedSince = req.headers["if-modified-since"];
+
+  if (!ifModifiedSince || Array.isArray(ifModifiedSince)) {
+    return false;
+  }
+
+  const requestTimestamp = new Date(ifModifiedSince).getTime();
+  const resourceTimestamp = new Date(lastModifiedHeader).getTime();
+
+  if (
+    !Number.isFinite(requestTimestamp) ||
+    !Number.isFinite(resourceTimestamp)
+  ) {
+    return false;
+  }
+
+  return requestTimestamp >= resourceTimestamp;
+}
+
 export function sendEtagResponse<T>(
   req: Request,
   res: Response,
@@ -58,10 +95,20 @@ export function sendEtagResponse<T>(
 
   const responseBody = buildResponseBody(payload);
   const etag = buildWeakEtag(responseBody);
+  const lastModifiedHeader = payload.lastModifiedAt
+    ? normalizeLastModifiedHeader(payload.lastModifiedAt)
+    : null;
 
   res.setHeader("ETag", etag);
 
-  if (requestMatchesEtag(req, etag)) {
+  if (lastModifiedHeader) {
+    res.setHeader("Last-Modified", lastModifiedHeader);
+  }
+
+  if (
+    requestMatchesEtag(req, etag) ||
+    (lastModifiedHeader && requestMatchesLastModified(req, lastModifiedHeader))
+  ) {
     res.status(304).end();
     return;
   }

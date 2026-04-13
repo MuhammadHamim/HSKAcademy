@@ -171,6 +171,7 @@ function resolveTitle(exercise: IExercise): string {
 export function ListenDecideTrueFalsePictureRenderer({
   exercise,
   onAnswered,
+  questionNumberStart,
 }: ExerciseRendererProps) {
   const questions = useMemo(() => resolveQuestions(exercise), [exercise]);
 
@@ -201,6 +202,7 @@ export function ListenDecideTrueFalsePictureRenderer({
       exerciseId={exercise._id}
       title={resolveTitle(exercise)}
       subtitle="Look at each picture and decide whether the statement is true or false."
+      questionNumberStart={questionNumberStart}
       questions={questions}
       exampleQuestion={exampleData.exampleQuestion}
       exampleAnswerChoiceId={exampleData.exampleAnswerChoiceId}

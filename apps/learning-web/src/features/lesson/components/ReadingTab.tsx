@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { IReading } from "@repo/types";
+import { gsap } from "gsap";
 import { stopAllAudioPlayback } from "@/lib/audio";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { smoothScrollToElement } from "@/lib/motion";
+import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import { LocalizedTextStack } from "./LocalizedTextStack";
 import { AudioButton } from "./AudioButton";
 import { AudioTimeline } from "./AudioTimeline";
@@ -81,7 +82,10 @@ function ReadingDialogueCard({
   showEnglish,
 }: ReadingDialogueCardProps) {
   return (
-    <div className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:bg-sky-50/80 hover:shadow-sm dark:border-border dark:bg-card/85 dark:hover:border-blue-400/52 dark:hover:bg-blue-500/14">
+    <div
+      data-reading-motion-item
+      className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:bg-sky-50/80 hover:shadow-sm dark:border-border dark:bg-card/85 dark:hover:border-blue-400/52 dark:hover:bg-blue-500/14"
+    >
       <div className="flex items-center justify-between gap-2">
         <div
           className={[
@@ -115,7 +119,7 @@ function ReadingDialogueCard({
 
         <LocalizedTextStack.English
           visible={showEnglish}
-          className="text-sm font-normal leading-[1.2] text-stone-600 dark:text-stone-300"
+          className="text-sm font-normal leading-[1.2] text-stone-600 dark:text-muted-foreground"
         >
           {textEn}
         </LocalizedTextStack.English>
@@ -151,6 +155,47 @@ export function ReadingTab({
     },
     [],
   );
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || prefersReducedMotion()) {
+      return;
+    }
+
+    const motionItems = Array.from(
+      root.querySelectorAll<HTMLElement>("[data-reading-motion-item]"),
+    );
+    if (motionItems.length === 0) {
+      return;
+    }
+
+    gsap.killTweensOf(motionItems);
+
+    const timeline = gsap.timeline({
+      defaults: {
+        ease: "power3.out",
+      },
+    });
+
+    timeline.fromTo(
+      motionItems,
+      {
+        autoAlpha: 0,
+        y: 14,
+      },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.42,
+        stagger: 0.045,
+        clearProps: "transform,opacity,visibility",
+      },
+    );
+
+    return () => {
+      timeline.kill();
+    };
+  }, [activeReadingId, sortedReadings.length]);
 
   const scrollToReadingTop = () => {
     if (onRequestScrollToTop) {
@@ -202,7 +247,10 @@ export function ReadingTab({
         }}
         className="grid gap-3"
       >
-        <div className="rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm">
+        <div
+          data-reading-motion-item
+          className="rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm"
+        >
           <TabsList className="h-auto w-full flex-wrap gap-2 rounded-md border-sky-100 bg-linear-to-r from-white to-sky-50/70 p-2 dark:border-blue-500/35 dark:from-slate-950 dark:via-blue-500/8 dark:to-cyan-500/8">
             {sortedReadings.map((reading, index) => (
               <TabsTrigger
@@ -249,10 +297,13 @@ export function ReadingTab({
               const hasReadingAudio = Boolean(reading.listeningUrl);
 
               return (
-                <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-sky-50/60 p-4 shadow-sm sm:p-5 dark:border-border dark:from-slate-950 dark:to-blue-950/40">
+                <div
+                  data-reading-motion-item
+                  className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-sky-50/60 p-4 shadow-sm sm:p-5 dark:border-border dark:from-slate-950 dark:to-blue-950/40"
+                >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-0.5">
-                      <h3 className="text-xl font-black tracking-tight text-stone-900 sm:text-2xl dark:text-foreground">
+                      <h3 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl dark:text-[#d9f3ff]!">
                         {reading.titleEn}
                       </h3>
                       <div className="hanzi-text text-2xl font-medium tracking-tight text-red-700 sm:text-3xl dark:text-blue-200">
