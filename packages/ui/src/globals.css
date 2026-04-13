@@ -16,24 +16,15 @@
 @font-face {
   font-family: "HSK Chinese Kai";
   src:
-    local("Fangzheng Kaiti"),
-    local("Fang Zheng Kai Ti"),
-    local("FZKai-Z03"),
-    local("STKaiti"),
-    local("KaiTi");
+    local("Fangzheng Kaiti"), local("Fang Zheng Kai Ti"), local("FZKai-Z03"),
+    local("STKaiti"), local("KaiTi");
   font-style: normal;
   font-weight: 500;
   size-adjust: 112%;
   font-display: swap;
   unicode-range:
-    U+2E80-2EFF,
-    U+2F00-2FDF,
-    U+3000-303F,
-    U+31C0-31EF,
-    U+3400-4DBF,
-    U+4E00-9FFF,
-    U+F900-FAFF,
-    U+FF00-FFEF;
+    U+2E80-2EFF, U+2F00-2FDF, U+3000-303F, U+31C0-31EF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
 }
 
 @theme inline {

@@ -1,26 +1,8 @@
-# Local Docker stack.
+# Local Docker stack (Atlas + Upstash mode).
 # Vercel does not use this file.
-# If MongoDB Atlas only whitelists your host VPN IP, run backend on host instead of container.
+# Backend/Frontend env values are read from app env files directly.
 
 services:
-  mongodb:
-    image: mongo:7
-    container_name: hsk-mongo
-    restart: unless-stopped
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
-    environment:
-      MONGO_INITDB_DATABASE: hsk-academy
-
-  redis:
-    image: redis:7
-    container_name: hsk-redis
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:6379:6379"
-
   backend:
     build:
       context: .
@@ -29,22 +11,14 @@ services:
     container_name: hsk-backend
     restart: unless-stopped
     ports:
-      - "4000:4000"
-    environment:
-      - NODE_ENV=production
-      - PORT=4000
-      - MONGODB_URI=mongodb://mongodb:27017/hsk-academy
-      - REDIS_URL=redis://redis:6379
+      - "5000:5000"
     env_file:
       - ./apps/backend/.env
-    depends_on:
-      - mongodb
-      - redis
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "wget -qO- http://localhost:4000/api/v1/ping/health || exit 1",
+          "wget -qO- http://localhost:5000/api/v1/ping/health || exit 1",
         ]
       interval: 20s
       timeout: 10s
@@ -52,26 +26,29 @@ services:
       start_period: 40s
 
   learning-web:
-    image: node:20-alpine
+    image: node:22-alpine
     container_name: hsk-learning-web
-    working_dir: /app
+    working_dir: /repo
     volumes:
-      - ./apps/learning-web:/app
-      - ./packages:/repo/packages
+      - ./:/repo
+      - learning_web_node_modules:/repo/node_modules
     ports:
       - "5173:5173"
-    command: npm run dev -- --host
+    command: >
+      sh -c "if [ ! -f node_modules/.bin/vite ]; then npm install --include=dev --workspace @repo/learning-web; fi && npm run dev --workspace @repo/learning-web -- --host 0.0.0.0"
 
   admin-panel:
-    image: node:20-alpine
+    image: node:22-alpine
     container_name: hsk-admin-panel
-    working_dir: /app
+    working_dir: /repo
     volumes:
-      - ./apps/admin-panel:/app
-      - ./packages:/repo/packages
+      - ./:/repo
+      - admin_panel_node_modules:/repo/node_modules
     ports:
       - "5174:5174"
-    command: npm run dev -- --host
+    command: >
+      sh -c "if [ ! -f node_modules/.bin/vite ]; then npm install --include=dev --workspace @repo/admin-panel; fi && npm run dev --workspace @repo/admin-panel -- --host 0.0.0.0"
 
 volumes:
-  mongo_data:
+  learning_web_node_modules:
+  admin_panel_node_modules:

@@ -49,7 +49,21 @@ async function main(): Promise<void> {
             return;
           }
 
+          if (config.redis.freePlanMode) {
+            logger.warn(
+              "REDIS_FREE_PLAN_MODE is enabled; skipping Redis monitor and BullMQ workers to reduce command usage",
+            );
+            return;
+          }
+
           startRedisMemoryMonitor();
+
+          if (!config.redis.bullMqWorkersEnabled) {
+            logger.warn(
+              "BULLMQ_WORKERS_ENABLED=false; queue workers are disabled while Redis cache remains active",
+            );
+            return;
+          }
 
           if (!redisStatus.bullMqCompatible) {
             logger.warn(

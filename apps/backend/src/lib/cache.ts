@@ -380,37 +380,44 @@ export async function getRedisClientConnection(): Promise<RedisConnection | null
 export async function getCachedJson<T>(
   key: string,
 ): Promise<{ source: CacheSource; value: T } | null> {
+  const memoryCached = getMemoryCache(key);
+
+  if (memoryCached) {
+    try {
+      return {
+        source: "memory",
+        value: JSON.parse(memoryCached) as T,
+      };
+    } catch {
+      memoryCache.delete(key);
+    }
+  }
+
+  if (config.redis.freePlanMode) {
+    return null;
+  }
+
   const redis = await getRedisClientConnection();
 
   if (redis) {
     try {
       const cached = await redis.get(key);
       if (cached) {
-        return {
-          source: "redis",
-          value: JSON.parse(cached) as T,
-        };
+        try {
+          return {
+            source: "redis",
+            value: JSON.parse(cached) as T,
+          };
+        } catch {
+          return null;
+        }
       }
     } catch (error) {
       logger.warn({ error }, "Redis read failed, continuing with memory cache");
     }
   }
 
-  const memoryCached = getMemoryCache(key);
-
-  if (!memoryCached) {
-    return null;
-  }
-
-  try {
-    return {
-      source: "memory",
-      value: JSON.parse(memoryCached) as T,
-    };
-  } catch {
-    memoryCache.delete(key);
-    return null;
-  }
+  return null;
 }
 
 export async function setCachedJson<T>(
@@ -422,6 +429,10 @@ export async function setCachedJson<T>(
   const normalizedTtl = normalizeTtl(ttlSeconds);
 
   setMemoryCache(key, payload, normalizedTtl);
+
+  if (config.redis.freePlanMode) {
+    return;
+  }
 
   const redis = await getRedisClientConnection();
 

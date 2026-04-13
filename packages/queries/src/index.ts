@@ -200,12 +200,16 @@ const DICTIONARY_OFFLINE_CACHE_STORE_NAME = "search-cache";
 const DICTIONARY_PRELOAD_DEFAULT_QUERY = "你";
 const DICTIONARY_PRELOAD_DEFAULT_LIMIT = 1;
 const DICTIONARY_PRELOAD_STALE_TIME_MS = 5 * 60 * 1000;
+const DICTIONARY_SESSION_CACHE_PREFIX = "hsk:dictionary:session:";
+const DICTIONARY_SESSION_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 type DictionaryOfflineCacheRecord = {
   savedAt: number;
   buildId: string;
   payload: IDictionarySearchResponse;
 };
+
+type DictionarySessionCacheRecord = DictionaryOfflineCacheRecord;
 
 type DictionaryIndexedDbCacheRecord = DictionaryOfflineCacheRecord & {
   key: string;
@@ -257,12 +261,26 @@ function buildDictionaryOfflineCacheKey(
   return `${DICTIONARY_OFFLINE_CACHE_PREFIX}${normalizedQuery}:${params.limit}:${params.hskLevel ?? "all"}`;
 }
 
+function buildDictionarySessionCacheKey(offlineCacheKey: string): string {
+  return `${DICTIONARY_SESSION_CACHE_PREFIX}${offlineCacheKey}`;
+}
+
 function normalizeOfflinePayloadSource(
   payload: IDictionarySearchResponse,
 ): IDictionarySearchResponse {
   return {
     ...payload,
     source: "offline-cache",
+  };
+}
+
+function normalizeSessionPayloadSource(
+  payload: IDictionarySearchResponse,
+): IDictionarySearchResponse {
+  return {
+    ...payload,
+    source: "memory-cache",
+    durationMs: 0,
   };
 }
 
@@ -335,6 +353,61 @@ function writeDictionaryOfflineCacheToLocalStorage(
     window.localStorage.setItem(key, JSON.stringify(record));
   } catch {
     // Ignore quota and storage permission failures.
+  }
+}
+
+function writeDictionarySessionCache(
+  key: string,
+  payload: IDictionarySearchResponse,
+): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    const record: DictionarySessionCacheRecord = {
+      savedAt: Date.now(),
+      payload,
+      buildId: DICTIONARY_CACHE_BUILD_ID,
+    };
+    window.sessionStorage.setItem(key, JSON.stringify(record));
+  } catch {
+    // Ignore storage permission failures.
+  }
+}
+
+function readDictionarySessionCache(
+  key: string,
+): IDictionarySearchResponse | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) {
+      return null;
+    }
+
+    const record = JSON.parse(raw) as Partial<DictionarySessionCacheRecord>;
+    if (
+      !record ||
+      typeof record.savedAt !== "number" ||
+      !record.payload ||
+      record.buildId !== DICTIONARY_CACHE_BUILD_ID
+    ) {
+      window.sessionStorage.removeItem(key);
+      return null;
+    }
+
+    if (Date.now() - record.savedAt > DICTIONARY_SESSION_CACHE_TTL_MS) {
+      window.sessionStorage.removeItem(key);
+      return null;
+    }
+
+    return normalizeSessionPayloadSource(record.payload);
+  } catch {
+    return null;
   }
 }
 
@@ -681,13 +754,23 @@ export async function fetchDictionarySearch(
   };
 
   const cacheKey = buildDictionaryOfflineCacheKey(normalized);
+  const sessionCacheKey = buildDictionarySessionCacheKey(cacheKey);
   const search = toQueryParams(normalized).toString();
+
+  const sessionPayload = readDictionarySessionCache(sessionCacheKey);
+  if (sessionPayload && hasUsableOfflineDictionaryPayload(sessionPayload)) {
+    return sessionPayload;
+  }
 
   try {
     const response = await apiClient.get<
       ApiResponse<IDictionarySearchResponse>
     >(`/dictionary/search?${search}`);
     const payload = unwrap(response);
+
+    if (hasUsableOfflineDictionaryPayload(payload)) {
+      writeDictionarySessionCache(sessionCacheKey, payload);
+    }
 
     if (payload.source !== "offline-cache") {
       void writeDictionaryOfflineCache(cacheKey, payload);
@@ -696,6 +779,7 @@ export async function fetchDictionarySearch(
 
     const offlinePayload = await readDictionaryOfflineCache(cacheKey);
     if (offlinePayload && hasUsableOfflineDictionaryPayload(offlinePayload)) {
+      writeDictionarySessionCache(sessionCacheKey, offlinePayload);
       return offlinePayload;
     }
 
@@ -709,6 +793,7 @@ export async function fetchDictionarySearch(
   } catch (error) {
     const offlinePayload = await readDictionaryOfflineCache(cacheKey);
     if (offlinePayload && hasUsableOfflineDictionaryPayload(offlinePayload)) {
+      writeDictionarySessionCache(sessionCacheKey, offlinePayload);
       return offlinePayload;
     }
     throw error;

@@ -1,6 +1,9 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
+# Native deps needed by node-gyp packages (e.g. nodejieba) during npm ci.
+RUN apk add --no-cache python3 make g++
+
 # Install workspace dependencies from monorepo root.
 COPY package.json package-lock.json turbo.json tsconfig.base.json ./
 COPY apps ./apps

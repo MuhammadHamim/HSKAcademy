@@ -70,6 +70,14 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  REDIS_FREE_PLAN_MODE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  BULLMQ_WORKERS_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
 });
 
 type ConfigIssue = {
@@ -186,6 +194,10 @@ const sanitizedEnv = {
   REDIS_USERNAME: toNonEmptyString(process.env.REDIS_USERNAME),
   REDIS_PASSWORD: toNonEmptyString(process.env.REDIS_PASSWORD),
   REDIS_TLS: toNonEmptyString(process.env.REDIS_TLS) ?? "false",
+  REDIS_FREE_PLAN_MODE:
+    toNonEmptyString(process.env.REDIS_FREE_PLAN_MODE) ?? "false",
+  BULLMQ_WORKERS_ENABLED:
+    toNonEmptyString(process.env.BULLMQ_WORKERS_ENABLED) ?? "true",
 };
 
 const resolved = envSchema.parse(sanitizedEnv);
@@ -226,6 +238,8 @@ const config = {
     username: resolved.REDIS_USERNAME,
     password: resolved.REDIS_PASSWORD,
     tls: resolved.REDIS_TLS,
+    freePlanMode: resolved.REDIS_FREE_PLAN_MODE,
+    bullMqWorkersEnabled: resolved.BULLMQ_WORKERS_ENABLED,
   },
 };
 

@@ -359,12 +359,12 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
     }
 
     const internalPoint = writer._positioner.convertExternalPoint({ x, y });
-    const strokes = Object.entries(writer._renderState.state.userStrokes).filter(
-      (entry): entry is [string, HanziUserStroke] => {
-        const [, stroke] = entry;
-        return Boolean(stroke && stroke.points.length > 0);
-      },
-    );
+    const strokes = Object.entries(
+      writer._renderState.state.userStrokes,
+    ).filter((entry): entry is [string, HanziUserStroke] => {
+      const [, stroke] = entry;
+      return Boolean(stroke && stroke.points.length > 0);
+    });
 
     if (strokes.length === 0) {
       return;
@@ -387,7 +387,10 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
         return dx * dx + dy * dy;
       }
 
-      const t = Math.max(0, Math.min(1, (wx * vx + wy * vy) / segmentLengthSquared));
+      const t = Math.max(
+        0,
+        Math.min(1, (wx * vx + wy * vy) / segmentLengthSquared),
+      );
       const projectionX = start.x + t * vx;
       const projectionY = start.y + t * vy;
       const dx = point.x - projectionX;
@@ -395,7 +398,10 @@ function StrokeCard({ char, pinyin, isVisible }: StrokeCardProps) {
       return dx * dx + dy * dy;
     };
 
-    const distanceToStrokeSquared = (point: HanziPoint, stroke: HanziUserStroke) => {
+    const distanceToStrokeSquared = (
+      point: HanziPoint,
+      stroke: HanziUserStroke,
+    ) => {
       if (stroke.points.length === 1) {
         const firstPoint = stroke.points[0];
         if (!firstPoint) {

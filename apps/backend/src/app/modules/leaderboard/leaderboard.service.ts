@@ -16,6 +16,13 @@ type LeaderboardEntry = {
 
 const LEADERBOARD_RESET_QUEUE = "leaderboard-reset";
 const LEADERBOARD_RESET_SCHEDULER = "leaderboard-weekly-reset";
+const REDIS_SCAN_BATCH_SIZE = 1000;
+const WORKER_DRAIN_DELAY_SECONDS = 60;
+const WORKER_STALLED_CHECK_INTERVAL_MS = 120_000;
+const COMPLETED_JOB_RETENTION_SECONDS = 7 * 24 * 60 * 60;
+const FAILED_JOB_RETENTION_SECONDS = 30 * 24 * 60 * 60;
+const COMPLETED_JOB_RETENTION_COUNT = 100;
+const FAILED_JOB_RETENTION_COUNT = 300;
 
 let resetQueue: Queue<LeaderboardResetJob> | null = null;
 let resetWorker: Worker<LeaderboardResetJob> | null = null;
@@ -37,8 +44,14 @@ function getQueue(): Queue<LeaderboardResetJob> | null {
   resetQueue = new Queue<LeaderboardResetJob>(LEADERBOARD_RESET_QUEUE, {
     connection,
     defaultJobOptions: {
-      removeOnComplete: 1000,
-      removeOnFail: 1000,
+      removeOnComplete: {
+        age: COMPLETED_JOB_RETENTION_SECONDS,
+        count: COMPLETED_JOB_RETENTION_COUNT,
+      },
+      removeOnFail: {
+        age: FAILED_JOB_RETENTION_SECONDS,
+        count: FAILED_JOB_RETENTION_COUNT,
+      },
       attempts: 3,
       backoff: {
         type: "exponential",
@@ -153,7 +166,7 @@ export class LeaderboardService {
           "MATCH",
           pattern,
           "COUNT",
-          200,
+          REDIS_SCAN_BATCH_SIZE,
         );
         cursor = nextCursor;
 
@@ -186,7 +199,11 @@ export function startLeaderboardResetWorker(): void {
     async () => {
       await leaderboardService.resetWeeklyLeaderboards();
     },
-    { connection },
+    {
+      connection,
+      drainDelay: WORKER_DRAIN_DELAY_SECONDS,
+      stalledInterval: WORKER_STALLED_CHECK_INTERVAL_MS,
+    },
   );
 
   resetWorker.on("failed", (job, error) => {

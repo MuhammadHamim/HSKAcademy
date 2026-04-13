@@ -386,7 +386,7 @@ export function RootLayout() {
     void preloadDictionarySearch(queryClient).catch(() => {
       // Interactive search still falls back to on-demand loading.
     });
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     if (
@@ -396,14 +396,14 @@ export function RootLayout() {
       return;
     }
 
-    hasScheduledDictionaryPreload.current = true;
     let cancelled = false;
 
     const startPreload = () => {
-      if (cancelled) {
+      if (cancelled || hasScheduledDictionaryPreload.current) {
         return;
       }
 
+      hasScheduledDictionaryPreload.current = true;
       warmDictionary();
     };
 
