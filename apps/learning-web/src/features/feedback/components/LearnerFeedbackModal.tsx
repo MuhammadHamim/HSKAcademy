@@ -1,15 +1,15 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { submitLearnerFeedback } from "@repo/queries";
-import {
-  FEEDBACK_CATEGORIES,
-  type FeedbackCategory,
-} from "@repo/types";
+import { FEEDBACK_CATEGORIES, type FeedbackCategory } from "@repo/types";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+import { submitLearnerFeedbackToFirestore } from "@/features/feedback/services/firestore-feedback.service";
+import {
+  isFirebaseAccessToken,
+  useLearnerAuthStore,
+} from "@/stores/learnerAuth.store";
 
 type LearnerFeedbackModalProps = {
   open: boolean;
-  accessToken?: string;
   sourcePath: string;
   onOpenChange: (nextOpen: boolean) => void;
 };
@@ -55,10 +55,13 @@ const CATEGORY_COPY: Record<
 
 export function LearnerFeedbackModal({
   open,
-  accessToken,
   sourcePath,
   onOpenChange,
 }: LearnerFeedbackModalProps) {
+  const rawAccessToken = useLearnerAuthStore((state) =>
+    state.accessToken.trim(),
+  );
+  const learner = useLearnerAuthStore((state) => state.user);
   const [draft, setDraft] = useState<FeedbackDraft>(INITIAL_DRAFT);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -105,9 +108,12 @@ export function LearnerFeedbackModal({
       return;
     }
 
-    if (!accessToken) {
+    const canUseFirestoreSubmission =
+      isFirebaseAccessToken(rawAccessToken) && Boolean(learner?._id);
+
+    if (!canUseFirestoreSubmission) {
       toast.error("Login required", {
-        description: "Please log in before sending feedback.",
+        description: "Please sign in before sending feedback.",
       });
       return;
     }
@@ -115,17 +121,21 @@ export function LearnerFeedbackModal({
     try {
       setIsSubmitting(true);
 
-      await submitLearnerFeedback(
-        {
-          category: draft.category,
-          message,
-          sourcePath,
-        },
-        accessToken,
-      );
+      const payload = {
+        category: draft.category,
+        message,
+        sourcePath,
+      };
+
+      if (!learner) {
+        throw new Error("A signed-in learner profile is required.");
+      }
+
+      await submitLearnerFeedbackToFirestore(payload, learner);
 
       toast.success("Feedback sent", {
-        description: "Thanks. Your message is now visible in admin panel.",
+        description:
+          "Thanks. Your message was saved to your Firebase feedback stream.",
       });
 
       setDraft(INITIAL_DRAFT);

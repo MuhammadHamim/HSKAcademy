@@ -1,13 +1,9 @@
 ﻿import { useEffect, useMemo } from "react";
-import { useCoursesInfiniteQuery } from "@repo/queries";
 import type { ICourse } from "@repo/types";
 import { PageSkeleton } from "@/components/loading/PageSkeleton";
 import { CourseGrid } from "@/features/course/components/CourseGrid";
+import { usePublishedCoursesInfiniteQuery } from "@/features/course/queries/firestore-course.queries";
 import { useInViewport } from "@/hooks/useInViewport";
-import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
-
-const LEARNER_COURSE_FIELDS =
-  "slug,level,titleZh,titleEn,titlePinyin,isPublished,order";
 
 export default function CoursesPage() {
   const { ref: loadMoreRef, inViewport: loadMoreInViewport } =
@@ -23,18 +19,7 @@ export default function CoursesPage() {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useCoursesInfiniteQuery(
-    {
-      sort: "order",
-      isPublished: true,
-      pagination: "cursor",
-      fields: LEARNER_COURSE_FIELDS,
-    },
-    {
-      limit: 24,
-      staleTime: CATALOG_QUERY_STALE_TIME_MS,
-    },
-  );
+  } = usePublishedCoursesInfiniteQuery({ pageSize: 24 });
 
   const courses = useMemo<ICourse[]>(() => {
     const pages = data?.pages ?? [];

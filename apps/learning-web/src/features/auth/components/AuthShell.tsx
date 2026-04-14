@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { gsap } from "gsap";
+import { prefersReducedMotion } from "@/lib/motion";
 
 type AuthShellProps = {
   title: string;
@@ -7,10 +9,100 @@ type AuthShellProps = {
 };
 
 export function AuthShell({ title, subtitle, children }: AuthShellProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const heroRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const hero = heroRef.current;
+    const panel = panelRef.current;
+
+    if (!root) {
+      return;
+    }
+
+    const context = gsap.context(() => {
+      const targets = [hero, panel].filter(
+        (element): element is HTMLElement => Boolean(element),
+      );
+
+      if (targets.length === 0) {
+        return;
+      }
+
+      if (prefersReducedMotion()) {
+        gsap.set(targets, {
+          clearProps: "opacity,visibility,transform",
+        });
+        return;
+      }
+
+      gsap.killTweensOf(targets);
+      gsap.set(targets, {
+        clearProps: "opacity,visibility,transform",
+      });
+
+      const timeline = gsap.timeline({
+        defaults: {
+          ease: "power3.out",
+        },
+      });
+
+      if (hero) {
+        timeline.fromTo(
+          hero,
+          {
+            autoAlpha: 0,
+            x: -18,
+            y: 7,
+            scale: 0.996,
+          },
+          {
+            autoAlpha: 1,
+            x: 0,
+            y: 0,
+            scale: 1,
+            duration: 0.46,
+            clearProps: "transform,opacity,visibility",
+          },
+        );
+      }
+
+      if (panel) {
+        timeline.fromTo(
+          panel,
+          {
+            autoAlpha: 0,
+            x: 18,
+            y: 7,
+            scale: 0.996,
+          },
+          {
+            autoAlpha: 1,
+            x: 0,
+            y: 0,
+            scale: 1,
+            duration: 0.44,
+            clearProps: "transform,opacity,visibility",
+          },
+          hero ? "-=0.32" : 0,
+        );
+      }
+    }, root);
+
+    return () => {
+      context.revert();
+    };
+  }, []);
+
   return (
-    <div className="mx-auto grid min-h-screen w-full max-w-5xl place-items-center px-4 py-8 sm:px-6 lg:px-8">
-      <div className="grid w-full gap-5 rounded-md border border-border/70 bg-linear-to-br from-card via-card to-muted/50 p-5 shadow-sm sm:p-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="grid content-start gap-3">
+    <div
+      ref={rootRef}
+      className="mx-auto grid min-h-screen w-full max-w-6xl place-items-center px-4 py-8 sm:px-6 lg:px-8"
+    >
+      <div className="grid w-full gap-5 rounded-md border border-border/70 bg-linear-to-br from-card via-card to-muted/50 p-5 shadow-sm sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(420px,520px)] xl:grid-cols-[minmax(0,1fr)_minmax(460px,560px)]">
+        <section ref={heroRef} className="grid content-start gap-3">
           <span className="inline-flex w-fit rounded-md border border-primary/35 bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
             HSK Academy
           </span>
@@ -31,7 +123,10 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
           </div>
         </section>
 
-        <section className="rounded-md border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+        <section
+          ref={panelRef}
+          className="rounded-md border border-border/80 bg-card p-4 shadow-sm sm:p-6"
+        >
           {children}
         </section>
       </div>

@@ -7,9 +7,15 @@ export const LessonPage = lazy(() => import("@/pages/LessonPage"));
 export const ProfilePage = lazy(() => import("@/pages/ProfilePage"));
 export const LoginPage = lazy(() => import("@/pages/LoginPage"));
 export const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
+export const FirebaseAuthActionPage = lazy(
+  () => import("@/pages/FirebaseAuthActionPage"),
+);
 export const ForgotPasswordPage = lazy(
   () => import("@/pages/ForgotPasswordPage"),
 );
 export const ResetPasswordPage = lazy(
   () => import("@/pages/ResetPasswordPage"),
+);
+export const VocabularyListPage = lazy(
+  () => import("@/pages/VocabularyListPage"),
 );

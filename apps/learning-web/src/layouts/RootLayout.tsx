@@ -20,10 +20,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  logoutAuth,
   preloadDictionaryDataset,
   preloadDictionarySearch,
-} from "@repo/queries";
+} from "@/features/dictionary/queries";
 import {
   Link,
   NavLink,
@@ -40,8 +39,11 @@ import {
 } from "../components/loading/PageSkeleton";
 import { prefersReducedMotion } from "@/lib/motion";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { queryClient } from "@/lib/query-client";
-import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
+import { logoutLearnerWithFirebase } from "@/features/auth/services/firebase-auth.service";
+import {
+  isAccessTokenActive,
+  useLearnerAuthStore,
+} from "@/stores/learnerAuth.store";
 import { requestDictionaryModalOpen } from "@/features/dictionary/components/dictionary-modal-events";
 import { SelectionDictionaryAction } from "@/features/dictionary/components/SelectionDictionaryAction";
 import { preloadLearningRoute } from "@/Route/route-preload";
@@ -88,6 +90,64 @@ type DictionaryWarmupOptions = {
 };
 
 const STARTUP_DICTIONARY_PRELOAD_DELAY_MS = 2_500;
+const TOP_LEVEL_ROUTE_ORDER = ["/", "/courses", "/profile", "/account"];
+const MOBILE_BREAKPOINT_QUERY = "(max-width: 767px)";
+
+function getPathDepth(pathname: string): number {
+  return pathname.split("/").filter(Boolean).length;
+}
+
+function getTopLevelPath(pathname: string): string {
+  const segments = pathname.split("/").filter(Boolean);
+  if (segments.length === 0) {
+    return "/";
+  }
+
+  return `/${segments[0]}`;
+}
+
+function getTopLevelRouteOrder(pathname: string): number {
+  return TOP_LEVEL_ROUTE_ORDER.indexOf(getTopLevelPath(pathname));
+}
+
+function resolveRouteDirection(
+  previousPathname: string,
+  nextPathname: string,
+  navigationType: string,
+): -1 | 1 {
+  if (navigationType === "POP") {
+    return -1;
+  }
+
+  if (previousPathname === nextPathname) {
+    return 1;
+  }
+
+  const depthDelta = getPathDepth(nextPathname) - getPathDepth(previousPathname);
+  if (depthDelta !== 0) {
+    return depthDelta > 0 ? 1 : -1;
+  }
+
+  const previousTopLevelOrder = getTopLevelRouteOrder(previousPathname);
+  const nextTopLevelOrder = getTopLevelRouteOrder(nextPathname);
+
+  if (
+    previousTopLevelOrder >= 0 &&
+    nextTopLevelOrder >= 0 &&
+    previousTopLevelOrder !== nextTopLevelOrder
+  ) {
+    return nextTopLevelOrder > previousTopLevelOrder ? 1 : -1;
+  }
+
+  if (
+    previousPathname.startsWith("/course/") &&
+    nextPathname.startsWith("/course/")
+  ) {
+    return nextPathname > previousPathname ? 1 : -1;
+  }
+
+  return 1;
+}
 
 function getSkeletonVariant(pathname: string): SkeletonVariant {
   if (pathname.startsWith("/course/") && pathname.includes("/lesson/")) {
@@ -206,13 +266,16 @@ export function RootLayout() {
   const desktopAccountMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileAccountMenuRef = useRef<HTMLDivElement | null>(null);
   const outletTransitionRef = useRef<HTMLDivElement | null>(null);
-  const accessToken = useLearnerAuthStore((state) => state.accessToken);
+  const routeTransitionVeilRef = useRef<HTMLDivElement | null>(null);
+  const routeTransitionSweepRef = useRef<HTMLDivElement | null>(null);
+  const previousPathnameRef = useRef(location.pathname);
+  const accessToken = useLearnerAuthStore((state) => state.accessToken.trim());
   const learner = useLearnerAuthStore((state) => state.user);
-  const setAccessToken = useLearnerAuthStore((state) => state.setAccessToken);
   const clearSession = useLearnerAuthStore((state) => state.clearSession);
   const isLoading = navigation.state === "loading";
   const loadingTargetPath = navigation.location?.pathname ?? location.pathname;
-  const isAuthenticated = accessToken.trim().length > 0;
+  const pendingPathname = navigation.location?.pathname ?? "";
+  const isAuthenticated = isAccessTokenActive(accessToken);
   const learnerName = isAuthenticated ? learner?.name.trim() || "Learner" : "";
   const learnerEmail = isAuthenticated
     ? learner?.email.trim() || "Signed in"
@@ -347,72 +410,27 @@ export function RootLayout() {
     setIsMobileAccountMenuOpen(false);
   }, [location.pathname]);
 
-  useEffect(() => {
-    const handleExpired = () => {
-      clearSession();
-      toast.info("Continue as guest", {
-        description: "Login to sync progress across devices.",
-        action: {
-          label: "Login",
-          onClick: () => {
-            navigate("/login", {
-              state: { from: { pathname: location.pathname } },
-            });
-          },
-        },
-      });
-    };
+  const warmDictionary = useCallback((options?: DictionaryWarmupOptions) => {
+    const datasetMode = options?.datasetMode ?? "none";
 
-    const handleTokenRefreshed = (event: Event) => {
-      const detail = (event as CustomEvent<{ accessToken?: string }>).detail;
-      const refreshedAccessToken = detail?.accessToken;
+    void loadFloatingDictionarySearch().catch(() => {
+      // Keep UI responsive if code preload fails.
+    });
 
-      if (
-        typeof refreshedAccessToken === "string" &&
-        refreshedAccessToken.trim().length > 0
-      ) {
-        setAccessToken(refreshedAccessToken);
-      }
-    };
+    void preloadDictionarySearch().catch(() => {
+      // Interactive search still falls back to on-demand loading.
+    });
 
-    window.addEventListener("auth:expired", handleExpired);
-    window.addEventListener(
-      "auth:token-refreshed",
-      handleTokenRefreshed as EventListener,
-    );
-    return () => {
-      window.removeEventListener("auth:expired", handleExpired);
-      window.removeEventListener(
-        "auth:token-refreshed",
-        handleTokenRefreshed as EventListener,
-      );
-    };
-  }, [clearSession, location.pathname, navigate, setAccessToken]);
+    if (datasetMode === "none") {
+      return;
+    }
 
-  const warmDictionary = useCallback(
-    (options?: DictionaryWarmupOptions) => {
-      const datasetMode = options?.datasetMode ?? "none";
-
-      void loadFloatingDictionarySearch().catch(() => {
-        // Keep UI responsive if code preload fails.
-      });
-
-      void preloadDictionarySearch(queryClient).catch(() => {
-        // Interactive search still falls back to on-demand loading.
-      });
-
-      if (datasetMode === "none") {
-        return;
-      }
-
-      void preloadDictionaryDataset({
-        hskOnly: datasetMode === "hsk-only",
-      }).catch(() => {
-        // Keep dictionary usable via on-demand server search when dataset preload fails.
-      });
-    },
-    [queryClient],
-  );
+    void preloadDictionaryDataset({
+      hskOnly: datasetMode === "hsk-only",
+    }).catch(() => {
+      // Keep dictionary usable via on-demand server search when dataset preload fails.
+    });
+  }, []);
 
   useEffect(() => {
     if (
@@ -462,13 +480,141 @@ export function RootLayout() {
   }, [warmDictionary]);
 
   useEffect(() => {
+    const veil = routeTransitionVeilRef.current;
+    const sweep = routeTransitionSweepRef.current;
+
+    if (!veil || !sweep || prefersReducedMotion()) {
+      return;
+    }
+
+    if (
+      navigation.state !== "loading" ||
+      !pendingPathname ||
+      pendingPathname === location.pathname
+    ) {
+      gsap.killTweensOf([veil, sweep]);
+      gsap.set([veil, sweep], {
+        autoAlpha: 0,
+        clearProps: "opacity,visibility,transform",
+      });
+      return;
+    }
+
+    const direction = resolveRouteDirection(
+      location.pathname,
+      pendingPathname,
+      navigationType,
+    );
+    const startOffset = direction > 0 ? -105 : 105;
+    const exitOffset = direction > 0 ? 105 : -105;
+
+    gsap.killTweensOf([veil, sweep]);
+    gsap.set(veil, {
+      autoAlpha: 0,
+      xPercent: startOffset,
+    });
+    gsap.set(sweep, {
+      autoAlpha: 0,
+      xPercent: startOffset * 1.22,
+    });
+
+    const timeline = gsap.timeline({
+      defaults: {
+        ease: "power2.out",
+      },
+    });
+
+    timeline
+      .to(
+        veil,
+        {
+          autoAlpha: 0.56,
+          duration: 0.08,
+        },
+        0,
+      )
+      .to(
+        veil,
+        {
+          xPercent: 0,
+          duration: 0.22,
+        },
+        0,
+      )
+      .to(
+        veil,
+        {
+          xPercent: exitOffset,
+          duration: 0.24,
+          ease: "power2.in",
+        },
+        0.18,
+      )
+      .to(
+        veil,
+        {
+          autoAlpha: 0,
+          duration: 0.18,
+          ease: "power2.in",
+        },
+        0.18,
+      )
+      .to(
+        sweep,
+        {
+          autoAlpha: 0.88,
+          duration: 0.06,
+        },
+        0.03,
+      )
+      .to(
+        sweep,
+        {
+          xPercent: exitOffset * 1.05,
+          duration: 0.3,
+          ease: "power3.out",
+        },
+        0.03,
+      )
+      .to(
+        sweep,
+        {
+          autoAlpha: 0,
+          duration: 0.16,
+          ease: "power2.in",
+        },
+        0.17,
+      );
+
+    return () => {
+      timeline.kill();
+    };
+  }, [
+    location.pathname,
+    navigation.state,
+    navigationType,
+    pendingPathname,
+  ]);
+
+  useEffect(() => {
     const routeViewport = outletTransitionRef.current;
     if (!routeViewport || isLoading || prefersReducedMotion()) {
       return;
     }
 
-    const direction = navigationType === "POP" ? -1 : 1;
-    const entryOffsetX = direction * 16;
+    const previousPathname = previousPathnameRef.current;
+    const direction = resolveRouteDirection(
+      previousPathname,
+      location.pathname,
+      navigationType,
+    );
+    const isCompactViewport = window.matchMedia(MOBILE_BREAKPOINT_QUERY).matches;
+    const entryOffsetX = direction * (isCompactViewport ? 10 : 18);
+    const entryOffsetY = isCompactViewport ? 7 : 10;
+    const routeTransitionLayers = [
+      routeTransitionVeilRef.current,
+      routeTransitionSweepRef.current,
+    ].filter((element): element is HTMLDivElement => Boolean(element));
 
     const motionItems = Array.from(
       routeViewport.querySelectorAll<HTMLElement>("[data-motion-item]"),
@@ -500,6 +646,12 @@ export function RootLayout() {
     });
 
     gsap.killTweensOf(routeViewport);
+    if (routeTransitionLayers.length > 0) {
+      gsap.killTweensOf(routeTransitionLayers);
+      gsap.set(routeTransitionLayers, {
+        autoAlpha: 0,
+      });
+    }
     if (transitionTargets.length > 0) {
       gsap.killTweensOf(transitionTargets);
     }
@@ -508,20 +660,19 @@ export function RootLayout() {
       routeViewport,
       {
         autoAlpha: 0,
-        y: 8,
+        y: entryOffsetY,
         x: entryOffsetX,
-        scale: 0.994,
-        filter: "blur(6px)",
+        scale: isCompactViewport ? 0.997 : 0.994,
+        transformOrigin: direction > 0 ? "70% 14%" : "30% 14%",
       },
       {
         autoAlpha: 1,
         y: 0,
         x: 0,
         scale: 1,
-        filter: "blur(0px)",
-        duration: 0.34,
+        duration: 0.32,
         ease: "power2.out",
-        clearProps: "transform,opacity,filter,visibility",
+        clearProps: "transform,opacity,visibility",
       },
       0,
     );
@@ -531,16 +682,16 @@ export function RootLayout() {
         heroTargets,
         {
           autoAlpha: 0,
-          y: 18,
+          y: isCompactViewport ? 12 : 16,
           x: direction * 6,
-          scale: 0.992,
+          scale: 0.995,
         },
         {
           autoAlpha: 1,
           y: 0,
           x: 0,
           scale: 1,
-          duration: 0.48,
+          duration: 0.42,
           stagger: {
             each: 0.08,
             from: "start",
@@ -556,16 +707,16 @@ export function RootLayout() {
         bodyTargets,
         {
           autoAlpha: 0,
-          y: 22,
+          y: isCompactViewport ? 14 : 18,
           x: direction * 8,
-          scale: 0.988,
+          scale: 0.994,
         },
         {
           autoAlpha: 1,
           y: 0,
           x: 0,
           scale: 1,
-          duration: 0.54,
+          duration: 0.48,
           stagger: {
             each: 0.065,
             from: direction > 0 ? "start" : "end",
@@ -580,6 +731,14 @@ export function RootLayout() {
       timeline.kill();
     };
   }, [isLoading, location.pathname, navigationType]);
+
+  useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+
+    previousPathnameRef.current = location.pathname;
+  }, [isLoading, location.pathname]);
 
   useEffect(() => {
     const routeViewport = outletTransitionRef.current;
@@ -616,17 +775,19 @@ export function RootLayout() {
             target,
             {
               autoAlpha: 0,
-              y: 20,
-              filter: "blur(5px)",
+              y: 18,
+              x: navigationType === "POP" ? -4 : 4,
+              scale: 0.996,
             },
             {
               autoAlpha: 1,
               y: 0,
-              filter: "blur(0px)",
-              duration: 0.58,
+              x: 0,
+              scale: 1,
+              duration: 0.5,
               delay: Number.isFinite(delay) ? delay : 0,
               ease: "power3.out",
-              clearProps: "opacity,transform,filter,visibility",
+              clearProps: "opacity,transform,visibility",
             },
           );
         }
@@ -670,9 +831,9 @@ export function RootLayout() {
     setIsDesktopAccountMenuOpen(false);
     setIsMobileAccountMenuOpen(false);
 
-    if (!accessToken) {
+    if (!isAuthenticated) {
       toast.info("Login required", {
-        description: "Please login to share feedback with us.",
+        description: "Please sign in before sending feedback.",
         action: {
           label: "Login",
           onClick: () => {
@@ -686,13 +847,13 @@ export function RootLayout() {
     }
 
     setIsFeedbackModalOpen(true);
-  }, [accessToken, location.pathname, navigate]);
+  }, [isAuthenticated, location.pathname, navigate]);
 
   async function onLogout() {
     try {
-      await logoutAuth(accessToken);
+      await logoutLearnerWithFirebase();
     } catch {
-      // Local session should always be cleared even if API logout fails.
+      // Local session should always be cleared even if remote sign-out fails.
     } finally {
       setIsDesktopAccountMenuOpen(false);
       setIsMobileAccountMenuOpen(false);
@@ -1036,11 +1197,27 @@ export function RootLayout() {
             key={isLoading ? `loading:${loadingTargetPath}` : location.pathname}
             className="relative z-0"
           >
-            {isLoading ? (
-              <PageSkeleton variant={getSkeletonVariant(loadingTargetPath)} />
-            ) : (
-              <Outlet />
-            )}
+            <div
+              className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-md"
+              aria-hidden
+            >
+              <div
+                ref={routeTransitionVeilRef}
+                className="absolute inset-0 rounded-md bg-linear-to-r from-sky-200/45 via-blue-100/20 to-transparent opacity-0 dark:from-blue-500/26 dark:via-cyan-400/14 dark:to-transparent"
+              />
+              <div
+                ref={routeTransitionSweepRef}
+                className="absolute inset-y-0 left-0 w-28 bg-linear-to-r from-transparent via-white/80 to-transparent opacity-0 dark:via-white/35"
+              />
+            </div>
+
+            <div className="relative z-10">
+              {isLoading ? (
+                <PageSkeleton variant={getSkeletonVariant(loadingTargetPath)} />
+              ) : (
+                <Outlet />
+              )}
+            </div>
           </div>
         </main>
 
@@ -1063,7 +1240,6 @@ export function RootLayout() {
 
         <LearnerFeedbackModal
           open={isFeedbackModalOpen}
-          accessToken={accessToken}
           sourcePath={`${location.pathname}${location.search}`}
           onOpenChange={setIsFeedbackModalOpen}
         />

@@ -16,9 +16,12 @@ import {
   ProfilePage,
   LoginPage,
   RegisterPage,
+  FirebaseAuthActionPage,
   ForgotPasswordPage,
   ResetPasswordPage,
+  VocabularyListPage,
 } from "@/Route/lazy-pages";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 
 function SuspenseWrapper({
   children,
@@ -34,9 +37,7 @@ function SuspenseWrapper({
   );
 }
 
-const INITIAL_ROUTE_FALLBACK = (
-  <PageSkeleton className="mt-4" variant="home" />
-);
+const INITIAL_ROUTE_FALLBACK = <PageSkeleton className="mt-4" variant="home" />;
 
 export const routes: RouteObject[] = [
   {
@@ -60,7 +61,17 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorBoundary />,
   },
   {
-    path: "/forgot-password",
+    path: "/__/auth/action",
+    hydrateFallbackElement: INITIAL_ROUTE_FALLBACK,
+    element: (
+      <SuspenseWrapper variant="home">
+        <FirebaseAuthActionPage />
+      </SuspenseWrapper>
+    ),
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/login/forgot-password",
     hydrateFallbackElement: INITIAL_ROUTE_FALLBACK,
     element: (
       <SuspenseWrapper variant="home">
@@ -70,7 +81,7 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorBoundary />,
   },
   {
-    path: "/reset-password",
+    path: "/login/reset-password",
     hydrateFallbackElement: INITIAL_ROUTE_FALLBACK,
     element: (
       <SuspenseWrapper variant="home">
@@ -87,7 +98,9 @@ export const routes: RouteObject[] = [
     children: [
       {
         index: true,
-        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="home" />,
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="home" />
+        ),
         element: (
           <SuspenseWrapper variant="home">
             <HomePage />
@@ -107,7 +120,9 @@ export const routes: RouteObject[] = [
       },
       {
         path: "profile",
-        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="home" />,
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="home" />
+        ),
         element: (
           <SuspenseWrapper variant="home">
             <ProfilePage />
@@ -115,8 +130,34 @@ export const routes: RouteObject[] = [
         ),
       },
       {
+        path: "account",
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="home" />
+        ),
+        element: (
+          <ProtectedRoute>
+            <SuspenseWrapper variant="home">
+              <ProfilePage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "realtime/vocabulary/:lessonId",
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="lesson" />
+        ),
+        element: (
+          <SuspenseWrapper variant="lesson">
+            <VocabularyListPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
         path: "course/:courseSlug",
-        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="course" />,
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="course" />
+        ),
         loader: courseLoader,
         element: (
           <SuspenseWrapper variant="course">
@@ -126,7 +167,9 @@ export const routes: RouteObject[] = [
       },
       {
         path: "course/:courseSlug/lesson/:lessonOrder",
-        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="lesson" />,
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="lesson" />
+        ),
         loader: lessonLoader,
         element: (
           <SuspenseWrapper variant="lesson">

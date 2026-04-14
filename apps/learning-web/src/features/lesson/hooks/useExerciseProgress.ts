@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  fetchLessonProgressDetail,
-  trackExerciseAttemptBatchProgress,
-} from "@repo/queries";
+  fetchFirestoreLessonProgressDetail,
+  trackFirestoreExerciseAttemptBatchProgress,
+} from "@/features/progress/services/firestore-progress.service";
 import {
   type AttemptMap,
   type PendingAttemptDelta,
@@ -13,12 +12,15 @@ import {
 } from "@/stores/exerciseProgress.store";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
-import { SESSION_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
 type UseExerciseProgressArgs = {
   courseId: string;
   lessonId: string;
 };
+
+type RemoteLessonProgressDetail = Awaited<
+  ReturnType<typeof fetchFirestoreLessonProgressDetail>
+>;
 
 const EMPTY_ATTEMPT_MAP: AttemptMap = {};
 const EMPTY_PENDING_MAP: Record<string, PendingAttemptDelta> = {};
@@ -31,13 +33,18 @@ export function useExerciseProgress({
   courseId,
   lessonId,
 }: UseExerciseProgressArgs) {
+  const remoteProgressRequestIdRef = useRef(0);
+  const isBatchSyncingRef = useRef(false);
   const toastInfo = useLearnerToastStore((state) => state.info);
   const toastWarning = useLearnerToastStore((state) => state.warning);
   const lastSyncErrorAtRef = useRef(0);
 
-  const rawAccessToken = useLearnerAuthStore((state) => state.accessToken);
-  const authUserId = useLearnerAuthStore((state) => state.user?._id ?? "guest");
-  const accessToken = rawAccessToken.trim() ? rawAccessToken : undefined;
+  const authUserId = useLearnerAuthStore((state) => state.user?._id ?? "");
+  const [remoteProgressDetail, setRemoteProgressDetail] =
+    useState<RemoteLessonProgressDetail | null>(null);
+  const [isRemoteProgressFetching, setIsRemoteProgressFetching] =
+    useState(false);
+  const [isBatchSyncing, setIsBatchSyncing] = useState(false);
   const scopeKey = useMemo(
     () => getExerciseProgressScopeKey(courseId, lessonId),
     [courseId, lessonId],
@@ -65,58 +72,50 @@ export function useExerciseProgress({
     hydrateScope(courseId, lessonId);
   }, [courseId, hydrateScope, lessonId]);
 
-  const progressQuery = useQuery({
-    queryKey: [
-      "exercise-progress-detail",
-      courseId,
-      lessonId,
-      authUserId,
-    ],
-    queryFn: () => fetchLessonProgressDetail(courseId, lessonId, accessToken),
-    enabled: Boolean(accessToken),
-    staleTime: SESSION_QUERY_STALE_TIME_MS,
-  });
+  const refreshRemoteProgressDetail = useCallback(async () => {
+    if (!authUserId) {
+      setRemoteProgressDetail(null);
+      setIsRemoteProgressFetching(false);
+      return;
+    }
 
-  const trackBatchMutation = useMutation({
-    mutationFn: (attempts: PendingAttemptDelta[]) =>
-      trackExerciseAttemptBatchProgress(
-        {
-          course: courseId,
-          lesson: lessonId,
-          attempts: attempts.map((attempt) => ({
-            exercise: attempt.exerciseId,
-            section: attempt.section,
-            attempts: attempt.attempts,
-            correctAttempts: attempt.correctAttempts,
-            lastResult: attempt.lastResult,
-            lastSubmittedAt: attempt.lastSubmittedAt,
-          })),
-        },
-        accessToken,
-      ),
-    onSuccess: (_progress, attempts) => {
-      acknowledgePendingAttempts(courseId, lessonId, attempts);
-      void progressQuery.refetch();
+    const requestId = remoteProgressRequestIdRef.current + 1;
+    remoteProgressRequestIdRef.current = requestId;
+    setIsRemoteProgressFetching(true);
 
-      const syncedAttempts = countPendingAttempts(attempts);
-      if (syncedAttempts >= 4) {
-        toastInfo("Progress synced", `${syncedAttempts} updates saved.`);
+    try {
+      const detail = await fetchFirestoreLessonProgressDetail(
+        courseId,
+        lessonId,
+        authUserId,
+      );
+
+      if (remoteProgressRequestIdRef.current === requestId) {
+        setRemoteProgressDetail(detail);
       }
-    },
-    onError: () => {
-      const now = Date.now();
-      if (now - lastSyncErrorAtRef.current > 15_000) {
-        toastWarning(
-          "Sync delayed",
-          "Your progress is safe locally and will retry automatically.",
-        );
-        lastSyncErrorAtRef.current = now;
+    } catch {
+      // Preserve local progress and retry on scheduled sync.
+    } finally {
+      if (remoteProgressRequestIdRef.current === requestId) {
+        setIsRemoteProgressFetching(false);
       }
-    },
-  });
+    }
+  }, [authUserId, courseId, lessonId]);
+
+  useEffect(() => {
+    void refreshRemoteProgressDetail();
+
+    return () => {
+      remoteProgressRequestIdRef.current += 1;
+    };
+  }, [refreshRemoteProgressDetail]);
+
+  useEffect(() => {
+    isBatchSyncingRef.current = isBatchSyncing;
+  }, [isBatchSyncing]);
 
   const flushPendingAttempts = useCallback(async () => {
-    if (!accessToken || trackBatchMutation.isPending) {
+    if (!authUserId || isBatchSyncingRef.current) {
       return;
     }
 
@@ -128,15 +127,58 @@ export function useExerciseProgress({
       return;
     }
 
+    setIsBatchSyncing(true);
+    isBatchSyncingRef.current = true;
+
     try {
-      await trackBatchMutation.mutateAsync(pendingAttempts);
+      await trackFirestoreExerciseAttemptBatchProgress(
+        {
+          course: courseId,
+          lesson: lessonId,
+          attempts: pendingAttempts.map((attempt) => ({
+            exercise: attempt.exerciseId,
+            section: attempt.section,
+            attempts: attempt.attempts,
+            correctAttempts: attempt.correctAttempts,
+            lastResult: attempt.lastResult,
+            lastSubmittedAt: attempt.lastSubmittedAt,
+          })),
+        },
+        authUserId,
+      );
+
+      acknowledgePendingAttempts(courseId, lessonId, pendingAttempts);
+      void refreshRemoteProgressDetail();
+
+      const syncedAttempts = countPendingAttempts(pendingAttempts);
+      if (syncedAttempts >= 4) {
+        toastInfo("Progress synced", `${syncedAttempts} updates saved.`);
+      }
     } catch {
-      // Keep pending attempts in local store for next automatic retry.
+      const now = Date.now();
+      if (now - lastSyncErrorAtRef.current > 15_000) {
+        toastWarning(
+          "Sync delayed",
+          "Your progress is safe locally and will retry automatically.",
+        );
+        lastSyncErrorAtRef.current = now;
+      }
+    } finally {
+      setIsBatchSyncing(false);
+      isBatchSyncingRef.current = false;
     }
-  }, [accessToken, courseId, lessonId, trackBatchMutation]);
+  }, [
+    acknowledgePendingAttempts,
+    authUserId,
+    courseId,
+    lessonId,
+    refreshRemoteProgressDetail,
+    toastInfo,
+    toastWarning,
+  ]);
 
   const remoteAttemptMap = useMemo<AttemptMap>(() => {
-    const data = progressQuery.data;
+    const data = remoteProgressDetail;
     if (!data) return {};
 
     const mapped: AttemptMap = {};
@@ -153,7 +195,7 @@ export function useExerciseProgress({
     }
 
     return mapped;
-  }, [progressQuery.data]);
+  }, [remoteProgressDetail]);
 
   const mergedAttemptMap = useMemo(
     () => mergeAttemptMaps(attemptMap, remoteAttemptMap),
@@ -171,7 +213,7 @@ export function useExerciseProgress({
       correct,
     });
 
-    if (!accessToken) {
+    if (!authUserId) {
       return;
     }
 
@@ -187,7 +229,7 @@ export function useExerciseProgress({
   };
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!authUserId) {
       return;
     }
 
@@ -214,12 +256,12 @@ export function useExerciseProgress({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       void flushPendingAttempts();
     };
-  }, [accessToken, flushPendingAttempts]);
+  }, [authUserId, flushPendingAttempts]);
 
   return {
     attemptsByExercise: mergedAttemptMap,
     recordAttempt,
-    isSyncing: progressQuery.isFetching || trackBatchMutation.isPending,
+    isSyncing: isRemoteProgressFetching || isBatchSyncing,
     pendingAttemptCount,
   };
 }

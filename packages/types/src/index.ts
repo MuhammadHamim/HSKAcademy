@@ -530,6 +530,11 @@ export interface IMarkLessonCompletePayload {
   completed?: boolean;
 }
 
+export interface LessonCharacter {
+  char: string;
+  pinyin?: string;
+}
+
 // ─── Auth ─────────────────────────────────────────────────────
 export interface IAuthTokens {
   accessToken: string;

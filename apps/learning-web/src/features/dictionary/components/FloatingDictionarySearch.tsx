@@ -9,7 +9,6 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { gsap } from "gsap";
 import { BookText, Volume2, WifiOff, X } from "lucide-react";
 import { GenericForm, TextField, type GenericFormRef } from "@repo/forms";
@@ -18,7 +17,7 @@ import {
   preloadDictionaryDataset,
   preloadDictionarySearch,
   useDictionarySearchQuery,
-} from "@repo/queries";
+} from "@/features/dictionary/queries";
 import type { IDictionarySearchItem } from "@repo/types";
 import { useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -244,7 +243,6 @@ type FloatingDictionarySearchProps = {
 export function FloatingDictionarySearch({
   hideTriggerButton = false,
 }: FloatingDictionarySearchProps) {
-  const queryClient = useQueryClient();
   const modalBackdropRef = useRef<HTMLDivElement | null>(null);
   const modalPanelRef = useRef<HTMLElement | null>(null);
   const modalTimelineRef = useRef<gsap.core.Timeline | null>(null);
@@ -301,14 +299,14 @@ export function FloatingDictionarySearch({
       : !hasSufficientSearchInput
         ? "Type more"
         : !searchQuery.data
-        ? "Searching"
-        : searchQuery.data.source === "offline-cache"
-          ? "Offline cache"
-          : searchQuery.data.source === "redis-cache"
-            ? "Redis cache"
-            : searchQuery.data.source === "memory-cache"
-              ? "Memory cache"
-              : "Live results";
+          ? "Searching"
+          : searchQuery.data.source === "offline-cache"
+            ? "Offline cache"
+            : searchQuery.data.source === "redis-cache"
+              ? "Redis cache"
+              : searchQuery.data.source === "memory-cache"
+                ? "Memory cache"
+                : "Live results";
 
   const errorMessage = !searchQuery.error
     ? null
@@ -488,7 +486,7 @@ export function FloatingDictionarySearch({
     let cancelled = false;
 
     void Promise.allSettled([
-      preloadDictionarySearch(queryClient),
+      preloadDictionarySearch(),
       preloadDictionaryDataset({ hskOnly: true }),
     ]).finally(() => {
       if (cancelled) {
@@ -501,7 +499,7 @@ export function FloatingDictionarySearch({
     return () => {
       cancelled = true;
     };
-  }, [isModalMounted, queryClient]);
+  }, [isModalMounted]);
 
   useEffect(() => {
     if (!isModalMounted || hasScheduledFullDatasetPreload.current) {
@@ -920,16 +918,19 @@ export function FloatingDictionarySearch({
             <main className="min-h-0" data-dictionary-motion-item>
               {debouncedQuery.trim().length === 0 ? (
                 <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-3 text-sm text-stone-600">
-                  Start typing to get autocomplete suggestions. Use arrow keys and Enter to navigate with keyboard.
+                  Start typing to get autocomplete suggestions. Use arrow keys
+                  and Enter to navigate with keyboard.
                   <p className="mt-1 text-xs text-stone-500">
-                    Dictionary preloads automatically after app launch for realtime results.
+                    Dictionary preloads automatically after app launch for
+                    realtime results.
                   </p>
                 </div>
               ) : null}
 
               {hasSearchText && !hasSufficientSearchInput ? (
                 <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-3 py-3 text-sm text-stone-600">
-                  Type at least 2 letters for pinyin/English search. Single Hanzi search is supported.
+                  Type at least 2 letters for pinyin/English search. Single
+                  Hanzi search is supported.
                 </div>
               ) : null}
 
@@ -945,7 +946,7 @@ export function FloatingDictionarySearch({
               {hasSufficientSearchInput && searchQuery.isError ? (
                 <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800">
                   {errorMessage ??
-                    "Live dictionary search failed. If you are in local dev, start the backend API and retry."}
+                    "Live dictionary search failed from Firebase. Please retry in a moment."}
                 </div>
               ) : null}
 

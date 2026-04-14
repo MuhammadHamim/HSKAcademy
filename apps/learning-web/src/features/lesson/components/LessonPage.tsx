@@ -1,13 +1,5 @@
 ﻿import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { gsap } from "gsap";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  lessonCharactersQueryOptions,
-  lessonExercisesQueryOptions,
-  lessonGrammarQueryOptions,
-  lessonReadingsQueryOptions,
-  lessonVocabularyQueryOptions,
-} from "@repo/queries";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import {
   BookOpenText,
@@ -26,6 +18,18 @@ import type { LessonLoaderData } from "./lesson.types";
 import { LessonHeader } from "./LessonHeader";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { LessonFlowAction } from "./LessonFlowAction";
+import {
+  preloadLessonExercises,
+  preloadLessonCharacters,
+  preloadLessonGrammar,
+  preloadLessonReadings,
+  preloadLessonVocabulary,
+  useLessonCharactersFirestoreQuery,
+  useLessonExercisesFirestoreQuery,
+  useLessonGrammarFirestoreQuery,
+  useLessonReadingsFirestoreQuery,
+  useLessonVocabularyFirestoreQuery,
+} from "@/features/lesson/queries/firestore-lesson-content.queries";
 import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import { stopAllAudioPlayback } from "@/lib/audio";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
@@ -190,7 +194,6 @@ function TabLoadingFallback({ label }: { label: string }) {
 export function LessonPage() {
   const data = useLoaderData() as LessonLoaderData;
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const lessonContentTopRef = useRef<HTMLDivElement | null>(null);
   const tabContentRef = useRef<HTMLDivElement | null>(null);
   const activeTabStatusRef = useRef<HTMLSpanElement | null>(null);
@@ -221,30 +224,39 @@ export function LessonPage() {
     activeTabIndex >= 0 ? STANDARD_TABS[activeTabIndex + 1] : undefined;
   const nextStandardTabKey = nextStandardTab?.key;
 
-  const exercisesQuery = useQuery({
-    ...lessonExercisesQueryOptions(data.lesson._id),
-    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
-    enabled: true,
+  const exercisesQuery = useLessonExercisesFirestoreQuery(data.lesson._id, {
+    initialData: data.exercises,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
   });
 
-  const readingsQuery = useQuery({
-    ...lessonReadingsQueryOptions(data.lesson._id),
-    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  const vocabularyQuery = useLessonVocabularyFirestoreQuery(data.lesson._id, {
+    initialData: data.vocabulary,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  });
+
+  const readingsQuery = useLessonReadingsFirestoreQuery(data.lesson._id, {
+    initialData: data.readings,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
     enabled: activeStandardTab === "reading",
   });
 
-  const grammarQuery = useQuery({
-    ...lessonGrammarQueryOptions(data.lesson._id),
-    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  const grammarQuery = useLessonGrammarFirestoreQuery(data.lesson._id, {
+    initialData: data.grammar,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
     enabled: activeStandardTab === "grammar",
   });
 
-  const charactersQuery = useQuery({
-    ...lessonCharactersQueryOptions(data.lesson._id),
-    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  const charactersQuery = useLessonCharactersFirestoreQuery(data.lesson._id, {
+    initialData: data.characters,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
     enabled: activeStandardTab === "characters",
   });
 
+  const vocabularyFromFirestore = vocabularyQuery.data ?? [];
+  const vocabulary =
+    vocabularyFromFirestore.length > 0
+      ? vocabularyFromFirestore
+      : data.vocabulary;
   const readings = readingsQuery.data ?? data.readings ?? [];
   const grammar = grammarQuery.data ?? data.grammar ?? [];
   const characters = charactersQuery.data ?? data.characters ?? [];
@@ -266,30 +278,30 @@ export function LessonPage() {
       preloadTabModule(nextStandardTabKey);
 
       if (nextStandardTabKey === "reading") {
-        void queryClient.prefetchQuery({
-          ...lessonReadingsQueryOptions(data.lesson._id),
-          staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+        void preloadLessonReadings({
+          lessonId: data.lesson._id,
+          staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
         });
       }
 
       if (nextStandardTabKey === "grammar") {
-        void queryClient.prefetchQuery({
-          ...lessonGrammarQueryOptions(data.lesson._id),
-          staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+        void preloadLessonGrammar({
+          lessonId: data.lesson._id,
+          staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
         });
       }
 
       if (nextStandardTabKey === "characters") {
-        void queryClient.prefetchQuery({
-          ...lessonCharactersQueryOptions(data.lesson._id),
-          staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+        void preloadLessonCharacters({
+          lessonId: data.lesson._id,
+          staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
         });
       }
 
       if (nextStandardTabKey === "exercises") {
-        void queryClient.prefetchQuery({
-          ...lessonExercisesQueryOptions(data.lesson._id),
-          staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+        void preloadLessonExercises({
+          lessonId: data.lesson._id,
+          staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
         });
       }
     }, 250);
@@ -297,7 +309,7 @@ export function LessonPage() {
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [data.lesson._id, nextStandardTabKey, queryClient]);
+  }, [data.lesson._id, nextStandardTabKey]);
 
   useEffect(() => {
     if (!nextLesson) {
@@ -306,20 +318,20 @@ export function LessonPage() {
 
     const timeoutId = window.setTimeout(() => {
       // Prefetch the next lesson's entry tabs to make progression feel instant.
-      void queryClient.prefetchQuery({
-        ...lessonVocabularyQueryOptions(nextLesson._id),
-        staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      void preloadLessonVocabulary({
+        lessonId: nextLesson._id,
+        staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
       });
-      void queryClient.prefetchQuery({
-        ...lessonExercisesQueryOptions(nextLesson._id),
-        staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      void preloadLessonExercises({
+        lessonId: nextLesson._id,
+        staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
       });
     }, 500);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [nextLesson?._id, queryClient]);
+  }, [nextLesson?._id]);
 
   useEffect(() => {
     stopAllAudioPlayback(true);
@@ -620,7 +632,11 @@ export function LessonPage() {
         {activeStandardTab === "vocabulary" ? (
           <div data-tab-motion-item>
             <Suspense fallback={<TabLoadingFallback label="vocabulary" />}>
-              <LazyVocabularyTab vocabulary={data.vocabulary} />
+              {vocabularyQuery.isFetching && vocabulary.length === 0 ? (
+                <TabLoadingFallback label="vocabulary" />
+              ) : (
+                <LazyVocabularyTab vocabulary={vocabulary} />
+              )}
             </Suspense>
           </div>
         ) : null}
@@ -667,7 +683,7 @@ export function LessonPage() {
           <div data-tab-motion-item>
             <Suspense fallback={<TabLoadingFallback label="flashcards" />}>
               <LazyFlashcardsTab
-                vocabulary={data.vocabulary}
+                vocabulary={vocabulary}
                 courseId={data.course._id}
                 lessonId={data.lesson._id}
               />

@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link } from "react-router";
-import { requestPasswordReset } from "@repo/queries";
+import { requestPasswordResetWithFirebase } from "@/features/auth/services/firebase-auth.service";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import { AuthShell } from "./AuthShell";
 
@@ -10,7 +10,7 @@ export function ForgotPasswordForm() {
 
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("");
-  const [devToken, setDevToken] = useState("");
+  const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -19,22 +19,23 @@ export function ForgotPasswordForm() {
     try {
       setSubmitting(true);
       setStatus("");
-      setDevToken("");
+      setError("");
 
-      const result = await requestPasswordReset({
-        email: email.trim().toLowerCase(),
-      });
+      await requestPasswordResetWithFirebase(email.trim().toLowerCase());
 
-      setStatus("If your email exists, reset instructions were generated.");
-      if (result?.resetToken) {
-        setDevToken(result.resetToken);
-        toastInfo("Reset token generated", "Use it in the reset form below.");
-      }
+      setStatus(
+        "If this email exists, Firebase sent a reset link. Open it from your inbox to set a new password.",
+      );
+      toastInfo(
+        "Check your inbox",
+        "Use the reset email link to continue securely.",
+      );
     } catch (submitError) {
       const message =
         submitError instanceof Error
           ? submitError.message
           : "Could not request password reset";
+      setError(message);
       toastError("Reset request failed", message);
     } finally {
       setSubmitting(false);
@@ -44,7 +45,7 @@ export function ForgotPasswordForm() {
   return (
     <AuthShell
       title="Forgot Password"
-      subtitle="Request a reset token and set a new password to regain access to your learner account."
+      subtitle="Request a password reset email link to regain access to your learner account."
     >
       <form className="grid gap-3" onSubmit={onSubmit}>
         <div className="grid gap-1.5">
@@ -67,11 +68,10 @@ export function ForgotPasswordForm() {
           </p>
         ) : null}
 
-        {devToken ? (
-          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            <strong className="font-semibold">Development token:</strong>
-            <p className="mt-1 break-all">{devToken}</p>
-          </div>
+        {error ? (
+          <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {error}
+          </p>
         ) : null}
 
         <button
@@ -83,12 +83,6 @@ export function ForgotPasswordForm() {
         </button>
 
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-stone-600">
-          <Link
-            className="font-semibold text-red-700 hover:text-red-800"
-            to="/reset-password"
-          >
-            Open reset form
-          </Link>
           <Link
             className="font-semibold text-red-700 hover:text-red-800"
             to="/login"

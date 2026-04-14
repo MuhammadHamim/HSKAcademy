@@ -5,7 +5,6 @@ import path from "node:path";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  envDir: path.resolve(__dirname, "../../"),
   build: {
     rollupOptions: {
       output: {
@@ -16,10 +15,6 @@ export default defineConfig({
 
           if (id.includes("react-router")) {
             return "vendor-router";
-          }
-
-          if (id.includes("@tanstack/react-query")) {
-            return "vendor-query";
           }
 
           if (id.includes("lucide-react")) {

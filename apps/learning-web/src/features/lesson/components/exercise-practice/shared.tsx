@@ -266,7 +266,7 @@ type PracticeHeaderProps = {
 };
 
 const DEFAULT_HEADER_ROOT_CLASS =
-  "grid gap-1";
+  "grid gap-1 md:flex md:flex-wrap md:items-start md:justify-between md:gap-1";
 const DEFAULT_INFO_CLASS = "grid gap-0";
 const DEFAULT_TITLE_CLASS =
   "text-[15px] font-black tracking-tight text-stone-900 dark:text-foreground leading-snug";
@@ -320,18 +320,16 @@ export function PracticeHeader({
   toggleInputClassName,
 }: PracticeHeaderProps) {
   return (
-    <>
-      <div className={joinClasses(DEFAULT_HEADER_ROOT_CLASS, rootClassName)}>
-        <div className={joinClasses(DEFAULT_INFO_CLASS, infoClassName)}>
-          <h4 className={joinClasses(DEFAULT_TITLE_CLASS, titleClassName)}>
-            {title}
-          </h4>
-          {subtitle ? (
-            <p className={joinClasses(DEFAULT_SUBTITLE_CLASS, subtitleClassName)}>
-              {subtitle}
-            </p>
-          ) : null}
-        </div>
+    <div className={joinClasses(DEFAULT_HEADER_ROOT_CLASS, rootClassName)}>
+      <div className={joinClasses(DEFAULT_INFO_CLASS, infoClassName)}>
+        <h4 className={joinClasses(DEFAULT_TITLE_CLASS, titleClassName)}>
+          {title}
+        </h4>
+        {subtitle ? (
+          <p className={joinClasses(DEFAULT_SUBTITLE_CLASS, subtitleClassName)}>
+            {subtitle}
+          </p>
+        ) : null}
       </div>
 
       <div className={joinClasses(DEFAULT_TOGGLES_CLASS, togglesClassName)}>
@@ -353,9 +351,7 @@ export function PracticeHeader({
             onPointerDown={(event) => {
               event.preventDefault();
             }}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
+            onClick={() => {
               withPreservedWindowScroll(() => {
                 toggle.onChange(!toggle.checked);
               });
@@ -377,7 +373,7 @@ export function PracticeHeader({
           </button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 

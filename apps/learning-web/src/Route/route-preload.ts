@@ -1,20 +1,21 @@
 import {
-  courseBySlugQueryOptions,
-  coursesInfiniteQueryOptions,
-  courseLessonsQueryOptions,
-  coursesQueryOptions,
-  lessonBootstrapQueryOptions,
-} from "@repo/queries";
-import { queryClient } from "@/lib/query-client";
+  preloadCourseBundle,
+  preloadPublishedCourses,
+  preloadPublishedCoursesFirstPage,
+} from "@/features/course/queries/firestore-course.queries";
+import {
+  preloadLessonCharacters,
+  preloadLessonExercises,
+  preloadLessonGrammar,
+  preloadLessonReadings,
+  preloadLessonVocabulary,
+  primeLessonContentCache,
+} from "@/features/lesson/queries/firestore-lesson-content.queries";
+import { preloadLessonBootstrap } from "@/features/lesson/queries/firestore-lesson-bootstrap.queries";
 import {
   CATALOG_QUERY_STALE_TIME_MS,
   LESSON_CONTENT_QUERY_STALE_TIME_MS,
 } from "@/lib/queryStaleTimes";
-
-const LEARNER_COURSE_FIELDS =
-  "slug,level,titleZh,titleEn,titlePinyin,isPublished,order";
-const LEARNER_COURSE_PAGE_LESSON_FIELDS =
-  "_id,order,type,titleEn,titleZh,titlePinyin";
 
 type LearningRoutePreloader = {
   key: string;
@@ -66,6 +67,16 @@ const LEARNING_ROUTE_PRELOADERS: LearningRoutePreloader[] = [
     match: (path) => path === "/register",
     preload: () => import("@/pages/RegisterPage"),
   },
+  {
+    key: "forgot-password",
+    match: (path) => path === "/login/forgot-password",
+    preload: () => import("@/pages/ForgotPasswordPage"),
+  },
+  {
+    key: "reset-password",
+    match: (path) => path === "/login/reset-password",
+    preload: () => import("@/pages/ResetPasswordPage"),
+  },
 ];
 
 function parseLearningPath(path: string): ParsedLearningPath | null {
@@ -110,65 +121,68 @@ async function preloadLearningRouteData(
   try {
     if (parsedPath.kind === "catalog") {
       await Promise.all([
-        queryClient.ensureQueryData({
-          ...coursesQueryOptions({
-            sort: "order",
-            isPublished: true,
-            pagination: "cursor",
-            limit: 8,
-            fields: LEARNER_COURSE_FIELDS,
-          }),
-          staleTime: CATALOG_QUERY_STALE_TIME_MS,
+        preloadPublishedCourses({
+          limit: 8,
+          staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
         }),
-        queryClient.prefetchInfiniteQuery(
-          coursesInfiniteQueryOptions(
-            {
-              sort: "order",
-              isPublished: true,
-              pagination: "cursor",
-              fields: LEARNER_COURSE_FIELDS,
-            },
-            {
-              limit: 24,
-              staleTime: CATALOG_QUERY_STALE_TIME_MS,
-            },
-          ),
-        ),
+        preloadPublishedCoursesFirstPage({
+          pageSize: 24,
+          staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
+        }),
       ]);
       return;
     }
 
     if (parsedPath.kind === "lesson") {
-      await queryClient.prefetchQuery({
-        ...lessonBootstrapQueryOptions(
-          parsedPath.courseSlug,
-          parsedPath.lessonOrder,
-          {
-            include: "entry",
-          },
-        ),
-        staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      const lessonBootstrap = await preloadLessonBootstrap({
+        courseSlug: parsedPath.courseSlug,
+        lessonOrder: parsedPath.lessonOrder,
+        include: "entry",
+        staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      });
+
+      const lessonId = lessonBootstrap.lesson._id;
+
+      primeLessonContentCache({
+        lessonId,
+        vocabulary: lessonBootstrap.vocabulary,
+        exercises: lessonBootstrap.exercises,
+        readings: lessonBootstrap.readings,
+        grammar: lessonBootstrap.grammar,
+        characters: lessonBootstrap.characters,
+      });
+
+      void preloadLessonVocabulary({
+        lessonId,
+        staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      });
+
+      void preloadLessonReadings({
+        lessonId,
+        staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      });
+
+      void preloadLessonGrammar({
+        lessonId,
+        staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      });
+
+      void preloadLessonCharacters({
+        lessonId,
+        staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+      });
+
+      void preloadLessonExercises({
+        lessonId,
+        staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
       });
       return;
     }
 
-    const lessonQueryParams =
-      parsedPath.kind === "course"
-        ? {
-            fields: LEARNER_COURSE_PAGE_LESSON_FIELDS,
-          }
-        : undefined;
-
-    const [course, lessons] = await Promise.all([
-      queryClient.ensureQueryData({
-        ...courseBySlugQueryOptions(parsedPath.courseSlug),
-        staleTime: CATALOG_QUERY_STALE_TIME_MS,
-      }),
-      queryClient.ensureQueryData({
-        ...courseLessonsQueryOptions(parsedPath.courseSlug, lessonQueryParams),
-        staleTime: CATALOG_QUERY_STALE_TIME_MS,
-      }),
-    ]);
+    await preloadCourseBundle({
+      courseSlug: parsedPath.courseSlug,
+      staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
+    });
 
     // Route-hover preload stays lightweight: module + catalog context only.
     // Lesson content is loaded in the route loader and tab-level prefetch flow.

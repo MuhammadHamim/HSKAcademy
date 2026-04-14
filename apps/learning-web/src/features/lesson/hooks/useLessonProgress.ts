@@ -1,14 +1,12 @@
-import { useEffect, useMemo } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  fetchCourseProgressSummary,
-  markLessonCompleteProgress,
-  trackLessonTabProgress,
-} from "@repo/queries";
+  fetchFirestoreCourseProgressSummary,
+  markFirestoreLessonCompleteProgress,
+  trackFirestoreLessonTabProgress,
+} from "@/features/progress/services/firestore-progress.service";
 import type { StandardTab } from "@/stores/lessonPreferences.store";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
-import { SESSION_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import {
   getLessonProgressScopeKey,
   useLessonProgressStore,
@@ -48,21 +46,30 @@ type UseLessonProgressArgs = {
   exerciseCount?: number;
 };
 
+type RemoteCourseProgressSummary = Awaited<
+  ReturnType<typeof fetchFirestoreCourseProgressSummary>
+>;
+
 export function useLessonProgress({
   courseId,
   lessonId,
   activeStandardTab,
   exerciseCount = 0,
 }: UseLessonProgressArgs) {
+  const remoteSummaryRequestIdRef = useRef(0);
   const toastSuccess = useLearnerToastStore((state) => state.success);
   const toastError = useLearnerToastStore((state) => state.error);
-  const rawAccessToken = useLearnerAuthStore((state) => state.accessToken);
-  const authUserId = useLearnerAuthStore((state) => state.user?._id ?? "guest");
-  const accessToken = rawAccessToken.trim() ? rawAccessToken : undefined;
+  const authUserId = useLearnerAuthStore((state) => state.user?._id ?? "");
   const scopeKey = useMemo(
     () => getLessonProgressScopeKey(courseId, lessonId),
     [courseId, lessonId],
   );
+  const [remoteProgressSummary, setRemoteProgressSummary] =
+    useState<RemoteCourseProgressSummary | null>(null);
+  const [isRemoteProgressFetching, setIsRemoteProgressFetching] =
+    useState(false);
+  const [isTrackingTabSync, setIsTrackingTabSync] = useState(false);
+  const [isLessonCompleteSync, setIsLessonCompleteSync] = useState(false);
   const localCompletedTabs = useLessonProgressStore(
     (state) => state.completedTabsByScope[scopeKey] ?? EMPTY_COMPLETED_TABS,
   );
@@ -81,54 +88,115 @@ export function useLessonProgress({
     hydrateScope(courseId, lessonId);
   }, [courseId, hydrateScope, lessonId]);
 
-  const progressQuery = useQuery({
-    queryKey: ["lesson-progress-summary", courseId, authUserId],
-    queryFn: () => fetchCourseProgressSummary(courseId, accessToken),
-    enabled: Boolean(accessToken),
-    staleTime: SESSION_QUERY_STALE_TIME_MS,
-  });
+  const refreshRemoteProgressSummary = useCallback(async () => {
+    if (!authUserId) {
+      setRemoteProgressSummary(null);
+      setIsRemoteProgressFetching(false);
+      return;
+    }
 
-  const trackProgressMutation = useMutation({
-    mutationFn: (tab: StandardTab) =>
-      trackLessonTabProgress(
-        {
-          course: courseId,
-          lesson: lessonId,
-          tab,
-          completed: true,
-        },
-        accessToken,
-      ),
-    onError: () => {
-      toastError(
-        "Section sync delayed",
-        "Your section checkpoint is saved locally and will sync automatically.",
+    const requestId = remoteSummaryRequestIdRef.current + 1;
+    remoteSummaryRequestIdRef.current = requestId;
+    setIsRemoteProgressFetching(true);
+
+    try {
+      const summary = await fetchFirestoreCourseProgressSummary(
+        courseId,
+        authUserId,
       );
-    },
-  });
 
-  const markLessonCompleteMutation = useMutation({
-    mutationFn: () =>
-      markLessonCompleteProgress(
+      if (remoteSummaryRequestIdRef.current === requestId) {
+        setRemoteProgressSummary(summary);
+      }
+    } catch {
+      // Keep existing remote snapshot and rely on local progress until next sync.
+    } finally {
+      if (remoteSummaryRequestIdRef.current === requestId) {
+        setIsRemoteProgressFetching(false);
+      }
+    }
+  }, [authUserId, courseId]);
+
+  useEffect(() => {
+    void refreshRemoteProgressSummary();
+
+    return () => {
+      remoteSummaryRequestIdRef.current += 1;
+    };
+  }, [refreshRemoteProgressSummary]);
+
+  const syncTabProgress = useCallback(
+    async (tab: StandardTab) => {
+      if (!authUserId) {
+        return;
+      }
+
+      setIsTrackingTabSync(true);
+
+      try {
+        await trackFirestoreLessonTabProgress(
+          {
+            course: courseId,
+            lesson: lessonId,
+            tab,
+            completed: true,
+          },
+          authUserId,
+        );
+
+        await refreshRemoteProgressSummary();
+      } catch {
+        toastError(
+          "Section sync delayed",
+          "Your section checkpoint is saved locally and will sync automatically.",
+        );
+      } finally {
+        setIsTrackingTabSync(false);
+      }
+    },
+    [authUserId, courseId, lessonId, refreshRemoteProgressSummary, toastError],
+  );
+
+  const syncLessonCompleteProgress = useCallback(async () => {
+    if (!authUserId) {
+      return;
+    }
+
+    setIsLessonCompleteSync(true);
+
+    try {
+      await markFirestoreLessonCompleteProgress(
         {
           course: courseId,
           lesson: lessonId,
           completed: true,
         },
-        accessToken,
-      ),
-    onError: () => {
+        authUserId,
+      );
+
+      await refreshRemoteProgressSummary();
+    } catch {
       toastError(
         "Could not sync completion",
         "Your lesson is marked locally. It will sync when connection is stable.",
       );
-    },
-  });
+    } finally {
+      setIsLessonCompleteSync(false);
+    }
+  }, [
+    authUserId,
+    courseId,
+    lessonId,
+    refreshRemoteProgressSummary,
+    toastError,
+  ]);
 
   const remoteLesson = useMemo(
     () =>
-      progressQuery.data?.lessons?.find((lesson) => lesson.lesson === lessonId),
-    [lessonId, progressQuery.data],
+      remoteProgressSummary?.lessons?.find(
+        (lesson) => lesson.lesson === lessonId,
+      ),
+    [lessonId, remoteProgressSummary],
   );
 
   const remoteCompletedTabs = useMemo(() => {
@@ -193,8 +261,8 @@ export function useLessonProgress({
       );
     }
 
-    if (accessToken) {
-      trackProgressMutation.mutate(tab);
+    if (authUserId) {
+      void syncTabProgress(tab);
     }
   };
 
@@ -232,8 +300,8 @@ export function useLessonProgress({
       );
     }
 
-    if (accessToken) {
-      markLessonCompleteMutation.mutate();
+    if (authUserId) {
+      void syncLessonCompleteProgress();
     }
   };
 
@@ -245,12 +313,10 @@ export function useLessonProgress({
     completedCount,
     total,
     isSyncing:
-      progressQuery.isFetching ||
-      trackProgressMutation.isPending ||
-      markLessonCompleteMutation.isPending,
+      isRemoteProgressFetching || isTrackingTabSync || isLessonCompleteSync,
     lessonCompletedAt,
     canMarkComplete,
-    isMarkingComplete: markLessonCompleteMutation.isPending,
+    isMarkingComplete: isLessonCompleteSync,
     activeTabLabel,
     isActiveTabCompleted,
     completedTabs,

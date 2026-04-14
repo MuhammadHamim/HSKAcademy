@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && (
+          request.auth.token.admin == true
+          || request.auth.token.role == "admin"
+        );
+    }
+
+    function hasValidLearnerUserShape(data) {
+      return data.email is string
+        && data.name is string
+        && data.role is string
+        && data.status is string
+        && data.role == "learner"
+        && data.status == "active"
+        && (!('themePreference' in data)
+          || data.themePreference in ['light', 'dark', 'system']);
+    }
+
+    function hasValidProgressShape(data, userId, courseId) {
+      return data.user is string
+        && data.course is string
+        && data.user == userId
+        && data.course == courseId
+        && (!('lastVisitedLesson' in data) || data.lastVisitedLesson is string)
+        && (!('lessons' in data) || data.lessons is map)
+        && (
+          (data.createdAt is string)
+          || (data.createdAt is timestamp)
+        )
+        && (
+          (data.updatedAt is string)
+          || (data.updatedAt is timestamp)
+        );
+    }
+
+    function hasValidFeedbackShape(data) {
+      return data.user is string
+        && data.userName is string
+        && data.userEmail is string
+        && data.category is string
+        && data.category in ['feature', 'bug', 'suggestion', 'gratitude', 'other']
+        && data.message is string
+        && data.message.size() >= 8
+        && data.status is string
+        && data.status == 'new'
+        && (!('sourcePath' in data) || data.sourcePath is string)
+        && (
+          (data.createdAt is string)
+          || (data.createdAt is timestamp)
+        )
+        && (
+          (data.updatedAt is string)
+          || (data.updatedAt is timestamp)
+        );
+    }
+
+    match /courses/{courseId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /lessons/{lessonId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /vocabularies/{vocabularyId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /readings/{readingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /grammar/{grammarId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /exercises/{exerciseId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /dictionaryEntries/{entryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /dictionaryentries/{entryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAdmin() || (
+        isOwner(userId)
+        && hasValidLearnerUserShape(request.resource.data)
+        && request.resource.data.email == request.auth.token.email
+      );
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && hasValidLearnerUserShape(request.resource.data)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.email == resource.data.email
+      );
+      allow delete: if isAdmin();
+
+      match /progress/{courseId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if (
+          isOwner(userId)
+          && hasValidProgressShape(request.resource.data, userId, courseId)
+        ) || (
+          isAdmin()
+          && request.resource.data.user == userId
+          && request.resource.data.course == courseId
+        );
+        allow update: if (
+          isOwner(userId)
+          && hasValidProgressShape(request.resource.data, userId, courseId)
+          && request.resource.data.user == resource.data.user
+          && request.resource.data.course == resource.data.course
+        ) || (
+          isAdmin()
+          && request.resource.data.user == userId
+          && request.resource.data.course == courseId
+        );
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Keep admin identities in a dedicated collection, separate from learners.
+    match /admins/{adminId} {
+      allow read: if isOwner(adminId) || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /feedback/{feedbackId} {
+      allow create: if isAuthenticated()
+        && hasValidFeedbackShape(request.resource.data)
+        && request.resource.data.user == request.auth.uid
+        && request.resource.data.userEmail == request.auth.token.email;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

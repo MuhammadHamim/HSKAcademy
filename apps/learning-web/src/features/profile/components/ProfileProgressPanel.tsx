@@ -90,7 +90,7 @@ export function ProfileProgressPanel({
           </span>
         </div>
 
-        {courseProgress.map((item) => {
+        {courseProgress.map((item, index) => {
           const percent = computeCoursePercent(item.summary);
           const lessonCount = item.summary?.lessons.length ?? 0;
           const completed = countCompletedLessons(item.summary);
@@ -99,6 +99,8 @@ export function ProfileProgressPanel({
             <div
               key={item.course._id}
               className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/70 p-3"
+              data-scroll-motion
+              data-scroll-delay={String((index % 4) * 0.04)}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-sm font-bold text-stone-800">

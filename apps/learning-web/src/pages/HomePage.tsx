@@ -1,67 +1,30 @@
-﻿import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { coursesQueryOptions } from "@repo/queries";
-import type { ICourse } from "@repo/types";
-import { PageSkeleton } from "@/components/loading/PageSkeleton";
+﻿import { PageSkeleton } from "@/components/loading/PageSkeleton";
+import { usePublishedCoursesQuery } from "@/features/course/queries/firestore-course.queries";
 import { CourseGrid } from "@/features/course/components/CourseGrid";
 import { LearnerHero } from "@/features/course/components/LearnerHero";
 import { LearningAssistantPanel } from "@/features/course/components/LearningAssistantPanel";
-import { useInViewport } from "@/hooks/useInViewport";
 import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
-const LEARNER_COURSE_FIELDS =
-  "slug,level,titleZh,titleEn,titlePinyin,isPublished,order";
 const HOME_PREVIEW_LIMIT = 3;
 const HOME_FULL_LIMIT = 8;
 
 export default function HomePage() {
-  const [backgroundWarmReady, setBackgroundWarmReady] = useState(false);
-  const { ref: courseSectionRef, inViewport: courseSectionInViewport } =
-    useInViewport<HTMLDivElement>({
-      once: true,
-      rootMargin: "280px",
-      threshold: 0.01,
-    });
-
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      setBackgroundWarmReady(true);
-    }, 1200);
-
-    return () => {
-      window.clearTimeout(handle);
-    };
-  }, []);
-
   const {
     data: previewCourses = [],
     isPending: isPreviewPending,
     isError: isPreviewError,
-  } = useQuery<ICourse[]>({
-    ...coursesQueryOptions({
-      sort: "order",
-      isPublished: true,
-      pagination: "cursor",
-      limit: HOME_PREVIEW_LIMIT,
-      fields: LEARNER_COURSE_FIELDS,
-    }),
-    staleTime: CATALOG_QUERY_STALE_TIME_MS,
+  } = usePublishedCoursesQuery({
+    limit: HOME_PREVIEW_LIMIT,
+    staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
   });
 
   const {
     data: fullCourses,
     isFetching: isFullFetching,
     isError: isFullError,
-  } = useQuery<ICourse[]>({
-    ...coursesQueryOptions({
-      sort: "order",
-      isPublished: true,
-      pagination: "cursor",
-      limit: HOME_FULL_LIMIT,
-      fields: LEARNER_COURSE_FIELDS,
-    }),
-    staleTime: CATALOG_QUERY_STALE_TIME_MS,
-    enabled: courseSectionInViewport || backgroundWarmReady,
+  } = usePublishedCoursesQuery({
+    limit: HOME_FULL_LIMIT,
+    staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
   });
 
   const courses = fullCourses ?? previewCourses;
@@ -105,7 +68,6 @@ export default function HomePage() {
 
       <section className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]">
         <div
-          ref={courseSectionRef}
           className="grid gap-4 rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
           data-motion-item
         >

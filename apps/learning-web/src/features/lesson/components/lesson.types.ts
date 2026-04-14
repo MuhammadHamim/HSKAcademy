@@ -5,8 +5,8 @@ import type {
   IReading,
   IGrammar,
   IExercise,
+  LessonCharacter,
 } from "@repo/types";
-import type { LessonCharacter } from "@repo/queries";
 
 export type LessonLoaderData = {
   course: ICourse;

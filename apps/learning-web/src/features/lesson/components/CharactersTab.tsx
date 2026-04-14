@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { pinyin } from "pinyin-pro";
 import { X } from "lucide-react";
-import type { LessonCharacter } from "@repo/queries";
+import type { LessonCharacter } from "@repo/types";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { HanziWritingPractice } from "@/features/hanzi/components/HanziWritingPractice";
 

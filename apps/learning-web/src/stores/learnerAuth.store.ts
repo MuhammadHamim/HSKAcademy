@@ -42,6 +42,12 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
   }
 }
 
+function resolveJwtIssuer(token: string): string {
+  const payload = decodeJwtPayload(token);
+  const issuer = payload?.iss;
+  return typeof issuer === "string" ? issuer.trim() : "";
+}
+
 export function isAccessTokenActive(token: string | null | undefined): boolean {
   const normalizedToken = normalizeAccessToken(token);
   if (!normalizedToken) {
@@ -59,6 +65,18 @@ export function isAccessTokenActive(token: string | null | undefined): boolean {
   }
 
   return exp * 1000 - ACCESS_TOKEN_EXPIRY_SKEW_MS > Date.now();
+}
+
+export function isFirebaseAccessToken(
+  token: string | null | undefined,
+): boolean {
+  const normalizedToken = normalizeAccessToken(token);
+  if (!normalizedToken) {
+    return false;
+  }
+
+  const issuer = resolveJwtIssuer(normalizedToken).toLowerCase();
+  return issuer.includes("securetoken.google.com");
 }
 
 type LearnerAuthStore = {

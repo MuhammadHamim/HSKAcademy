@@ -1,13 +1,13 @@
-import {
-  lessonBootstrapQueryOptions,
-  lessonCharactersQueryOptions,
-  lessonExercisesQueryOptions,
-  lessonGrammarQueryOptions,
-  lessonReadingsQueryOptions,
-  lessonVocabularyQueryOptions,
-} from "@repo/queries";
 import type { LoaderFunctionArgs } from "react-router";
-import { queryClient } from "@/lib/query-client";
+import {
+  preloadLessonCharacters,
+  preloadLessonExercises,
+  preloadLessonGrammar,
+  preloadLessonReadings,
+  preloadLessonVocabulary,
+  primeLessonContentCache,
+} from "@/features/lesson/queries/firestore-lesson-content.queries";
+import { preloadLessonBootstrap } from "@/features/lesson/queries/firestore-lesson-bootstrap.queries";
 import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
 export async function lessonLoader({ params }: LoaderFunctionArgs) {
@@ -23,39 +23,48 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
     throw new Response("Invalid lesson order", { status: 400 });
   }
 
-  const lessonBootstrap = await queryClient.ensureQueryData({
-    ...lessonBootstrapQueryOptions(courseSlug, lessonOrder, {
-      include: "entry",
-    }),
-    staleTime: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  const lessonBootstrap = await preloadLessonBootstrap({
+    courseSlug,
+    lessonOrder,
+    include: "entry",
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
   });
 
   const lessonId = lessonBootstrap.lesson._id;
 
-  queryClient.setQueryData(
-    lessonVocabularyQueryOptions(lessonId).queryKey,
-    lessonBootstrap.vocabulary,
-  );
-  queryClient.setQueryData(
-    lessonExercisesQueryOptions(lessonId).queryKey,
-    lessonBootstrap.exercises,
-  );
-  if (lessonBootstrap.readings) {
-    queryClient.setQueryData(
-      lessonReadingsQueryOptions(lessonId).queryKey,
-      lessonBootstrap.readings,
-    );
-  }
-  if (lessonBootstrap.grammar) {
-    queryClient.setQueryData(
-      lessonGrammarQueryOptions(lessonId).queryKey,
-      lessonBootstrap.grammar,
-    );
-  }
-  queryClient.setQueryData(
-    lessonCharactersQueryOptions(lessonId).queryKey,
-    lessonBootstrap.characters,
-  );
+  primeLessonContentCache({
+    lessonId,
+    vocabulary: lessonBootstrap.vocabulary,
+    exercises: lessonBootstrap.exercises,
+    readings: lessonBootstrap.readings,
+    grammar: lessonBootstrap.grammar,
+    characters: lessonBootstrap.characters,
+  });
+
+  void preloadLessonVocabulary({
+    lessonId,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  });
+
+  void preloadLessonReadings({
+    lessonId,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  });
+
+  void preloadLessonGrammar({
+    lessonId,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  });
+
+  void preloadLessonCharacters({
+    lessonId,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  });
+
+  void preloadLessonExercises({
+    lessonId,
+    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  });
 
   return lessonBootstrap;
 }

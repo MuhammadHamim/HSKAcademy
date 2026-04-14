@@ -9,11 +9,14 @@ import {
 } from "react";
 import { gsap } from "gsap";
 import {
-  fetchUserThemePreference,
-  updateUserThemePreference,
-} from "@repo/queries";
+  fetchLearnerThemePreferenceFromFirestore,
+  updateLearnerThemePreferenceInFirestore,
+} from "@/features/auth/services/firebase-auth.service";
 import type { ThemePreference } from "@repo/types";
-import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
+import {
+  isAccessTokenActive,
+  useLearnerAuthStore,
+} from "@/stores/learnerAuth.store";
 
 const THEME_STORAGE_KEY = "theme-preference";
 const THEME_SOURCE_STORAGE_KEY = "theme-preference-source";
@@ -171,10 +174,8 @@ function animateThemeTransition(theme: ThemePreference): ResolvedTheme {
   overlay.id = THEME_TRANSITION_OVERLAY_ID;
   overlay.setAttribute("aria-hidden", "true");
   overlay.style.position = "fixed";
-  overlay.style.inset = "0";
   overlay.style.overflow = "hidden";
   overlay.style.pointerEvents = "none";
-  overlay.style.zIndex = "2147483647";
 
   const ambient = document.createElement("div");
   ambient.style.position = "absolute";
@@ -291,7 +292,10 @@ function readBootResolvedTheme(
 }
 
 export function ThemeProvider({ children }: PropsWithChildren) {
-  const accessToken = useLearnerAuthStore((state) => state.accessToken.trim());
+  const hasActiveSession = useLearnerAuthStore((state) =>
+    isAccessTokenActive(state.accessToken),
+  );
+  const authUserId = useLearnerAuthStore((state) => state.user?._id.trim() ?? "");
 
   const [themeState, setThemeState] = useState<{
     theme: ThemePreference;
@@ -339,7 +343,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     readBootResolvedTheme(readBootThemePreference()),
   );
 
-  const remotePreferenceLoadedForTokenRef = useRef("");
+  const remotePreferenceLoadedForUserRef = useRef("");
   const lastUploadedPreferenceRef = useRef("");
   const hasMountedThemeRef = useRef(false);
 
@@ -393,12 +397,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   }, [theme]);
 
   useEffect(() => {
-    if (!accessToken) {
-      remotePreferenceLoadedForTokenRef.current = "";
+    if (!hasActiveSession || !authUserId) {
+      remotePreferenceLoadedForUserRef.current = "";
       return;
     }
 
-    if (remotePreferenceLoadedForTokenRef.current === accessToken) {
+    if (remotePreferenceLoadedForUserRef.current === authUserId) {
       return;
     }
 
@@ -406,7 +410,9 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
     void (async () => {
       try {
-        const response = await fetchUserThemePreference(accessToken);
+        const response = await fetchLearnerThemePreferenceFromFirestore(
+          authUserId,
+        );
         if (cancelled) {
           return;
         }
@@ -416,12 +422,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
           theme: syncedTheme,
           source: syncedTheme === "system" ? "default" : "explicit",
         });
-        lastUploadedPreferenceRef.current = `${accessToken}:${syncedTheme}`;
+        lastUploadedPreferenceRef.current = `${authUserId}:${syncedTheme}`;
       } catch {
         // Keep local preference when profile sync is unavailable.
       } finally {
         if (!cancelled) {
-          remotePreferenceLoadedForTokenRef.current = accessToken;
+          remotePreferenceLoadedForUserRef.current = authUserId;
         }
       }
     })();
@@ -429,29 +435,29 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     return () => {
       cancelled = true;
     };
-  }, [accessToken]);
+  }, [authUserId, hasActiveSession]);
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!hasActiveSession || !authUserId) {
       return;
     }
 
-    if (remotePreferenceLoadedForTokenRef.current !== accessToken) {
+    if (remotePreferenceLoadedForUserRef.current !== authUserId) {
       return;
     }
 
-    const marker = `${accessToken}:${theme}`;
+    const marker = `${authUserId}:${theme}`;
     if (lastUploadedPreferenceRef.current === marker) {
       return;
     }
 
     lastUploadedPreferenceRef.current = marker;
 
-    void updateUserThemePreference(theme, accessToken).catch(() => {
+    void updateLearnerThemePreferenceInFirestore(authUserId, theme).catch(() => {
       // Preserve UX even if backend preference sync fails.
       lastUploadedPreferenceRef.current = "";
     });
-  }, [accessToken, theme]);
+  }, [authUserId, hasActiveSession, theme]);
 
   const contextValue = useMemo(
     () => ({ theme, setTheme, resolvedTheme }),
