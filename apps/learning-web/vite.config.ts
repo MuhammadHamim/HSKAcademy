@@ -5,16 +5,7 @@ import path from "node:path";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  envPrefix: [
-    "VITE_",
-    "APP_",
-    "APP_API_",
-    "APP_FIREBASE_",
-    "APP_FIRESTORE_",
-    "APP_BUILD_",
-    "APP_VERCEL_",
-    "APP_GIT_",
-  ],
+  envPrefix: ["APP_", "VITE_"],
   build: {
     rollupOptions: {
       output: {
