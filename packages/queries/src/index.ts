@@ -60,7 +60,7 @@ function normalizeApiBaseUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, "");
   if (!trimmed) {
     throw new Error(
-      "API base URL cannot be empty. Please provide a valid VITE_API_URL environment variable.",
+      "API base URL cannot be empty. Please provide a valid APP_API_URL (or legacy VITE_API_URL) environment variable.",
     );
   }
 
@@ -71,14 +71,14 @@ function normalizeApiBaseUrl(baseUrl: string): string {
   return `${trimmed}/api/v1`;
 }
 
-function resolveViteApiUrlFromEnv(): string | undefined {
-  const viteEnv = (
+function resolveApiUrlFromEnv(): string | undefined {
+  const appEnv = (
     import.meta as ImportMeta & {
-      env?: { VITE_API_URL?: string };
+      env?: { APP_API_URL?: string; VITE_API_URL?: string };
     }
   ).env;
 
-  return viteEnv?.VITE_API_URL;
+  return appEnv?.APP_API_URL ?? appEnv?.VITE_API_URL;
 }
 
 function isLocalDevelopmentRuntime(): boolean {
@@ -107,9 +107,9 @@ export function resolveApiBaseUrl(): string {
     return normalizeApiBaseUrl(window.__HSK_API_URL__);
   }
 
-  const viteApiUrl = resolveViteApiUrlFromEnv();
-  if (viteApiUrl) {
-    return normalizeApiBaseUrl(viteApiUrl);
+  const apiUrl = resolveApiUrlFromEnv();
+  if (apiUrl) {
+    return normalizeApiBaseUrl(apiUrl);
   }
 
   if (isLocalDevelopmentRuntime()) {
@@ -117,7 +117,7 @@ export function resolveApiBaseUrl(): string {
   }
 
   throw new Error(
-    "API base URL is not configured. Please ensure VITE_API_URL environment variable is set.",
+    "API base URL is not configured. Please ensure APP_API_URL (or legacy VITE_API_URL) environment variable is set.",
   );
 }
 
@@ -261,6 +261,9 @@ type DictionaryIndexedDbCacheRecord = DictionaryOfflineCacheRecord & {
 };
 
 type ImportMetaDictionaryEnv = {
+  APP_BUILD_ID?: string;
+  APP_VERCEL_GIT_COMMIT_SHA?: string;
+  APP_GIT_COMMIT_SHA?: string;
   VITE_APP_BUILD_ID?: string;
   VITE_VERCEL_GIT_COMMIT_SHA?: string;
   VITE_GIT_COMMIT_SHA?: string;
@@ -287,6 +290,9 @@ function resolveDictionaryCacheBuildId(): string {
   ).env;
 
   const buildId =
+    env?.APP_BUILD_ID ??
+    env?.APP_VERCEL_GIT_COMMIT_SHA ??
+    env?.APP_GIT_COMMIT_SHA ??
     env?.VITE_APP_BUILD_ID ??
     env?.VITE_VERCEL_GIT_COMMIT_SHA ??
     env?.VITE_GIT_COMMIT_SHA;
