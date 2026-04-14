@@ -11,6 +11,7 @@ import {
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAdminAuthStore } from "@/stores/auth-store";
 import { useAdminNavigationStore } from "@/stores/admin-navigation-store";
+import { clearAdminFirebaseSession } from "@/features/auth/services/firebase-admin-auth.service";
 
 type NavItem = {
   to: string;
@@ -39,7 +40,7 @@ const NAV_SECTIONS: NavSection[] = [
       { to: "/curriculum", label: "Workspace" },
       { to: "/courses", label: "Courses" },
       { to: "/lessons", label: "Lessons" },
-      { to: "/users", label: "Learners" },
+      { to: "/users", label: "Users & Admins" },
     ],
   },
   {
@@ -101,7 +102,7 @@ const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
   { to: "/vocabulary", label: "Vocabulary" },
   { to: "/grammar", label: "Grammar" },
   { to: "/exercises", label: "Exercises" },
-  { to: "/users", label: "Learners" },
+  { to: "/users", label: "Users" },
   { to: "/feedback", label: "Feedback" },
 ];
 
@@ -185,6 +186,10 @@ export function AdminLayout() {
     (state) => state.expandSections,
   );
   const expandItems = useAdminNavigationStore((state) => state.expandItems);
+  const handleSignOut = () => {
+    clear();
+    void clearAdminFirebaseSession();
+  };
   const activeSectionIds = useMemo(
     () =>
       NAV_SECTIONS.filter((section) =>
@@ -442,7 +447,7 @@ export function AdminLayout() {
 
         <button
           type="button"
-          onClick={clear}
+          onClick={handleSignOut}
           className="admin-button mt-auto w-full justify-start gap-2 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           <LogOut size={14} />
@@ -462,7 +467,7 @@ export function AdminLayout() {
 
             <button
               type="button"
-              onClick={clear}
+              onClick={handleSignOut}
               className="admin-button h-9 shrink-0 gap-2 border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive lg:hidden"
             >
               <LogOut size={13} />
