@@ -5,7 +5,7 @@ import type { IGrammar, ILesson, IReading } from "@repo/types";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { generateGrammarLessonAudioData } from "@/features/content/services/admin-media-data.service";
+import { generateGrammarLessonAudioInFirestore } from "@/features/content/services/firestore-lesson-audio-generation.service";
 import {
   useAdminCoursesFirestoreQuery,
   useAdminGrammarFirestoreQuery,
@@ -379,7 +379,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
           generateCourseAudio,
           forceRegenerateAudio,
           runLessonAudio: (payload) =>
-            generateGrammarLessonAudioData(payload, accessToken),
+            generateGrammarLessonAudioInFirestore(payload, accessToken),
           onStatus: setStatusMessage,
           onProgress: (message) => {
             progressToast?.update(message);

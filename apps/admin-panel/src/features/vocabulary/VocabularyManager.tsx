@@ -5,7 +5,7 @@ import type { ILesson, IReading, IVocabulary } from "@repo/types";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { generateVocabularyLessonAudioData } from "@/features/content/services/admin-media-data.service";
+import { generateVocabularyLessonAudioInFirestore } from "@/features/content/services/firestore-lesson-audio-generation.service";
 import {
   useAdminCoursesFirestoreQuery,
   useAdminLessonsFirestoreQuery,
@@ -374,7 +374,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
           generateCourseAudio,
           forceRegenerateAudio,
           runLessonAudio: (payload) =>
-            generateVocabularyLessonAudioData(payload, accessToken),
+            generateVocabularyLessonAudioInFirestore(payload, accessToken),
           onStatus: setStatusMessage,
           onProgress: (message) => {
             progressToast?.update(message);

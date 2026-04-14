@@ -1,17 +1,12 @@
 import {
   findUploadedAudio,
-  generateGrammarLessonAudio,
-  generateReadingLessonAudio,
-  generateVocabularyLessonAudio,
   synthesizeAudio,
   uploadMedia,
   type FindUploadedAudioParams,
-  type GenerateLessonAudioPayload,
   type SynthesizeAudioOptions,
   type UploadMediaOptions,
   type UploadMediaResponse,
 } from "@repo/queries";
-import type { LessonAudioGenerationResult } from "@repo/types";
 import { getAdminFirebaseAccessToken } from "@/features/auth/services/firebase-admin-auth.service";
 
 function normalizeString(value: unknown): string {
@@ -55,28 +50,4 @@ export async function findUploadedAdminAudioData(
 ): Promise<UploadMediaResponse | null> {
   const token = await resolveAdminAccessToken(accessToken);
   return findUploadedAudio(params, token);
-}
-
-export async function generateVocabularyLessonAudioData(
-  payload: GenerateLessonAudioPayload,
-  accessToken?: string,
-): Promise<LessonAudioGenerationResult> {
-  const token = await resolveAdminAccessToken(accessToken);
-  return generateVocabularyLessonAudio(payload, token);
-}
-
-export async function generateReadingLessonAudioData(
-  payload: GenerateLessonAudioPayload,
-  accessToken?: string,
-): Promise<LessonAudioGenerationResult> {
-  const token = await resolveAdminAccessToken(accessToken);
-  return generateReadingLessonAudio(payload, token);
-}
-
-export async function generateGrammarLessonAudioData(
-  payload: GenerateLessonAudioPayload,
-  accessToken?: string,
-): Promise<LessonAudioGenerationResult> {
-  const token = await resolveAdminAccessToken(accessToken);
-  return generateGrammarLessonAudio(payload, token);
 }
