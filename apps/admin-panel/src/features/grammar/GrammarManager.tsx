@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { GenericForm } from "@repo/forms";
-import {
-  createAdminContent,
-  deleteAdminContent,
-  generateGrammarLessonAudio,
-  updateAdminContent,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
-import type { ICourse, IGrammar, ILesson, IReading } from "@repo/types";
+import type { IGrammar, ILesson, IReading } from "@repo/types";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import { generateGrammarLessonAudioData } from "@/features/content/services/admin-media-data.service";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminGrammarFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+  useAdminReadingsFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
@@ -54,6 +53,12 @@ import {
   emptyGrammarItem,
   type CreateGrammarValues,
 } from "@/features/grammar/schemas";
+import {
+  createAdminGrammarData,
+  deleteAdminGrammarData,
+  fetchAdminGrammarData,
+  updateAdminGrammarData,
+} from "@/features/grammar/services/admin-grammar-data.service";
 import { GrammarCourseDraftEditor } from "@/features/grammar/GrammarCourseDraftEditor";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
@@ -109,14 +114,11 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     CreateGrammarValues["items"] | null
   >(null);
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -128,9 +130,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     },
   );
 
-  const readingsQuery = useAdminListQuery<IReading[]>(
-    "readings",
-    accessToken,
+  const readingsQuery = useAdminReadingsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       lesson: scopeLessonId || undefined,
@@ -143,9 +143,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     },
   );
 
-  const courseReadingsQuery = useAdminListQuery<IReading[]>(
-    "readings",
-    accessToken,
+  const courseReadingsQuery = useAdminReadingsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -157,9 +155,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     },
   );
 
-  const grammarQuery = useAdminListQuery<IGrammar[]>(
-    "grammar",
-    accessToken,
+  const grammarQuery = useAdminGrammarFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       lesson: scopeLessonId || undefined,
@@ -172,7 +168,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     },
   );
 
-  const courses = (coursesQuery.data ?? []) as ICourse[];
+  const courses = coursesQuery.data ?? [];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const readings = scopeLessonId ? (readingsQuery.data ?? []) : [];
   const courseReadings = scopeCourseId ? (courseReadingsQuery.data ?? []) : [];
@@ -235,7 +231,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
     : "All lessons";
   const manageFilterSelectClass =
-    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
+    "h-10 w-full rounded-md border border-border/60 bg-background/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   const getCourseLabel = (courseValue: unknown) => {
     const courseId = resolveLinkedId(courseValue);
@@ -382,7 +378,8 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
           selectedLesson: selectedLesson ?? undefined,
           generateCourseAudio,
           forceRegenerateAudio,
-          runLessonAudio: (payload) => generateGrammarLessonAudio(payload),
+          runLessonAudio: (payload) =>
+            generateGrammarLessonAudioData(payload, accessToken),
           onStatus: setStatusMessage,
           onProgress: (message) => {
             progressToast?.update(message);
@@ -795,7 +792,9 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                   lessons={courseDraftLessonItems}
                   accessToken={accessToken}
                   formSeed={manualFormSeed}
-                  readingOptionsByLessonOrder={courseReadingOptionsByLessonOrder}
+                  readingOptionsByLessonOrder={
+                    courseReadingOptionsByLessonOrder
+                  }
                   disabled={
                     !selectedCourse ||
                     isSubmitting ||
@@ -826,98 +825,60 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
 
           {isCourseDraftMode ? null : (
             <GenericForm<CreateGrammarValues>
-            key={`grammar-form-${manualFormSeed}-${editingGrammar?._id ?? "create"}`}
-            schema={createGrammarSchema}
-            initialValues={
-              editingGrammar
-                ? {
-                    items: [
-                      {
-                        reading: editingGrammar.reading ?? "",
-                        title: editingGrammar.title,
-                        order: editingGrammar.order,
-                        explanation: editingGrammar.explanation,
-                        structure: editingGrammar.structure,
-                        examples: editingGrammar.examples?.map(
-                          (example, index) => ({
-                            textZh: example.textZh,
-                            textPinyin: example.textPinyin ?? "",
-                            textEn: example.textEn,
-                            textAudio: example.textAudio ?? "",
-                            order: example.order ?? index + 1,
-                          }),
-                        ) ?? [emptyGrammarItem.examples[0]],
-                      },
-                    ],
-                  }
-                : {
-                    items:
-                      courseLessonDraftItems &&
-                      courseLessonDraftItems.length > 0
-                        ? courseLessonDraftItems
-                        : [emptyGrammarItem],
-                  }
-            }
-            onSubmit={async (values) => {
-              try {
-                setIsSubmitting(true);
-
-                const successMessage = editingGrammar
-                  ? "Grammar item updated successfully."
-                  : `${values.items.length} grammar point(s) created successfully.`;
-
-                if (!selectedCourse || !selectedLesson) {
-                  throw new Error("Please select course and lesson first");
-                }
-
-                if (editingGrammar) {
-                  const item = values.items[0];
-                  if (!item) {
-                    throw new Error("Grammar form row is missing");
-                  }
-
-                  await runCrudActionToast(
-                    () =>
-                      updateAdminContent(
-                        "grammar",
-                        editingGrammar._id,
+              key={`grammar-form-${manualFormSeed}-${editingGrammar?._id ?? "create"}`}
+              schema={createGrammarSchema}
+              initialValues={
+                editingGrammar
+                  ? {
+                      items: [
                         {
-                          course: selectedCourse._id,
-                          lesson: selectedLesson._id,
-                          reading: item.reading || undefined,
-                          title: item.title,
-                          order: item.order,
-                          explanation: item.explanation,
-                          structure: item.structure,
-                          examples: item.examples.map((example) => ({
-                            textZh: example.textZh,
-                            textPinyin: example.textPinyin,
-                            textEn: example.textEn,
-                            textAudio: example.textAudio.trim() || undefined,
-                            order: example.order,
-                          })),
+                          reading: editingGrammar.reading ?? "",
+                          title: editingGrammar.title,
+                          order: editingGrammar.order,
+                          explanation: editingGrammar.explanation,
+                          structure: editingGrammar.structure,
+                          examples: editingGrammar.examples?.map(
+                            (example, index) => ({
+                              textZh: example.textZh,
+                              textPinyin: example.textPinyin ?? "",
+                              textEn: example.textEn,
+                              textAudio: example.textAudio ?? "",
+                              order: example.order ?? index + 1,
+                            }),
+                          ) ?? [emptyGrammarItem.examples[0]],
                         },
-                        accessToken,
-                      ),
-                    {
-                      action: "update",
-                      loadingTitle: "Updating grammar",
-                      loadingDescription: "Saving grammar changes...",
-                      successTitle: "Grammar updated",
-                      successDescription: "Grammar item updated successfully.",
-                      errorTitle: "Grammar save failed",
-                      errorDescription: (error) => toErrorMessage(error),
-                    },
-                  );
+                      ],
+                    }
+                  : {
+                      items:
+                        courseLessonDraftItems &&
+                        courseLessonDraftItems.length > 0
+                          ? courseLessonDraftItems
+                          : [emptyGrammarItem],
+                    }
+              }
+              onSubmit={async (values) => {
+                try {
+                  setIsSubmitting(true);
 
-                  setEditingGrammar(null);
-                  setActiveView(editReturnViewRef.current);
-                } else {
-                  await runCrudActionToast(
-                    async () => {
-                      for (const item of values.items) {
-                        await createAdminContent(
-                          "grammar",
+                  const successMessage = editingGrammar
+                    ? "Grammar item updated successfully."
+                    : `${values.items.length} grammar point(s) created successfully.`;
+
+                  if (!selectedCourse || !selectedLesson) {
+                    throw new Error("Please select course and lesson first");
+                  }
+
+                  if (editingGrammar) {
+                    const item = values.items[0];
+                    if (!item) {
+                      throw new Error("Grammar form row is missing");
+                    }
+
+                    await runCrudActionToast(
+                      () =>
+                        updateAdminGrammarData(
+                          editingGrammar._id,
                           {
                             course: selectedCourse._id,
                             lesson: selectedLesson._id,
@@ -935,74 +896,116 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                             })),
                           },
                           accessToken,
-                        );
-                      }
-                    },
-                    {
-                      action: "create",
-                      loadingTitle: "Creating grammar points",
-                      loadingDescription: "Saving grammar items...",
-                      successTitle: "Grammar created",
-                      successDescription: `${values.items.length} grammar point(s) created successfully.`,
-                      errorTitle: "Grammar save failed",
-                      errorDescription: (error) => toErrorMessage(error),
-                    },
-                  );
+                        ),
+                      {
+                        action: "update",
+                        loadingTitle: "Updating grammar",
+                        loadingDescription: "Saving grammar changes...",
+                        successTitle: "Grammar updated",
+                        successDescription:
+                          "Grammar item updated successfully.",
+                        errorTitle: "Grammar save failed",
+                        errorDescription: (error) => toErrorMessage(error),
+                      },
+                    );
 
-                  setManualFormSeed((seed) => seed + 1);
-                  setCourseLessonDraftItems(null);
+                    setEditingGrammar(null);
+                    setActiveView(editReturnViewRef.current);
+                  } else {
+                    await runCrudActionToast(
+                      async () => {
+                        for (const item of values.items) {
+                          await createAdminGrammarData(
+                            {
+                              course: selectedCourse._id,
+                              lesson: selectedLesson._id,
+                              reading: item.reading || undefined,
+                              title: item.title,
+                              order: item.order,
+                              explanation: item.explanation,
+                              structure: item.structure,
+                              examples: item.examples.map((example) => ({
+                                textZh: example.textZh,
+                                textPinyin: example.textPinyin,
+                                textEn: example.textEn,
+                                textAudio:
+                                  example.textAudio.trim() || undefined,
+                                order: example.order,
+                              })),
+                            },
+                            accessToken,
+                          );
+                        }
+                      },
+                      {
+                        action: "create",
+                        loadingTitle: "Creating grammar points",
+                        loadingDescription: "Saving grammar items...",
+                        successTitle: "Grammar created",
+                        successDescription: `${values.items.length} grammar point(s) created successfully.`,
+                        errorTitle: "Grammar save failed",
+                        errorDescription: (error) => toErrorMessage(error),
+                      },
+                    );
+
+                    setManualFormSeed((seed) => seed + 1);
+                    setCourseLessonDraftItems(null);
+                  }
+
+                  setStatusMessage(successMessage);
+
+                  await queryClient.invalidateQueries({
+                    queryKey: ["admin", "grammar"],
+                  });
+                } catch (error) {
+                  const message = toErrorMessage(error);
+                  setStatusMessage(message);
+                } finally {
+                  setIsSubmitting(false);
                 }
+              }}
+            >
+              {editingGrammar ? null : (
+                <GrammarAutoFillPanel
+                  disabled={
+                    !canSubmitGrammar || isSubmitting || isUploadingCourseBulk
+                  }
+                  onStatus={handleStatusUpdate}
+                />
+              )}
 
-                setStatusMessage(successMessage);
-
-                await queryClient.invalidateQueries({
-                  queryKey: ["admin", "grammar"],
-                });
-              } catch (error) {
-                const message = toErrorMessage(error);
-                setStatusMessage(message);
-              } finally {
-                setIsSubmitting(false);
-              }
-            }}
-          >
-            {editingGrammar ? null : (
-              <GrammarAutoFillPanel
-                disabled={
-                  !canSubmitGrammar || isSubmitting || isUploadingCourseBulk
+              <GrammarItemsFormSection
+                accessToken={accessToken}
+                disableMutations={isSubmitting || isUploadingCourseBulk}
+                lockStructure={editingGrammar !== null}
+                showAddItemButton={!editingGrammar}
+                readingFieldMode="select"
+                readingOptions={readingOptions}
+                readingPlaceholder={
+                  scopeLessonId
+                    ? "Not linked to a reading"
+                    : "Select lesson first"
                 }
-                onStatus={handleStatusUpdate}
+                readingDisabled={!scopeLessonId}
               />
-            )}
 
-            <GrammarItemsFormSection
-              accessToken={accessToken}
-              disableMutations={isSubmitting || isUploadingCourseBulk}
-              lockStructure={editingGrammar !== null}
-              showAddItemButton={!editingGrammar}
-              readingFieldMode="select"
-              readingOptions={readingOptions}
-              readingPlaceholder={
-                scopeLessonId ? "Not linked to a reading" : "Select lesson first"
-              }
-              readingDisabled={!scopeLessonId}
-            />
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                className="admin-button admin-button-primary"
-                disabled={!canSubmitGrammar || isSubmitting || isUploadingCourseBulk}
-              >
-                {isSubmitting
-                  ? editingGrammar
-                    ? "Updating..."
-                    : "Saving..."
-                  : editingGrammar
-                    ? "Update Grammar"
-                    : "Save Grammar"}
-              </button>
-            </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  className="admin-button admin-button-primary"
+                  disabled={
+                    !canSubmitGrammar || isSubmitting || isUploadingCourseBulk
+                  }
+                >
+                  {isSubmitting
+                    ? editingGrammar
+                      ? "Updating..."
+                      : "Saving..."
+                    : editingGrammar
+                      ? "Update Grammar"
+                      : "Save Grammar"}
+                </button>
+              </div>
             </GenericForm>
           )}
         </AdminCard>
@@ -1186,11 +1189,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
             setIsDeletingGrammar(true);
             await runCrudActionToast(
               () =>
-                deleteAdminContent(
-                  "grammar",
-                  pendingDeleteGrammar._id,
-                  accessToken,
-                ),
+                deleteAdminGrammarData(pendingDeleteGrammar._id, accessToken),
               {
                 action: "delete",
                 loadingTitle: "Deleting grammar point",

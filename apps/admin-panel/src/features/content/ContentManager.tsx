@@ -6,15 +6,44 @@ import {
   TextField,
   TextareaField,
 } from "@repo/forms";
-import {
-  createAdminContent,
-  deleteAdminContent,
-  updateAdminContent,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
-import type { ICourse, ILesson, ImportContentType } from "@repo/types";
+import type {
+  IAdminExercise,
+  ICourse,
+  IGrammar,
+  ILesson,
+  IReading,
+  ImportContentType,
+  IVocabulary,
+} from "@repo/types";
 import { z } from "zod";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminExercisesFirestoreQuery,
+  useAdminGrammarFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+  useAdminReadingsFirestoreQuery,
+  useAdminVocabularyFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
+import {
+  createAdminExerciseData,
+  deleteAdminExerciseData,
+  updateAdminExerciseData,
+} from "@/features/exercises/services/admin-exercise-data.service";
+import {
+  createAdminGrammarData,
+  deleteAdminGrammarData,
+  updateAdminGrammarData,
+} from "@/features/grammar/services/admin-grammar-data.service";
+import {
+  createAdminReadingData,
+  deleteAdminReadingData,
+  updateAdminReadingData,
+} from "@/features/readings/services/admin-reading-data.service";
+import {
+  createAdminVocabularyData,
+  deleteAdminVocabularyData,
+  updateAdminVocabularyData,
+} from "@/features/vocabulary/services/admin-vocabulary-data.service";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -70,6 +99,13 @@ const defaultPayloadByType: Record<
   },
 };
 
+const ADMIN_RESOURCE_BY_CONTENT_TYPE: Record<ImportContentType, string> = {
+  vocabulary: "vocabulary",
+  reading: "readings",
+  grammar: "grammar",
+  exercises: "exercises",
+};
+
 export function ContentManager({ accessToken }: ContentManagerProps) {
   const queryClient = useQueryClient();
   const [contentType, setContentType] =
@@ -78,16 +114,13 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [editingItemId, setEditingItemId] = useState<string>("");
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: selectedCourseId || undefined,
       limit: 200,
@@ -99,19 +132,70 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
     },
   );
 
-  const contentQuery = useAdminListQuery<Array<Record<string, unknown>>>(
-    contentType,
-    accessToken,
+  const readingContentQuery = useAdminReadingsFirestoreQuery(
     {
       lesson: selectedLessonId || undefined,
       limit: 200,
       sort: "order",
     },
     {
-      enabled: Boolean(selectedLessonId),
+      enabled: Boolean(selectedLessonId && contentType === "reading"),
       staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
     },
   );
+
+  const vocabularyContentQuery = useAdminVocabularyFirestoreQuery(
+    {
+      lesson: selectedLessonId || undefined,
+      limit: 200,
+      sort: "order",
+    },
+    {
+      enabled: Boolean(selectedLessonId && contentType === "vocabulary"),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
+  const grammarContentQuery = useAdminGrammarFirestoreQuery(
+    {
+      lesson: selectedLessonId || undefined,
+      limit: 200,
+      sort: "order",
+    },
+    {
+      enabled: Boolean(selectedLessonId && contentType === "grammar"),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
+  const exercisesContentQuery = useAdminExercisesFirestoreQuery(
+    {
+      lesson: selectedLessonId || undefined,
+      limit: 200,
+      sort: "order",
+    },
+    {
+      enabled: Boolean(selectedLessonId && contentType === "exercises"),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
+  const contentItems =
+    contentType === "reading"
+      ? ((readingContentQuery.data ?? []) as unknown as Array<
+          Record<string, unknown>
+        >)
+      : contentType === "vocabulary"
+        ? ((vocabularyContentQuery.data ?? []) as unknown as Array<
+            Record<string, unknown>
+          >)
+        : contentType === "grammar"
+          ? ((grammarContentQuery.data ?? []) as unknown as Array<
+              Record<string, unknown>
+            >)
+          : ((exercisesContentQuery.data ?? []) as unknown as Array<
+              Record<string, unknown>
+            >);
 
   const courseOptions = courses.map((course) => ({
     value: course._id,
@@ -125,10 +209,8 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
 
   const selectedItem = useMemo(
     () =>
-      (contentQuery.data ?? []).find(
-        (item) => String(item._id) === editingItemId,
-      ),
-    [contentQuery.data, editingItemId],
+      contentItems.find((item) => String(item._id) === editingItemId),
+    [contentItems, editingItemId],
   );
 
   const initialPayload = selectedItem
@@ -161,23 +243,61 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
             };
 
             if (editingItemId) {
-              await updateAdminContent(
-                values.contentType,
-                editingItemId,
-                payload,
-                accessToken,
-              );
+              if (values.contentType === "reading") {
+                await updateAdminReadingData(
+                  editingItemId,
+                  payload as Partial<IReading>,
+                  accessToken,
+                );
+              } else if (values.contentType === "vocabulary") {
+                await updateAdminVocabularyData(
+                  editingItemId,
+                  payload as Partial<IVocabulary>,
+                  accessToken,
+                );
+              } else if (values.contentType === "grammar") {
+                await updateAdminGrammarData(
+                  editingItemId,
+                  payload as Partial<IGrammar>,
+                  accessToken,
+                );
+              } else {
+                await updateAdminExerciseData(
+                  editingItemId,
+                  payload as Partial<IAdminExercise>,
+                  accessToken,
+                );
+              }
               setEditingItemId("");
             } else {
-              await createAdminContent(
-                values.contentType,
-                payload,
-                accessToken,
-              );
+              if (values.contentType === "reading") {
+                await createAdminReadingData(
+                  payload as Partial<IReading>,
+                  accessToken,
+                );
+              } else if (values.contentType === "vocabulary") {
+                await createAdminVocabularyData(
+                  payload as Partial<IVocabulary>,
+                  accessToken,
+                );
+              } else if (values.contentType === "grammar") {
+                await createAdminGrammarData(
+                  payload as Partial<IGrammar>,
+                  accessToken,
+                );
+              } else {
+                await createAdminExerciseData(
+                  payload as Partial<IAdminExercise>,
+                  accessToken,
+                );
+              }
             }
 
             await queryClient.invalidateQueries({
-              queryKey: ["admin", values.contentType],
+              queryKey: [
+                "admin",
+                ADMIN_RESOURCE_BY_CONTENT_TYPE[values.contentType],
+              ],
             });
           }}
         >
@@ -281,7 +401,7 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
           </select>
         </div>
 
-        {(contentQuery.data ?? []).map((item) =>
+        {contentItems.map((item) =>
           (() => {
             const titleObj =
               item.title && typeof item.title === "object"
@@ -326,13 +446,32 @@ export function ContentManager({ accessToken }: ContentManagerProps) {
                     type="button"
                     className="button"
                     onClick={async () => {
-                      await deleteAdminContent(
-                        contentType,
-                        String(item._id),
-                        accessToken,
-                      );
+                      if (contentType === "reading") {
+                        await deleteAdminReadingData(
+                          String(item._id),
+                          accessToken,
+                        );
+                      } else if (contentType === "vocabulary") {
+                        await deleteAdminVocabularyData(
+                          String(item._id),
+                          accessToken,
+                        );
+                      } else if (contentType === "grammar") {
+                        await deleteAdminGrammarData(
+                          String(item._id),
+                          accessToken,
+                        );
+                      } else {
+                        await deleteAdminExerciseData(
+                          String(item._id),
+                          accessToken,
+                        );
+                      }
                       await queryClient.invalidateQueries({
-                        queryKey: ["admin", contentType],
+                        queryKey: [
+                          "admin",
+                          ADMIN_RESOURCE_BY_CONTENT_TYPE[contentType],
+                        ],
                       });
                     }}
                   >

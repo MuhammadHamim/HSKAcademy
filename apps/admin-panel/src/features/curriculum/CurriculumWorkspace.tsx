@@ -1,16 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
-import {
-  curriculumContentQueryOptions,
-  createAdminContent,
-  deleteAdminContent,
-  toggleLessonPublish,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
+import { useQueryClient } from "@tanstack/react-query";
 import type {
   IAdminExercise,
-  ICourse,
   IGrammar,
   ILesson,
   IReading,
@@ -21,9 +12,36 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { PageScaffold } from "@/components/admin/PageScaffold";
 import {
+  useAdminCoursesFirestoreQuery,
+  useAdminExercisesFirestoreQuery,
+  useAdminGrammarFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+  useAdminReadingsFirestoreQuery,
+  useAdminVocabularyFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
+import {
   sanitizeAdminContentPayload,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import {
+  createAdminExerciseData,
+  deleteAdminExerciseData,
+} from "@/features/exercises/services/admin-exercise-data.service";
+import {
+  createAdminGrammarData,
+  deleteAdminGrammarData,
+} from "@/features/grammar/services/admin-grammar-data.service";
+import {
+  toggleAdminLessonPublishData,
+} from "@/features/lessons/services/admin-lesson-data.service";
+import {
+  createAdminReadingData,
+  deleteAdminReadingData,
+} from "@/features/readings/services/admin-reading-data.service";
+import {
+  createAdminVocabularyData,
+  deleteAdminVocabularyData,
+} from "@/features/vocabulary/services/admin-vocabulary-data.service";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -88,14 +106,11 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
     useState<PendingItemAction | null>(null);
   const [isSubmittingItemAction, setIsSubmittingItemAction] = useState(false);
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -107,7 +122,7 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
     },
   );
 
-  const courses = (coursesQuery.data ?? []) as ICourse[];
+  const courses = coursesQuery.data ?? [];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
 
   const selectedCourse = useMemo(
@@ -148,31 +163,53 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
     setScopeLessonId,
   ]);
 
-  const [readingsQuery, vocabularyQuery, grammarQuery, exercisesQuery] =
-    useQueries({
-      queries: [
-        curriculumContentQueryOptions<IReading[]>(
-          "readings",
-          scopeLessonId,
-          accessToken,
-        ),
-        curriculumContentQueryOptions<IVocabulary[]>(
-          "vocabulary",
-          scopeLessonId,
-          accessToken,
-        ),
-        curriculumContentQueryOptions<IGrammar[]>(
-          "grammar",
-          scopeLessonId,
-          accessToken,
-        ),
-        curriculumContentQueryOptions<IAdminExercise[]>(
-          "exercises",
-          scopeLessonId,
-          accessToken,
-        ),
-      ],
-    });
+  const readingsQuery = useAdminReadingsFirestoreQuery(
+    {
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+    {
+      enabled: Boolean(scopeLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
+  const vocabularyQuery = useAdminVocabularyFirestoreQuery(
+    {
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+    {
+      enabled: Boolean(scopeLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
+  const grammarQuery = useAdminGrammarFirestoreQuery(
+    {
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+    {
+      enabled: Boolean(scopeLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
+
+  const exercisesQuery = useAdminExercisesFirestoreQuery(
+    {
+      lesson: scopeLessonId || undefined,
+      sort: "order",
+      limit: 500,
+    },
+    {
+      enabled: Boolean(scopeLessonId),
+      staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS,
+    },
+  );
 
   const isContentLoading =
     readingsQuery.isLoading ||
@@ -217,11 +254,15 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
       setIsSubmittingItemAction(true);
 
       if (pendingItemAction.action === "delete") {
-        await deleteAdminContent(
-          config.contentType,
-          pendingItemAction.itemId,
-          accessToken,
-        );
+        if (config.contentType === "reading") {
+          await deleteAdminReadingData(pendingItemAction.itemId, accessToken);
+        } else if (config.contentType === "vocabulary") {
+          await deleteAdminVocabularyData(pendingItemAction.itemId, accessToken);
+        } else if (config.contentType === "grammar") {
+          await deleteAdminGrammarData(pendingItemAction.itemId, accessToken);
+        } else {
+          await deleteAdminExerciseData(pendingItemAction.itemId, accessToken);
+        }
         toast.success(`${pendingItemAction.itemLabel} deleted`, {
           description: `${pendingItemAction.itemLabel} deleted successfully.`,
         });
@@ -250,28 +291,35 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
           order: maxOrder + 1,
         };
 
-        await createAdminContent(
-          config.contentType,
-          duplicatePayload,
-          accessToken,
-        );
+        if (config.contentType === "reading") {
+          await createAdminReadingData(
+            duplicatePayload as Partial<IReading>,
+            accessToken,
+          );
+        } else if (config.contentType === "vocabulary") {
+          await createAdminVocabularyData(
+            duplicatePayload as Partial<IVocabulary>,
+            accessToken,
+          );
+        } else if (config.contentType === "grammar") {
+          await createAdminGrammarData(
+            duplicatePayload as Partial<IGrammar>,
+            accessToken,
+          );
+        } else {
+          await createAdminExerciseData(
+            duplicatePayload as Partial<IAdminExercise>,
+            accessToken,
+          );
+        }
         toast.success(`${pendingItemAction.itemLabel} duplicated`, {
           description: `${pendingItemAction.itemLabel} duplicated successfully at order ${maxOrder + 1}.`,
         });
       }
 
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: [
-            "curriculum-content",
-            pendingItemAction.sectionId,
-            scopeLessonId,
-          ],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["admin", config.adminResource],
-        }),
-      ]);
+      await queryClient.invalidateQueries({
+        queryKey: ["admin", config.adminResource],
+      });
 
       setPendingItemAction(null);
     } catch (error) {
@@ -315,7 +363,10 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
               }
 
               try {
-                await toggleLessonPublish(selectedLesson._id, accessToken);
+                await toggleAdminLessonPublishData(
+                  selectedLesson._id,
+                  accessToken,
+                );
                 await queryClient.invalidateQueries({
                   queryKey: ["admin", "lessons"],
                 });

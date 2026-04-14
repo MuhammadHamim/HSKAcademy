@@ -5,7 +5,6 @@ import {
   GenericForm,
   TextareaField,
 } from "@repo/forms";
-import { importLessonContent } from "@repo/queries";
 import type { ExerciseType, ICourse, ILesson } from "@repo/types";
 import { AdminCard } from "@/components/admin/PageScaffold";
 import {
@@ -24,6 +23,7 @@ import {
   importExercisesSchema,
   type ImportExercisesValues,
 } from "@/features/exercises/schemas";
+import { importAdminLessonContentData } from "@/features/content/services/admin-import-export-data.service";
 
 type ExerciseImportSectionProps = {
   accessToken: string;
@@ -124,7 +124,7 @@ export function ExerciseImportSection({
               values.dryRun,
             );
 
-            const response = await importLessonContent(
+            const response = await importAdminLessonContentData(
               "exercises",
               payload,
               accessToken,

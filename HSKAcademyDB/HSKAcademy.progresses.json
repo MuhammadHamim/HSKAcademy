@@ -1,0 +1,718 @@
+[{
+  "_id": {
+    "$oid": "69c8a92c68c2dde5ab1de83c"
+  },
+  "user": {
+    "$oid": "69c89e97efa504955a1e29b4"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "__v": {
+    "$numberInt": "29"
+  },
+  "completedTabs": [
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "tab": "vocabulary"
+    },
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "tab": "reading"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78df029b118bf48848f99"
+      },
+      "tab": "exercises"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e1129b118bf48848f9f"
+      },
+      "tab": "exercises"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e1129b118bf48848f9f"
+      },
+      "tab": "reading"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e1129b118bf48848f9f"
+      },
+      "tab": "grammar"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e2e29b118bf48848fa5"
+      },
+      "tab": "vocabulary"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e2e29b118bf48848fa5"
+      },
+      "tab": "reading"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e4829b118bf48848fab"
+      },
+      "tab": "grammar"
+    },
+    {
+      "lesson": {
+        "$oid": "69c6457d60e7f0490fb8e18c"
+      },
+      "tab": "vocabulary"
+    },
+    {
+      "lesson": {
+        "$oid": "69c6457d60e7f0490fb8e18c"
+      },
+      "tab": "reading"
+    },
+    {
+      "lesson": {
+        "$oid": "69c6457d60e7f0490fb8e18c"
+      },
+      "tab": "grammar"
+    },
+    {
+      "lesson": {
+        "$oid": "69c6457d60e7f0490fb8e18c"
+      },
+      "tab": "characters"
+    },
+    {
+      "lesson": {
+        "$oid": "69c6457d60e7f0490fb8e18c"
+      },
+      "tab": "flashcards"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e8229b118bf48848fb1"
+      },
+      "tab": "vocabulary"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e8229b118bf48848fb1"
+      },
+      "tab": "flashcards"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e8229b118bf48848fb1"
+      },
+      "tab": "reading"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e9a29b118bf48848fb7"
+      },
+      "tab": "reading"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78eb329b118bf48848fbd"
+      },
+      "tab": "vocabulary"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78eb329b118bf48848fbd"
+      },
+      "tab": "flashcards"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78eb329b118bf48848fbd"
+      },
+      "tab": "reading"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78ecd29b118bf48848fc3"
+      },
+      "tab": "vocabulary"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78ecd29b118bf48848fc3"
+      },
+      "tab": "reading"
+    },
+    {
+      "lesson": {
+        "$oid": "69c78ecd29b118bf48848fc3"
+      },
+      "tab": "flashcards"
+    }
+  ],
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774758188599"
+    }
+  },
+  "exerciseAttempts": [
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "exercise": {
+        "$oid": "69c8a4a2efa504955a1e2c43"
+      },
+      "section": "Writing",
+      "attempts": {
+        "$numberInt": "2"
+      },
+      "correctAttempts": {
+        "$numberInt": "0"
+      },
+      "lastResult": false,
+      "lastSubmittedAt": {
+        "$date": {
+          "$numberLong": "1774760404305"
+        }
+      }
+    },
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "exercise": {
+        "$oid": "69c76b219d392d73b79c241d"
+      },
+      "section": "Reading",
+      "attempts": {
+        "$numberInt": "1"
+      },
+      "correctAttempts": {
+        "$numberInt": "0"
+      },
+      "lastResult": false,
+      "lastSubmittedAt": {
+        "$date": {
+          "$numberLong": "1774760450313"
+        }
+      }
+    },
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "exercise": {
+        "$oid": "69c7ffd70c790b8e0ddeaa54"
+      },
+      "section": "Reading",
+      "attempts": {
+        "$numberInt": "3"
+      },
+      "correctAttempts": {
+        "$numberInt": "2"
+      },
+      "lastResult": true,
+      "lastSubmittedAt": {
+        "$date": {
+          "$numberLong": "1775012329366"
+        }
+      }
+    },
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "exercise": {
+        "$oid": "69c89b1704e53d7579edcb6a"
+      },
+      "section": "Listening",
+      "attempts": {
+        "$numberInt": "4"
+      },
+      "correctAttempts": {
+        "$numberInt": "2"
+      },
+      "lastResult": false,
+      "lastSubmittedAt": {
+        "$date": {
+          "$numberLong": "1774828077832"
+        }
+      }
+    },
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "exercise": {
+        "$oid": "69c8b9113ec06f0b138b0e21"
+      },
+      "section": "Listening",
+      "attempts": {
+        "$numberInt": "6"
+      },
+      "correctAttempts": {
+        "$numberInt": "2"
+      },
+      "lastResult": false,
+      "lastSubmittedAt": {
+        "$date": {
+          "$numberLong": "1774828096675"
+        }
+      }
+    },
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "exercise": {
+        "$oid": "69c8c798b8f7557fa9325f2e"
+      },
+      "section": "Listening",
+      "attempts": {
+        "$numberInt": "2"
+      },
+      "correctAttempts": {
+        "$numberInt": "0"
+      },
+      "lastResult": false,
+      "lastSubmittedAt": {
+        "$date": {
+          "$numberLong": "1774828111935"
+        }
+      }
+    }
+  ],
+  "lastVisitedLesson": {
+    "$oid": "69c78ecd29b118bf48848fc3"
+  },
+  "lessonProgress": [
+    {
+      "lesson": {
+        "$oid": "69c5cab608cf83f4f01cff81"
+      },
+      "tabMask": {
+        "$numberInt": "3"
+      },
+      "totalAttempts": {
+        "$numberInt": "18"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "6"
+      },
+      "answeredExercises": {
+        "$numberInt": "6"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775783570630"
+        }
+      },
+      "exercises": [
+        {
+          "exercise": {
+            "$oid": "69c8a4a2efa504955a1e2c43"
+          },
+          "section": "Writing",
+          "attempts": {
+            "$numberInt": "2"
+          },
+          "correctAttempts": {
+            "$numberInt": "0"
+          },
+          "lastResult": false,
+          "lastSubmittedAt": {
+            "$date": {
+              "$numberLong": "1774760404305"
+            }
+          }
+        },
+        {
+          "exercise": {
+            "$oid": "69c76b219d392d73b79c241d"
+          },
+          "section": "Reading",
+          "attempts": {
+            "$numberInt": "1"
+          },
+          "correctAttempts": {
+            "$numberInt": "0"
+          },
+          "lastResult": false,
+          "lastSubmittedAt": {
+            "$date": {
+              "$numberLong": "1774760450313"
+            }
+          }
+        },
+        {
+          "exercise": {
+            "$oid": "69c7ffd70c790b8e0ddeaa54"
+          },
+          "section": "Reading",
+          "attempts": {
+            "$numberInt": "3"
+          },
+          "correctAttempts": {
+            "$numberInt": "2"
+          },
+          "lastResult": true,
+          "lastSubmittedAt": {
+            "$date": {
+              "$numberLong": "1775012329366"
+            }
+          }
+        },
+        {
+          "exercise": {
+            "$oid": "69c89b1704e53d7579edcb6a"
+          },
+          "section": "Listening",
+          "attempts": {
+            "$numberInt": "4"
+          },
+          "correctAttempts": {
+            "$numberInt": "2"
+          },
+          "lastResult": false,
+          "lastSubmittedAt": {
+            "$date": {
+              "$numberLong": "1774828077832"
+            }
+          }
+        },
+        {
+          "exercise": {
+            "$oid": "69c8b9113ec06f0b138b0e21"
+          },
+          "section": "Listening",
+          "attempts": {
+            "$numberInt": "6"
+          },
+          "correctAttempts": {
+            "$numberInt": "2"
+          },
+          "lastResult": false,
+          "lastSubmittedAt": {
+            "$date": {
+              "$numberLong": "1774828096675"
+            }
+          }
+        },
+        {
+          "exercise": {
+            "$oid": "69c8c798b8f7557fa9325f2e"
+          },
+          "section": "Listening",
+          "attempts": {
+            "$numberInt": "2"
+          },
+          "correctAttempts": {
+            "$numberInt": "0"
+          },
+          "lastResult": false,
+          "lastSubmittedAt": {
+            "$date": {
+              "$numberLong": "1774828111935"
+            }
+          }
+        }
+      ],
+      "lastAttemptAt": {
+        "$date": {
+          "$numberLong": "1775012329366"
+        }
+      },
+      "markedCompleteAt": {
+        "$date": {
+          "$numberLong": "1775105426119"
+        }
+      }
+    },
+    {
+      "lesson": {
+        "$oid": "69c78df029b118bf48848f99"
+      },
+      "tabMask": {
+        "$numberInt": "32"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775105446056"
+        }
+      },
+      "exercises": [],
+      "markedCompleteAt": {
+        "$date": {
+          "$numberLong": "1775105446053"
+        }
+      }
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e1129b118bf48848f9f"
+      },
+      "tabMask": {
+        "$numberInt": "38"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775105469483"
+        }
+      },
+      "exercises": []
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e2e29b118bf48848fa5"
+      },
+      "tabMask": {
+        "$numberInt": "3"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775196570198"
+        }
+      },
+      "exercises": []
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e4829b118bf48848fab"
+      },
+      "tabMask": {
+        "$numberInt": "4"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775426556692"
+        }
+      },
+      "exercises": []
+    },
+    {
+      "lesson": {
+        "$oid": "69c6457d60e7f0490fb8e18c"
+      },
+      "tabMask": {
+        "$numberInt": "31"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775428559604"
+        }
+      },
+      "exercises": []
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e8229b118bf48848fb1"
+      },
+      "tabMask": {
+        "$numberInt": "19"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775485977919"
+        }
+      },
+      "exercises": []
+    },
+    {
+      "lesson": {
+        "$oid": "69c78e9a29b118bf48848fb7"
+      },
+      "tabMask": {
+        "$numberInt": "2"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775614434412"
+        }
+      },
+      "exercises": []
+    },
+    {
+      "lesson": {
+        "$oid": "69c78eb329b118bf48848fbd"
+      },
+      "tabMask": {
+        "$numberInt": "19"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775618316053"
+        }
+      },
+      "exercises": []
+    },
+    {
+      "lesson": {
+        "$oid": "69c78ecd29b118bf48848fc3"
+      },
+      "tabMask": {
+        "$numberInt": "19"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775982491157"
+        }
+      },
+      "exercises": []
+    }
+  ],
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775982491170"
+    }
+  }
+},
+{
+  "_id": {
+    "$oid": "69d5c10d8c7227429274ed52"
+  },
+  "user": {
+    "$oid": "69d5bdaadcc85778d549806f"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "__v": {
+    "$numberInt": "1"
+  },
+  "completedTabs": [
+    {
+      "lesson": {
+        "$oid": "69c793aa3ebbe92272fd0e91"
+      },
+      "tab": "flashcards"
+    }
+  ],
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775616269440"
+    }
+  },
+  "exerciseAttempts": [],
+  "lastVisitedLesson": {
+    "$oid": "69c793aa3ebbe92272fd0e91"
+  },
+  "lessonProgress": [
+    {
+      "lesson": {
+        "$oid": "69c793aa3ebbe92272fd0e91"
+      },
+      "tabMask": {
+        "$numberInt": "16"
+      },
+      "totalAttempts": {
+        "$numberInt": "0"
+      },
+      "totalCorrectAttempts": {
+        "$numberInt": "0"
+      },
+      "answeredExercises": {
+        "$numberInt": "0"
+      },
+      "updatedAt": {
+        "$date": {
+          "$numberLong": "1775616269476"
+        }
+      },
+      "exercises": []
+    }
+  ],
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775616269477"
+    }
+  }
+}]

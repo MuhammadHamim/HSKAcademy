@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { exportLessonContent, importLessonContent } from "@repo/queries";
 import type { ImportContentType } from "@repo/types";
 import {
   CheckboxField,
@@ -9,6 +8,10 @@ import {
   TextareaField,
 } from "@repo/forms";
 import { z } from "zod";
+import {
+  exportAdminLessonContentData,
+  importAdminLessonContentData,
+} from "@/features/content/services/admin-import-export-data.service";
 
 type ImportExportManagerProps = {
   accessToken: string;
@@ -72,7 +75,7 @@ export function ImportExportManager({ accessToken }: ImportExportManagerProps) {
                   items: Array.isArray(parsed.items) ? parsed.items : [],
                 };
 
-                const importResult = await importLessonContent(
+                const importResult = await importAdminLessonContentData(
                   values.contentType as ImportContentType,
                   payload,
                   accessToken,
@@ -81,7 +84,7 @@ export function ImportExportManager({ accessToken }: ImportExportManagerProps) {
                 return;
               }
 
-              const exported = await exportLessonContent(
+              const exported = await exportAdminLessonContentData(
                 values.contentType as ImportContentType,
                 values.courseSlug,
                 values.lessonOrder,

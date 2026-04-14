@@ -1,5 +1,5 @@
-import { importLessonContent } from "@repo/queries";
 import type { ICourse, ILesson, ImportContentType } from "@repo/types";
+import { importAdminLessonContentData } from "@/features/content/services/admin-import-export-data.service";
 
 export type BulkExecutionMode = "sequential" | "parallel";
 
@@ -275,7 +275,7 @@ export async function runCourseBulkImport<TItem>(
       try {
         const sanitizedChunk = sanitizeImportChunkItems(chunk);
 
-        const result = await importLessonContent(
+        const result = await importAdminLessonContentData(
           options.contentType,
           {
             schemaVersion: 1,

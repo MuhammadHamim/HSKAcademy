@@ -19,10 +19,18 @@ type FeedbackDraft = {
   message: string;
 };
 
+type FeedbackSubmitToast = {
+  title: string;
+  description: string;
+  variant: "error" | "warning" | "info";
+};
+
 const INITIAL_DRAFT: FeedbackDraft = {
   category: "suggestion",
   message: "",
 };
+
+const MIN_MESSAGE_LENGTH = 8;
 
 const CATEGORY_COPY: Record<
   FeedbackCategory,
@@ -52,6 +60,69 @@ const CATEGORY_COPY: Record<
     hint: "Anything else you want us to know.",
   },
 };
+
+function resolveFeedbackSubmitToast(error: unknown): FeedbackSubmitToast {
+  const firebaseCode =
+    typeof error === "object" && error !== null && "code" in error
+      ? (error as { code?: unknown }).code
+      : undefined;
+
+  if (
+    firebaseCode === "permission-denied" ||
+    firebaseCode === "unauthenticated"
+  ) {
+    return {
+      title: "Sign in required",
+      description: "Your session has expired. Please sign in and try again.",
+      variant: "info",
+    };
+  }
+
+  if (
+    firebaseCode === "unavailable" ||
+    firebaseCode === "deadline-exceeded" ||
+    firebaseCode === "resource-exhausted"
+  ) {
+    return {
+      title: "Connection issue",
+      description:
+        "We could not send your feedback right now. Please check your internet and try again.",
+      variant: "error",
+    };
+  }
+
+  const messageText = error instanceof Error ? error.message.toLowerCase() : "";
+
+  if (messageText.includes("signed-in learner profile")) {
+    return {
+      title: "Sign in required",
+      description: "Please sign in again before sending feedback.",
+      variant: "info",
+    };
+  }
+
+  if (messageText.includes("at least") || messageText.includes("at most")) {
+    return {
+      title: "Review your message",
+      description: "Please keep your feedback between 8 and 2000 characters.",
+      variant: "warning",
+    };
+  }
+
+  if (messageText.includes("category is invalid")) {
+    return {
+      title: "Select a feedback type",
+      description: "Please choose a feedback type and try again.",
+      variant: "warning",
+    };
+  }
+
+  return {
+    title: "Could not send feedback",
+    description: "Please try again in a moment.",
+    variant: "error",
+  };
+}
 
 export function LearnerFeedbackModal({
   open,
@@ -101,9 +172,10 @@ export function LearnerFeedbackModal({
     event.preventDefault();
 
     const message = draft.message.trim();
-    if (message.length < 8) {
-      toast.error("More detail needed", {
-        description: "Please write at least 8 characters.",
+    if (message.length < MIN_MESSAGE_LENGTH) {
+      toast.warning("Add more details", {
+        description:
+          "Please write at least 8 characters so we can understand your feedback.",
       });
       return;
     }
@@ -112,7 +184,7 @@ export function LearnerFeedbackModal({
       isFirebaseAccessToken(rawAccessToken) && Boolean(learner?._id);
 
     if (!canUseFirestoreSubmission) {
-      toast.error("Login required", {
+      toast.info("Sign in to send feedback", {
         description: "Please sign in before sending feedback.",
       });
       return;
@@ -134,21 +206,27 @@ export function LearnerFeedbackModal({
       await submitLearnerFeedbackToFirestore(payload, learner);
 
       toast.success("Feedback sent", {
-        description:
-          "Thanks. Your message was saved to your Firebase feedback stream.",
+        description: "Thanks for sharing. We received your feedback.",
       });
 
       setDraft(INITIAL_DRAFT);
       onOpenChange(false);
     } catch (error) {
-      const messageText =
-        error instanceof Error
-          ? error.message
-          : "Could not submit feedback right now.";
+      const toastMessage = resolveFeedbackSubmitToast(error);
 
-      toast.error("Submission failed", {
-        description: messageText,
-      });
+      if (toastMessage.variant === "info") {
+        toast.info(toastMessage.title, {
+          description: toastMessage.description,
+        });
+      } else if (toastMessage.variant === "warning") {
+        toast.warning(toastMessage.title, {
+          description: toastMessage.description,
+        });
+      } else {
+        toast.error(toastMessage.title, {
+          description: toastMessage.description,
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -250,7 +328,7 @@ export function LearnerFeedbackModal({
               required
             />
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Minimum 8 characters</span>
+              <span>Minimum {MIN_MESSAGE_LENGTH} characters</span>
               <span>{draft.message.length}/2000</span>
             </div>
           </div>

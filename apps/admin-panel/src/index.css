@@ -4,13 +4,37 @@
 @source "../../../packages/ui/src";
 @source "../../../packages/forms/src";
 
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 @layer base {
   :root {
     --admin-sidebar-width: 16rem;
+    --theme-transition-x: 50vw;
+    --theme-transition-y: 3.5rem;
   }
 
   body {
     @apply overflow-x-hidden selection:bg-primary/15 selection:text-primary;
+    margin: 0;
+    background: linear-gradient(180deg, var(--app-bg-start), var(--app-bg-end));
+    color: var(--text);
+    font-family:
+      "HSK Chinese Kai", "Noto Sans SC", "Inter", ui-sans-serif, system-ui,
+      sans-serif;
   }
 
   button,
@@ -74,15 +98,15 @@
   }
 
   .admin-card {
-    @apply min-w-0 rounded-md border border-border/60 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition-all hover:border-border hover:shadow-md sm:p-6;
+    @apply min-w-0 rounded-md border border-border/60 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition-all hover:border-border hover:shadow-md dark:bg-card/90 sm:p-6;
   }
 
   .admin-subtle-card {
-    @apply rounded-md border border-border/40 bg-card/70 p-4 shadow-sm sm:p-5;
+    @apply rounded-md border border-border/40 bg-card/70 p-4 shadow-sm dark:bg-card/85 sm:p-5;
   }
 
   .admin-button {
-    @apply inline-flex cursor-pointer items-center justify-center rounded-md border border-border bg-white px-3 py-2 text-sm font-medium text-foreground shadow-sm transition-all hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex cursor-pointer items-center justify-center rounded-md border border-border bg-white px-3 py-2 text-sm font-medium text-foreground shadow-sm transition-all hover:bg-accent hover:text-accent-foreground dark:bg-card disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .admin-button-primary {
@@ -122,7 +146,7 @@
   }
 
   .admin-sonner-default {
-    @apply border-slate-300 bg-white text-slate-900;
+    @apply border-border bg-card text-foreground;
   }
 
   .admin-sonner-success {
@@ -163,6 +187,66 @@
 
   .admin-sonner-loader {
     @apply text-sky-600;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-transition-active::view-transition-old(root) {
+  animation: theme-old-fade 320ms ease both;
+}
+
+html.theme-transition-active[data-theme-transition-direction="to-dark"]::view-transition-new(
+    root
+  ) {
+  animation: theme-new-reveal-dark 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.theme-transition-active[data-theme-transition-direction="to-light"]::view-transition-new(
+    root
+  ) {
+  animation: theme-new-reveal-light 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes theme-old-fade {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes theme-new-reveal-dark {
+  from {
+    clip-path: circle(0 at var(--theme-transition-x) var(--theme-transition-y));
+    filter: brightness(0.86) saturate(0.9);
+  }
+
+  to {
+    clip-path: circle(
+      170% at var(--theme-transition-x) var(--theme-transition-y)
+    );
+    filter: brightness(1) saturate(1);
+  }
+}
+
+@keyframes theme-new-reveal-light {
+  from {
+    clip-path: circle(0 at var(--theme-transition-x) var(--theme-transition-y));
+    filter: brightness(1.2) saturate(0.92);
+  }
+
+  to {
+    clip-path: circle(
+      170% at var(--theme-transition-x) var(--theme-transition-y)
+    );
+    filter: brightness(1) saturate(1);
   }
 }
 

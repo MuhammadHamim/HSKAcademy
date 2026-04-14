@@ -229,15 +229,15 @@ export function RouteErrorBoundary() {
         : undefined;
 
     return (
-      <div className="m-4 rounded-md border border-amber-200 bg-amber-50 p-4">
-        <h2 className="text-lg font-bold text-amber-900">
+      <div className="m-4 rounded-md border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/40 dark:bg-amber-500/10">
+        <h2 className="text-lg font-bold text-amber-900 dark:text-amber-200">
           Too many requests right now
         </h2>
-        <p className="mt-1 text-sm text-amber-800/90">
+        <p className="mt-1 text-sm text-amber-800/90 dark:text-amber-200/90">
           {rateLimitInfo.backendMessage ??
             "The server is temporarily throttling requests from this connection."}
         </p>
-        <p className="mt-1 text-sm text-amber-900">
+        <p className="mt-1 text-sm text-amber-900 dark:text-amber-100">
           {hasKnownCooldown && countdownLabel
             ? `Please wait ${countdownLabel}. This will recover automatically when the cooldown ends.`
             : "Please wait a moment. This will recover automatically when the request window resets."}
@@ -246,7 +246,7 @@ export function RouteErrorBoundary() {
         <div className="mt-3">
           <button
             type="button"
-            className="inline-flex h-9 items-center rounded-md border border-amber-300 bg-white px-3 text-sm font-semibold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex h-9 items-center rounded-md border border-amber-300 bg-background/90 px-3 text-sm font-semibold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-70 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100 dark:hover:bg-amber-500/20"
             disabled={hasKnownCooldown}
             onClick={() => {
               if (typeof window !== "undefined") {

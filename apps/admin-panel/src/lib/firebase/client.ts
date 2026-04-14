@@ -7,13 +7,39 @@ import {
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
+function readFirebaseEnv(name: string, legacyName: string): string | undefined {
+  const value = import.meta.env[name];
+  if (typeof value === "string" && value.trim()) {
+    return value.trim();
+  }
+
+  const legacyValue = import.meta.env[legacyName];
+  if (typeof legacyValue === "string" && legacyValue.trim()) {
+    return legacyValue.trim();
+  }
+
+  return undefined;
+}
+
 const firebaseConfig: FirebaseOptions = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: readFirebaseEnv("APP_FIREBASE_API_KEY", "VITE_FIREBASE_API_KEY"),
+  authDomain: readFirebaseEnv(
+    "APP_FIREBASE_AUTH_DOMAIN",
+    "VITE_FIREBASE_AUTH_DOMAIN",
+  ),
+  projectId: readFirebaseEnv(
+    "APP_FIREBASE_PROJECT_ID",
+    "VITE_FIREBASE_PROJECT_ID",
+  ),
+  storageBucket: readFirebaseEnv(
+    "APP_FIREBASE_STORAGE_BUCKET",
+    "VITE_FIREBASE_STORAGE_BUCKET",
+  ),
+  messagingSenderId: readFirebaseEnv(
+    "APP_FIREBASE_MESSAGING_SENDER_ID",
+    "VITE_FIREBASE_MESSAGING_SENDER_ID",
+  ),
+  appId: readFirebaseEnv("APP_FIREBASE_APP_ID", "VITE_FIREBASE_APP_ID"),
 };
 
 const missingConfigKeys = Object.entries(firebaseConfig)

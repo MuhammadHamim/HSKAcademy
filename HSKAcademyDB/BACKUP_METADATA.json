@@ -1,0 +1,56 @@
+{
+    "generatedAtUtc":  "2026-04-13T10:41:39Z",
+    "algorithm":  "sha256",
+    "files":  [
+                  {
+                      "file":  "HSKAcademy.admins.json",
+                      "records":  1,
+                      "sha256":  "0c0f984a8e41cb4c7f2b479481b704e3a70bd611eb69c0ea2e35d8fba8cd6ea4"
+                  },
+                  {
+                      "file":  "HSKAcademy.courses.json",
+                      "records":  5,
+                      "sha256":  "28992594fc5aef768af067f2f7599d34b119050191f1463921645f7291ceb24e"
+                  },
+                  {
+                      "file":  "HSKAcademy.exercises.json",
+                      "records":  158,
+                      "sha256":  "bee3f2299c3556f59c9aea8fec09fe2712e7327f063890e24a2907e92b0d402c"
+                  },
+                  {
+                      "file":  "HSKAcademy.feedbacks.json",
+                      "records":  0,
+                      "sha256":  "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                  },
+                  {
+                      "file":  "HSKAcademy.grammars.json",
+                      "records":  237,
+                      "sha256":  "dae64ddda1330b555ae491abd6acee2921b513cf51979cb26725e7529bf0e838"
+                  },
+                  {
+                      "file":  "HSKAcademy.lessons.json",
+                      "records":  70,
+                      "sha256":  "ad55341433eb1156ede48e4497f226431079e34f38ded63b19a457a73f0cccc0"
+                  },
+                  {
+                      "file":  "HSKAcademy.progresses.json",
+                      "records":  2,
+                      "sha256":  "57a53961868b9c2bce17fd540fd39888691ce7f85692cba9bea22a7f7addf380"
+                  },
+                  {
+                      "file":  "HSKAcademy.readings.json",
+                      "records":  289,
+                      "sha256":  "db6d7e4d53b9075b25fe93e76e10052628c92f4cd2bdc7fcfabd5e42667f8733"
+                  },
+                  {
+                      "file":  "HSKAcademy.users.json",
+                      "records":  2,
+                      "sha256":  "85f96af888e1d31c475a2685a98e51f8b17a250047d25699e42280be43fff39e"
+                  },
+                  {
+                      "file":  "HSKAcademy.vocabularies.json",
+                      "records":  1311,
+                      "sha256":  "feafeb18d98b31aa2d14c63a146e588c0d8c0f67c6bf01952d855da63016f13c"
+                  }
+              ]
+}

@@ -1,23 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FieldArray, GenericForm } from "@repo/forms";
-import {
-  createAdminContent,
-  deleteAdminContent,
-  updateAdminContent,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
-import type {
-  ExerciseType,
-  IAdminExercise,
-  ICourse,
-  ILesson,
-} from "@repo/types";
+import type { ExerciseType, IAdminExercise, ILesson } from "@repo/types";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminExercisesFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
@@ -53,6 +46,12 @@ import {
   normalizeExerciseSection,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
+import {
+  createAdminExerciseData,
+  deleteAdminExerciseData,
+  fetchAdminExerciseData,
+  updateAdminExerciseData,
+} from "@/features/exercises/services/admin-exercise-data.service";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -96,14 +95,11 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     useState<IAdminExercise | null>(null);
   const [isDeletingExercise, setIsDeletingExercise] = useState(false);
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -115,9 +111,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     },
   );
 
-  const exercisesQuery = useAdminListQuery<IAdminExercise[]>(
-    "exercises",
-    accessToken,
+  const exercisesQuery = useAdminExercisesFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       lesson: scopeLessonId || undefined,
@@ -130,7 +124,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     },
   );
 
-  const courses = (coursesQuery.data ?? []) as ICourse[];
+  const courses = coursesQuery.data ?? [];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const exercises = exercisesQuery.data ?? [];
   const exercisesLookup = useMemo(
@@ -170,7 +164,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
     : "All lessons";
   const manageFilterSelectClass =
-    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
+    "h-10 w-full rounded-md border border-border/60 bg-background/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   const getCourseLabel = (courseValue: unknown) => {
     const courseId = resolveLinkedId(courseValue);
@@ -469,18 +463,13 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                       };
 
                       if (editingExercise) {
-                        await updateAdminContent(
-                          "exercises",
+                        await updateAdminExerciseData(
                           editingExercise._id,
                           payload,
                           accessToken,
                         );
                       } else {
-                        await createAdminContent(
-                          "exercises",
-                          payload,
-                          accessToken,
-                        );
+                        await createAdminExerciseData(payload, accessToken);
                       }
                     }
                   },
@@ -708,7 +697,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
               {filteredExercises.map((item) => (
                 <div
                   key={item._id}
-                  className="admin-subtle-card border border-border/40 bg-white/60 p-4 shadow-sm backdrop-blur-sm"
+                  className="admin-subtle-card border border-border/40 bg-background/60 p-4 shadow-sm backdrop-blur-sm"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -797,11 +786,7 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
             setIsDeletingExercise(true);
             await runCrudActionToast(
               () =>
-                deleteAdminContent(
-                  "exercises",
-                  pendingDeleteExercise._id,
-                  accessToken,
-                ),
+                deleteAdminExerciseData(pendingDeleteExercise._id, accessToken),
               {
                 action: "delete",
                 loadingTitle: "Deleting exercise",

@@ -102,7 +102,7 @@ export function ReadingAutoFillPanel({
         onChange={(event) => setPasteText(event.target.value)}
         rows={12}
         placeholder={READING_JSON_FORMAT_EXAMPLE}
-        className="h-72 w-full rounded-md border border-border/60 bg-white/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+        className="h-72 w-full rounded-md border border-border/60 bg-background/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
         disabled={disabled}
       />
 

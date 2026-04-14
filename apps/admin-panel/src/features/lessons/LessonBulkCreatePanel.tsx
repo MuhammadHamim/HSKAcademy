@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { FieldArray, GenericForm, SelectField, TextField } from "@repo/forms";
-import { createLesson } from "@repo/queries";
 import { Plus, Trash2 } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 import { z } from "zod";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
+import { createAdminLessonData } from "@/features/lessons/services/admin-lesson-data.service";
 import type { SelectOption } from "@/features/content/shared/helpers";
 import { toErrorMessage, toPinyin } from "@/features/content/shared/helpers";
 import { runCrudActionToast } from "@/lib/toast-feedback";
@@ -111,7 +111,7 @@ function LessonBulkAutoFillControls({
         onChange={(event) => setPasteText(event.target.value)}
         rows={10}
         placeholder={LESSON_BULK_JSON_FORMAT_EXAMPLE}
-        className="h-64 w-full rounded-md border border-border/60 bg-white/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+        className="h-64 w-full rounded-md border border-border/60 bg-background/90 px-3 py-2 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
         disabled={disabled}
       />
 
@@ -198,7 +198,7 @@ export function LessonBulkCreatePanel({
                   order: item.order,
                 };
 
-                await createLesson(payload, accessToken);
+                await createAdminLessonData(payload, accessToken);
               }
             },
             {

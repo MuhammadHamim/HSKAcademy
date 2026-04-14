@@ -1,0 +1,2120 @@
+[{
+  "_id": {
+    "$oid": "69c5cab608cf83f4f01cff81"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson1",
+  "type": "standard",
+  "titleZh": "周末你有什么打算",
+  "titleEn": "What's you plane for the weekend",
+  "titlePinyin": "zhōu mò nǐ yǒu shén me dǎ suàn",
+  "order": {
+    "$numberInt": "1"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774570166834"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775317048616"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/di7tqi9qi/video/upload/v1774744094/HSKAcademy/audio/admin-panel_listening-audio-lesson-wide_20260329-01-fcb6e7.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c6457d60e7f0490fb8e18c"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesosn6",
+  "type": "standard",
+  "titleZh": "怎么突然找不到了",
+  "titleEn": "Why are they suddenly missing",
+  "titlePinyin": "zěn me tū rán zhǎo bú dào le",
+  "order": {
+    "$numberInt": "6"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774601597736"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125934953"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122016/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-06-2f3b8d.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78df029b118bf48848f99"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson2",
+  "type": "standard",
+  "titleZh": "他什么时候回来",
+  "titleEn": "When will he come back",
+  "titlePinyin": "tā shén me shí hòu huí lái",
+  "order": {
+    "$numberInt": "2"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685680635"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125934209"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122000/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-02-b0e1a7.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78e1129b118bf48848f9f"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson3",
+  "type": "standard",
+  "titleZh": "桌子上放着很多饮料",
+  "titleEn": "There are plenty of drinks on the table",
+  "titlePinyin": "zhuō zi shàng fàng zhe hěn duō yǐn liào",
+  "order": {
+    "$numberInt": "3"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685713520"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125934208"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122000/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-03-6eb823.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78e2e29b118bf48848fa5"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson4",
+  "type": "standard",
+  "titleZh": "她总是笑着跟客人说话",
+  "titleEn": "She always smiles when talking to customers",
+  "titlePinyin": "tā zǒng shì xiào zhe gēn kè rén shuō huà",
+  "order": {
+    "$numberInt": "4"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685742403"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125934211"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122014/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-04-fa84b2.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78e4829b118bf48848fab"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson5",
+  "type": "standard",
+  "titleZh": "我最近越来越胖了",
+  "titleEn": "I am getting fatter and fatter lately",
+  "titlePinyin": "wǒ zuì jìn yuè lái yuè pàng le",
+  "order": {
+    "$numberInt": "5"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685768448"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125934202"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122016/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-05-7610a1.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78e8229b118bf48848fb1"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson7",
+  "type": "standard",
+  "titleZh": "我跟她都认识五年了",
+  "titleEn": "I've known her for five years",
+  "titlePinyin": "wǒ gēn tā dōu rèn shi wǔ nián le",
+  "order": {
+    "$numberInt": "7"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685826211"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125934982"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122032/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-07-85ecb1.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78e9a29b118bf48848fb7"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson8",
+  "type": "standard",
+  "titleZh": "你去哪儿我就去哪儿",
+  "titleEn": "I'll go wherever you go",
+  "titlePinyin": "nǐ qù nǎ ér wǒ jiù qù nǎ ér",
+  "order": {
+    "$numberInt": "8"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685850659"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125934984"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122033/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-08-40df6f.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78eb329b118bf48848fbd"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson9",
+  "type": "standard",
+  "titleZh": "她的汉语说得跟中国人一样好",
+  "titleEn": "She speaks Chinese like a native",
+  "titlePinyin": "tā de hàn yǔ shuō dé gēn zhōng guó rén yí yàng hǎo",
+  "order": {
+    "$numberInt": "9"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685875833"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125934981"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122033/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-09-eef255.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78ecd29b118bf48848fc3"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson10",
+  "type": "standard",
+  "titleZh": "数学比历史难多了",
+  "titleEn": "Maths is much harder than history",
+  "titlePinyin": "shù xué bǐ lì shǐ nán duō le",
+  "order": {
+    "$numberInt": "10"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685901453"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125935701"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122052/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-10-f63cce.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78ee829b118bf48848fc9"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson11",
+  "type": "standard",
+  "titleZh": "别忘了把空调关了",
+  "titleEn": "Don't forget to turn off the air conditioner",
+  "titlePinyin": "bié wàng le bǎ kōng tiáo guān le",
+  "order": {
+    "$numberInt": "11"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685928812"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125935750"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122052/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-11-cccf32.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78efd29b118bf48848fcf"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson12",
+  "type": "standard",
+  "titleZh": "把重要的东西放在我这儿吧",
+  "titleEn": "Leave the important items with me",
+  "titlePinyin": "bǎ zhòng yào de dōng xī fàng zài wǒ zhè ér ba",
+  "order": {
+    "$numberInt": "12"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685949569"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125935754"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122054/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-12-596d1c.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78f1729b118bf48848fd5"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson13",
+  "type": "standard",
+  "titleZh": "我是走回来的",
+  "titleEn": "I walked back",
+  "titlePinyin": "wǒ shì zǒu huí lái de",
+  "order": {
+    "$numberInt": "13"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685975576"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125935751"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122069/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-13-aa1f23.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78f2e29b118bf48848fdb"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson14",
+  "type": "standard",
+  "titleZh": "你把水果拿过来",
+  "titleEn": "Please bring the fruit here",
+  "titlePinyin": "nǐ bǎ shuǐ guǒ ná guò lái",
+  "order": {
+    "$numberInt": "14"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774685998166"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125936449"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122073/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-14-e20f3c.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78f4629b118bf48848fe1"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson15",
+  "type": "standard",
+  "titleZh": "其他都没什么问题",
+  "titleEn": "The rest of them are all OK",
+  "titlePinyin": "qí tā dōu méi shén me wèn tí",
+  "order": {
+    "$numberInt": "15"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774686022406"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125936519"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122073/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-15-a82968.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78f5f29b118bf48848fe7"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson16",
+  "type": "standard",
+  "titleZh": "我现在累得下了班就想睡觉",
+  "titleEn": "I am so tired that I want to do nothing but sleep after work",
+  "titlePinyin": "wǒ xiàn zài lèi dé xià le bān jiù xiǎng shuì jiào",
+  "order": {
+    "$numberInt": "16"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774686047631"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125936516"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122088/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-16-c5c098.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c78f7629b118bf48848fed"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson17",
+  "type": "standard",
+  "titleZh": "谁都有办法看好你的“病”",
+  "titleEn": "Everybody is able to cure your \"disease\"",
+  "titlePinyin": "shuí dōu yǒu bàn fǎ kàn hǎo nǐ de “ bìng ”",
+  "order": {
+    "$numberInt": "17"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774686070047"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775128457478"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775128434/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-17-0a2bc6.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c793327bfc885ae03a31ad"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson18",
+  "type": "standard",
+  "titleZh": "我相信他们会同意的",
+  "titleEn": "I believe they'll agree",
+  "titlePinyin": "wǒ xiāng xìn tā men huì tóng yì de",
+  "order": {
+    "$numberInt": "18"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774687026536"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125937141"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122093/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-18-2d2059.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c7936f7bfc885ae03a31b8"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson19",
+  "type": "standard",
+  "titleZh": "你没看出来吗",
+  "titleEn": "Didn't you recognise him",
+  "titlePinyin": "nǐ méi kàn chū lái ma",
+  "order": {
+    "$numberInt": "19"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774687087756"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125937193"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122094/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-19-86cb08.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c793aa3ebbe92272fd0e91"
+  },
+  "course": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "slug": "hsk3-lesson20",
+  "type": "standard",
+  "titleZh": "我被他影响了",
+  "titleEn": "I've been influenced by him",
+  "titlePinyin": "wǒ bèi tā yǐng xiǎng le",
+  "order": {
+    "$numberInt": "20"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774687146175"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775125937282"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "listeningAudioUrl": "https://res.cloudinary.com/dsgctmfja/video/upload/v1775122108/HSKAcademy/audio/admin-panel_lessons-bulk-listening-audio_20260402-20-3717e0.mp3"
+},
+{
+  "_id": {
+    "$oid": "69c91a79cd1dfb893ca885c6"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson1",
+  "type": "standard",
+  "titleZh": "简单的爱情",
+  "titleEn": "Simple Love",
+  "titlePinyin": "jiǎn dān de ài qíng",
+  "order": {
+    "$numberInt": "1"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774787193158"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1774787277324"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69ce7fe10fe81db940a273f1"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson2",
+  "type": "standard",
+  "titleZh": "真正的朋友",
+  "titleEn": "A true friend",
+  "titlePinyin": "zhēn zhèng de péng yǒu",
+  "order": {
+    "$numberInt": "2"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775140833253"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775141081411"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69ce825d9e9a8f58a8b46343"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson3",
+  "type": "standard",
+  "titleZh": "经理对我印象不错",
+  "titleEn": "I've made a good impression on the manager",
+  "titlePinyin": "jīng lǐ duì wǒ yìn xiàng bú cuò",
+  "order": {
+    "$numberInt": "3"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775141469007"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775141669430"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d10194335d3c5adcbf5d70"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson4",
+  "type": "standard",
+  "titleZh": " 不要太着急赚钱",
+  "titleEn": "Don't be anxious to make money",
+  "titlePinyin": "bú yào tài zháo jí zhuàn qián",
+  "order": {
+    "$numberInt": "4"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775305108232"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775305339211"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d101d3335d3c5adcbf5d76"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson5",
+  "type": "standard",
+  "titleZh": "只买对的,不买贵的",
+  "titleEn": "Buy the right, not the expensive",
+  "titlePinyin": "zhī mǎi duì de , bù mǎi guì de",
+  "order": {
+    "$numberInt": "5"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775305171342"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775305596653"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79383f7a3c3a71d2bc5ca"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-06",
+  "type": "standard",
+  "titleZh": "一分钱一分货",
+  "titleEn": "The higher the price, the better the quality",
+  "titlePinyin": "yì fēn qián yì fēn huò",
+  "order": {
+    "$numberInt": "6"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735683877"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737810345"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79384f7a3c3a71d2bc5cd"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-07",
+  "type": "standard",
+  "titleZh": "最好的医生是自己",
+  "titleEn": "The best doctor is yourself",
+  "titlePinyin": "zuì hǎo de yī shēng shì zì jǐ",
+  "order": {
+    "$numberInt": "7"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735684424"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737812903"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79384f7a3c3a71d2bc5d0"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-08",
+  "type": "standard",
+  "titleZh": "生活中不缺少美",
+  "titleEn": "Beauty is not rare in life",
+  "titlePinyin": "shēng huó zhōng bù quē shǎo měi",
+  "order": {
+    "$numberInt": "8"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735684907"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737814517"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79385f7a3c3a71d2bc5d3"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-09",
+  "type": "standard",
+  "titleZh": "阳光总在风雨后",
+  "titleEn": "The sun will shine again after the storm",
+  "titlePinyin": "yáng guāng zǒng zài fēng yǔ hòu",
+  "order": {
+    "$numberInt": "9"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735685371"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737816429"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79385f7a3c3a71d2bc5d6"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-10",
+  "type": "standard",
+  "titleZh": "幸福的标准",
+  "titleEn": "Standards of happiness",
+  "titlePinyin": "xìng fú de biāo zhǔn",
+  "order": {
+    "$numberInt": "10"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735685861"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737818080"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79386f7a3c3a71d2bc5d9"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-11",
+  "type": "standard",
+  "titleZh": "读书好，读好书，好读书",
+  "titleEn": "It's good to read; read good books and like reading",
+  "titlePinyin": "dú shū hǎo ， dú hǎo shū ， hǎo dú shū",
+  "order": {
+    "$numberInt": "11"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735686369"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737819831"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79386f7a3c3a71d2bc5dc"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-12",
+  "type": "standard",
+  "titleZh": "用心发现世界",
+  "titleEn": "Discover the world with your heart",
+  "titlePinyin": "yòng xīn fā xiàn shì jiè",
+  "order": {
+    "$numberInt": "12"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735686931"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737829754"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79387f7a3c3a71d2bc5df"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-13",
+  "type": "standard",
+  "titleZh": "喝着茶看京剧",
+  "titleEn": "Drink tea while watching Beijing opera",
+  "titlePinyin": "hē zhe chá kàn jīng jù",
+  "order": {
+    "$numberInt": "13"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735687404"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737832027"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79387f7a3c3a71d2bc5e2"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-14",
+  "type": "standard",
+  "titleZh": "保护地球母亲",
+  "titleEn": "Protect our Mother Earth",
+  "titlePinyin": "bǎo hù dì qiú mǔ qīn",
+  "order": {
+    "$numberInt": "14"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735687873"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737834006"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79388f7a3c3a71d2bc5e5"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-15",
+  "type": "standard",
+  "titleZh": "教育孩子的艺术",
+  "titleEn": "The art of educating children",
+  "titlePinyin": "jiào yù hái zi de yì shù",
+  "order": {
+    "$numberInt": "15"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735688650"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737835885"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79389f7a3c3a71d2bc5e8"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-16",
+  "type": "standard",
+  "titleZh": "生活可以更美好",
+  "titleEn": "Life can be better",
+  "titlePinyin": "shēng huó kě yǐ gèng měi hǎo",
+  "order": {
+    "$numberInt": "16"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735689120"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737837606"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d79389f7a3c3a71d2bc5eb"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-17",
+  "type": "standard",
+  "titleZh": "人与自然",
+  "titleEn": "Humans and nature",
+  "titlePinyin": "rén yǔ zì rán",
+  "order": {
+    "$numberInt": "17"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735689623"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737839635"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d7938af7a3c3a71d2bc5ee"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-18",
+  "type": "standard",
+  "titleZh": "科技与世界",
+  "titleEn": "Science, technology and the world",
+  "titlePinyin": "kē jì yǔ shì jiè",
+  "order": {
+    "$numberInt": "18"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735690096"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737841318"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d7938af7a3c3a71d2bc5f1"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-19",
+  "type": "standard",
+  "titleZh": "生活的味道",
+  "titleEn": "Taste of life",
+  "titlePinyin": "shēng huó de wèi dào",
+  "order": {
+    "$numberInt": "19"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735690549"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737843271"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d7938bf7a3c3a71d2bc5f4"
+  },
+  "course": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "slug": "hsk4-lesson-20",
+  "type": "standard",
+  "titleZh": "路上的风景",
+  "titleEn": "The view along the way",
+  "titlePinyin": "lù shang de fēng jǐng",
+  "order": {
+    "$numberInt": "20"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775735691004"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775737845042"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b24ef45ab89d8318a669"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-01",
+  "type": "standard",
+  "titleZh": "九月去北京旅游最好",
+  "titleEn": "September is the best time to visit Beijing",
+  "titlePinyin": "jiǔ yuè qù běi jīng lǚ yóu zuì hǎo",
+  "order": {
+    "$numberInt": "1"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874638663"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875060907"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b24ff45ab89d8318a66c"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-02",
+  "type": "standard",
+  "titleZh": "我每天六点起床",
+  "titleEn": "I get up at six every day",
+  "titlePinyin": "wǒ měi tiān liù diǎn qǐ chuáng",
+  "order": {
+    "$numberInt": "2"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874639074"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875062431"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b24ff45ab89d8318a66f"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-03",
+  "type": "standard",
+  "titleZh": "左边那个红色的是我的",
+  "titleEn": "The red one on the left is mine",
+  "titlePinyin": "zuǒ biān nà ge hóng sè de shì wǒ de",
+  "order": {
+    "$numberInt": "3"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874639438"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875063631"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b24ff45ab89d8318a672"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-04",
+  "type": "standard",
+  "titleZh": "这个工作是他帮我介绍的",
+  "titleEn": "He recommended me for this job",
+  "titlePinyin": "zhè ge gōng zuò shì tā bāng wǒ jiè shào de",
+  "order": {
+    "$numberInt": "4"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874639790"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875065376"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b250f45ab89d8318a675"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-05",
+  "type": "standard",
+  "titleZh": "就买这件吧",
+  "titleEn": "Take this one",
+  "titlePinyin": "jiù mǎi zhè jiàn ba",
+  "order": {
+    "$numberInt": "5"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874640154"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875066934"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b250f45ab89d8318a678"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-06",
+  "type": "standard",
+  "titleZh": "你怎么不吃了",
+  "titleEn": "Why don't you eat more",
+  "titlePinyin": "nǐ zěn me bù chī le",
+  "order": {
+    "$numberInt": "6"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874640515"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875068541"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b250f45ab89d8318a67b"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-07",
+  "type": "standard",
+  "titleZh": "你家离公司远吗",
+  "titleEn": "Do you live far from your company",
+  "titlePinyin": "nǐ jiā lí gōng sī yuǎn ma",
+  "order": {
+    "$numberInt": "7"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874640865"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875070338"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b251f45ab89d8318a67e"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-08",
+  "type": "standard",
+  "titleZh": "让我想想再告诉你",
+  "titleEn": "Let me think about it and I'll tell you later",
+  "titlePinyin": "ràng wǒ xiǎng xiǎng zài gào sù nǐ",
+  "order": {
+    "$numberInt": "8"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874641216"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875072372"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b251f45ab89d8318a681"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-09",
+  "type": "standard",
+  "titleZh": "题太多，我没做完",
+  "titleEn": "There were too many questions; I didn't finish all of them",
+  "titlePinyin": "tí tài duō ， wǒ méi zuò wán",
+  "order": {
+    "$numberInt": "9"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874641578"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875074370"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b251f45ab89d8318a684"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-10",
+  "type": "standard",
+  "titleZh": "别找了，手机在桌子上呢",
+  "titleEn": "Stop looking for your cell phone; it's on the desk",
+  "titlePinyin": "bié zhǎo le ， shǒu jī zài zhuō zi shàng ne",
+  "order": {
+    "$numberInt": "10"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874641929"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875076335"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b252f45ab89d8318a687"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-11",
+  "type": "standard",
+  "titleZh": "他比我大三岁",
+  "titleEn": "He is three years older than me",
+  "titlePinyin": "tā bǐ wǒ dà sān suì",
+  "order": {
+    "$numberInt": "11"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874642280"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875078499"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b252f45ab89d8318a68a"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-12",
+  "type": "standard",
+  "titleZh": "你穿得太少了",
+  "titleEn": "You wear too little",
+  "titlePinyin": "nǐ chuān dé tài shǎo le",
+  "order": {
+    "$numberInt": "12"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874642631"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875080235"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b252f45ab89d8318a68d"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-13",
+  "type": "standard",
+  "titleZh": "门开着呢",
+  "titleEn": "The door is open",
+  "titlePinyin": "mén kāi zhe ne",
+  "order": {
+    "$numberInt": "13"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874642984"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875082135"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b253f45ab89d8318a690"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-14",
+  "type": "standard",
+  "titleZh": "你看过那个电影吗",
+  "titleEn": "Have you seen that movie",
+  "titlePinyin": "nǐ kàn guò nà ge diàn yǐng ma",
+  "order": {
+    "$numberInt": "14"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874643342"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875084059"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69d9b254f45ab89d8318a693"
+  },
+  "course": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "slug": "hsk2-lesson-15",
+  "type": "standard",
+  "titleZh": "新年就要到了",
+  "titleEn": "The New Year is coming",
+  "titlePinyin": "xīn nián jiù yào dào le",
+  "order": {
+    "$numberInt": "15"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775874644036"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775875086039"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4a9cbfd1a4e1b5cdd330"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-01",
+  "type": "standard",
+  "titleZh": "你好",
+  "titleEn": "Hello",
+  "titlePinyin": "nǐ hǎo",
+  "order": {
+    "$numberInt": "1"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979164863"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980251344"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4a9dbfd1a4e1b5cdd332"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-02",
+  "type": "standard",
+  "titleZh": "谢谢你",
+  "titleEn": "Thank You",
+  "titlePinyin": "xiè xiè nǐ",
+  "order": {
+    "$numberInt": "2"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979165713"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980255401"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4a9ebfd1a4e1b5cdd334"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-03",
+  "type": "standard",
+  "titleZh": "你叫什么名字",
+  "titleEn": "What's Your Name",
+  "titlePinyin": "nǐ jiào shén me míng zì",
+  "order": {
+    "$numberInt": "3"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979166481"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980257603"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4a9fbfd1a4e1b5cdd336"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-04",
+  "type": "standard",
+  "titleZh": "她是我的汉语老师",
+  "titleEn": "She Is My Chinese Teacher",
+  "titlePinyin": "tā shì wǒ de hàn yǔ lǎo shī",
+  "order": {
+    "$numberInt": "4"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979167334"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980260556"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa0bfd1a4e1b5cdd338"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-05",
+  "type": "standard",
+  "titleZh": "她女儿今年二十岁",
+  "titleEn": "Her Daughter Is 20 Years Old This Year",
+  "titlePinyin": "tā nǚ ér jīn nián èr shí suì",
+  "order": {
+    "$numberInt": "5"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979168143"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980262863"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa0bfd1a4e1b5cdd33a"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-06",
+  "type": "standard",
+  "titleZh": "我会说汉语",
+  "titleEn": "I Can Speak Chinese",
+  "titlePinyin": "wǒ huì shuō hàn yǔ",
+  "order": {
+    "$numberInt": "6"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979168958"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980265154"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa2bfd1a4e1b5cdd33c"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-07",
+  "type": "standard",
+  "titleZh": "今天几号",
+  "titleEn": "What's the Date Today",
+  "titlePinyin": "jīn tiān jǐ hào",
+  "order": {
+    "$numberInt": "7"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979170053"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980267783"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa2bfd1a4e1b5cdd33e"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-08",
+  "type": "standard",
+  "titleZh": "我想喝茶",
+  "titleEn": "I'd Like Some Tea",
+  "titlePinyin": "wǒ xiǎng hē chá",
+  "order": {
+    "$numberInt": "8"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979170854"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980270086"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa3bfd1a4e1b5cdd340"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-09",
+  "type": "standard",
+  "titleZh": "你儿子在哪儿工作",
+  "titleEn": "Where Does Your Son Work",
+  "titlePinyin": "nǐ ér zi zài nǎ ér gōng zuò",
+  "order": {
+    "$numberInt": "9"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979171640"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980272289"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa4bfd1a4e1b5cdd342"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-10",
+  "type": "standard",
+  "titleZh": "我能坐这儿吗",
+  "titleEn": "Can I Sit Here",
+  "titlePinyin": "wǒ néng zuò zhè ér ma",
+  "order": {
+    "$numberInt": "10"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979172547"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980274834"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa5bfd1a4e1b5cdd344"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-11",
+  "type": "standard",
+  "titleZh": "现在几点",
+  "titleEn": "What's the Time Now",
+  "titlePinyin": "xiàn zài jǐ diǎn",
+  "order": {
+    "$numberInt": "11"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979173430"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980280457"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa6bfd1a4e1b5cdd346"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-12",
+  "type": "standard",
+  "titleZh": "明天天气怎么样",
+  "titleEn": "What Will the Weather Be Like Tomorrow",
+  "titlePinyin": "míng tiān tiān qì zěn me yàng",
+  "order": {
+    "$numberInt": "12"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979174246"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980283095"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa7bfd1a4e1b5cdd348"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-13",
+  "type": "standard",
+  "titleZh": "他在学做中国菜呢",
+  "titleEn": "He Is Learning to Cook Chinese Food",
+  "titlePinyin": "tā zài xué zuò zhōng guó cài ne",
+  "order": {
+    "$numberInt": "13"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979175369"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980286046"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa8bfd1a4e1b5cdd34a"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-14",
+  "type": "standard",
+  "titleZh": "她买了不少衣服",
+  "titleEn": "She Has Bought Quite a Few Clothes",
+  "titlePinyin": "tā mǎi le bù shǎo yī fu",
+  "order": {
+    "$numberInt": "14"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979176161"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980296776"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69db4aa8bfd1a4e1b5cdd34c"
+  },
+  "course": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "slug": "hsk1-lesson-15",
+  "type": "standard",
+  "titleZh": "我是坐飞机来的",
+  "titleEn": "I Came Here by Air",
+  "titlePinyin": "wǒ shì zuò fēi jī lái de",
+  "order": {
+    "$numberInt": "15"
+  },
+  "isPublished": true,
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775979176988"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775980299754"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+}]

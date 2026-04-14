@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  findUploadedAudio,
-  updateAdminContent,
-  uploadMedia,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
+  findUploadedAdminAudioData,
+  uploadAdminMediaData,
+} from "@/features/content/services/admin-media-data.service";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+  useAdminReadingsFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
 import type { ICourse, ILesson, IReading } from "@repo/types";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -29,6 +31,7 @@ import {
 } from "@/lib/query-stale-times";
 import { createProgressToast } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
+import { updateAdminReadingData } from "@/features/readings/services/admin-reading-data.service";
 
 type ReadingsAudioManagerProps = {
   accessToken: string;
@@ -230,14 +233,11 @@ export function ReadingsAudioManager({
   const [isSavingAssignments, setIsSavingAssignments] = useState(false);
   const [, setStatusMessage] = useState("");
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -249,9 +249,7 @@ export function ReadingsAudioManager({
     },
   );
 
-  const readingsQuery = useAdminListQuery<IReading[]>(
-    "readings",
-    accessToken,
+  const readingsQuery = useAdminReadingsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       lesson: scopeLessonId || undefined,
@@ -264,9 +262,7 @@ export function ReadingsAudioManager({
     },
   );
 
-  const courseReadingsQuery = useAdminListQuery<IReading[]>(
-    "readings",
-    accessToken,
+  const courseReadingsQuery = useAdminReadingsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -365,7 +361,7 @@ export function ReadingsAudioManager({
       ? courseReadingsQuery.isLoading
       : readingsQuery.isLoading;
   const assignmentSelectClass =
-    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
+    "h-10 w-full rounded-md border border-border/60 bg-background/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   useEffect(() => {
     setPendingUploads([]);
@@ -575,7 +571,7 @@ export function ReadingsAudioManager({
             let existingUploadedAudio = null;
 
             try {
-              existingUploadedAudio = await findUploadedAudio(
+              existingUploadedAudio = await findUploadedAdminAudioData(
                 {
                   fileName: pending.file.name,
                   source: READING_AUDIO_UPLOAD_SOURCE,
@@ -600,12 +596,16 @@ export function ReadingsAudioManager({
               };
             }
 
-            const response = await uploadMedia(pending.file, accessToken, {
-              mediaType: "audio",
-              source: READING_AUDIO_UPLOAD_SOURCE,
-              purpose: READING_AUDIO_UPLOAD_PURPOSE,
-              scopeKey: uploadScopeKey || undefined,
-            });
+            const response = await uploadAdminMediaData(
+              pending.file,
+              accessToken,
+              {
+                mediaType: "audio",
+                source: READING_AUDIO_UPLOAD_SOURCE,
+                purpose: READING_AUDIO_UPLOAD_PURPOSE,
+                scopeKey: uploadScopeKey || undefined,
+              },
+            );
             uploadSucceeded = true;
 
             return {
@@ -795,25 +795,20 @@ export function ReadingsAudioManager({
             const assignedReadingOrder =
               assignedReading?.order ?? draft.detectedReadingOrder ?? undefined;
 
-            await updateAdminContent(
-              "reading",
-              draft.readingId,
-              {
-                listeningUrl: draft.url,
-                listeningAudioMeta: {
-                  sourceFileName: draft.fileName,
-                  source: READING_AUDIO_UPLOAD_SOURCE,
-                  purpose: READING_AUDIO_UPLOAD_PURPOSE,
-                  uploadScopeKey: draft.uploadScopeKey || undefined,
-                  courseId: scopeCourseId || undefined,
-                  lessonOrder: assignedLessonOrder,
-                  readingOrder: assignedReadingOrder,
-                  cloudinaryPublicId: draft.publicId || undefined,
-                  assignedAt: new Date().toISOString(),
-                },
+            await updateAdminReadingData(draft.readingId, {
+              listeningUrl: draft.url,
+              listeningAudioMeta: {
+                sourceFileName: draft.fileName,
+                source: READING_AUDIO_UPLOAD_SOURCE,
+                purpose: READING_AUDIO_UPLOAD_PURPOSE,
+                uploadScopeKey: draft.uploadScopeKey || undefined,
+                courseId: scopeCourseId || undefined,
+                lessonOrder: assignedLessonOrder,
+                readingOrder: assignedReadingOrder,
+                cloudinaryPublicId: draft.publicId || undefined,
+                assignedAt: new Date().toISOString(),
               },
-              accessToken,
-            );
+            });
             saveSucceeded = true;
 
             return {

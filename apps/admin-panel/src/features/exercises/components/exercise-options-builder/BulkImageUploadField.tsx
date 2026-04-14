@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type ClipboardEvent,
-} from "react";
-import { uploadMedia } from "@repo/queries";
+import { useEffect, useMemo, useState, type ClipboardEvent } from "react";
 import { UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { getImageFilesFromClipboard } from "./clipboardImage";
@@ -12,6 +6,7 @@ import {
   formatFileSize,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
 
 type BulkImageUploadFieldProps = {
   label: string;
@@ -62,7 +57,10 @@ export function BulkImageUploadField({
     setSelectedFiles((prev) => [...prev, ...clipboardImages]);
     setUploadError("");
 
-    const pastedBytes = clipboardImages.reduce((sum, file) => sum + file.size, 0);
+    const pastedBytes = clipboardImages.reduce(
+      (sum, file) => sum + file.size,
+      0,
+    );
     toast.success("Clipboard images added", {
       description: `${clipboardImages.length} image(s) added (${formatFileSize(pastedBytes)}).`,
     });
@@ -137,11 +135,15 @@ export function BulkImageUploadField({
 
               for (const file of selectedFiles) {
                 try {
-                  const response = await uploadMedia(file, accessToken, {
-                    mediaType: "image",
-                    source: "admin-panel",
-                    purpose: label,
-                  });
+                  const response = await uploadAdminMediaData(
+                    file,
+                    accessToken,
+                    {
+                      mediaType: "image",
+                      source: "admin-panel",
+                      purpose: label,
+                    },
+                  );
                   uploadedUrls.push(response.url);
                 } catch (error) {
                   failedUploads.push(`${file.name}: ${toErrorMessage(error)}`);

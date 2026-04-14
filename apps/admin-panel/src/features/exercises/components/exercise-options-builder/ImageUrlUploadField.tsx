@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type ClipboardEvent,
-} from "react";
-import { uploadMedia } from "@repo/queries";
+import { useEffect, useMemo, useState, type ClipboardEvent } from "react";
 import { UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { getImageFilesFromClipboard } from "./clipboardImage";
@@ -12,6 +6,7 @@ import {
   formatFileSize,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
 
 type ImageUrlUploadFieldProps = {
   label: string;
@@ -143,11 +138,15 @@ export function ImageUrlUploadField({
                 description:
                   "Resizing and compressing image for storage efficiency.",
               });
-              const response = await uploadMedia(selectedFile, accessToken, {
-                mediaType: "image",
-                source: "admin-panel",
-                purpose: label,
-              });
+              const response = await uploadAdminMediaData(
+                selectedFile,
+                accessToken,
+                {
+                  mediaType: "image",
+                  source: "admin-panel",
+                  purpose: label,
+                },
+              );
               onChange(response.url);
               setSelectedFile(null);
               setFileInputKey((seed) => seed + 1);

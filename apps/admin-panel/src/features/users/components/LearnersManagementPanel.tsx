@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IUser } from "@repo/types";
 import { toast } from "sonner";
 import { AdminCard } from "@/components/admin/PageScaffold";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   createAdminLearnerData,
   deleteAdminLearnerData,
@@ -63,22 +64,25 @@ export function LearnersManagementPanel({
   const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [deletingUserId, setDeletingUserId] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 260);
 
   const queryParams = useMemo(
     () => ({
-      search: search.trim() || undefined,
+      search: debouncedSearch.trim() || undefined,
       status: statusFilter || undefined,
       sort: "-createdAt",
       page: 1,
       limit: 100,
     }),
-    [search, statusFilter],
+    [debouncedSearch, statusFilter],
   );
 
   const usersQuery = useQuery({
     queryKey: ["admin", "users", "learners", queryParams],
     queryFn: () => fetchAdminLearnersData(accessToken, queryParams),
     enabled: Boolean(accessToken),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const learners = usersQuery.data?.data ?? [];
@@ -322,7 +326,9 @@ export function LearnersManagementPanel({
               className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
               value={statusFilter}
               onChange={(event) =>
-                setStatusFilter(event.target.value as "" | "active" | "inactive")
+                setStatusFilter(
+                  event.target.value as "" | "active" | "inactive",
+                )
               }
             >
               <option value="">All</option>
@@ -353,7 +359,8 @@ export function LearnersManagementPanel({
                           UID: {user._id}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Created: {formatDateLabel(user.createdAt)} | Updated: {formatDateLabel(user.updatedAt)}
+                          Created: {formatDateLabel(user.createdAt)} | Updated:{" "}
+                          {formatDateLabel(user.updatedAt)}
                         </p>
                       </div>
                       <span className="admin-pill self-start sm:self-auto">
@@ -377,7 +384,10 @@ export function LearnersManagementPanel({
                             await updateAdminLearnerData(
                               user._id,
                               {
-                                status: user.status === "active" ? "inactive" : "active",
+                                status:
+                                  user.status === "active"
+                                    ? "inactive"
+                                    : "active",
                               },
                               accessToken,
                             );
@@ -457,7 +467,9 @@ export function LearnersManagementPanel({
                             previous
                               ? {
                                   ...previous,
-                                  status: event.target.value as "active" | "inactive",
+                                  status: event.target.value as
+                                    | "active"
+                                    | "inactive",
                                 }
                               : previous,
                           )

@@ -9,42 +9,15 @@ import config, { configValidation } from "@/app/config/index.js";
 import globalErrorHandler from "@/lib/errors/error.middleware.js";
 import notFound from "@/lib/middlewares/notFound.js";
 import { globalLimiter } from "@/lib/middlewares/rateLimiter.js";
-import { dbAvailable } from "@/lib/middlewares/dbAvailable.js";
-import { publicReadCacheControl } from "@/lib/middlewares/publicReadCacheControl.js";
-import { learnerReadLatencyMetrics } from "@/lib/middlewares/learnerReadLatencyMetrics.js";
 import { registerControllers } from "@/lib/core/registerControllers.js";
-import { connectDB, isDbConnected } from "@/lib/db.js";
 import { pingRedis } from "@/lib/redis/redis.client.js";
-import logger from "@/lib/logger.js";
 
 // ─── Module imports ───────────────────────────────────────────
 import { PingController } from "@/app/modules/ping/ping.controller.js";
-import { AuthController } from "@/app/modules/auth/auth.controller.js";
-import { AdminController } from "@/app/modules/admin/admin.controller.js";
-import { UserController } from "@/app/modules/user/user.controller.js";
-import { CourseController } from "@/app/modules/course/course.controller.js";
-import { LessonController } from "@/app/modules/lesson/lesson.controller.js";
-import { VocabularyController } from "@/app/modules/vocabulary/vocabulary.controller.js";
-import { ReadingController } from "@/app/modules/reading/reading.controller.js";
-import { GrammarController } from "@/app/modules/grammar/grammar.controller.js";
-import { ExerciseController } from "@/app/modules/exercise/exercise.controller.js";
 import { MediaController } from "@/app/modules/media/media.controller.js";
-import { ImportController } from "@/app/modules/import-export/import.controller.js";
-import { ProgressController } from "@/app/modules/progress/progress.controller.js";
-import { DictionaryController } from "@/app/modules/dictionary/dictionary.controller.js";
-import { HskContentController } from "@/app/modules/hsk-content/hsk-content.controller.js";
-import { QuizController } from "@/app/modules/quiz/quiz.controller.js";
-import { LeaderboardController } from "@/app/modules/leaderboard/leaderboard.controller.js";
-import { FeedbackController } from "@/app/modules/feedback/feedback.controller.js";
+import { FirebaseAdminAccountController } from "@/app/modules/admin/firebase-admin-account.controller.js";
 
 const app: Application = express();
-
-if (process.env.VERCEL) {
-  // Warm DB handshake during function bootstrap to reduce first-request latency.
-  void connectDB().catch((error) => {
-    logger.warn({ error }, "Initial DB warmup failed; request-time retry enabled");
-  });
-}
 
 app.set("trust proxy", 1);
 
@@ -96,7 +69,6 @@ app.get("/api/health", async (_req: Request, res: Response) => {
   res.status(redisOk ? 200 : 503).json({
     success: redisOk,
     data: {
-      db: isDbConnected() ? "connected" : "disconnected",
       redis: redisOk ? "connected" : "disconnected",
       timestamp: new Date().toISOString(),
     },
@@ -130,50 +102,11 @@ if (!configValidation.isValid) {
   });
 }
 
-// Lazy DB connection
-app.use((req, _res, next) => {
-  if (
-    req.path === "/api/v1/ping/health" ||
-    req.path === "/api/v1/ping/health/"
-  ) {
-    next();
-    return;
-  }
-
-  connectDB()
-    .then(() => next())
-    .catch(next);
-});
-
-// DB circuit breaker (after health endpoint)
-app.use("/api", dbAvailable);
-
-// Cache policy for public learner read endpoints.
-app.use("/api/v1", publicReadCacheControl);
-
-// In-process latency instrumentation for learner read endpoints.
-app.use("/api/v1", learnerReadLatencyMetrics);
-
 // ─── Controllers ─────────────────────────────────────────────
 registerControllers(app, [
   PingController,
-  AuthController,
-  AdminController,
-  UserController,
-  CourseController,
-  LessonController,
-  VocabularyController,
-  ReadingController,
-  GrammarController,
-  ExerciseController,
   MediaController,
-  ImportController,
-  ProgressController,
-  DictionaryController,
-  HskContentController,
-  QuizController,
-  LeaderboardController,
-  FeedbackController,
+  FirebaseAdminAccountController,
 ]);
 
 // 404 + global error handler

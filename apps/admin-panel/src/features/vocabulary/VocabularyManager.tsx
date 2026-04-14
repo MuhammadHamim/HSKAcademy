@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { GenericForm } from "@repo/forms";
-import {
-  createAdminContent,
-  deleteAdminContent,
-  generateVocabularyLessonAudio,
-  updateAdminContent,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
-import type { ICourse, ILesson, IReading, IVocabulary } from "@repo/types";
+import type { ILesson, IReading, IVocabulary } from "@repo/types";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import { generateVocabularyLessonAudioData } from "@/features/content/services/admin-media-data.service";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+  useAdminReadingsFirestoreQuery,
+  useAdminVocabularyFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
@@ -50,6 +49,12 @@ import {
   emptyVocabularyItem,
   type CreateVocabularyValues,
 } from "@/features/vocabulary/schemas";
+import {
+  createAdminVocabularyData,
+  deleteAdminVocabularyData,
+  fetchAdminVocabularyData,
+  updateAdminVocabularyData,
+} from "@/features/vocabulary/services/admin-vocabulary-data.service";
 import { VocabularyCourseDraftEditor } from "@/features/vocabulary/VocabularyCourseDraftEditor";
 import { VocabularyAutoFillPanel } from "@/features/vocabulary/VocabularyFormAutomation";
 import { VocabularyItemsFormSection } from "@/features/vocabulary/VocabularyItemsFormSection";
@@ -112,14 +117,11 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     CreateVocabularyValues["items"] | null
   >(null);
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -131,9 +133,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     },
   );
 
-  const readingsQuery = useAdminListQuery<IReading[]>(
-    "readings",
-    accessToken,
+  const readingsQuery = useAdminReadingsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       lesson: scopeLessonId || undefined,
@@ -146,9 +146,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     },
   );
 
-  const courseReadingsQuery = useAdminListQuery<IReading[]>(
-    "readings",
-    accessToken,
+  const courseReadingsQuery = useAdminReadingsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -160,9 +158,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     },
   );
 
-  const vocabularyQuery = useAdminListQuery<IVocabulary[]>(
-    "vocabulary",
-    accessToken,
+  const vocabularyQuery = useAdminVocabularyFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       lesson: scopeLessonId || undefined,
@@ -175,7 +171,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     },
   );
 
-  const courses = (coursesQuery.data ?? []) as ICourse[];
+  const courses = coursesQuery.data ?? [];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const readings = scopeLessonId ? (readingsQuery.data ?? []) : [];
   const courseReadings = scopeCourseId ? (courseReadingsQuery.data ?? []) : [];
@@ -238,7 +234,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
     : "All lessons";
   const manageFilterSelectClass =
-    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
+    "h-10 w-full rounded-md border border-border/60 bg-background/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   const getCourseLabel = (courseValue: unknown) => {
     const courseId = resolveLinkedId(courseValue);
@@ -377,7 +373,8 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
           selectedLesson: selectedLesson ?? undefined,
           generateCourseAudio,
           forceRegenerateAudio,
-          runLessonAudio: (payload) => generateVocabularyLessonAudio(payload),
+          runLessonAudio: (payload) =>
+            generateVocabularyLessonAudioData(payload, accessToken),
           onStatus: setStatusMessage,
           onProgress: (message) => {
             progressToast?.update(message);
@@ -798,7 +795,9 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                   lessons={courseDraftLessonItems}
                   accessToken={accessToken}
                   formSeed={manualFormSeed}
-                  readingOptionsByLessonOrder={courseReadingOptionsByLessonOrder}
+                  readingOptionsByLessonOrder={
+                    courseReadingOptionsByLessonOrder
+                  }
                   disabled={
                     !selectedCourse ||
                     isSubmitting ||
@@ -820,92 +819,58 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
 
           {isCourseDraftMode ? null : (
             <GenericForm<CreateVocabularyValues>
-            key={`vocabulary-form-${manualFormSeed}-${editingVocabulary?._id ?? "create"}`}
-            schema={createVocabularySchema}
-            initialValues={
-              editingVocabulary
-                ? {
-                    items: [
-                      {
-                        reading: editingVocabulary.reading ?? scopeReadingId,
-                        titleZh: editingVocabulary.titleZh,
-                        pinyin: editingVocabulary.pinyin ?? "",
-                        titleEn: editingVocabulary.titleEn,
-                        partsOfSpeech: editingVocabulary.partsOfSpeech,
-                        audioUrl: editingVocabulary.audioUrl ?? "",
-                        order: editingVocabulary.order,
-                      },
-                    ],
-                  }
-                : {
-                    items:
-                      courseLessonDraftItems &&
-                      courseLessonDraftItems.length > 0
-                        ? courseLessonDraftItems
-                        : [
-                            {
-                              ...emptyVocabularyItem,
-                              reading: scopeReadingId,
-                            },
-                          ],
-                  }
-            }
-            onSubmit={async (values) => {
-              try {
-                setIsSubmitting(true);
-
-                const successMessage = editingVocabulary
-                  ? "Vocabulary item updated successfully."
-                  : `${values.items.length} vocabulary item(s) created successfully.`;
-
-                if (!selectedCourse || !selectedLesson) {
-                  throw new Error("Please select course and lesson first");
-                }
-
-                if (editingVocabulary) {
-                  const item = values.items[0];
-                  if (!item) {
-                    throw new Error("Vocabulary form row is missing");
-                  }
-
-                  await runCrudActionToast(
-                    () =>
-                      updateAdminContent(
-                        "vocabulary",
-                        editingVocabulary._id,
+              key={`vocabulary-form-${manualFormSeed}-${editingVocabulary?._id ?? "create"}`}
+              schema={createVocabularySchema}
+              initialValues={
+                editingVocabulary
+                  ? {
+                      items: [
                         {
-                          course: selectedCourse._id,
-                          lesson: selectedLesson._id,
-                          reading: item.reading || scopeReadingId || undefined,
-                          titleZh: item.titleZh,
-                          pinyin: item.pinyin,
-                          titleEn: item.titleEn,
-                          partsOfSpeech: item.partsOfSpeech,
-                          audioUrl: item.audioUrl.trim() || undefined,
-                          order: item.order,
+                          reading: editingVocabulary.reading ?? scopeReadingId,
+                          titleZh: editingVocabulary.titleZh,
+                          pinyin: editingVocabulary.pinyin ?? "",
+                          titleEn: editingVocabulary.titleEn,
+                          partsOfSpeech: editingVocabulary.partsOfSpeech,
+                          audioUrl: editingVocabulary.audioUrl ?? "",
+                          order: editingVocabulary.order,
                         },
-                        accessToken,
-                      ),
-                    {
-                      action: "update",
-                      loadingTitle: "Updating vocabulary",
-                      loadingDescription: "Saving vocabulary changes...",
-                      successTitle: "Vocabulary updated",
-                      successDescription:
-                        "Vocabulary item updated successfully.",
-                      errorTitle: "Vocabulary save failed",
-                      errorDescription: (error) => toErrorMessage(error),
-                    },
-                  );
+                      ],
+                    }
+                  : {
+                      items:
+                        courseLessonDraftItems &&
+                        courseLessonDraftItems.length > 0
+                          ? courseLessonDraftItems
+                          : [
+                              {
+                                ...emptyVocabularyItem,
+                                reading: scopeReadingId,
+                              },
+                            ],
+                    }
+              }
+              onSubmit={async (values) => {
+                try {
+                  setIsSubmitting(true);
 
-                  setEditingVocabulary(null);
-                  setActiveView(editReturnViewRef.current);
-                } else {
-                  await runCrudActionToast(
-                    async () => {
-                      for (const item of values.items) {
-                        await createAdminContent(
-                          "vocabulary",
+                  const successMessage = editingVocabulary
+                    ? "Vocabulary item updated successfully."
+                    : `${values.items.length} vocabulary item(s) created successfully.`;
+
+                  if (!selectedCourse || !selectedLesson) {
+                    throw new Error("Please select course and lesson first");
+                  }
+
+                  if (editingVocabulary) {
+                    const item = values.items[0];
+                    if (!item) {
+                      throw new Error("Vocabulary form row is missing");
+                    }
+
+                    await runCrudActionToast(
+                      () =>
+                        updateAdminVocabularyData(
+                          editingVocabulary._id,
                           {
                             course: selectedCourse._id,
                             lesson: selectedLesson._id,
@@ -919,78 +884,117 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                             order: item.order,
                           },
                           accessToken,
-                        );
-                      }
-                    },
-                    {
-                      action: "create",
-                      loadingTitle: "Creating vocabulary",
-                      loadingDescription: "Saving vocabulary items...",
-                      successTitle: "Vocabulary created",
-                      successDescription: `${values.items.length} vocabulary item(s) created successfully.`,
-                      errorTitle: "Vocabulary save failed",
-                      errorDescription: (error) => toErrorMessage(error),
-                    },
-                  );
+                        ),
+                      {
+                        action: "update",
+                        loadingTitle: "Updating vocabulary",
+                        loadingDescription: "Saving vocabulary changes...",
+                        successTitle: "Vocabulary updated",
+                        successDescription:
+                          "Vocabulary item updated successfully.",
+                        errorTitle: "Vocabulary save failed",
+                        errorDescription: (error) => toErrorMessage(error),
+                      },
+                    );
 
-                  setManualFormSeed((seed) => seed + 1);
-                  setCourseLessonDraftItems(null);
+                    setEditingVocabulary(null);
+                    setActiveView(editReturnViewRef.current);
+                  } else {
+                    await runCrudActionToast(
+                      async () => {
+                        for (const item of values.items) {
+                          await createAdminVocabularyData(
+                            {
+                              course: selectedCourse._id,
+                              lesson: selectedLesson._id,
+                              reading:
+                                item.reading || scopeReadingId || undefined,
+                              titleZh: item.titleZh,
+                              pinyin: item.pinyin,
+                              titleEn: item.titleEn,
+                              partsOfSpeech: item.partsOfSpeech,
+                              audioUrl: item.audioUrl.trim() || undefined,
+                              order: item.order,
+                            },
+                            accessToken,
+                          );
+                        }
+                      },
+                      {
+                        action: "create",
+                        loadingTitle: "Creating vocabulary",
+                        loadingDescription: "Saving vocabulary items...",
+                        successTitle: "Vocabulary created",
+                        successDescription: `${values.items.length} vocabulary item(s) created successfully.`,
+                        errorTitle: "Vocabulary save failed",
+                        errorDescription: (error) => toErrorMessage(error),
+                      },
+                    );
+
+                    setManualFormSeed((seed) => seed + 1);
+                    setCourseLessonDraftItems(null);
+                  }
+
+                  setStatusMessage(successMessage);
+
+                  await queryClient.invalidateQueries({
+                    queryKey: ["admin", "vocabulary"],
+                  });
+                } catch (error) {
+                  const message = toErrorMessage(error);
+                  setStatusMessage(message);
+                } finally {
+                  setIsSubmitting(false);
                 }
+              }}
+            >
+              {editingVocabulary ? null : (
+                <VocabularyAutoFillPanel
+                  disabled={
+                    !canSubmitVocabulary ||
+                    isSubmitting ||
+                    isUploadingCourseBulk
+                  }
+                  defaultReading={scopeReadingId}
+                  onStatus={handleStatusUpdate}
+                />
+              )}
 
-                setStatusMessage(successMessage);
-
-                await queryClient.invalidateQueries({
-                  queryKey: ["admin", "vocabulary"],
-                });
-              } catch (error) {
-                const message = toErrorMessage(error);
-                setStatusMessage(message);
-              } finally {
-                setIsSubmitting(false);
-              }
-            }}
-          >
-            {editingVocabulary ? null : (
-              <VocabularyAutoFillPanel
-                disabled={
-                  !canSubmitVocabulary || isSubmitting || isUploadingCourseBulk
+              <VocabularyItemsFormSection
+                accessToken={accessToken}
+                disableMutations={isSubmitting || isUploadingCourseBulk}
+                lockStructure={editingVocabulary !== null}
+                showAddItemButton={!editingVocabulary}
+                defaultReadingId={scopeReadingId}
+                readingFieldMode="select"
+                readingOptions={readingOptions}
+                readingPlaceholder={
+                  scopeLessonId
+                    ? "Use selected scope reading"
+                    : "Select lesson first"
                 }
-                defaultReading={scopeReadingId}
-                onStatus={handleStatusUpdate}
+                readingDisabled={!scopeLessonId}
               />
-            )}
 
-            <VocabularyItemsFormSection
-              accessToken={accessToken}
-              disableMutations={isSubmitting || isUploadingCourseBulk}
-              lockStructure={editingVocabulary !== null}
-              showAddItemButton={!editingVocabulary}
-              defaultReadingId={scopeReadingId}
-              readingFieldMode="select"
-              readingOptions={readingOptions}
-              readingPlaceholder={
-                scopeLessonId ? "Use selected scope reading" : "Select lesson first"
-              }
-              readingDisabled={!scopeLessonId}
-            />
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                className="admin-button admin-button-primary"
-                disabled={
-                  !canSubmitVocabulary || isSubmitting || isUploadingCourseBulk
-                }
-              >
-                {isSubmitting
-                  ? editingVocabulary
-                    ? "Updating..."
-                    : "Creating..."
-                  : editingVocabulary
-                    ? "Update Vocabulary"
-                    : "Create Vocabulary"}
-              </button>
-            </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  className="admin-button admin-button-primary"
+                  disabled={
+                    !canSubmitVocabulary ||
+                    isSubmitting ||
+                    isUploadingCourseBulk
+                  }
+                >
+                  {isSubmitting
+                    ? editingVocabulary
+                      ? "Updating..."
+                      : "Creating..."
+                    : editingVocabulary
+                      ? "Update Vocabulary"
+                      : "Create Vocabulary"}
+                </button>
+              </div>
             </GenericForm>
           )}
         </AdminCard>
@@ -1079,7 +1083,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
               {filteredVocabulary.map((item) => (
                 <div
                   key={item._id}
-                  className="admin-subtle-card border border-border/40 bg-white/60 p-4 shadow-sm backdrop-blur-sm"
+                  className="admin-subtle-card border border-border/40 bg-background/60 p-4 shadow-sm backdrop-blur-sm"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -1173,8 +1177,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
             setIsDeletingVocabulary(true);
             await runCrudActionToast(
               () =>
-                deleteAdminContent(
-                  "vocabulary",
+                deleteAdminVocabularyData(
                   pendingDeleteVocabulary._id,
                   accessToken,
                 ),

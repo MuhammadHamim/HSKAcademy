@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { GenericForm } from "@repo/forms";
-import {
-  createAdminContent,
-  deleteAdminContent,
-  generateReadingLessonAudio,
-  updateAdminContent,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
-import type { ICourse, ILesson, IReading } from "@repo/types";
+import type { ILesson, IReading } from "@repo/types";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import { generateReadingLessonAudioData } from "@/features/content/services/admin-media-data.service";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+  useAdminReadingsFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { CourseBulkUploadPanel } from "@/features/content/shared/CourseBulkUploadPanel";
@@ -55,6 +53,12 @@ import {
   emptyReadingItem,
   type CreateReadingsValues,
 } from "@/features/readings/schemas";
+import {
+  createAdminReadingData,
+  deleteAdminReadingData,
+  fetchAdminReadingData,
+  updateAdminReadingData,
+} from "@/features/readings/services/admin-reading-data.service";
 import { ReadingCourseDraftEditor } from "@/features/readings/ReadingCourseDraftEditor";
 import { ReadingItemsFormSection } from "@/features/readings/ReadingItemsFormSection";
 import {
@@ -77,8 +81,9 @@ const COURSE_BULK_BATCH_SIZE = 50;
 const COURSE_BULK_MAX_PARALLEL_LESSONS = 2;
 const COURSE_BULK_PARALLEL_THRESHOLD = 3;
 
-type ReadingCourseLessonDraft =
-  CourseBulkLessonItems<CreateReadingsValues["items"][number]>;
+type ReadingCourseLessonDraft = CourseBulkLessonItems<
+  CreateReadingsValues["items"][number]
+>;
 
 export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
   const queryClient = useQueryClient();
@@ -110,14 +115,11 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     CreateReadingsValues["items"] | null
   >(null);
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -129,9 +131,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     },
   );
 
-  const readingsQuery = useAdminListQuery<IReading[]>(
-    "readings",
-    accessToken,
+  const readingsQuery = useAdminReadingsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       lesson: scopeLessonId || undefined,
@@ -144,7 +144,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     },
   );
 
-  const courses = (coursesQuery.data ?? []) as ICourse[];
+  const courses = coursesQuery.data ?? [];
   const lessons = scopeCourseId ? (lessonsQuery.data ?? []) : [];
   const readings = readingsQuery.data ?? [];
   const readingsLookup = useMemo(
@@ -173,7 +173,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     ? `L${selectedLesson.order} ${selectedLesson.titleEn}`
     : "All lessons";
   const manageFilterSelectClass =
-    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
+    "h-10 w-full rounded-md border border-border/60 bg-background/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
 
   const getCourseLabel = (courseValue: unknown) => {
     const courseId = resolveLinkedId(courseValue);
@@ -305,7 +305,8 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           selectedLesson: selectedLesson ?? undefined,
           generateCourseAudio,
           forceRegenerateAudio,
-          runLessonAudio: (payload) => generateReadingLessonAudio(payload),
+          runLessonAudio: (payload) =>
+            generateReadingLessonAudioData(payload, accessToken),
           onStatus: setStatusMessage,
           onProgress: (message) => {
             progressToast?.update(message);
@@ -752,100 +753,61 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
 
           {isCourseDraftMode ? null : (
             <GenericForm<CreateReadingsValues>
-            key={`reading-form-${manualFormSeed}-${editingReading?._id ?? "create"}`}
-            schema={createReadingsSchema}
-            initialValues={
-              editingReading
-                ? {
-                    items: [
-                      {
-                        titleZh: editingReading.titleZh,
-                        titlePinyin: editingReading.titlePinyin ?? "",
-                        titleEn: editingReading.titleEn ?? "",
-                        listeningUrl: editingReading.listeningUrl ?? "",
-                        order: editingReading.order,
-                        content: editingReading.content?.map(
-                          (block, index) => ({
-                            narrator: block.narrator ?? "",
-                            textZh: block.textZh,
-                            textPinyin: block.textPinyin ?? "",
-                            textEn: block.textEn ?? "",
-                            textAudio: block.textAudio ?? "",
-                            order: block.order ?? index + 1,
-                          }),
-                        ) ?? [emptyReadingItem.content[0]],
-                      },
-                    ],
-                  }
-                : {
-                    items:
-                      courseLessonDraftItems &&
-                      courseLessonDraftItems.length > 0
-                        ? courseLessonDraftItems
-                        : [{ ...emptyReadingItem }],
-                  }
-            }
-            onSubmit={async (values) => {
-              try {
-                setIsSubmitting(true);
-
-                const successMessage = editingReading
-                  ? "Reading item updated successfully."
-                  : `${values.items.length} reading item(s) saved successfully.`;
-
-                if (!selectedCourse || !selectedLesson) {
-                  throw new Error("Please select course and lesson first");
-                }
-
-                if (editingReading) {
-                  const item = values.items[0];
-                  if (!item) {
-                    throw new Error("Reading form row is missing");
-                  }
-
-                  await runCrudActionToast(
-                    () =>
-                      updateAdminContent(
-                        "reading",
-                        editingReading._id,
+              key={`reading-form-${manualFormSeed}-${editingReading?._id ?? "create"}`}
+              schema={createReadingsSchema}
+              initialValues={
+                editingReading
+                  ? {
+                      items: [
                         {
-                          course: selectedCourse._id,
-                          lesson: selectedLesson._id,
-                          titleZh: item.titleZh,
-                          titlePinyin: item.titlePinyin,
-                          titleEn: item.titleEn,
-                          listeningUrl: item.listeningUrl.trim() || undefined,
-                          order: item.order,
-                          content: item.content.map((block) => ({
-                            narrator: block.narrator.trim() || undefined,
-                            textZh: block.textZh,
-                            textPinyin: block.textPinyin,
-                            textEn: block.textEn,
-                            textAudio: block.textAudio.trim() || undefined,
-                            order: block.order,
-                          })),
+                          titleZh: editingReading.titleZh,
+                          titlePinyin: editingReading.titlePinyin ?? "",
+                          titleEn: editingReading.titleEn ?? "",
+                          listeningUrl: editingReading.listeningUrl ?? "",
+                          order: editingReading.order,
+                          content: editingReading.content?.map(
+                            (block, index) => ({
+                              narrator: block.narrator ?? "",
+                              textZh: block.textZh,
+                              textPinyin: block.textPinyin ?? "",
+                              textEn: block.textEn ?? "",
+                              textAudio: block.textAudio ?? "",
+                              order: block.order ?? index + 1,
+                            }),
+                          ) ?? [emptyReadingItem.content[0]],
                         },
-                        accessToken,
-                      ),
-                    {
-                      action: "update",
-                      loadingTitle: "Updating reading",
-                      loadingDescription: "Saving reading changes...",
-                      successTitle: "Reading updated",
-                      successDescription: "Reading item updated successfully.",
-                      errorTitle: "Reading save failed",
-                      errorDescription: (error) => toErrorMessage(error),
-                    },
-                  );
+                      ],
+                    }
+                  : {
+                      items:
+                        courseLessonDraftItems &&
+                        courseLessonDraftItems.length > 0
+                          ? courseLessonDraftItems
+                          : [{ ...emptyReadingItem }],
+                    }
+              }
+              onSubmit={async (values) => {
+                try {
+                  setIsSubmitting(true);
 
-                  setEditingReading(null);
-                  setActiveView(editReturnViewRef.current);
-                } else {
-                  await runCrudActionToast(
-                    async () => {
-                      for (const item of values.items) {
-                        await createAdminContent(
-                          "reading",
+                  const successMessage = editingReading
+                    ? "Reading item updated successfully."
+                    : `${values.items.length} reading item(s) saved successfully.`;
+
+                  if (!selectedCourse || !selectedLesson) {
+                    throw new Error("Please select course and lesson first");
+                  }
+
+                  if (editingReading) {
+                    const item = values.items[0];
+                    if (!item) {
+                      throw new Error("Reading form row is missing");
+                    }
+
+                    await runCrudActionToast(
+                      () =>
+                        updateAdminReadingData(
+                          editingReading._id,
                           {
                             course: selectedCourse._id,
                             lesson: selectedLesson._id,
@@ -864,70 +826,111 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                             })),
                           },
                           accessToken,
-                        );
-                      }
-                    },
-                    {
-                      action: "create",
-                      loadingTitle: "Creating readings",
-                      loadingDescription: "Saving reading items...",
-                      successTitle: "Readings saved",
-                      successDescription: `${values.items.length} reading item(s) saved successfully.`,
-                      errorTitle: "Reading save failed",
-                      errorDescription: (error) => toErrorMessage(error),
-                    },
-                  );
+                        ),
+                      {
+                        action: "update",
+                        loadingTitle: "Updating reading",
+                        loadingDescription: "Saving reading changes...",
+                        successTitle: "Reading updated",
+                        successDescription:
+                          "Reading item updated successfully.",
+                        errorTitle: "Reading save failed",
+                        errorDescription: (error) => toErrorMessage(error),
+                      },
+                    );
 
-                  setManualFormSeed((seed) => seed + 1);
-                  setCourseLessonDraftItems(null);
+                    setEditingReading(null);
+                    setActiveView(editReturnViewRef.current);
+                  } else {
+                    await runCrudActionToast(
+                      async () => {
+                        for (const item of values.items) {
+                          await createAdminReadingData(
+                            {
+                              course: selectedCourse._id,
+                              lesson: selectedLesson._id,
+                              titleZh: item.titleZh,
+                              titlePinyin: item.titlePinyin,
+                              titleEn: item.titleEn,
+                              listeningUrl:
+                                item.listeningUrl.trim() || undefined,
+                              order: item.order,
+                              content: item.content.map((block) => ({
+                                narrator: block.narrator.trim() || undefined,
+                                textZh: block.textZh,
+                                textPinyin: block.textPinyin,
+                                textEn: block.textEn,
+                                textAudio: block.textAudio.trim() || undefined,
+                                order: block.order,
+                              })),
+                            },
+                            accessToken,
+                          );
+                        }
+                      },
+                      {
+                        action: "create",
+                        loadingTitle: "Creating readings",
+                        loadingDescription: "Saving reading items...",
+                        successTitle: "Readings saved",
+                        successDescription: `${values.items.length} reading item(s) saved successfully.`,
+                        errorTitle: "Reading save failed",
+                        errorDescription: (error) => toErrorMessage(error),
+                      },
+                    );
+
+                    setManualFormSeed((seed) => seed + 1);
+                    setCourseLessonDraftItems(null);
+                  }
+
+                  setStatusMessage(successMessage);
+
+                  await queryClient.invalidateQueries({
+                    queryKey: ["admin", "readings"],
+                  });
+                } catch (error) {
+                  const message = toErrorMessage(error);
+                  setStatusMessage(message);
+                } finally {
+                  setIsSubmitting(false);
                 }
+              }}
+            >
+              {editingReading ? null : (
+                <ReadingAutoFillPanel
+                  disabled={
+                    !canSubmitReading || isSubmitting || isUploadingCourseBulk
+                  }
+                  onStatus={handleStatusUpdate}
+                />
+              )}
 
-                setStatusMessage(successMessage);
+              <ReadingDraftMissingNotice className="mt-3" />
 
-                await queryClient.invalidateQueries({
-                  queryKey: ["admin", "readings"],
-                });
-              } catch (error) {
-                const message = toErrorMessage(error);
-                setStatusMessage(message);
-              } finally {
-                setIsSubmitting(false);
-              }
-            }}
-          >
-            {editingReading ? null : (
-              <ReadingAutoFillPanel
-                disabled={
-                  !canSubmitReading || isSubmitting || isUploadingCourseBulk
-                }
-                onStatus={handleStatusUpdate}
+              <ReadingItemsFormSection
+                accessToken={accessToken}
+                disableMutations={isSubmitting || isUploadingCourseBulk}
+                lockStructure={editingReading !== null}
+                showAddItemButton={!editingReading}
               />
-            )}
 
-            <ReadingDraftMissingNotice className="mt-3" />
-
-            <ReadingItemsFormSection
-              accessToken={accessToken}
-              disableMutations={isSubmitting || isUploadingCourseBulk}
-              lockStructure={editingReading !== null}
-              showAddItemButton={!editingReading}
-            />
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                className="admin-button admin-button-primary"
-                disabled={!canSubmitReading || isSubmitting || isUploadingCourseBulk}
-              >
-                {isSubmitting
-                  ? editingReading
-                    ? "Updating..."
-                    : "Saving..."
-                  : editingReading
-                    ? "Update Reading"
-                    : "Save Readings"}
-              </button>
-            </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  className="admin-button admin-button-primary"
+                  disabled={
+                    !canSubmitReading || isSubmitting || isUploadingCourseBulk
+                  }
+                >
+                  {isSubmitting
+                    ? editingReading
+                      ? "Updating..."
+                      : "Saving..."
+                    : editingReading
+                      ? "Update Reading"
+                      : "Save Readings"}
+                </button>
+              </div>
             </GenericForm>
           )}
         </AdminCard>
@@ -1153,11 +1156,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
             setIsDeletingReading(true);
             await runCrudActionToast(
               () =>
-                deleteAdminContent(
-                  "reading",
-                  pendingDeleteReading._id,
-                  accessToken,
-                ),
+                deleteAdminReadingData(pendingDeleteReading._id, accessToken),
               {
                 action: "delete",
                 loadingTitle: "Deleting reading",

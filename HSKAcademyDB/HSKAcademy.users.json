@@ -1,0 +1,63 @@
+[{
+  "_id": {
+    "$oid": "69c89e97efa504955a1e29b4"
+  },
+  "email": "hamim@gmail.com",
+  "name": "Hamim",
+  "role": "learner",
+  "status": "active",
+  "passwordHash": "$2b$10$igYwr55SfzQP0tYcTw8e3OZRtNBC.9zQ1A60BOwj7CE2rfCPizf3i",
+  "tokenVersion": {
+    "$numberInt": "0"
+  },
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774755479785"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775991908199"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "lastLoginAt": {
+    "$date": {
+      "$numberLong": "1775981304095"
+    }
+  },
+  "themePreference": "dark"
+},
+{
+  "_id": {
+    "$oid": "69d5bdaadcc85778d549806f"
+  },
+  "email": "faizatanzil000@gmail.com",
+  "name": "Faiza",
+  "role": "learner",
+  "status": "active",
+  "passwordHash": "$2b$10$m9i3wIquhpmxeWc5PGMNfuCvs62lOcnFAgaceDWQzLy3MxGeTl33K",
+  "tokenVersion": {
+    "$numberInt": "0"
+  },
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1775615402491"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1775615402508"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "lastLoginAt": {
+    "$date": {
+      "$numberLong": "1775615402508"
+    }
+  }
+}]

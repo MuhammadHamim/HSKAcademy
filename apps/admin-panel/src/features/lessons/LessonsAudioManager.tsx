@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  findUploadedAudio,
-  updateLesson,
-  uploadMedia,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
 import type { ICourse, ILesson } from "@repo/types";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -25,6 +18,15 @@ import {
 } from "@/lib/query-stale-times";
 import { createProgressToast } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
+import {
+  findUploadedAdminAudioData,
+  uploadAdminMediaData,
+} from "@/features/content/services/admin-media-data.service";
+import { updateAdminLessonData } from "@/features/lessons/services/admin-lesson-data.service";
 
 type LessonsAudioManagerProps = {
   accessToken: string;
@@ -109,6 +111,28 @@ function parseLessonOrderFromFileName(fileName: string): number | null {
   return lessonOrder;
 }
 
+function buildLessonAudioScopeKey(params: {
+  courseId: string;
+  lessonOrder: number | null;
+}): string {
+  const normalizedCourseId = params.courseId.trim().toLowerCase();
+  if (!normalizedCourseId) {
+    return "";
+  }
+
+  const scopeParts = [`c${normalizedCourseId}`];
+
+  if (
+    typeof params.lessonOrder === "number" &&
+    Number.isFinite(params.lessonOrder) &&
+    params.lessonOrder > 0
+  ) {
+    scopeParts.push(`l${String(params.lessonOrder).padStart(2, "0")}`);
+  }
+
+  return scopeParts.join("-");
+}
+
 async function mapWithConcurrency<TInput, TResult>(
   items: TInput[],
   concurrency: number,
@@ -157,14 +181,11 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
   const [isSavingAssignments, setIsSavingAssignments] = useState(false);
   const [, setStatusMessage] = useState("");
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       sort: "order",
@@ -201,7 +222,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
   const isScopeLoading = coursesQuery.isLoading;
   const isLessonsLoading = Boolean(scopeCourseId) && lessonsQuery.isLoading;
   const assignmentSelectClass =
-    "h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
+    "h-10 w-full rounded-md border border-border/60 bg-background/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10";
   const failedPendingUploads = useMemo(
     () =>
       pendingUploads.filter(
@@ -387,6 +408,14 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
         uploadsToProcess,
         AUDIO_UPLOAD_CONCURRENCY,
         async (pending) => {
+          const detectedLessonOrder = parseLessonOrderFromFileName(
+            pending.file.name,
+          );
+          const uploadScopeKey = buildLessonAudioScopeKey({
+            courseId: scopeCourseId,
+            lessonOrder: detectedLessonOrder,
+          });
+
           setUploadTaskById((current) => {
             const currentTask = current[pending.id];
 
@@ -406,11 +435,12 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
             let existingUploadedAudio = null;
 
             try {
-              existingUploadedAudio = await findUploadedAudio(
+              existingUploadedAudio = await findUploadedAdminAudioData(
                 {
                   fileName: pending.file.name,
                   source: LESSON_AUDIO_UPLOAD_SOURCE,
                   purpose: LESSON_AUDIO_UPLOAD_PURPOSE,
+                  scopeKey: uploadScopeKey || undefined,
                 },
                 accessToken,
               );
@@ -442,11 +472,16 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
               };
             });
 
-            const response = await uploadMedia(pending.file, accessToken, {
-              mediaType: "audio",
-              source: LESSON_AUDIO_UPLOAD_SOURCE,
-              purpose: LESSON_AUDIO_UPLOAD_PURPOSE,
-            });
+            const response = await uploadAdminMediaData(
+              pending.file,
+              accessToken,
+              {
+                mediaType: "audio",
+                source: LESSON_AUDIO_UPLOAD_SOURCE,
+                purpose: LESSON_AUDIO_UPLOAD_PURPOSE,
+                scopeKey: uploadScopeKey || undefined,
+              },
+            );
 
             uploadSucceeded = true;
 
@@ -674,7 +709,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
           let saveSucceeded = false;
 
           try {
-            await updateLesson(
+            await updateAdminLessonData(
               draft.lessonId,
               {
                 listeningAudioUrl: draft.url,

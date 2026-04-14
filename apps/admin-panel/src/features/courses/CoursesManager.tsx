@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GenericForm, TextField, TextareaField } from "@repo/forms";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -8,22 +8,23 @@ import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
-import {
-  createCourse,
-  deleteCourse,
-  hskQueryKeys,
-  toggleCoursePublish,
-  updateCourse,
-  useCoursesQuery,
-} from "@repo/queries";
 import type { ICourse } from "@repo/types";
 import { toErrorMessage } from "@/features/content/shared/helpers";
 import { ADMIN_COURSES_STALE_TIME_MS } from "@/lib/query-stale-times";
 import { runCrudActionToast } from "@/lib/toast-feedback";
+import {
+  createAdminCourseData,
+  deleteAdminCourseData,
+  fetchAdminCoursesData,
+  toggleAdminCoursePublishData,
+  updateAdminCourseData,
+} from "@/features/courses/services/admin-course-data.service";
 
 type CoursesManagerProps = {
   accessToken: string;
 };
+
+const ADMIN_COURSES_QUERY_KEY = ["admin", "courses", "firestore"] as const;
 
 const courseSchema = z.object({
   name: z.string().min(1),
@@ -48,16 +49,17 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
     string | null
   >(null);
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useQuery({
+    queryKey: [...ADMIN_COURSES_QUERY_KEY, { sort: "order" }],
+    queryFn: () => fetchAdminCoursesData(),
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
   const courses = coursesQuery.data ?? [];
   const isCoursesLoading = coursesQuery.isLoading;
 
   async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: hskQueryKeys.courses });
+    await queryClient.invalidateQueries({ queryKey: ADMIN_COURSES_QUERY_KEY });
   }
 
   return (
@@ -109,7 +111,12 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
 
               if (editingCourse) {
                 await runCrudActionToast(
-                  () => updateCourse(editingCourse._id, values, accessToken),
+                  () =>
+                    updateAdminCourseData(
+                      editingCourse._id,
+                      values,
+                      accessToken,
+                    ),
                   {
                     action: "update",
                     loadingTitle: "Updating course",
@@ -123,7 +130,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
                 setEditingCourse(null);
               } else {
                 await runCrudActionToast(
-                  () => createCourse(values, accessToken),
+                  () => createAdminCourseData(values, accessToken),
                   {
                     action: "create",
                     loadingTitle: "Creating course",
@@ -235,7 +242,10 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
                   onClick={async () => {
                     try {
                       setPendingPublishCourseId(course._id);
-                      await toggleCoursePublish(course._id, accessToken);
+                      await toggleAdminCoursePublishData(
+                        course._id,
+                        accessToken,
+                      );
                       const message = course.isPublished
                         ? "Course unpublished"
                         : "Course published";
@@ -307,7 +317,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
           try {
             setIsDeletingCourse(true);
             await runCrudActionToast(
-              () => deleteCourse(pendingDeleteCourse._id, accessToken),
+              () => deleteAdminCourseData(pendingDeleteCourse._id, accessToken),
               {
                 action: "delete",
                 loadingTitle: "Deleting course",

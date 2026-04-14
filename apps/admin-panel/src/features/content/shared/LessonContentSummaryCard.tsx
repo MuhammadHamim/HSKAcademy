@@ -53,7 +53,7 @@ export function LessonContentSummaryCard({
           {items.map((item) => (
             <span
               key={item.id}
-              className="rounded-md border border-blue-200 bg-white px-2 py-1 text-xs text-foreground"
+              className="rounded-md border border-primary/25 bg-background px-2 py-1 text-xs text-foreground"
             >
               {item.label}
             </span>

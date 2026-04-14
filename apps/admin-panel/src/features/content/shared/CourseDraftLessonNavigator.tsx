@@ -59,7 +59,9 @@ export function CourseDraftLessonNavigator({
           <h4 className="text-sm font-semibold text-foreground">{title}</h4>
           <p className="text-xs text-muted-foreground">{description}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {sortedLessons.length} lesson(s), {totalItems} total {pluralize(totalItems, itemLabel)}. Edit one lesson at a time below using the standard lesson form.
+            {sortedLessons.length} lesson(s), {totalItems} total{" "}
+            {pluralize(totalItems, itemLabel)}. Edit one lesson at a time below
+            using the standard lesson form.
           </p>
         </div>
 
@@ -96,7 +98,7 @@ export function CourseDraftLessonNavigator({
                 onSelectLesson(Math.trunc(nextLessonOrder));
               }
             }}
-            className="h-10 w-full rounded-md border border-border/60 bg-white/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+            className="h-10 w-full rounded-md border border-border/60 bg-background/85 px-3 text-sm text-foreground outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
             disabled={disabled || isUploading || sortedLessons.length === 0}
           >
             {sortedLessons.map((lesson) => {
@@ -113,7 +115,8 @@ export function CourseDraftLessonNavigator({
         <div className="rounded-md border border-border/40 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
           {resolvedActiveLessonOrder ? (
             <p>
-              Editing lesson {resolvedActiveLessonOrder} in the existing lesson form. Changes are synced to the course draft automatically.
+              Editing lesson {resolvedActiveLessonOrder} in the existing lesson
+              form. Changes are synced to the course draft automatically.
             </p>
           ) : (
             <p>Select a lesson to start reviewing the course draft.</p>

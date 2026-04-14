@@ -40,6 +40,7 @@ import type {
   DictionaryMatchType,
   IDictionaryPreloadChunkResponse,
   IDictionaryPreloadEntry,
+  LessonCharacter,
   IDictionarySearchItem,
   IDictionarySearchParams,
   IDictionarySearchResponse,
@@ -1176,10 +1177,7 @@ export async function fetchLessonExercises(lessonId: string) {
   return unwrap(response);
 }
 
-export type LessonCharacter = {
-  char: string;
-  pinyin?: string;
-};
+export type { LessonCharacter };
 
 export type LessonBootstrapIncludeMode = "all" | "entry";
 export type LessonBootstrapLessonItem = Pick<ILesson, "_id" | "order">;

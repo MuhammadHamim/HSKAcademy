@@ -22,6 +22,23 @@ function normalizeEmail(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
+function readEnvString(name: string, legacyName?: string): string {
+  const env = import.meta.env as Record<string, unknown>;
+  const value = env[name];
+  if (typeof value === "string" && value.trim()) {
+    return value.trim();
+  }
+
+  if (legacyName) {
+    const legacyValue = env[legacyName];
+    if (typeof legacyValue === "string" && legacyValue.trim()) {
+      return legacyValue.trim();
+    }
+  }
+
+  return "";
+}
+
 function toDisplayName(user: User, fallbackEmail: string): string {
   const normalized =
     typeof user.displayName === "string" ? user.displayName.trim() : "";
@@ -95,7 +112,9 @@ async function ensureAdminProfileExists(
 }
 
 export function isFirebaseAdminDataSourceEnabled(): boolean {
-  const mode = normalizeMode(import.meta.env.VITE_ADMIN_DATA_SOURCE);
+  const mode = normalizeMode(
+    readEnvString("APP_ADMIN_DATA_SOURCE", "VITE_ADMIN_DATA_SOURCE"),
+  );
   return mode !== "backend" && mode !== "legacy";
 }
 

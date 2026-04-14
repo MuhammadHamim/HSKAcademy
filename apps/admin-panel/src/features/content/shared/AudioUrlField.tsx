@@ -6,7 +6,6 @@ import {
   FORM_INPUT_SIZE_STYLES,
   FORM_LABEL_STYLES,
 } from "@repo/forms";
-import { synthesizeAudio, uploadMedia } from "@repo/queries";
 import { cn } from "@repo/utils";
 import type { FieldValues, Path } from "react-hook-form";
 import { useFormContext, useWatch } from "react-hook-form";
@@ -16,6 +15,10 @@ import {
   formatFileSize,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import {
+  synthesizeAdminAudioData,
+  uploadAdminMediaData,
+} from "@/features/content/services/admin-media-data.service";
 
 type AudioInputMode = "upload" | "url";
 
@@ -165,11 +168,15 @@ export function AudioUrlField<TValues extends FieldValues>({
                 toast.info("Uploading audio", {
                   description: "Processing and optimizing audio file.",
                 });
-                const response = await uploadMedia(selectedFile, accessToken, {
-                  mediaType: "audio",
-                  source: "admin-panel",
-                  purpose: label,
-                });
+                const response = await uploadAdminMediaData(
+                  selectedFile,
+                  accessToken,
+                  {
+                    mediaType: "audio",
+                    source: "admin-panel",
+                    purpose: label,
+                  },
+                );
                 setValue(name, response.url as TValues[Path<TValues>], {
                   shouldDirty: true,
                   shouldValidate: true,
@@ -220,7 +227,7 @@ export function AudioUrlField<TValues extends FieldValues>({
                     "Creating speech audio and storing it in Cloudinary.",
                 });
 
-                const response = await synthesizeAudio(
+                const response = await synthesizeAdminAudioData(
                   {
                     text: ttsText,
                     source: tts.source ?? "admin-panel",

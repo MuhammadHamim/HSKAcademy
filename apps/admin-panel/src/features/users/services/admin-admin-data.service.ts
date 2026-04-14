@@ -1,17 +1,8 @@
 import type { IUser, PaginationMeta, UserStatus } from "@repo/types";
-import {
-  Timestamp,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-} from "firebase/firestore";
+import { apiClient } from "@repo/queries";
+import { Timestamp, collection, getDocs, query } from "firebase/firestore";
 import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
+import { getAdminFirebaseAccessToken } from "@/features/auth/services/firebase-admin-auth.service";
 
 const ADMINS_COLLECTION = "admins";
 const DEFAULT_LIMIT = 50;
@@ -32,15 +23,16 @@ type FirestoreAdminProfile = {
 };
 
 export type CreateAdminProfilePayload = {
-  uid: string;
   email: string;
   name: string;
+  password: string;
   status?: UserStatus;
 };
 
 export type UpdateAdminProfilePayload = {
   email?: string;
   name?: string;
+  password?: string;
   status?: UserStatus;
 };
 
@@ -90,6 +82,26 @@ function normalizeStatus(value: unknown): UserStatus {
   return value === "inactive" ? "inactive" : "active";
 }
 
+function normalizeAccessToken(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+async function resolveAccessToken(accessToken?: string): Promise<string> {
+  const token = normalizeAccessToken(accessToken);
+  if (token) {
+    return token;
+  }
+
+  return getAdminFirebaseAccessToken();
+}
+
+async function createAuthHeaders(accessToken?: string) {
+  const token = await resolveAccessToken(accessToken);
+  return {
+    Authorization: `Bearer ${token}`,
+  };
+}
+
 function normalizeTimestamp(value: unknown, fallbackIso: string): string {
   if (value instanceof Timestamp) {
     return value.toDate().toISOString();
@@ -128,7 +140,10 @@ async function ensureFirebaseAdminAccess(): Promise<void> {
   }
 }
 
-function mapAdminProfile(docId: string, raw: FirestoreAdminProfile): IUser | null {
+function mapAdminProfile(
+  docId: string,
+  raw: FirestoreAdminProfile,
+): IUser | null {
   const nowIso = new Date().toISOString();
   const email = normalizeEmail(raw.email);
   const name = normalizeString(raw.name);
@@ -148,7 +163,10 @@ function mapAdminProfile(docId: string, raw: FirestoreAdminProfile): IUser | nul
   };
 }
 
-function matchesFilters(item: IUser, params?: AdminProfilesQueryParams): boolean {
+function matchesFilters(
+  item: IUser,
+  params?: AdminProfilesQueryParams,
+): boolean {
   const statusFilter = normalizeString(params?.status);
   const search = normalizeString(params?.search).toLowerCase();
 
@@ -160,10 +178,16 @@ function matchesFilters(item: IUser, params?: AdminProfilesQueryParams): boolean
     return true;
   }
 
-  return `${item.name}\n${item.email}\n${item._id}`.toLowerCase().includes(search);
+  return `${item.name}\n${item.email}\n${item._id}`
+    .toLowerCase()
+    .includes(search);
 }
 
-function toMeta(total: number, page: number, limitValue: number): PaginationMeta {
+function toMeta(
+  total: number,
+  page: number,
+  limitValue: number,
+): PaginationMeta {
   const totalPages = Math.max(1, Math.ceil(total / limitValue));
 
   return {
@@ -182,7 +206,9 @@ export async function fetchAdminProfilesData(
 ): Promise<AdminProfilesResponse> {
   await ensureFirebaseAdminAccess();
 
-  const snapshot = await getDocs(query(collection(firestoreDb, ADMINS_COLLECTION)));
+  const snapshot = await getDocs(
+    query(collection(firestoreDb, ADMINS_COLLECTION)),
+  );
 
   const mapped: IUser[] = [];
 
@@ -220,71 +246,51 @@ export async function fetchAdminProfilesData(
 
 export async function createAdminProfileData(
   payload: CreateAdminProfilePayload,
-  _accessToken?: string,
+  accessToken?: string,
 ): Promise<IUser> {
-  await ensureFirebaseAdminAccess();
-
-  const uid = normalizeString(payload.uid);
   const email = normalizeEmail(payload.email);
   const name = normalizeString(payload.name);
+  const password = normalizeString(payload.password);
   const status = normalizeStatus(payload.status);
 
-  if (!uid || !email || !name) {
-    throw new Error("uid, name and email are required.");
+  if (!email || !name || !password) {
+    throw new Error("name, email and password are required.");
   }
 
-  const profileRef = doc(firestoreDb, ADMINS_COLLECTION, uid);
-  const existing = await getDoc(profileRef);
-  if (existing.exists()) {
-    throw new Error("Admin profile already exists for this Firebase UID.");
-  }
+  const response = await apiClient.post<{ data: IUser }>(
+    "/admin/firebase-admins",
+    {
+      email,
+      name,
+      password,
+      status,
+    },
+    {
+      headers: await createAuthHeaders(accessToken),
+    },
+  );
 
-  await setDoc(profileRef, {
-    email,
-    name,
-    role: "admin",
-    status,
-    tokenVersion: 0,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  const nowIso = new Date().toISOString();
-
-  return {
-    _id: uid,
-    email,
-    name,
-    role: "admin",
-    status,
-    createdAt: nowIso,
-    updatedAt: nowIso,
-  };
+  return response.data.data;
 }
 
 export async function updateAdminProfileData(
   adminId: string,
   payload: UpdateAdminProfilePayload,
-  _accessToken?: string,
+  accessToken?: string,
 ): Promise<IUser> {
-  await ensureFirebaseAdminAccess();
-
   const normalizedAdminId = normalizeString(adminId);
   if (!normalizedAdminId) {
     throw new Error("Admin id is required.");
   }
 
-  const updates: Record<string, unknown> = {
-    updatedAt: serverTimestamp(),
-  };
+  const nextPayload: UpdateAdminProfilePayload = {};
 
   if (payload.name !== undefined) {
     const name = normalizeString(payload.name);
     if (!name) {
       throw new Error("Name is required.");
     }
-
-    updates.name = name;
+    nextPayload.name = name;
   }
 
   if (payload.email !== undefined) {
@@ -292,45 +298,47 @@ export async function updateAdminProfileData(
     if (!email) {
       throw new Error("Email is required.");
     }
+    nextPayload.email = email;
+  }
 
-    updates.email = email;
+  if (payload.password !== undefined) {
+    const password = normalizeString(payload.password);
+    if (!password) {
+      throw new Error("Password cannot be empty.");
+    }
+    nextPayload.password = password;
   }
 
   if (payload.status !== undefined) {
-    updates.status = normalizeStatus(payload.status);
+    nextPayload.status = normalizeStatus(payload.status);
   }
 
-  const profileRef = doc(firestoreDb, ADMINS_COLLECTION, normalizedAdminId);
-  await updateDoc(profileRef, updates);
-
-  const snapshot = await getDoc(profileRef);
-  if (!snapshot.exists()) {
-    throw new Error("Admin profile not found.");
-  }
-
-  const mapped = mapAdminProfile(
-    snapshot.id,
-    snapshot.data() as FirestoreAdminProfile,
+  const response = await apiClient.patch<{ data: IUser }>(
+    `/admin/firebase-admins/${normalizedAdminId}`,
+    nextPayload,
+    {
+      headers: await createAuthHeaders(accessToken),
+    },
   );
 
-  if (!mapped) {
-    throw new Error("Updated admin profile is invalid.");
-  }
-
-  return mapped;
+  return response.data.data;
 }
 
 export async function deleteAdminProfileData(
   adminId: string,
-  _accessToken?: string,
+  accessToken?: string,
 ): Promise<null> {
-  await ensureFirebaseAdminAccess();
-
   const normalizedAdminId = normalizeString(adminId);
   if (!normalizedAdminId) {
     throw new Error("Admin id is required.");
   }
 
-  await deleteDoc(doc(firestoreDb, ADMINS_COLLECTION, normalizedAdminId));
+  await apiClient.delete<{ data: null }>(
+    `/admin/firebase-admins/${normalizedAdminId}`,
+    {
+      headers: await createAuthHeaders(accessToken),
+    },
+  );
+
   return null;
 }

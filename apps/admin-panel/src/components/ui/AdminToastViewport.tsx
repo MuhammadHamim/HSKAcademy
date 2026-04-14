@@ -69,7 +69,7 @@ export function AdminToastViewport() {
 
               <button
                 type="button"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-current/20 bg-white/60 text-current transition hover:bg-white"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-current/20 bg-background/70 text-current transition hover:bg-background"
                 onClick={() => dismissToast(toast.id)}
                 aria-label="Dismiss notification"
               >

@@ -4,6 +4,8 @@ import type { IUser, UserStatus } from "@repo/types";
 import { toast } from "sonner";
 import { AdminCard } from "@/components/admin/PageScaffold";
 import { firebaseAuth } from "@/lib/firebase/client";
+import { copyText } from "@/features/content/shared/helpers";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   createAdminProfileData,
   deleteAdminProfileData,
@@ -16,24 +18,42 @@ type AdminsManagementPanelProps = {
 };
 
 type CreateAdminDraft = {
-  uid: string;
   name: string;
   email: string;
+  password: string;
   status: UserStatus;
 };
 
 type EditAdminDraft = {
   name: string;
   email: string;
+  password: string;
   status: UserStatus;
 };
 
 const EMPTY_CREATE_DRAFT: CreateAdminDraft = {
-  uid: "",
   name: "",
   email: "",
+  password: "",
   status: "active",
 };
+
+const PASSWORD_CHARSET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+function generateStrongPassword(length = 12): string {
+  const targetLength = Math.max(8, Math.min(15, length));
+  const buffer = new Uint32Array(targetLength);
+  crypto.getRandomValues(buffer);
+
+  let password = "";
+
+  for (const value of buffer) {
+    password += PASSWORD_CHARSET[value % PASSWORD_CHARSET.length] ?? "A";
+  }
+
+  return password;
+}
 
 function formatDateLabel(value?: string): string {
   if (!value) {
@@ -57,6 +77,7 @@ export function AdminsManagementPanel({
   const [statusFilter, setStatusFilter] = useState<"" | UserStatus>("");
   const [createDraft, setCreateDraft] =
     useState<CreateAdminDraft>(EMPTY_CREATE_DRAFT);
+  const [autoCopyPassword, setAutoCopyPassword] = useState(true);
   const [creating, setCreating] = useState(false);
 
   const [editingAdminId, setEditingAdminId] = useState("");
@@ -65,21 +86,24 @@ export function AdminsManagementPanel({
   const [deletingAdminId, setDeletingAdminId] = useState("");
 
   const currentAdminUid = firebaseAuth.currentUser?.uid ?? "";
+  const debouncedSearch = useDebouncedValue(search, 260);
 
   const queryParams = useMemo(
     () => ({
-      search: search.trim() || undefined,
+      search: debouncedSearch.trim() || undefined,
       status: statusFilter || undefined,
       page: 1,
       limit: 100,
     }),
-    [search, statusFilter],
+    [debouncedSearch, statusFilter],
   );
 
   const adminsQuery = useQuery({
     queryKey: ["admin", "users", "admins", queryParams],
     queryFn: () => fetchAdminProfilesData(accessToken, queryParams),
     enabled: Boolean(accessToken),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const admins = adminsQuery.data?.data ?? [];
@@ -95,6 +119,7 @@ export function AdminsManagementPanel({
     setEditDraft({
       name: profile.name,
       email: profile.email,
+      password: "",
       status: profile.status,
     });
   }
@@ -107,9 +132,17 @@ export function AdminsManagementPanel({
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!createDraft.uid.trim() || !createDraft.name.trim() || !createDraft.email.trim()) {
+    if (!createDraft.name.trim() || !createDraft.email.trim()) {
       toast.error("Missing fields", {
-        description: "Firebase UID, name and email are required.",
+        description: "Name and email are required.",
+      });
+      return;
+    }
+
+    if (!/^[A-Za-z0-9]{8,15}$/.test(createDraft.password)) {
+      toast.error("Invalid password", {
+        description:
+          "Password must be 8-15 chars and include only A-Z, a-z, 0-9.",
       });
       return;
     }
@@ -118,9 +151,9 @@ export function AdminsManagementPanel({
       setCreating(true);
       await createAdminProfileData(
         {
-          uid: createDraft.uid.trim(),
           name: createDraft.name.trim(),
           email: createDraft.email.trim().toLowerCase(),
+          password: createDraft.password,
           status: createDraft.status,
         },
         accessToken,
@@ -156,6 +189,14 @@ export function AdminsManagementPanel({
       return;
     }
 
+    if (editDraft.password && !/^[A-Za-z0-9]{8,15}$/.test(editDraft.password)) {
+      toast.error("Invalid password", {
+        description:
+          "Password must be 8-15 chars and include only A-Z, a-z, 0-9.",
+      });
+      return;
+    }
+
     try {
       setSavingEdit(true);
       await updateAdminProfileData(
@@ -163,6 +204,7 @@ export function AdminsManagementPanel({
         {
           name: editDraft.name.trim(),
           email: editDraft.email.trim().toLowerCase(),
+          password: editDraft.password || undefined,
           status: editDraft.status,
         },
         accessToken,
@@ -189,7 +231,8 @@ export function AdminsManagementPanel({
   async function onDeleteAdmin(profile: IUser) {
     if (profile._id === currentAdminUid) {
       toast.error("Action blocked", {
-        description: "You cannot delete your own admin profile from this panel.",
+        description:
+          "You cannot delete your own admin profile from this panel.",
       });
       return;
     }
@@ -222,32 +265,71 @@ export function AdminsManagementPanel({
     }
   }
 
+  async function onGeneratePassword() {
+    const generated = generateStrongPassword(12);
+    setCreateDraft((previous) => ({
+      ...previous,
+      password: generated,
+    }));
+
+    if (!autoCopyPassword) {
+      return;
+    }
+
+    if (!(typeof navigator !== "undefined" && navigator.clipboard)) {
+      toast.error("Clipboard unavailable", {
+        description:
+          "Password generated. Copy it manually from the password field.",
+      });
+      return;
+    }
+
+    try {
+      await copyText(generated);
+      toast.success("Password copied", {
+        description: "Generated password has been copied to clipboard.",
+      });
+    } catch {
+      toast.error("Copy failed", {
+        description: "Password generated but clipboard write failed.",
+      });
+    }
+  }
+
+  async function onCopyPassword() {
+    if (!createDraft.password) {
+      return;
+    }
+
+    if (!(typeof navigator !== "undefined" && navigator.clipboard)) {
+      toast.error("Clipboard unavailable", {
+        description: "Copy is not supported in this browser context.",
+      });
+      return;
+    }
+
+    try {
+      await copyText(createDraft.password);
+      toast.success("Copied", {
+        description: "Password copied to clipboard.",
+      });
+    } catch {
+      toast.error("Copy failed", {
+        description: "Could not copy password to clipboard.",
+      });
+    }
+  }
+
   return (
     <div className="space-y-6">
       <AdminCard className="space-y-3">
-        <h3 className="text-lg font-bold text-foreground">Create Admin Profile</h3>
+        <h3 className="text-lg font-bold text-foreground">Create Admin</h3>
         <p className="text-sm text-muted-foreground">
-          Use an existing Firebase Auth UID. Ensure the same account has role=admin custom claim.
+          Enter name + email + password and the system will create both the
+          Firebase Auth account and admins collection profile.
         </p>
 
         <form className="admin-form-grid" onSubmit={onCreate}>
-          <div className="xl:col-span-3">
-            <label className="mb-1 block text-sm font-semibold text-foreground">
-              Firebase UID
-            </label>
-            <input
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-              value={createDraft.uid}
-              onChange={(event) =>
-                setCreateDraft((previous) => ({
-                  ...previous,
-                  uid: event.target.value,
-                }))
-              }
-              placeholder="firebase-auth-uid"
-              required
-            />
-          </div>
           <div className="xl:col-span-3">
             <label className="mb-1 block text-sm font-semibold text-foreground">
               Name
@@ -265,7 +347,7 @@ export function AdminsManagementPanel({
               required
             />
           </div>
-          <div className="xl:col-span-4">
+          <div className="xl:col-span-3">
             <label className="mb-1 block text-sm font-semibold text-foreground">
               Email
             </label>
@@ -283,7 +365,39 @@ export function AdminsManagementPanel({
               required
             />
           </div>
-          <div className="xl:col-span-2">
+          <div className="xl:col-span-3">
+            <label className="mb-1 block text-sm font-semibold text-foreground">
+              Password
+            </label>
+            <div className="flex gap-2">
+              <input
+                className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                value={createDraft.password}
+                onChange={(event) =>
+                  setCreateDraft((previous) => ({
+                    ...previous,
+                    password: event.target.value,
+                  }))
+                }
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                placeholder="8-15 letters/numbers"
+                required
+              />
+              <button
+                className="admin-button"
+                type="button"
+                onClick={() => {
+                  void onCopyPassword();
+                }}
+                disabled={!createDraft.password}
+              >
+                Copy
+              </button>
+            </div>
+          </div>
+          <div className="xl:col-span-3">
             <label className="mb-1 block text-sm font-semibold text-foreground">
               Status
             </label>
@@ -301,13 +415,34 @@ export function AdminsManagementPanel({
               <option value="inactive">inactive</option>
             </select>
           </div>
+          <div className="xl:col-span-9 mt-1 flex flex-wrap items-center gap-2">
+            <button
+              className="admin-button"
+              type="button"
+              onClick={() => {
+                void onGeneratePassword();
+              }}
+            >
+              Generate Strong Password
+            </button>
+
+            <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                className="h-4 w-4 rounded-md border border-border"
+                type="checkbox"
+                checked={autoCopyPassword}
+                onChange={(event) => setAutoCopyPassword(event.target.checked)}
+              />
+              Auto copy generated password
+            </label>
+          </div>
           <div className="xl:col-span-12 mt-1">
             <button
               className="admin-button admin-button-primary"
               type="submit"
               disabled={creating}
             >
-              {creating ? "Creating..." : "Create Admin Profile"}
+              {creating ? "Creating..." : "Create Admin"}
             </button>
           </div>
         </form>
@@ -315,7 +450,9 @@ export function AdminsManagementPanel({
 
       <AdminCard className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-bold text-foreground">Manage Admin Profiles</h3>
+          <h3 className="text-lg font-bold text-foreground">
+            Manage Admin Profiles
+          </h3>
           <span className="admin-pill">
             {adminsQuery.data?.meta?.total ?? admins.length} admins
           </span>
@@ -373,11 +510,14 @@ export function AdminsManagementPanel({
                           UID: {profile._id}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Created: {formatDateLabel(profile.createdAt)} | Updated: {formatDateLabel(profile.updatedAt)}
+                          Created: {formatDateLabel(profile.createdAt)} |
+                          Updated: {formatDateLabel(profile.updatedAt)}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        {isSelf ? <span className="admin-pill">current</span> : null}
+                        {isSelf ? (
+                          <span className="admin-pill">current</span>
+                        ) : null}
                         <span className="admin-pill">{profile.status}</span>
                       </div>
                     </div>
@@ -420,7 +560,9 @@ export function AdminsManagementPanel({
                           }
                         }}
                       >
-                        {profile.status === "active" ? "Deactivate" : "Activate"}
+                        {profile.status === "active"
+                          ? "Deactivate"
+                          : "Activate"}
                       </button>
                       <button
                         className="admin-button w-full justify-center border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
@@ -467,6 +609,25 @@ export function AdminsManagementPanel({
                               : previous,
                           )
                         }
+                      />
+                    </div>
+                    <div className="xl:col-span-2">
+                      <label className="mb-1 block text-sm font-semibold text-foreground">
+                        New Password
+                      </label>
+                      <input
+                        className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                        type="text"
+                        value={editDraft.password}
+                        onChange={(event) =>
+                          setEditDraft((previous) =>
+                            previous
+                              ? { ...previous, password: event.target.value }
+                              : previous,
+                          )
+                        }
+                        placeholder="Leave blank to keep"
+                        autoComplete="off"
                       />
                     </div>
                     <div className="xl:col-span-2">

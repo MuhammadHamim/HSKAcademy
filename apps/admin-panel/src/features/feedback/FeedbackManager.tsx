@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchAdminFeedback, hskQueryKeys, updateFeedbackStatus } from "@repo/queries";
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_STATUSES,
@@ -10,6 +9,10 @@ import {
 } from "@repo/types";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import {
+  fetchAdminFeedbackFromFirestore,
+  updateFeedbackStatusInFirestore,
+} from "@/features/feedback/services/firestore-admin-feedback.service";
 
 type FeedbackManagerProps = {
   accessToken: string;
@@ -45,7 +48,9 @@ function formatDate(value: string) {
   });
 }
 
-export function FeedbackManager({ accessToken }: FeedbackManagerProps) {
+export function FeedbackManager({
+  accessToken: _accessToken,
+}: FeedbackManagerProps) {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
@@ -68,20 +73,22 @@ export function FeedbackManager({ accessToken }: FeedbackManagerProps) {
   );
 
   const feedbackQuery = useQuery({
-    queryKey: [...hskQueryKeys.adminList("feedback"), queryParams],
-    queryFn: () => fetchAdminFeedback(accessToken, queryParams),
-    enabled: Boolean(accessToken),
+    queryKey: ["admin", "feedback", "firestore", queryParams],
+    queryFn: () => fetchAdminFeedbackFromFirestore(queryParams),
   });
 
   const feedbackItems = feedbackQuery.data?.data ?? [];
 
   async function refresh() {
     await queryClient.invalidateQueries({
-      queryKey: hskQueryKeys.adminList("feedback"),
+      queryKey: ["admin", "feedback", "firestore"],
     });
   }
 
-  async function onStatusChange(item: ILearnerFeedback, status: FeedbackStatus) {
+  async function onStatusChange(
+    item: ILearnerFeedback,
+    status: FeedbackStatus,
+  ) {
     if (item.status === status) {
       return;
     }
@@ -89,13 +96,9 @@ export function FeedbackManager({ accessToken }: FeedbackManagerProps) {
     try {
       setUpdatingFeedbackId(item._id);
 
-      await updateFeedbackStatus(
-        item._id,
-        {
-          status,
-        },
-        accessToken,
-      );
+      await updateFeedbackStatusInFirestore(item._id, {
+        status,
+      });
 
       toast.success("Feedback updated", {
         description: `Status moved to ${status}.`,
@@ -192,7 +195,9 @@ export function FeedbackManager({ accessToken }: FeedbackManagerProps) {
           </p>
         ) : null}
 
-        {!feedbackQuery.isLoading && !feedbackQuery.isError && feedbackItems.length === 0 ? (
+        {!feedbackQuery.isLoading &&
+        !feedbackQuery.isError &&
+        feedbackItems.length === 0 ? (
           <p className="rounded-md border border-border/50 bg-card/60 px-3 py-3 text-sm text-muted-foreground">
             No feedback found for the selected filters.
           </p>
@@ -206,7 +211,7 @@ export function FeedbackManager({ accessToken }: FeedbackManagerProps) {
               <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-md border border-border bg-white px-2 py-0.5 text-xs font-semibold text-foreground">
+                    <span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground">
                       {CATEGORY_LABELS[item.category]}
                     </span>
                     <span
@@ -233,7 +238,7 @@ export function FeedbackManager({ accessToken }: FeedbackManagerProps) {
                   ) : null}
                 </div>
 
-                <div className="w-full max-w-[220px]">
+                <div className="w-full max-w-55">
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Status
                   </label>
@@ -257,13 +262,14 @@ export function FeedbackManager({ accessToken }: FeedbackManagerProps) {
                 </div>
               </div>
 
-              <p className="whitespace-pre-wrap rounded-md border border-border/60 bg-white/80 p-3 text-sm leading-relaxed text-foreground">
+              <p className="whitespace-pre-wrap rounded-md border border-border/60 bg-background/80 p-3 text-sm leading-relaxed text-foreground">
                 {item.message}
               </p>
 
               {item.adminNote ? (
                 <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
-                  <span className="font-semibold">Admin note:</span> {item.adminNote}
+                  <span className="font-semibold">Admin note:</span>{" "}
+                  {item.adminNote}
                 </div>
               ) : null}
             </article>

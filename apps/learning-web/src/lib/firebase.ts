@@ -14,13 +14,39 @@ import {
 
 const FIREBASE_REGION = "asia-east2";
 
+function readFirebaseEnv(name: string, legacyName: string): string | undefined {
+  const value = import.meta.env[name];
+  if (typeof value === "string" && value.trim()) {
+    return value.trim();
+  }
+
+  const legacyValue = import.meta.env[legacyName];
+  if (typeof legacyValue === "string" && legacyValue.trim()) {
+    return legacyValue.trim();
+  }
+
+  return undefined;
+}
+
 const firebaseConfig: FirebaseOptions = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: readFirebaseEnv("APP_FIREBASE_API_KEY", "VITE_FIREBASE_API_KEY"),
+  authDomain: readFirebaseEnv(
+    "APP_FIREBASE_AUTH_DOMAIN",
+    "VITE_FIREBASE_AUTH_DOMAIN",
+  ),
+  projectId: readFirebaseEnv(
+    "APP_FIREBASE_PROJECT_ID",
+    "VITE_FIREBASE_PROJECT_ID",
+  ),
+  storageBucket: readFirebaseEnv(
+    "APP_FIREBASE_STORAGE_BUCKET",
+    "VITE_FIREBASE_STORAGE_BUCKET",
+  ),
+  messagingSenderId: readFirebaseEnv(
+    "APP_FIREBASE_MESSAGING_SENDER_ID",
+    "VITE_FIREBASE_MESSAGING_SENDER_ID",
+  ),
+  appId: readFirebaseEnv("APP_FIREBASE_APP_ID", "VITE_FIREBASE_APP_ID"),
 };
 
 const missingConfigKeys = Object.entries(firebaseConfig)
@@ -41,12 +67,31 @@ export const firestoreDb = getFirestore(firebaseApp);
 
 let firebaseInitializationPromise: Promise<void> | null = null;
 
-function readEnvString(name: string, fallback: string): string {
+function readEnvString(
+  name: string,
+  fallback: string,
+  legacyName?: string,
+): string {
   const value = import.meta.env[name];
-  return typeof value === "string" && value.trim() ? value.trim() : fallback;
+  if (typeof value === "string" && value.trim()) {
+    return value.trim();
+  }
+
+  if (legacyName) {
+    const legacyValue = import.meta.env[legacyName];
+    if (typeof legacyValue === "string" && legacyValue.trim()) {
+      return legacyValue.trim();
+    }
+  }
+
+  return fallback;
 }
 
-function readEnvNumber(name: string, fallback: number): number {
+function readEnvNumber(
+  name: string,
+  fallback: number,
+  legacyName?: string,
+): number {
   const value = import.meta.env[name];
   if (typeof value === "number" && Number.isFinite(value)) {
     return Math.trunc(value);
@@ -56,6 +101,20 @@ function readEnvNumber(name: string, fallback: number): number {
     const parsed = Number.parseInt(value, 10);
     if (Number.isFinite(parsed)) {
       return parsed;
+    }
+  }
+
+  if (legacyName) {
+    const legacyValue = import.meta.env[legacyName];
+    if (typeof legacyValue === "number" && Number.isFinite(legacyValue)) {
+      return Math.trunc(legacyValue);
+    }
+
+    if (typeof legacyValue === "string") {
+      const parsedLegacy = Number.parseInt(legacyValue, 10);
+      if (Number.isFinite(parsedLegacy)) {
+        return parsedLegacy;
+      }
     }
   }
 
@@ -78,8 +137,12 @@ function connectFirestoreEmulatorIfEnabled(): void {
 
   const shouldUseEmulator =
     import.meta.env.DEV &&
-    String(import.meta.env.VITE_FIREBASE_USE_FIRESTORE_EMULATOR ?? "false") ===
-      "true";
+    String(
+      readFirebaseEnv(
+        "APP_FIREBASE_USE_FIRESTORE_EMULATOR",
+        "VITE_FIREBASE_USE_FIRESTORE_EMULATOR",
+      ) ?? "false",
+    ) === "true";
 
   if (!shouldUseEmulator) {
     return;
@@ -93,8 +156,16 @@ function connectFirestoreEmulatorIfEnabled(): void {
     return;
   }
 
-  const host = readEnvString("VITE_FIRESTORE_EMULATOR_HOST", "127.0.0.1");
-  const port = readEnvNumber("VITE_FIRESTORE_EMULATOR_PORT", 8080);
+  const host = readEnvString(
+    "APP_FIRESTORE_EMULATOR_HOST",
+    "127.0.0.1",
+    "VITE_FIRESTORE_EMULATOR_HOST",
+  );
+  const port = readEnvNumber(
+    "APP_FIRESTORE_EMULATOR_PORT",
+    8080,
+    "VITE_FIRESTORE_EMULATOR_PORT",
+  );
 
   connectFirestoreEmulator(firestoreDb, host, port);
   scope.__hskFirestoreEmulatorConnected = true;

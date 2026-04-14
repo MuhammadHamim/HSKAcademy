@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { uploadMedia } from "@repo/queries";
 import { FileField, GenericForm } from "@repo/forms";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -7,6 +6,7 @@ import {
   formatFileSize,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
 
 type MediaUploadManagerProps = {
   accessToken: string;
@@ -48,11 +48,15 @@ export function MediaUploadManager({ accessToken }: MediaUploadManagerProps) {
               toast.info("Uploading audio", {
                 description: "Compressing and transferring audio file.",
               });
-              const result = await uploadMedia(values.file, accessToken, {
-                mediaType: "audio",
-                source: "admin-panel",
-                purpose: "media-upload-manager",
-              });
+              const result = await uploadAdminMediaData(
+                values.file,
+                accessToken,
+                {
+                  mediaType: "audio",
+                  source: "admin-panel",
+                  purpose: "media-upload-manager",
+                },
+              );
               setUploadResult(JSON.stringify(result, null, 2));
               toast.success("Audio uploaded", {
                 description: `Stored in ${result.folder} (${formatFileSize(result.bytes)}).`,

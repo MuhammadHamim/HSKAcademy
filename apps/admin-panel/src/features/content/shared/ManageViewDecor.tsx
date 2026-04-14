@@ -20,7 +20,7 @@ export function ParentScopeBadges({ items }: ParentScopeBadgesProps) {
           const toneClass =
             item.tone === "accent"
               ? "border-primary/25 bg-primary/10 text-primary"
-              : "border-border/60 bg-white/70 text-muted-foreground";
+              : "border-border/60 bg-background/70 text-muted-foreground";
 
           return (
             <span
@@ -62,7 +62,7 @@ export function ManageFilterPanel({
   lessonLabel,
 }: ManageFilterPanelProps) {
   return (
-    <div className="rounded-md border border-border/40 bg-white/50 p-4 shadow-sm backdrop-blur-sm md:p-5">
+    <div className="rounded-md border border-border/40 bg-background/50 p-4 shadow-sm backdrop-blur-sm md:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/80">
           Manage Filters
@@ -89,7 +89,7 @@ export function ManageFilterPanel({
             value={searchValue}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder={placeholder}
-            className="h-10 w-full rounded-md border border-border/60 bg-white/85 pl-8 pr-8 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/70 focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+            className="h-10 w-full rounded-md border border-border/60 bg-background/85 pl-8 pr-8 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground/70 focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
           />
           {searchValue ? (
             <button
@@ -107,7 +107,7 @@ export function ManageFilterPanel({
       {courseLabel || lessonLabel ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {courseLabel ? (
-            <span className="inline-flex rounded-full border border-border/60 bg-white/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+            <span className="inline-flex rounded-full border border-border/60 bg-background/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
               Course:
               <span className="ml-1 normal-case font-semibold">
                 {courseLabel}
@@ -116,7 +116,7 @@ export function ManageFilterPanel({
           ) : null}
 
           {lessonLabel ? (
-            <span className="inline-flex rounded-full border border-border/60 bg-white/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+            <span className="inline-flex rounded-full border border-border/60 bg-background/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
               Lesson:
               <span className="ml-1 normal-case font-semibold">
                 {lessonLabel}

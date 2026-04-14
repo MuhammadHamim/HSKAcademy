@@ -12,7 +12,7 @@ export function ContentLoadingSkeleton({
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={`skeleton-row-${index}`}
-          className="animate-pulse rounded-md border border-border/40 bg-white/70 p-4"
+          className="animate-pulse rounded-md border border-border/40 bg-background/70 p-4"
         >
           <div className="space-y-2">
             <div

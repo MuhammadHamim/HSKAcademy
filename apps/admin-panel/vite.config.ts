@@ -5,7 +5,7 @@ import path from "node:path";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  envDir: path.resolve(__dirname, "../../"),
+  envPrefix: ["VITE_", "APP_FIREBASE_", "APP_API_", "APP_ADMIN_"],
   build: {
     rollupOptions: {
       output: {

@@ -3,15 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { GenericForm, SelectField, TextField } from "@repo/forms";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import {
-  createLesson,
-  deleteLesson,
-  hskQueryKeys,
-  toggleLessonPublish,
-  updateLesson,
-  useAdminListQuery,
-  useCoursesQuery,
-} from "@repo/queries";
 import type { ICourse, ILesson } from "@repo/types";
 import { z } from "zod";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
@@ -25,6 +16,16 @@ import {
   toErrorMessage,
 } from "@/features/content/shared/helpers";
 import { LessonBulkCreatePanel } from "@/features/lessons/LessonBulkCreatePanel";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
+import {
+  createAdminLessonData,
+  deleteAdminLessonData,
+  toggleAdminLessonPublishData,
+  updateAdminLessonData,
+} from "@/features/lessons/services/admin-lesson-data.service";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -70,16 +71,13 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
     string | null
   >(null);
 
-  const coursesQuery = useCoursesQuery(
-    { sort: "order" },
-    { staleTime: ADMIN_COURSES_STALE_TIME_MS },
-  );
+  const coursesQuery = useAdminCoursesFirestoreQuery({
+    staleTime: ADMIN_COURSES_STALE_TIME_MS,
+  });
 
   const courses = (coursesQuery.data ?? []) as ICourse[];
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: scopeCourseId || undefined,
       limit: 300,
@@ -213,7 +211,12 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
 
               if (editingLesson) {
                 await runCrudActionToast(
-                  () => updateLesson(editingLesson._id, payload, accessToken),
+                  () =>
+                    updateAdminLessonData(
+                      editingLesson._id,
+                      payload,
+                      accessToken,
+                    ),
                   {
                     action: "update",
                     loadingTitle: "Updating lesson",
@@ -227,7 +230,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
                 setEditingLesson(null);
               } else {
                 await runCrudActionToast(
-                  () => createLesson(payload, accessToken),
+                  () => createAdminLessonData(payload, accessToken),
                   {
                     action: "create",
                     loadingTitle: "Creating lesson",
@@ -400,7 +403,10 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
                   onClick={async () => {
                     try {
                       setPendingPublishLessonId(lesson._id);
-                      await toggleLessonPublish(lesson._id, accessToken);
+                      await toggleAdminLessonPublishData(
+                        lesson._id,
+                        accessToken,
+                      );
                       const message = lesson.isPublished
                         ? "Lesson unpublished"
                         : "Lesson published";
@@ -462,7 +468,7 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
           try {
             setIsDeletingLesson(true);
             await runCrudActionToast(
-              () => deleteLesson(pendingDeleteLesson._id, accessToken),
+              () => deleteAdminLessonData(pendingDeleteLesson._id, accessToken),
               {
                 action: "delete",
                 loadingTitle: "Deleting lesson",

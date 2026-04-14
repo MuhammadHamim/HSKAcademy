@@ -1,0 +1,36 @@
+[{
+  "_id": {
+    "$oid": "69c5c9a60c4671e3a5091f2e"
+  },
+  "email": "admin@hsk.academy",
+  "name": "HSK Admin",
+  "role": "admin",
+  "status": "active",
+  "passwordHash": "$2b$10$4PS.XTpe31WoDzc9p6bj.u12aO1P/Fb2stv9cDsmNE1wp1RnHAU0C",
+  "tokenVersion": {
+    "$numberInt": "0"
+  },
+  "createdBy": {
+    "source": "script",
+    "name": "seed-admin",
+    "email": "admin@hsk.academy"
+  },
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774569894506"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1776066752745"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  },
+  "lastLoginAt": {
+    "$date": {
+      "$numberLong": "1776066752744"
+    }
+  }
+}]

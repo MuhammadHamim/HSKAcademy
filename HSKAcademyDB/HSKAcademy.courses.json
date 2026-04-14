@@ -1,0 +1,155 @@
+[{
+  "_id": {
+    "$oid": "69c5ca4208cf83f4f01cff74"
+  },
+  "name": "HSK3",
+  "slug": "hsk3",
+  "level": {
+    "$numberInt": "3"
+  },
+  "titleZh": "HSK3",
+  "titleEn": "HSK 3",
+  "titlePinyin": "HSK3",
+  "description": "",
+  "isPublished": true,
+  "order": {
+    "$numberInt": "3"
+  },
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774570050868"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1774570678025"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69c63d0f60e7f0490fb8dff2"
+  },
+  "name": "HSK 2",
+  "slug": "hsk2",
+  "level": {
+    "$numberInt": "2"
+  },
+  "titleZh": "HSK2",
+  "titleEn": "HSK2",
+  "titlePinyin": "HSK2",
+  "description": "",
+  "isPublished": true,
+  "order": {
+    "$numberInt": "2"
+  },
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774599439762"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1774599847831"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69c6903b08ef2ba90d0e921d"
+  },
+  "name": "HSK 1",
+  "slug": "hsk1",
+  "level": {
+    "$numberInt": "1"
+  },
+  "titleZh": "HSK1",
+  "titleEn": "HSK1",
+  "titlePinyin": "HSK1",
+  "description": "",
+  "isPublished": true,
+  "order": {
+    "$numberInt": "1"
+  },
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774620731336"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1774621121685"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69c6923808ef2ba90d0e92e2"
+  },
+  "name": "HSK 4",
+  "slug": "hsk4",
+  "level": {
+    "$numberInt": "4"
+  },
+  "titleZh": "HSK4",
+  "titleEn": "HSK4",
+  "titlePinyin": "HSK4",
+  "description": "",
+  "isPublished": true,
+  "order": {
+    "$numberInt": "4"
+  },
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774621240797"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1774621243921"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+},
+{
+  "_id": {
+    "$oid": "69c798a70a61d3311972c7bb"
+  },
+  "name": "HSK 5",
+  "slug": "hsk5",
+  "level": {
+    "$numberInt": "5"
+  },
+  "titleZh": "HSK5",
+  "titleEn": "HSK5",
+  "titlePinyin": "HSK5",
+  "description": "",
+  "isPublished": true,
+  "order": {
+    "$numberInt": "5"
+  },
+  "createdAt": {
+    "$date": {
+      "$numberLong": "1774688423465"
+    }
+  },
+  "updatedAt": {
+    "$date": {
+      "$numberLong": "1774688427661"
+    }
+  },
+  "__v": {
+    "$numberInt": "0"
+  }
+}]

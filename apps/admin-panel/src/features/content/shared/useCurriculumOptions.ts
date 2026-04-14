@@ -1,7 +1,10 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { fetchCourses, useAdminListQuery } from "@repo/queries";
-import type { ICourse, ILesson, IReading } from "@repo/types";
+import type { ILesson, IReading } from "@repo/types";
+import {
+  useAdminCoursesFirestoreQuery,
+  useAdminLessonsFirestoreQuery,
+  useAdminReadingsFirestoreQuery,
+} from "@/features/content/shared/admin-firestore-queries";
 import {
   ADMIN_COURSES_STALE_TIME_MS,
   ADMIN_SCOPED_LIST_STALE_TIME_MS,
@@ -14,19 +17,15 @@ type UseCurriculumOptionsParams = {
 };
 
 export function useCurriculumOptions({
-  accessToken,
+  accessToken: _accessToken,
   selectedCourseId,
   selectedLessonId,
 }: UseCurriculumOptionsParams) {
-  const coursesQuery = useQuery({
-    queryKey: ["admin-curriculum-courses"],
-    queryFn: () => fetchCourses({ sort: "order" }),
+  const coursesQuery = useAdminCoursesFirestoreQuery({
     staleTime: ADMIN_COURSES_STALE_TIME_MS,
   });
 
-  const lessonsQuery = useAdminListQuery<ILesson[]>(
-    "lessons",
-    accessToken,
+  const lessonsQuery = useAdminLessonsFirestoreQuery(
     {
       course: selectedCourseId || undefined,
       sort: "order",
@@ -38,9 +37,7 @@ export function useCurriculumOptions({
     },
   );
 
-  const readingsQuery = useAdminListQuery<IReading[]>(
-    "readings",
-    accessToken,
+  const readingsQuery = useAdminReadingsFirestoreQuery(
     {
       course: selectedCourseId || undefined,
       lesson: selectedLessonId || undefined,
@@ -53,7 +50,7 @@ export function useCurriculumOptions({
     },
   );
 
-  const courses = (coursesQuery.data ?? []) as ICourse[];
+  const courses = coursesQuery.data ?? [];
   const lessons = lessonsQuery.data ?? [];
   const readings = readingsQuery.data ?? [];
 

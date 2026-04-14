@@ -13,17 +13,19 @@ const envSchema = z.object({
     .enum(["development", "production", "test"])
     .default("development"),
   PORT: z.coerce.number().default(5000),
-  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+  MONGODB_URI: z.string().default("mongodb://127.0.0.1:27017/hsk-academy"),
   CORS_ORIGIN: z
     .string()
     .default("http://localhost:5173,http://localhost:5174"),
 
   JWT_ACCESS_SECRET: z
     .string()
-    .min(32, "JWT_ACCESS_SECRET must be at least 32 chars"),
+    .default("insecure-fallback-access-secret-change-in-production-0000000001"),
   JWT_REFRESH_SECRET: z
     .string()
-    .min(32, "JWT_REFRESH_SECRET must be at least 32 chars"),
+    .default(
+      "insecure-fallback-refresh-secret-change-in-production-0000000001",
+    ),
   JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
   JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
 
@@ -32,6 +34,8 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+  FIREBASE_PROJECT_ID: z.string().optional(),
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional(),
 
   TTS_DEFAULT_VOICE: z.string().default("zh-CN-XiaoxiaoNeural"),
   TTS_MAX_TEXT_LENGTH: z.coerce.number().int().min(20).max(4000).default(500),
@@ -186,6 +190,8 @@ const sanitizedEnv = {
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+  FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
+  FIREBASE_SERVICE_ACCOUNT_PATH: process.env.FIREBASE_SERVICE_ACCOUNT_PATH,
   TTS_DEFAULT_VOICE: toNonEmptyString(process.env.TTS_DEFAULT_VOICE),
   TTS_MAX_TEXT_LENGTH: sanitizeNumericString(
     process.env.TTS_MAX_TEXT_LENGTH,
@@ -242,6 +248,10 @@ const config = {
     cloudName: resolved.CLOUDINARY_CLOUD_NAME,
     apiKey: resolved.CLOUDINARY_API_KEY,
     apiSecret: resolved.CLOUDINARY_API_SECRET,
+  },
+  firebase: {
+    projectId: resolved.FIREBASE_PROJECT_ID,
+    serviceAccountPath: resolved.FIREBASE_SERVICE_ACCOUNT_PATH,
   },
   tts: {
     defaultVoice: resolved.TTS_DEFAULT_VOICE,

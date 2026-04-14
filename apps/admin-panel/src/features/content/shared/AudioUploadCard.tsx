@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { FileField, GenericForm } from "@repo/forms";
-import { uploadMedia } from "@repo/queries";
 import { UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -10,6 +9,7 @@ import {
   stringifyPrettyJson,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
+import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
 
 type AudioUploadCardProps = {
   accessToken: string;
@@ -66,11 +66,15 @@ export function AudioUploadCard({
               description:
                 "Compression and Cloudinary optimization in progress.",
             });
-            const response = await uploadMedia(values.file, accessToken, {
-              mediaType: "audio",
-              source: "admin-panel",
-              purpose: title,
-            });
+            const response = await uploadAdminMediaData(
+              values.file,
+              accessToken,
+              {
+                mediaType: "audio",
+                source: "admin-panel",
+                purpose: title,
+              },
+            );
             setUploadedUrl(response.url);
             setResult(stringifyPrettyJson(response));
             onUploaded?.(response.url);

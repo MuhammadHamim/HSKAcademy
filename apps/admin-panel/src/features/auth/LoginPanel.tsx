@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { loginAdmin } from "@repo/queries";
 import { GenericForm, TextField } from "@repo/forms";
 import { useAdminAuthStore } from "@/stores/auth-store";
+import { signInAdminWithFirebase } from "@/features/auth/services/firebase-admin-auth.service";
 import { z } from "zod";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -18,12 +19,17 @@ export function LoginPanel() {
 
   return (
     <div className="w-full max-w-md rounded-md border border-border/60 bg-card p-6 shadow-sm">
-      <h2 className="text-xl font-black tracking-tight text-foreground">
-        Admin Login
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Use your seeded admin account to manage HSK content.
-      </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-black tracking-tight text-foreground">
+            Admin Login
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Use your seeded admin account to manage HSK content.
+          </p>
+        </div>
+        <ThemeToggle />
+      </div>
       <GenericForm<LoginFormValues>
         schema={loginSchema}
         initialValues={{
@@ -34,7 +40,11 @@ export function LoginPanel() {
           try {
             setLoading(true);
             setError("");
-            const result = await loginAdmin(values.email, values.password);
+            const result = await signInAdminWithFirebase({
+              email: values.email,
+              password: values.password,
+            });
+
             setAccessToken(result.accessToken);
           } catch (err) {
             setError(err instanceof Error ? err.message : "Login failed");

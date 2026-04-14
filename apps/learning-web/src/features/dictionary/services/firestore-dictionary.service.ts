@@ -68,6 +68,9 @@ type DictionaryIndexedDbCacheRecord = DictionaryOfflineCacheRecord & {
 };
 
 type ImportMetaDictionaryEnv = {
+  APP_BUILD_ID?: string;
+  APP_VERCEL_GIT_COMMIT_SHA?: string;
+  APP_GIT_COMMIT_SHA?: string;
   VITE_APP_BUILD_ID?: string;
   VITE_VERCEL_GIT_COMMIT_SHA?: string;
   VITE_GIT_COMMIT_SHA?: string;
@@ -123,6 +126,9 @@ function resolveDictionaryCacheBuildId(): string {
   ).env;
 
   const buildId =
+    env?.APP_BUILD_ID ??
+    env?.APP_VERCEL_GIT_COMMIT_SHA ??
+    env?.APP_GIT_COMMIT_SHA ??
     env?.VITE_APP_BUILD_ID ??
     env?.VITE_VERCEL_GIT_COMMIT_SHA ??
     env?.VITE_GIT_COMMIT_SHA;

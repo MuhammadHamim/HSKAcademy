@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-04-14T08:11:23.997Z",
+  "rows": [
+    {
+      "feature": "Admin auth login",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Courses CRUD",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Feedback review/status",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Vocabulary management",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Grammar management",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Lessons management",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Readings management",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Exercises management",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Users management",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Media upload + synthesize",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Import/export",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    },
+    {
+      "feature": "Curriculum options query",
+      "status": "HYBRID",
+      "backendDetected": true,
+      "firebaseDetected": true
+    }
+  ],
+  "totals": {
+    "total": 12,
+    "backendOnly": 0,
+    "hybrid": 12,
+    "firebaseOnly": 0,
+    "unknown": 0
+  }
+}

@@ -1,17 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
-import config from "@/app/config/index.js";
 import AppError from "@/lib/errors/AppError.js";
-import { AdminModel } from "@/app/modules/admin/admin.model.js";
-import { UserModel } from "@/app/modules/user/user.model.js";
 import { TAuthRole } from "@/app/modules/auth/auth.interface.js";
-import {
-  extractAccessTokenFromRequest,
-  isJtiRevoked,
-  readAuthSession,
-  secondsUntilUnixEpoch,
-  storeAuthSession,
-} from "@/lib/redis/authSessionCache.js";
+import { getFirebaseAdminAuth } from "@/lib/firebase/firebase-admin.js";
 
 export interface AuthRequest extends Request {
   user?: {
@@ -22,6 +12,42 @@ export interface AuthRequest extends Request {
     role: TAuthRole;
     tokenVersion: number;
   };
+}
+
+function extractAccessTokenFromRequest(req: {
+  cookies?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
+}): string | null {
+  const fromCookie = req.cookies?.accessToken;
+  if (typeof fromCookie === "string" && fromCookie.trim().length > 0) {
+    return fromCookie.trim();
+  }
+
+  const authHeader = req.headers?.authorization;
+  if (typeof authHeader !== "string") {
+    return null;
+  }
+
+  const normalized = authHeader.trim();
+  if (!normalized.toLowerCase().startsWith("bearer ")) {
+    return null;
+  }
+
+  const token = normalized.slice(7).trim();
+  return token.length > 0 ? token : null;
+}
+
+function normalizeRoleFromClaims(claims: Record<string, unknown>): TAuthRole {
+  if (claims.admin === true) {
+    return "admin";
+  }
+
+  const role = typeof claims.role === "string" ? claims.role.trim().toLowerCase() : "";
+  if (role === "admin") {
+    return "admin";
+  }
+
+  return "learner";
 }
 
 /**
@@ -39,79 +65,38 @@ export const requireAuth = async (
       headers?: Record<string, unknown>;
     });
 
-    if (!token) throw new AppError(401, "Access token required");
-
-    const decoded = jwt.verify(token, config.jwt.accessSecret) as {
-      _id: string;
-      email: string;
-      role: TAuthRole;
-      tokenVersion: number;
-      jti?: string;
-      exp?: number;
-    };
-
-    if (await isJtiRevoked(decoded.jti)) {
-      throw new AppError(401, "Access token has been revoked");
+    if (!token) {
+      throw new AppError(401, "Access token required");
     }
 
-    const cachedSession = await readAuthSession(decoded._id, decoded.role);
-    if (
-      cachedSession &&
-      cachedSession.status === "active" &&
-      cachedSession.tokenVersion === decoded.tokenVersion
-    ) {
-      req.user = {
-        _id: cachedSession.userId,
-        email: cachedSession.email,
-        name: cachedSession.name,
-        status: cachedSession.status,
-        role: cachedSession.role,
-        tokenVersion: cachedSession.tokenVersion,
-      };
+    const auth = getFirebaseAdminAuth();
+    const decoded = await auth.verifyIdToken(token, true);
+    const claims = decoded as unknown as Record<string, unknown>;
 
-      next();
-      return;
-    }
-
-    const account =
-      decoded.role === "admin"
-        ? await AdminModel.findById(decoded._id).select("-passwordHash").exec()
-        : await UserModel.findById(decoded._id).select("-passwordHash").exec();
-
-    if (!account) throw new AppError(401, "User not found");
-
-    if (account.status !== "active") {
-      throw new AppError(403, "Account is inactive");
-    }
-
-    if (decoded.tokenVersion !== account.tokenVersion) {
-      throw new AppError(401, "Token is no longer valid");
-    }
+    const role = normalizeRoleFromClaims(claims);
+    const email = typeof decoded.email === "string" ? decoded.email : "";
+    const name =
+      typeof claims.name === "string" && claims.name.trim().length > 0
+        ? claims.name
+        : email;
 
     req.user = {
-      _id: String(account._id),
-      email: account.email,
-      name: account.name,
-      status: account.status,
-      role: decoded.role,
-      tokenVersion: account.tokenVersion,
+      _id: decoded.uid,
+      email,
+      name,
+      status: "active",
+      role,
+      tokenVersion: 0,
     };
-
-    await storeAuthSession(
-      {
-        userId: String(account._id),
-        email: account.email,
-        name: account.name,
-        status: account.status,
-        role: decoded.role,
-        tokenVersion: account.tokenVersion,
-      },
-      secondsUntilUnixEpoch(decoded.exp),
-    );
 
     next();
   } catch (error) {
-    next(error);
+    if (error instanceof AppError) {
+      next(error);
+      return;
+    }
+
+    next(new AppError(401, "Invalid or expired Firebase access token"));
   }
 };
 

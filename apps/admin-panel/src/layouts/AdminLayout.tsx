@@ -12,6 +12,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { useAdminAuthStore } from "@/stores/auth-store";
 import { useAdminNavigationStore } from "@/stores/admin-navigation-store";
 import { clearAdminFirebaseSession } from "@/features/auth/services/firebase-admin-auth.service";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 type NavItem = {
   to: string;
@@ -264,7 +265,7 @@ export function AdminLayout() {
 
   return (
     <div className="relative h-screen overflow-hidden bg-background text-foreground">
-      <aside className="custom-scrollbar fixed inset-y-0 left-0 z-30 hidden w-60 overflow-y-auto border-r border-border/60 bg-white/80 px-3 py-4 backdrop-blur-sm lg:flex lg:flex-col xl:w-64">
+      <aside className="custom-scrollbar fixed inset-y-0 left-0 z-30 hidden w-60 overflow-y-auto border-r border-border/60 bg-card/80 px-3 py-4 backdrop-blur-sm lg:flex lg:flex-col xl:w-64">
         <div className="mb-6 flex items-center gap-3 rounded-md border border-border/50 bg-card px-3 py-3 shadow-sm">
           <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <GraduationCap size={18} />
@@ -473,6 +474,8 @@ export function AdminLayout() {
               <LogOut size={13} />
               Sign Out
             </button>
+
+            <ThemeToggle className="shrink-0" />
           </div>
 
           <nav
@@ -501,7 +504,7 @@ export function AdminLayout() {
                       "shrink-0 rounded-md border px-3 py-1.5 text-xs font-semibold transition-all",
                       isActive
                         ? "border-primary/30 bg-primary/10 text-primary"
-                        : "border-border/60 bg-white text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
+                        : "border-border/60 bg-card text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
                     ].join(" ")}
                   >
                     {item.label}
