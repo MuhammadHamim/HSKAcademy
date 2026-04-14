@@ -5,7 +5,7 @@ import type { ILesson, IReading } from "@repo/types";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { generateReadingLessonAudioData } from "@/features/content/services/admin-media-data.service";
+import { generateReadingLessonAudioInFirestore } from "@/features/content/services/firestore-lesson-audio-generation.service";
 import {
   useAdminCoursesFirestoreQuery,
   useAdminLessonsFirestoreQuery,
@@ -306,7 +306,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
           generateCourseAudio,
           forceRegenerateAudio,
           runLessonAudio: (payload) =>
-            generateReadingLessonAudioData(payload, accessToken),
+            generateReadingLessonAudioInFirestore(payload, accessToken),
           onStatus: setStatusMessage,
           onProgress: (message) => {
             progressToast?.update(message);

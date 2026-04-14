@@ -10,33 +10,12 @@ import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
 
 const ADMINS_COLLECTION = "admins";
 
-function normalizeMode(value: unknown): string {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
-}
-
 function normalizeAdminRoleClaim(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
 function normalizeEmail(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
-}
-
-function readEnvString(name: string, legacyName?: string): string {
-  const env = import.meta.env as Record<string, unknown>;
-  const value = env[name];
-  if (typeof value === "string" && value.trim()) {
-    return value.trim();
-  }
-
-  if (legacyName) {
-    const legacyValue = env[legacyName];
-    if (typeof legacyValue === "string" && legacyValue.trim()) {
-      return legacyValue.trim();
-    }
-  }
-
-  return "";
 }
 
 function toDisplayName(user: User, fallbackEmail: string): string {
@@ -109,13 +88,6 @@ async function ensureAdminProfileExists(
   throw new Error(
     `Firebase admin profile is missing in admins/${user.uid}. Re-run admin seed to create Firestore admins profile for this account.`,
   );
-}
-
-export function isFirebaseAdminDataSourceEnabled(): boolean {
-  const mode = normalizeMode(
-    readEnvString("APP_ADMIN_DATA_SOURCE", "VITE_ADMIN_DATA_SOURCE"),
-  );
-  return mode !== "backend" && mode !== "legacy";
 }
 
 async function ensureFirebaseAdminClaimsAndProfile(
@@ -227,10 +199,6 @@ export async function syncAdminFirebaseSession(payload: {
 }
 
 export async function clearAdminFirebaseSession(): Promise<void> {
-  if (!isFirebaseAdminDataSourceEnabled()) {
-    return;
-  }
-
   if (!firebaseAuth.currentUser) {
     return;
   }

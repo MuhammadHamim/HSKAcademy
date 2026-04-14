@@ -38,7 +38,7 @@ if (envApiBase) {
 
 registerChunkErrorRecovery();
 void setupFirebaseAuth().catch(() => {
-  // Firebase auth is optional while admin-panel migrates model-by-model.
+  // Firebase auth init failures are handled by route-level auth guards.
 });
 
 createRoot(document.getElementById("root") as HTMLElement).render(
