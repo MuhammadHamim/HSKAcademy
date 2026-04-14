@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   envPrefix: [
     "VITE_",
+    "APP_",
     "APP_API_",
     "APP_FIREBASE_",
     "APP_FIRESTORE_",
