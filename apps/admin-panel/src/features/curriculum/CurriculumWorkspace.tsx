@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import type {
   IAdminExercise,
   IGrammar,
@@ -475,3 +475,4 @@ export function CurriculumWorkspace({ accessToken }: CurriculumWorkspaceProps) {
     </PageScaffold>
   );
 }
+

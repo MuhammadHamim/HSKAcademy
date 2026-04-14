@@ -1,15 +1,15 @@
 import { FormEvent, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import type { IUser, UserStatus } from "@repo/types";
 import { toast } from "sonner";
 import { AdminCard } from "@/components/admin/PageScaffold";
 import { firebaseAuth } from "@/lib/firebase/client";
+import { useAdminProfilesFirestoreQuery } from "@/features/content/shared/admin-firestore-queries";
 import { copyText } from "@/features/content/shared/helpers";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   createAdminProfileData,
   deleteAdminProfileData,
-  fetchAdminProfilesData,
   updateAdminProfileData,
 } from "@/features/users/services/admin-admin-data.service";
 
@@ -98,15 +98,15 @@ export function AdminsManagementPanel({
     [debouncedSearch, statusFilter],
   );
 
-  const adminsQuery = useQuery({
-    queryKey: ["admin", "users", "admins", queryParams],
-    queryFn: () => fetchAdminProfilesData(accessToken, queryParams),
+  const adminsQuery = useAdminProfilesFirestoreQuery(queryParams, {
     enabled: Boolean(accessToken),
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
   });
 
   const admins = adminsQuery.data?.data ?? [];
+  const adminsErrorMessage =
+    adminsQuery.isError && adminsQuery.error instanceof Error
+      ? adminsQuery.error.message
+      : "Unable to load admin profiles.";
 
   async function refresh() {
     await queryClient.invalidateQueries({
@@ -489,199 +489,213 @@ export function AdminsManagementPanel({
         </div>
 
         <div className="space-y-3">
-          {admins.map((profile) => {
-            const isEditing = editingAdminId === profile._id && editDraft;
-            const isDeleting = deletingAdminId === profile._id;
-            const isSelf = profile._id === currentAdminUid;
-
-            return (
-              <div key={profile._id} className="admin-subtle-card space-y-3">
-                {!isEditing ? (
-                  <>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
-                        <strong className="text-base font-bold text-foreground">
-                          {profile.name}
-                        </strong>
-                        <p className="truncate text-sm text-muted-foreground">
-                          {profile.email}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          UID: {profile._id}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Created: {formatDateLabel(profile.createdAt)} |
-                          Updated: {formatDateLabel(profile.updatedAt)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {isSelf ? (
-                          <span className="admin-pill">current</span>
-                        ) : null}
-                        <span className="admin-pill">{profile.status}</span>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
-                      <button
-                        className="admin-button w-full justify-center sm:w-auto"
-                        type="button"
-                        onClick={() => beginEdit(profile)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="admin-button w-full justify-center sm:w-auto"
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await updateAdminProfileData(
-                              profile._id,
-                              {
-                                status:
-                                  profile.status === "active"
-                                    ? "inactive"
-                                    : "active",
-                              },
-                              accessToken,
-                            );
-                            toast.success("Status updated", {
-                              description: `${profile.name} is now ${profile.status === "active" ? "inactive" : "active"}.`,
-                            });
-                            await refresh();
-                          } catch (error) {
-                            const message =
-                              error instanceof Error
-                                ? error.message
-                                : "Failed to update admin status";
-                            toast.error("Status update failed", {
-                              description: message,
-                            });
-                          }
-                        }}
-                      >
-                        {profile.status === "active"
-                          ? "Deactivate"
-                          : "Activate"}
-                      </button>
-                      <button
-                        className="admin-button w-full justify-center border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
-                        type="button"
-                        disabled={isDeleting || isSelf}
-                        onClick={() => {
-                          void onDeleteAdmin(profile);
-                        }}
-                      >
-                        {isDeleting ? "Deleting..." : "Delete"}
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="admin-form-grid">
-                    <div className="xl:col-span-4">
-                      <label className="mb-1 block text-sm font-semibold text-foreground">
-                        Name
-                      </label>
-                      <input
-                        className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-                        value={editDraft.name}
-                        onChange={(event) =>
-                          setEditDraft((previous) =>
-                            previous
-                              ? { ...previous, name: event.target.value }
-                              : previous,
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="xl:col-span-4">
-                      <label className="mb-1 block text-sm font-semibold text-foreground">
-                        Email
-                      </label>
-                      <input
-                        className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-                        type="email"
-                        value={editDraft.email}
-                        onChange={(event) =>
-                          setEditDraft((previous) =>
-                            previous
-                              ? { ...previous, email: event.target.value }
-                              : previous,
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="xl:col-span-2">
-                      <label className="mb-1 block text-sm font-semibold text-foreground">
-                        New Password
-                      </label>
-                      <input
-                        className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-                        type="text"
-                        value={editDraft.password}
-                        onChange={(event) =>
-                          setEditDraft((previous) =>
-                            previous
-                              ? { ...previous, password: event.target.value }
-                              : previous,
-                          )
-                        }
-                        placeholder="Leave blank to keep"
-                        autoComplete="off"
-                      />
-                    </div>
-                    <div className="xl:col-span-2">
-                      <label className="mb-1 block text-sm font-semibold text-foreground">
-                        Status
-                      </label>
-                      <select
-                        className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-                        value={editDraft.status}
-                        onChange={(event) =>
-                          setEditDraft((previous) =>
-                            previous
-                              ? {
-                                  ...previous,
-                                  status: event.target.value as UserStatus,
-                                }
-                              : previous,
-                          )
-                        }
-                      >
-                        <option value="active">active</option>
-                        <option value="inactive">inactive</option>
-                      </select>
-                    </div>
-                    <div className="xl:col-span-12 mt-1 flex gap-2">
-                      <button
-                        className="admin-button admin-button-primary w-full justify-center sm:w-auto"
-                        type="button"
-                        onClick={() => {
-                          void onSaveEdit();
-                        }}
-                        disabled={savingEdit}
-                      >
-                        {savingEdit ? "Saving..." : "Save"}
-                      </button>
-                      <button
-                        className="admin-button w-full justify-center sm:w-auto"
-                        type="button"
-                        onClick={cancelEdit}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {admins.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-              No admin profiles found for the current filter.
+          {adminsQuery.isError ? (
+            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              Unable to load admin profiles. {adminsErrorMessage}
             </div>
-          ) : null}
+          ) : (
+            <>
+              {admins.map((profile) => {
+                const isEditing = editingAdminId === profile._id && editDraft;
+                const isDeleting = deletingAdminId === profile._id;
+                const isSelf = profile._id === currentAdminUid;
+
+                return (
+                  <div
+                    key={profile._id}
+                    className="admin-subtle-card space-y-3"
+                  >
+                    {!isEditing ? (
+                      <>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0">
+                            <strong className="text-base font-bold text-foreground">
+                              {profile.name}
+                            </strong>
+                            <p className="truncate text-sm text-muted-foreground">
+                              {profile.email}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              UID: {profile._id}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Created: {formatDateLabel(profile.createdAt)} |
+                              Updated: {formatDateLabel(profile.updatedAt)}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {isSelf ? (
+                              <span className="admin-pill">current</span>
+                            ) : null}
+                            <span className="admin-pill">{profile.status}</span>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+                          <button
+                            className="admin-button w-full justify-center sm:w-auto"
+                            type="button"
+                            onClick={() => beginEdit(profile)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="admin-button w-full justify-center sm:w-auto"
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await updateAdminProfileData(
+                                  profile._id,
+                                  {
+                                    status:
+                                      profile.status === "active"
+                                        ? "inactive"
+                                        : "active",
+                                  },
+                                  accessToken,
+                                );
+                                toast.success("Status updated", {
+                                  description: `${profile.name} is now ${profile.status === "active" ? "inactive" : "active"}.`,
+                                });
+                                await refresh();
+                              } catch (error) {
+                                const message =
+                                  error instanceof Error
+                                    ? error.message
+                                    : "Failed to update admin status";
+                                toast.error("Status update failed", {
+                                  description: message,
+                                });
+                              }
+                            }}
+                          >
+                            {profile.status === "active"
+                              ? "Deactivate"
+                              : "Activate"}
+                          </button>
+                          <button
+                            className="admin-button w-full justify-center border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+                            type="button"
+                            disabled={isDeleting || isSelf}
+                            onClick={() => {
+                              void onDeleteAdmin(profile);
+                            }}
+                          >
+                            {isDeleting ? "Deleting..." : "Delete"}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="admin-form-grid">
+                        <div className="xl:col-span-4">
+                          <label className="mb-1 block text-sm font-semibold text-foreground">
+                            Name
+                          </label>
+                          <input
+                            className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                            value={editDraft.name}
+                            onChange={(event) =>
+                              setEditDraft((previous) =>
+                                previous
+                                  ? { ...previous, name: event.target.value }
+                                  : previous,
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="xl:col-span-4">
+                          <label className="mb-1 block text-sm font-semibold text-foreground">
+                            Email
+                          </label>
+                          <input
+                            className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                            type="email"
+                            value={editDraft.email}
+                            onChange={(event) =>
+                              setEditDraft((previous) =>
+                                previous
+                                  ? { ...previous, email: event.target.value }
+                                  : previous,
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="xl:col-span-2">
+                          <label className="mb-1 block text-sm font-semibold text-foreground">
+                            New Password
+                          </label>
+                          <input
+                            className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                            type="text"
+                            value={editDraft.password}
+                            onChange={(event) =>
+                              setEditDraft((previous) =>
+                                previous
+                                  ? {
+                                      ...previous,
+                                      password: event.target.value,
+                                    }
+                                  : previous,
+                              )
+                            }
+                            placeholder="Leave blank to keep"
+                            autoComplete="off"
+                          />
+                        </div>
+                        <div className="xl:col-span-2">
+                          <label className="mb-1 block text-sm font-semibold text-foreground">
+                            Status
+                          </label>
+                          <select
+                            className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                            value={editDraft.status}
+                            onChange={(event) =>
+                              setEditDraft((previous) =>
+                                previous
+                                  ? {
+                                      ...previous,
+                                      status: event.target.value as UserStatus,
+                                    }
+                                  : previous,
+                              )
+                            }
+                          >
+                            <option value="active">active</option>
+                            <option value="inactive">inactive</option>
+                          </select>
+                        </div>
+                        <div className="xl:col-span-12 mt-1 flex gap-2">
+                          <button
+                            className="admin-button admin-button-primary w-full justify-center sm:w-auto"
+                            type="button"
+                            onClick={() => {
+                              void onSaveEdit();
+                            }}
+                            disabled={savingEdit}
+                          >
+                            {savingEdit ? "Saving..." : "Save"}
+                          </button>
+                          <button
+                            className="admin-button w-full justify-center sm:w-auto"
+                            type="button"
+                            onClick={cancelEdit}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {admins.length === 0 ? (
+                <div className="rounded-md border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+                  No admin profiles found for the current filter.
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
       </AdminCard>
     </div>

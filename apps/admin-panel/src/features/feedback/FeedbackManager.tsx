@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_STATUSES,
@@ -9,10 +9,8 @@ import {
 } from "@repo/types";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import {
-  fetchAdminFeedbackFromFirestore,
-  updateFeedbackStatusInFirestore,
-} from "@/features/feedback/services/firestore-admin-feedback.service";
+import { useAdminFeedbackFirestoreQuery } from "@/features/content/shared/admin-firestore-queries";
+import { updateFeedbackStatusInFirestore } from "@/features/feedback/services/firestore-admin-feedback.service";
 
 type FeedbackManagerProps = {
   accessToken: string;
@@ -72,10 +70,7 @@ export function FeedbackManager({
     [categoryFilter, search, statusFilter],
   );
 
-  const feedbackQuery = useQuery({
-    queryKey: ["admin", "feedback", "firestore", queryParams],
-    queryFn: () => fetchAdminFeedbackFromFirestore(queryParams),
-  });
+  const feedbackQuery = useAdminFeedbackFirestoreQuery(queryParams);
 
   const feedbackItems = feedbackQuery.data?.data ?? [];
 

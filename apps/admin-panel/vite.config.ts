@@ -18,10 +18,6 @@ export default defineConfig({
             return "vendor-router";
           }
 
-          if (id.includes("@tanstack/react-query")) {
-            return "vendor-query";
-          }
-
           if (id.includes("lucide-react")) {
             return "vendor-icons";
           }

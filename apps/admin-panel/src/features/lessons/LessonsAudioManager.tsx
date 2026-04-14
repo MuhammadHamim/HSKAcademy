@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import type { ICourse, ILesson } from "@repo/types";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -1208,3 +1208,4 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
     </PageScaffold>
   );
 }
+

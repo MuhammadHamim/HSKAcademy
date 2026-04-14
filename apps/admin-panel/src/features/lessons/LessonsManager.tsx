@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import { GenericForm, SelectField, TextField } from "@repo/forms";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -496,3 +496,4 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
     </PageScaffold>
   );
 }
+

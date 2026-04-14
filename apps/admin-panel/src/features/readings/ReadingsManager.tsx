@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import { GenericForm } from "@repo/forms";
 import type { ILesson, IReading } from "@repo/types";
 import { Link, useSearchParams } from "react-router";
@@ -1189,3 +1189,4 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
     </PageScaffold>
   );
 }
+

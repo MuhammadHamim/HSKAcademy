@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import {
   findUploadedAdminAudioData,
   uploadAdminMediaData,
@@ -1304,3 +1304,4 @@ export function ReadingsAudioManager({
     </PageScaffold>
   );
 }
+

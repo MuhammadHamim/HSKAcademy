@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import { GenericForm } from "@repo/forms";
 import type { IGrammar, ILesson, IReading } from "@repo/types";
 import { useSearchParams } from "react-router";
@@ -1222,3 +1222,4 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
     </PageScaffold>
   );
 }
+

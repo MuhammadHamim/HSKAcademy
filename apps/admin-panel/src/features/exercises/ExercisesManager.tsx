@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import { FieldArray, GenericForm } from "@repo/forms";
 import type { ExerciseType, IAdminExercise, ILesson } from "@repo/types";
 import { Plus } from "lucide-react";
@@ -819,3 +819,4 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     </PageScaffold>
   );
 }
+

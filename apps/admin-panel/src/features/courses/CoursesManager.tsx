@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@/lib/realtime-query-client";
 import { GenericForm, TextField, TextareaField } from "@repo/forms";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -10,12 +10,12 @@ import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoading
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
 import type { ICourse } from "@repo/types";
 import { toErrorMessage } from "@/features/content/shared/helpers";
+import { useAdminCoursesFirestoreQuery } from "@/features/content/shared/admin-firestore-queries";
 import { ADMIN_COURSES_STALE_TIME_MS } from "@/lib/query-stale-times";
 import { runCrudActionToast } from "@/lib/toast-feedback";
 import {
   createAdminCourseData,
   deleteAdminCourseData,
-  fetchAdminCoursesData,
   toggleAdminCoursePublishData,
   updateAdminCourseData,
 } from "@/features/courses/services/admin-course-data.service";
@@ -49,14 +49,15 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
     string | null
   >(null);
 
-  const coursesQuery = useQuery({
-    queryKey: [...ADMIN_COURSES_QUERY_KEY, { sort: "order" }],
-    queryFn: () => fetchAdminCoursesData(),
+  const coursesQuery = useAdminCoursesFirestoreQuery({
     staleTime: ADMIN_COURSES_STALE_TIME_MS,
   });
 
   const courses = coursesQuery.data ?? [];
   const isCoursesLoading = coursesQuery.isLoading;
+  const coursesErrorMessage = coursesQuery.isError
+    ? toErrorMessage(coursesQuery.error)
+    : "";
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ADMIN_COURSES_QUERY_KEY });
@@ -208,6 +209,10 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
         <h3 className="text-lg font-bold text-foreground">Existing Courses</h3>
         {isCoursesLoading ? (
           <ContentLoadingSkeleton rows={4} />
+        ) : coursesQuery.isError ? (
+          <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            Unable to load courses. {coursesErrorMessage}
+          </p>
         ) : courses.length === 0 ? (
           <p className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
             No courses found.

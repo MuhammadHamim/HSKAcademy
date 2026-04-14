@@ -1,9 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { queryClient } from "@/lib/query-client";
 import { registerChunkErrorRecovery } from "@/lib/chunk-error-recovery";
 import { setupFirebaseAuth } from "@/lib/firebase/auth";
+import { initializeFirebaseServices } from "@/lib/firebase/client";
 import { ThemeProvider } from "@/app/theme/ThemeProvider";
 import { App } from "@/App";
 import "./index.css";
@@ -37,16 +36,17 @@ if (envApiBase) {
 }
 
 registerChunkErrorRecovery();
+void initializeFirebaseServices().catch(() => {
+  // Firebase still works online if persistence setup is unavailable.
+});
 void setupFirebaseAuth().catch(() => {
   // Firebase auth init failures are handled by route-level auth guards.
 });
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <App />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <App />
+    </ThemeProvider>
   </StrictMode>,
 );
