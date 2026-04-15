@@ -100,12 +100,12 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
   "listen-decide-true-false-sentence":
     "Uses lesson Listening audio; requires questions with sentenceZh/sentenceEn plus question zh/en and boolean answer. Pinyin is generated automatically.",
   "listen-choose-options":
-    "Uses lesson Listening audio; requires questions with 2-3 options and answer A-C. Passage fields (passageZh/passageEn) are supported; pinyin is generated automatically.",
+    "Uses lesson Listening audio; requires questions with 2-6 options and answer A-F. Passage fields (passageZh/passageEn) are supported; pinyin is generated automatically.",
   "read-choose-picture":
     "Requires pictures (2-6) and questions with answer A-F.",
   "read-decide-true-false-sentence":
     "Requires questions with sentenceZh/sentenceEn plus question zh/en and boolean answer. Pinyin is generated automatically.",
-  "read-choose-options": "Requires questions with 2-3 options and answer A-C.",
+  "read-choose-options": "Requires questions with 2-6 options and answer A-F.",
   "fill-the-blanks":
     "Requires options with order A-F and questions where answer is one of those order letters.",
   "match-sentences":

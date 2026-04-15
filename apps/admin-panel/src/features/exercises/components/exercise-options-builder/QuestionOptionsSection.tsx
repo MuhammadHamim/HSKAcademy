@@ -181,7 +181,7 @@ export function QuestionOptionsSection({
               />
             </label>
             <label className="space-y-1 text-xs text-muted-foreground">
-              Answer (A/B/C)
+              Answer (A/B/C/D/E/F)
               <input
                 value={question.answer}
                 onChange={(event) => {
@@ -522,7 +522,7 @@ export function QuestionOptionsSection({
                 />
               </label>
               <label className="space-y-1 text-xs text-muted-foreground">
-                Answer (A/B/C)
+                Answer (A/B/C/D/E/F)
                 <input
                   value={example.answer}
                   onChange={(event) => {

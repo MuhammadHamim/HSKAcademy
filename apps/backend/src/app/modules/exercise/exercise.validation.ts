@@ -49,8 +49,8 @@ const TrueFalseSentenceWithContextQuestionSchema =
   });
 
 const ChooseOptionsQuestionSchema = QuestionBaseSchema.extend({
-  options: z.array(OptionItemSchema).min(2).max(3),
-  answer: z.enum(["A", "B", "C"]),
+  options: z.array(OptionItemSchema).min(2).max(6),
+  answer: ExerciseOrderEnum,
   passageZh: z.string().min(1).optional(),
   passageEn: z.string().min(1).optional(),
   passagePinyin: z.string().optional(),

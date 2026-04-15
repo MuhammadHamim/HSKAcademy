@@ -243,9 +243,18 @@ function validateChooseOptionsPayload(
   options: {
     requirePassageFields: boolean;
     allowPassageFields?: boolean;
+    minOptions: number;
+    maxOptions: number;
+    answerSet: Set<string>;
   },
 ) {
-  const { requirePassageFields, allowPassageFields = false } = options;
+  const {
+    requirePassageFields,
+    allowPassageFields = false,
+    minOptions,
+    maxOptions,
+    answerSet,
+  } = options;
 
   const questions = validateQuestionsArray(
     payload.questions,
@@ -284,9 +293,9 @@ function validateChooseOptionsPayload(
       questionRecord.options,
       `${questionPath}.options`,
       errors,
-      2,
-      3,
-      ANSWER_A_TO_C,
+      minOptions,
+      maxOptions,
+      answerSet,
     );
 
     if (!isNonEmptyString(questionRecord.answer)) {
@@ -295,8 +304,10 @@ function validateChooseOptionsPayload(
     }
 
     const normalizedAnswer = questionRecord.answer.trim().toUpperCase();
-    if (!ANSWER_A_TO_C.has(normalizedAnswer)) {
-      errors.push(`${questionPath}.answer: must be one of A/B/C.`);
+    if (!answerSet.has(normalizedAnswer)) {
+      errors.push(
+        `${questionPath}.answer: must be one of ${Array.from(answerSet).join("/")}.`,
+      );
     }
 
     if (optionOrders.size > 0 && !optionOrders.has(normalizedAnswer)) {
@@ -338,9 +349,9 @@ function validateChooseOptionsPayload(
       exampleRecord.options,
       `${examplePath}.options`,
       errors,
-      2,
-      3,
-      ANSWER_A_TO_C,
+      minOptions,
+      maxOptions,
+      answerSet,
     );
 
     if (!isNonEmptyString(exampleRecord.answer)) {
@@ -349,8 +360,10 @@ function validateChooseOptionsPayload(
     }
 
     const normalizedExampleAnswer = exampleRecord.answer.trim().toUpperCase();
-    if (!ANSWER_A_TO_C.has(normalizedExampleAnswer)) {
-      errors.push(`${examplePath}.answer: must be one of A/B/C.`);
+    if (!answerSet.has(normalizedExampleAnswer)) {
+      errors.push(
+        `${examplePath}.answer: must be one of ${Array.from(answerSet).join("/")}.`,
+      );
     }
 
     if (
@@ -932,12 +945,18 @@ export function validateExercisePayload(
       validateChooseOptionsPayload(payload, errors, {
         requirePassageFields: false,
         allowPassageFields: true,
+        minOptions: 2,
+        maxOptions: 6,
+        answerSet: ANSWER_A_TO_F,
       });
       break;
     case "choose-right-answers":
       validateChooseOptionsPayload(payload, errors, {
         requirePassageFields: true,
         allowPassageFields: true,
+        minOptions: 2,
+        maxOptions: 3,
+        answerSet: ANSWER_A_TO_C,
       });
       break;
     case "listen-choose-picture":
