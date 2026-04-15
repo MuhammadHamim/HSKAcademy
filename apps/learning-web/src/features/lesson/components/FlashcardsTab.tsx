@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary, VocabGymFlashDirection } from "@repo/types";
@@ -171,6 +171,29 @@ export function FlashcardsTab({
   const cardViewportRef = useRef<HTMLDivElement | null>(null);
   const ratingButtonsRef = useRef<HTMLDivElement | null>(null);
   const hasMountedCardRef = useRef(false);
+
+  const ensureFrontFace = useCallback(() => {
+    setFlipped(false);
+
+    const face = cardFaceRef.current;
+    if (!face) {
+      return;
+    }
+
+    gsap.killTweensOf(face);
+    gsap.set(face, {
+      rotateY: 0,
+    });
+  }, []);
+
+  const moveToCard = useCallback(
+    (computeNextIndex: (currentIndex: number) => number) => {
+      ensureFrontFace();
+      setIndex((currentIndex) => computeNextIndex(currentIndex));
+    },
+    [ensureFrontFace],
+  );
+
   const scopeKey = useMemo(
     () => getFlashcardReviewScopeKey(courseId, lessonId),
     [courseId, lessonId],
@@ -184,8 +207,12 @@ export function FlashcardsTab({
   useEffect(() => {
     hydrateScope(courseId, lessonId);
     setIndex(0);
-    setFlipped(false);
-  }, [courseId, hydrateScope, lessonId]);
+    ensureFrontFace();
+  }, [courseId, ensureFrontFace, hydrateScope, lessonId]);
+
+  useEffect(() => {
+    ensureFrontFace();
+  }, [direction, ensureFrontFace]);
 
   const dueCardIds = useMemo(() => {
     const now = Date.now();
@@ -218,8 +245,9 @@ export function FlashcardsTab({
 
   useEffect(() => {
     if (index < deck.length) return;
+    ensureFrontFace();
     setIndex(0);
-  }, [deck.length, index]);
+  }, [deck.length, ensureFrontFace, index]);
 
   const current = deck[index];
   const dueCount = dueCardIds.size;
@@ -404,8 +432,7 @@ export function FlashcardsTab({
     const nextReview = computeNextReview(reviews[current._id], difficulty);
     setReview(courseId, lessonId, current._id, nextReview);
 
-    setFlipped(false);
-    setIndex((value) => (value + 1) % Math.max(deck.length, 1));
+    moveToCard((value) => (value + 1) % Math.max(deck.length, 1));
   };
 
   if (!current) {
@@ -440,7 +467,7 @@ export function FlashcardsTab({
               checked={dueOnly}
               onChange={(event) => {
                 setDueOnly(event.target.checked);
-                setIndex(0);
+                moveToCard(() => 0);
               }}
             />
             <span className="min-[420px]:hidden">Due</span>
@@ -452,7 +479,7 @@ export function FlashcardsTab({
             className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
             onClick={() => {
               setDeckSeed((seed) => seed + 1);
-              setIndex(0);
+              moveToCard(() => 0);
             }}
           >
             <RotateCw size={12} aria-hidden />
@@ -574,8 +601,7 @@ export function FlashcardsTab({
           type="button"
           className="inline-flex h-8 min-w-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 sm:w-auto sm:px-2.5 sm:text-[11px] dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
           onClick={() => {
-            setFlipped(false);
-            setIndex((value) => (value - 1 + deck.length) % deck.length);
+            moveToCard((value) => (value - 1 + deck.length) % deck.length);
           }}
         >
           ← Previous
@@ -591,8 +617,7 @@ export function FlashcardsTab({
           type="button"
           className="inline-flex h-8 min-w-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 sm:w-auto sm:px-2.5 sm:text-[11px] dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
           onClick={() => {
-            setFlipped(false);
-            setIndex((value) => (value + 1) % deck.length);
+            moveToCard((value) => (value + 1) % deck.length);
           }}
         >
           Next →

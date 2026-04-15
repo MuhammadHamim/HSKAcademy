@@ -183,23 +183,23 @@ export function extractAccessTokenFromRequest(req: {
   cookies?: Record<string, unknown>;
   headers?: Record<string, unknown>;
 }): string | null {
+  const authHeader = req.headers?.authorization;
+  if (typeof authHeader === "string") {
+    const normalized = authHeader.trim();
+    if (normalized.toLowerCase().startsWith("bearer ")) {
+      const token = normalized.slice(7).trim();
+      if (token.length > 0) {
+        return token;
+      }
+    }
+  }
+
   const fromCookie = req.cookies?.accessToken;
   if (typeof fromCookie === "string" && fromCookie.trim().length > 0) {
     return fromCookie.trim();
   }
 
-  const authHeader = req.headers?.authorization;
-  if (typeof authHeader !== "string") {
-    return null;
-  }
-
-  const normalized = authHeader.trim();
-  if (!normalized.toLowerCase().startsWith("bearer ")) {
-    return null;
-  }
-
-  const token = normalized.slice(7).trim();
-  return token.length > 0 ? token : null;
+  return null;
 }
 
 export async function safePrimeAuthSessionFromAccessToken(input: {

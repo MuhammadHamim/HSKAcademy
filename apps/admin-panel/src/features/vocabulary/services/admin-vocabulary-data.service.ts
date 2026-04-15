@@ -10,6 +10,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
@@ -92,6 +93,28 @@ function normalizeLimit(value: unknown): number {
 function normalizeOptionalString(value: unknown): string | undefined {
   const normalized = normalizeString(value);
   return normalized.length > 0 ? normalized : undefined;
+}
+
+function isMissingIndexFirestoreError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const code = (error as { code?: unknown }).code;
+  const message =
+    (error as { message?: unknown }).message ??
+    (error as { toString?: () => string }).toString?.();
+
+  if (typeof message !== "string") {
+    return false;
+  }
+
+  const normalized = message.toLowerCase();
+  const hasIndexHint =
+    normalized.includes("requires an index") ||
+    normalized.includes("create it here");
+
+  return code === "failed-precondition" && hasIndexHint;
 }
 
 function ensureVocabularyPayload(payload: Partial<IVocabulary>): {
@@ -207,9 +230,28 @@ async function fetchAdminVocabularyFromFirestore(
 ): Promise<IVocabulary[]> {
   await ensureFirebaseAdminAccess();
 
-  const snapshot = await getDocs(
-    query(collection(firestoreDb, VOCABULARY_COLLECTION)),
-  );
+  const courseFilter = normalizeString(params?.course);
+  const lessonFilter = normalizeString(params?.lesson);
+  const constraints = [
+    ...(courseFilter ? [where("course", "==", courseFilter)] : []),
+    ...(lessonFilter ? [where("lesson", "==", lessonFilter)] : []),
+  ];
+
+  let snapshot;
+
+  try {
+    snapshot = await getDocs(
+      query(collection(firestoreDb, VOCABULARY_COLLECTION), ...constraints),
+    );
+  } catch (error) {
+    if (constraints.length > 0 && isMissingIndexFirestoreError(error)) {
+      snapshot = await getDocs(
+        query(collection(firestoreDb, VOCABULARY_COLLECTION)),
+      );
+    } else {
+      throw error;
+    }
+  }
 
   const mapped: IVocabulary[] = [];
 

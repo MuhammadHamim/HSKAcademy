@@ -229,7 +229,7 @@ function MobileRailLink({ item }: { item: RailItem }) {
       }}
       className={({ isActive }) =>
         [
-          "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-md border px-1.5 py-1 text-center transition-all duration-200",
+          "flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-2 py-1 text-center transition-all duration-200",
           isActive
             ? "border-red-300/70 bg-red-50 text-red-700 shadow-sm"
             : "border-stone-200 bg-white text-stone-600 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
@@ -237,7 +237,7 @@ function MobileRailLink({ item }: { item: RailItem }) {
       }
     >
       <Icon size={15} aria-hidden />
-      <span className="w-full truncate px-0.5 text-[10px] font-semibold leading-none sm:text-[11px]">
+      <span className="text-[11px] font-semibold leading-none">
         {item.label}
       </span>
     </NavLink>
@@ -882,7 +882,7 @@ export function RootLayout() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-background text-foreground lg:grid lg:grid-cols-[17rem_1fr]">
+    <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[17rem_1fr]">
       <aside
         ref={desktopRailRef}
         className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-border bg-card/80 p-4 backdrop-blur lg:flex"
@@ -922,10 +922,10 @@ export function RootLayout() {
           </section>
         </nav>
 
-        <div className="sticky bottom-0 mt-auto grid gap-3 rounded-md border border-border bg-card/95 p-2 shadow-[0_-8px_16px_rgba(0,0,0,0.07)] backdrop-blur">
+        <div className="sticky bottom-0 mt-auto grid gap-3 rounded-md border border-border bg-card/95 p-2.5 shadow-[0_-8px_16px_rgba(0,0,0,0.07)] backdrop-blur">
           <button
             type="button"
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary"
+            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary dark:hover:border-emerald-300/40 dark:hover:bg-emerald-300/20 dark:hover:text-emerald-50"
             onClick={handleOpenFeedback}
             aria-label="Open feedback form"
             title="Share feedback"
@@ -937,7 +937,7 @@ export function RootLayout() {
           <div ref={desktopAccountMenuRef} className="relative">
             <button
               type="button"
-              className="group flex w-full items-center gap-3 rounded-md border border-border bg-card px-2.5 py-2 text-left transition hover:border-primary/50 hover:bg-accent/60"
+              className="group grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-md border border-border bg-card px-3 py-2 text-left transition hover:border-primary/50 hover:bg-accent/60 dark:hover:border-emerald-300/40 dark:hover:bg-emerald-300/20"
               onClick={() => {
                 setIsDesktopAccountMenuOpen((current) => !current);
               }}
@@ -946,41 +946,43 @@ export function RootLayout() {
             >
               {isAuthenticated ? (
                 <>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold text-foreground">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold text-foreground dark:group-hover:text-emerald-50">
                     {accountInitials}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-foreground">
+                    <span className="block truncate text-sm font-semibold text-foreground dark:group-hover:text-emerald-50">
                       {learnerName}
                     </span>
-                    <span className="block truncate text-[11px] text-muted-foreground">
+                    <span className="block truncate text-[11px] text-muted-foreground dark:group-hover:text-emerald-50">
                       {learnerEmail}
                     </span>
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-muted text-foreground">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-muted text-foreground dark:group-hover:text-emerald-50">
                     <UserRound size={16} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-foreground">
+                    <span className="block truncate text-sm font-semibold text-foreground dark:group-hover:text-emerald-50">
                       Account
                     </span>
-                    <span className="block truncate text-[11px] text-muted-foreground">
+                    <span className="block truncate text-[11px] text-muted-foreground dark:group-hover:text-emerald-50">
                       Login or register
                     </span>
                   </span>
                 </>
               )}
-              <ChevronRight
-                size={14}
-                className={[
-                  "shrink-0 text-muted-foreground transition-transform",
-                  isDesktopAccountMenuOpen ? "-rotate-90" : "rotate-90",
-                ].join(" ")}
-                aria-hidden
-              />
+              <span className="grid h-5 w-5 place-items-center text-muted-foreground dark:group-hover:text-emerald-50">
+                <ChevronRight
+                  size={14}
+                  className={[
+                    "transition-transform",
+                    isDesktopAccountMenuOpen ? "-rotate-90" : "rotate-90",
+                  ].join(" ")}
+                  aria-hidden
+                />
+              </span>
             </button>
 
             {isDesktopAccountMenuOpen ? (
@@ -995,7 +997,7 @@ export function RootLayout() {
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
-                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground dark:hover:bg-emerald-300/20 dark:hover:text-emerald-50"
                     >
                       <UserRound size={14} aria-hidden />
                       Profile
@@ -1018,7 +1020,7 @@ export function RootLayout() {
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
-                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground dark:hover:bg-emerald-300/20 dark:hover:text-emerald-50"
                     >
                       <UserRound size={14} aria-hidden />
                       Login
@@ -1232,10 +1234,10 @@ export function RootLayout() {
         </main>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 overflow-x-hidden border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
           aria-label="Primary Navigation"
         >
-          <div className="mx-auto grid min-w-0 w-full max-w-xl grid-cols-4 gap-1">
+          <div className="mx-auto grid w-full max-w-xl grid-cols-4 gap-1">
             {RAIL_LINKS.map((item) => (
               <MobileRailLink key={item.to} item={item} />
             ))}

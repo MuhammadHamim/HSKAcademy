@@ -28,7 +28,12 @@ import {
   sortLessonsByCourseOrder,
   fetchVocabularyByCourseIds,
 } from "@/features/vocab-gym/services/vocab-gym-deck.service";
-import { smoothScrollToElement } from "@/lib/motion";
+import {
+  buildPracticeAutoName,
+  normalizeIdList,
+  sanitizePracticeName,
+  validatePracticeLessonSelection,
+} from "@/features/vocab-gym/utils/create-practice";
 import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import {
   isAccessTokenActive,
@@ -49,16 +54,6 @@ function generatePracticeId(): ID {
   }
 
   return `practice-${Date.now()}-${Math.round(Math.random() * 1_000_000)}`;
-}
-
-function buildPracticeName(existingCount: number, targetCount: number): string {
-  return `Practice ${existingCount + 1} (${targetCount} words)`;
-}
-
-function normalizeCourseIds(values: ID[]): ID[] {
-  return Array.from(
-    new Set(values.map((value) => value.trim()).filter(Boolean)),
-  );
 }
 
 function mergeLessonsById(current: ILesson[], incoming: ILesson[]): ILesson[] {
@@ -83,6 +78,8 @@ export default function VocabGymPage() {
   const navigate = useNavigate();
   const pageRootRef = useRef<HTMLElement | null>(null);
   const vocabularyTopRef = useRef<HTMLDivElement | null>(null);
+  const vocabularyScrollTweenRef = useRef<gsap.core.Tween | null>(null);
+  const pendingVocabularyScrollRef = useRef(false);
   const vocabularyByCourseIdRef = useRef<Partial<Record<ID, IVocabulary[]>>>(
     {},
   );
@@ -207,7 +204,7 @@ export default function VocabGymPage() {
 
   const ensureVocabularyForCourseIds = useCallback(
     async (courseIds: ID[], foreground = true) => {
-      const normalizedCourseIds = normalizeCourseIds(courseIds);
+      const normalizedCourseIds = normalizeIdList(courseIds);
       if (normalizedCourseIds.length < 1) {
         return;
       }
@@ -329,6 +326,13 @@ export default function VocabGymPage() {
 
     return () => {
       context.revert();
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      vocabularyScrollTweenRef.current?.kill();
+      vocabularyScrollTweenRef.current = null;
     };
   }, []);
 
@@ -483,6 +487,8 @@ export default function VocabGymPage() {
     return (coursesQuery.data ?? []).map((course) => ({
       id: course._id,
       label: `HSK ${course.level}: ${course.titleEn}`,
+      level: course.level,
+      order: course.order,
     }));
   }, [coursesQuery.data]);
 
@@ -499,6 +505,8 @@ export default function VocabGymPage() {
         courseId,
         label: lessonLabel,
         order: lesson.order,
+        courseLevel: course?.level,
+        courseOrder: course?.order,
       };
     });
   }, [courseMap, lessonsPool]);
@@ -564,25 +572,73 @@ export default function VocabGymPage() {
 
   const createPractice = useCallback(
     async (input: CreateVocabGymPracticeInput) => {
-      const cleanCourseIds = Array.from(
-        new Set(input.courseIds.map((id) => id.trim()).filter(Boolean)),
-      );
+      const cleanCourseIds = normalizeIdList(input.courseIds);
 
       if (cleanCourseIds.length < 1) {
         toastError("Create failed", "Select at least one course.");
         return;
       }
 
+      const availableLessons = lessonOptionsForModal.filter((lesson) => {
+        return cleanCourseIds.includes(lesson.courseId);
+      });
+      const availableLessonIds = new Set(availableLessons.map((lesson) => lesson.id));
+      const scopedLessonIds = normalizeIdList(input.lessonIds).filter((lessonId) => {
+        return availableLessonIds.has(lessonId);
+      });
+
+      const lessonValidation = validatePracticeLessonSelection({
+        selectedCourseIds: cleanCourseIds,
+        lessonSelectionMode: input.lessonSelectionMode,
+        lessonIds: scopedLessonIds,
+        lessonRangeStartId: input.lessonRangeStartId,
+        lessonRangeEndId: input.lessonRangeEndId,
+        availableLessons,
+      });
+
+      if (!lessonValidation.valid) {
+        toastError("Create failed", lessonValidation.message);
+        return;
+      }
+
+      const lessonIdsForMode =
+        input.lessonSelectionMode === "single"
+          ? scopedLessonIds.slice(0, 1)
+          : input.lessonSelectionMode === "multiple"
+            ? scopedLessonIds
+            : [];
+      const lessonRangeStartId =
+        input.lessonSelectionMode === "range"
+          ? input.lessonRangeStartId?.trim() || null
+          : null;
+      const lessonRangeEndId =
+        input.lessonSelectionMode === "range"
+          ? input.lessonRangeEndId?.trim() || null
+          : null;
+
+      const resolvedPracticeName =
+        sanitizePracticeName(input.name) ||
+        buildPracticeAutoName({
+          targetCount: input.targetCount,
+          selectedCourseIds: cleanCourseIds,
+          lessonSelectionMode: input.lessonSelectionMode,
+          lessonIds: lessonIdsForMode,
+          lessonRangeStartId,
+          lessonRangeEndId,
+          courseOptions,
+          lessonOptions: availableLessons,
+        });
+
       const now = new Date().toISOString();
       const nextPractice: IVocabGymPracticeConfig = {
         id: generatePracticeId(),
-        name: buildPracticeName(savedPractices.length, input.targetCount),
+        name: resolvedPracticeName,
         targetCount: input.targetCount,
         courseIds: cleanCourseIds,
         lessonSelectionMode: input.lessonSelectionMode,
-        lessonIds: input.lessonIds,
-        lessonRangeStartId: input.lessonRangeStartId ?? null,
-        lessonRangeEndId: input.lessonRangeEndId ?? null,
+        lessonIds: lessonIdsForMode,
+        lessonRangeStartId,
+        lessonRangeEndId,
         orderMode: "random",
         direction: input.direction,
         completedAt: null,
@@ -617,6 +673,8 @@ export default function VocabGymPage() {
       }
     },
     [
+      courseOptions,
+      lessonOptionsForModal,
       navigate,
       persistPractices,
       savedPractices,
@@ -697,27 +755,122 @@ export default function VocabGymPage() {
   );
 
   const scrollVocabularyToTop = useCallback(() => {
-    smoothScrollToElement(vocabularyTopRef.current, {
-      offsetTop: 96,
-      minDurationMs: 220,
-      maxDurationMs: 420,
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const target = vocabularyTopRef.current;
+    if (!target) {
+      return;
+    }
+
+    const activeElement = document.activeElement;
+    if (activeElement instanceof HTMLElement) {
+      activeElement.blur();
+    }
+
+    const currentY = Math.max(
+      0,
+      window.scrollY,
+      window.pageYOffset,
+      document.documentElement.scrollTop,
+    );
+    const maxY = Math.max(
+      0,
+      Math.max(
+        document.documentElement.scrollHeight,
+        document.body.scrollHeight,
+      ) - window.innerHeight,
+    );
+    const targetY = Math.min(
+      maxY,
+      Math.max(0, currentY + target.getBoundingClientRect().top - 96),
+    );
+    // Pagination should never push viewport down before moving up.
+    const safeTargetY = Math.min(currentY, targetY);
+    const distance = safeTargetY - currentY;
+
+    if (Math.abs(distance) < 2) {
+      return;
+    }
+
+    vocabularyScrollTweenRef.current?.kill();
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.scrollTo({
+        top: safeTargetY,
+        behavior: "auto",
+      });
+      return;
+    }
+
+    const state = {
+      y: currentY,
+    };
+
+    vocabularyScrollTweenRef.current = gsap.to(state, {
+      y: safeTargetY,
+      duration: Math.min(0.42, Math.max(0.22, Math.abs(distance) * 0.00042)),
+      ease: "power2.out",
+      overwrite: true,
+      onUpdate: () => {
+        window.scrollTo({
+          top: state.y,
+          behavior: "auto",
+        });
+      },
+      onComplete: () => {
+        vocabularyScrollTweenRef.current = null;
+      },
+      onInterrupt: () => {
+        vocabularyScrollTweenRef.current = null;
+      },
     });
   }, []);
 
+  useEffect(() => {
+    if (!pendingVocabularyScrollRef.current) {
+      return;
+    }
+
+    if (typeof window === "undefined") {
+      pendingVocabularyScrollRef.current = false;
+      return;
+    }
+
+    pendingVocabularyScrollRef.current = false;
+
+    const frameId = window.requestAnimationFrame(() => {
+      scrollVocabularyToTop();
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [browse.page, browse.pageSize, scrollVocabularyToTop]);
+
   const handleVocabularyPageChange = useCallback(
     (nextPage: number) => {
+      if (nextPage === browse.page) {
+        return;
+      }
+
+      pendingVocabularyScrollRef.current = true;
       browse.setPage(nextPage);
-      scrollVocabularyToTop();
     },
-    [browse, scrollVocabularyToTop],
+    [browse],
   );
 
   const handleVocabularyPageSizeChange = useCallback(
     (nextPageSize: number) => {
+      if (nextPageSize === browse.pageSize) {
+        return;
+      }
+
+      pendingVocabularyScrollRef.current = true;
       browse.setPageSize(nextPageSize);
-      scrollVocabularyToTop();
     },
-    [browse, scrollVocabularyToTop],
+    [browse],
   );
 
   if (!isAuthenticated) {
@@ -795,7 +948,7 @@ export default function VocabGymPage() {
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[1.25fr,0.75fr]">
         <article
-          className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
+          className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm [overflow-anchor:none] sm:p-5"
           data-vocab-gym-animate
         >
           <VocabGymFilterBar

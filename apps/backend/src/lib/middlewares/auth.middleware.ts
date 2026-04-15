@@ -18,23 +18,23 @@ function extractAccessTokenFromRequest(req: {
   cookies?: Record<string, unknown>;
   headers?: Record<string, unknown>;
 }): string | null {
+  const authHeader = req.headers?.authorization;
+  if (typeof authHeader === "string") {
+    const normalized = authHeader.trim();
+    if (normalized.toLowerCase().startsWith("bearer ")) {
+      const token = normalized.slice(7).trim();
+      if (token.length > 0) {
+        return token;
+      }
+    }
+  }
+
   const fromCookie = req.cookies?.accessToken;
   if (typeof fromCookie === "string" && fromCookie.trim().length > 0) {
     return fromCookie.trim();
   }
 
-  const authHeader = req.headers?.authorization;
-  if (typeof authHeader !== "string") {
-    return null;
-  }
-
-  const normalized = authHeader.trim();
-  if (!normalized.toLowerCase().startsWith("bearer ")) {
-    return null;
-  }
-
-  const token = normalized.slice(7).trim();
-  return token.length > 0 ? token : null;
+  return null;
 }
 
 function normalizeRoleFromClaims(claims: Record<string, unknown>): TAuthRole {
@@ -42,7 +42,8 @@ function normalizeRoleFromClaims(claims: Record<string, unknown>): TAuthRole {
     return "admin";
   }
 
-  const role = typeof claims.role === "string" ? claims.role.trim().toLowerCase() : "";
+  const role =
+    typeof claims.role === "string" ? claims.role.trim().toLowerCase() : "";
   if (role === "admin") {
     return "admin";
   }
@@ -87,10 +88,12 @@ export const requireAuth = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const token = extractAccessTokenFromRequest(req as unknown as {
-      cookies?: Record<string, unknown>;
-      headers?: Record<string, unknown>;
-    });
+    const token = extractAccessTokenFromRequest(
+      req as unknown as {
+        cookies?: Record<string, unknown>;
+        headers?: Record<string, unknown>;
+      },
+    );
 
     if (!token) {
       throw new AppError(401, "Access token required");

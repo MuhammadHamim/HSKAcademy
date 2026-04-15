@@ -7,6 +7,7 @@ import type {
   VocabGymFlashDirection,
 } from "@repo/types";
 import { FlashcardsTab } from "@/features/lesson/components/FlashcardsTab";
+import { FlashcardDirectionSelector } from "@/features/vocab-gym/components/FlashcardDirectionSelector";
 import {
   patchVocabGymCloudState,
   preloadVocabGymCloudState,
@@ -21,15 +22,6 @@ import {
   useLearnerAuthStore,
 } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
-
-const DIRECTION_OPTIONS: Array<{
-  value: VocabGymFlashDirection;
-  label: string;
-}> = [
-  { value: "zh-en", label: "Chinese to English" },
-  { value: "en-zh", label: "English to Chinese" },
-  { value: "pinyin-zh", label: "Pinyin to Chinese" },
-];
 
 export default function VocabGymPracticePage() {
   const navigate = useNavigate();
@@ -317,34 +309,11 @@ export default function VocabGymPracticePage() {
           </article>
         ) : (
           <article className="rounded-md border border-border bg-card p-4 shadow-sm sm:p-5">
-            {/* Compact direction selector */}
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Direction
-              </p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {DIRECTION_OPTIONS.map((option) => {
-                  const active = option.value === direction;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => {
-                        setDirection(option.value);
-                      }}
-                      className={[
-                        "inline-flex h-8 px-3 rounded-md border text-xs font-semibold transition whitespace-nowrap",
-                        active
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-card text-foreground hover:bg-muted",
-                      ].join(" ")}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <FlashcardDirectionSelector
+              value={direction}
+              onChange={setDirection}
+              className="mb-3"
+            />
 
             <FlashcardsTab
               vocabulary={deck}

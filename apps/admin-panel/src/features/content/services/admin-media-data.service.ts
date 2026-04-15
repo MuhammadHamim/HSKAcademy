@@ -13,6 +13,59 @@ function normalizeString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const normalizedToken = normalizeString(token);
+  if (!normalizedToken) {
+    return null;
+  }
+
+  const segments = normalizedToken.split(".");
+  if (segments.length < 2) {
+    return null;
+  }
+
+  const payloadSegmentRaw = segments[1];
+  if (!payloadSegmentRaw) {
+    return null;
+  }
+
+  const payloadSegment = payloadSegmentRaw
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(payloadSegmentRaw.length / 4) * 4, "=");
+
+  if (typeof atob !== "function") {
+    return null;
+  }
+
+  try {
+    const rawPayload = atob(payloadSegment);
+    const parsed = JSON.parse(rawPayload) as unknown;
+
+    if (!parsed || typeof parsed !== "object") {
+      return null;
+    }
+
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function isFirebaseIdToken(token: string): boolean {
+  const payload = decodeJwtPayload(token);
+  if (!payload) {
+    return false;
+  }
+
+  const issuer = payload.iss;
+  if (typeof issuer === "string" && issuer.includes("securetoken.google.com")) {
+    return true;
+  }
+
+  return typeof payload.firebase === "object" && payload.firebase !== null;
+}
+
 function isUnauthorizedError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
     return false;
@@ -24,16 +77,25 @@ function isUnauthorizedError(error: unknown): boolean {
 
 async function resolveAdminAccessToken(accessToken?: string): Promise<string> {
   const provided = normalizeString(accessToken);
-
-  try {
-    return await getAdminFirebaseAccessToken();
-  } catch (error) {
-    if (provided) {
+  if (provided) {
+    if (isFirebaseIdToken(provided)) {
       return provided;
     }
 
-    throw error;
+    // Some admin pages can still hold a legacy JWT in localStorage. For
+    // Firebase-protected media endpoints, prefer a live Firebase ID token.
+    const firebaseToken = normalizeString(
+      await getAdminFirebaseAccessToken().catch(() => ""),
+    );
+
+    if (firebaseToken) {
+      return firebaseToken;
+    }
+
+    return provided;
   }
+
+  return getAdminFirebaseAccessToken();
 }
 
 async function withFirebaseTokenRetry<T>(

@@ -28,6 +28,8 @@ type FirestoreLessonAudioGenerationPayload = {
 };
 
 const AUDIO_SYNTH_SOURCE = "admin-panel";
+const AUDIO_GENERATION_CONCURRENCY = 4;
+const FIRESTORE_UPDATE_CONCURRENCY = 4;
 const SCOPE_SYNTH_PURPOSE: Record<LessonAudioGenerationScope, string> = {
   vocabulary: "vocabulary-generated-audio",
   "reading-line": "reading-line-generated-audio",
@@ -40,6 +42,32 @@ function normalizeString(value: unknown): string {
 
 function normalizeTextKey(value: string): string {
   return value.trim().replace(/\s+/g, " ");
+}
+
+async function mapWithConcurrency<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  if (items.length === 0) {
+    return;
+  }
+
+  const maxConcurrency = Math.max(1, Math.floor(concurrency));
+  const poolSize = Math.min(maxConcurrency, items.length);
+  let cursor = 0;
+
+  const runWorker = async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+
+      await worker(items[index] as T, index);
+    }
+  };
+
+  const workers = Array.from({ length: poolSize }, () => runWorker());
+  await Promise.all(workers);
 }
 
 function ensureScopePayload(
@@ -110,6 +138,7 @@ async function resolveAudioUrlForText(params: {
   currentAudioUrl: string;
   forceRegenerate: boolean;
   dedupeCache: Map<string, string>;
+  dedupeInFlight: Map<string, Promise<string>>;
   accessToken?: string;
 }): Promise<{ url: string; mode: "generated" | "reused" | "deduplicated" }> {
   const textKey = normalizeTextKey(params.text);
@@ -133,21 +162,39 @@ async function resolveAudioUrlForText(params: {
     };
   }
 
-  const synthesized = await synthesizeAdminAudioData(
-    buildSynthesizeOptions(params.scope, params.text),
-    params.accessToken,
-  );
-
-  const nextUrl = normalizeString(synthesized.url);
-  if (!nextUrl) {
-    throw new Error("Generated audio URL is empty.");
+  const inFlight = params.dedupeInFlight.get(textKey);
+  if (inFlight) {
+    return {
+      url: await inFlight,
+      mode: "deduplicated",
+    };
   }
 
-  params.dedupeCache.set(textKey, nextUrl);
-  return {
-    url: nextUrl,
-    mode: "generated",
-  };
+  const generationPromise = (async () => {
+    const synthesized = await synthesizeAdminAudioData(
+      buildSynthesizeOptions(params.scope, params.text),
+      params.accessToken,
+    );
+
+    const nextUrl = normalizeString(synthesized.url);
+    if (!nextUrl) {
+      throw new Error("Generated audio URL is empty.");
+    }
+
+    params.dedupeCache.set(textKey, nextUrl);
+    return nextUrl;
+  })();
+
+  params.dedupeInFlight.set(textKey, generationPromise);
+
+  try {
+    return {
+      url: await generationPromise,
+      mode: "generated",
+    };
+  } finally {
+    params.dedupeInFlight.delete(textKey);
+  }
 }
 
 function applyCounter(
@@ -177,6 +224,7 @@ export async function generateVocabularyLessonAudioInFirestore(
   );
   const result = createResult("vocabulary", courseId, lessonId);
   const dedupeCache = new Map<string, string>();
+  const dedupeInFlight = new Map<string, Promise<string>>();
 
   const items = await fetchAdminVocabularyData(
     {
@@ -188,44 +236,66 @@ export async function generateVocabularyLessonAudioInFirestore(
     accessToken,
   );
 
-  for (const item of items) {
-    const text = normalizeString(item.titleZh);
-    if (!text) {
-      continue;
-    }
+  const pendingUpdates: Array<{ id: string; audioUrl: string }> = [];
 
-    result.total += 1;
-
-    try {
-      const currentAudioUrl = normalizeString(item.audioUrl);
-      const audio = await resolveAudioUrlForText({
-        scope: "vocabulary",
-        text,
-        currentAudioUrl,
-        forceRegenerate,
-        dedupeCache,
-        accessToken,
-      });
-
-      applyCounter(result, audio.mode);
-
-      if (audio.url === currentAudioUrl) {
-        result.skipped += 1;
-        continue;
+  await mapWithConcurrency(
+    items,
+    AUDIO_GENERATION_CONCURRENCY,
+    async (item) => {
+      const text = normalizeString(item.titleZh);
+      if (!text) {
+        return;
       }
 
-      await updateAdminVocabularyData(
-        item._id,
-        {
+      result.total += 1;
+
+      try {
+        const currentAudioUrl = normalizeString(item.audioUrl);
+        const audio = await resolveAudioUrlForText({
+          scope: "vocabulary",
+          text,
+          currentAudioUrl,
+          forceRegenerate,
+          dedupeCache,
+          dedupeInFlight,
+          accessToken,
+        });
+
+        applyCounter(result, audio.mode);
+
+        if (audio.url === currentAudioUrl) {
+          result.skipped += 1;
+          return;
+        }
+
+        pendingUpdates.push({
+          id: item._id,
           audioUrl: audio.url,
-        },
-        accessToken,
-      );
-      result.updated += 1;
-    } catch (error) {
-      pushFailure(result, item._id, toErrorMessage(error));
-    }
-  }
+        });
+      } catch (error) {
+        pushFailure(result, item._id, toErrorMessage(error));
+      }
+    },
+  );
+
+  await mapWithConcurrency(
+    pendingUpdates,
+    FIRESTORE_UPDATE_CONCURRENCY,
+    async (update) => {
+      try {
+        await updateAdminVocabularyData(
+          update.id,
+          {
+            audioUrl: update.audioUrl,
+          },
+          accessToken,
+        );
+        result.updated += 1;
+      } catch (error) {
+        pushFailure(result, update.id, toErrorMessage(error));
+      }
+    },
+  );
 
   return result;
 }
@@ -240,6 +310,7 @@ export async function generateReadingLessonAudioInFirestore(
   );
   const result = createResult("reading-line", courseId, lessonId);
   const dedupeCache = new Map<string, string>();
+  const dedupeInFlight = new Map<string, Promise<string>>();
 
   const readings = await fetchAdminReadingData(
     {
@@ -251,82 +322,111 @@ export async function generateReadingLessonAudioInFirestore(
     accessToken,
   );
 
-  for (const reading of readings) {
-    const contentBlocks = Array.isArray(reading.content) ? reading.content : [];
-    if (contentBlocks.length === 0) {
-      continue;
-    }
+  const readingMutations = readings
+    .map((reading) => {
+      const contentBlocks = Array.isArray(reading.content)
+        ? reading.content
+        : [];
 
-    const nextContent = contentBlocks.map((block) => ({ ...block }));
-    const changedLineIds: string[] = [];
-
-    for (let index = 0; index < nextContent.length; index += 1) {
-      const block = nextContent[index];
-      if (!block) {
-        continue;
+      if (contentBlocks.length === 0) {
+        return null;
       }
 
-      const text = normalizeString(block.textZh);
-      if (!text) {
-        continue;
-      }
+      return {
+        readingId: reading._id,
+        nextContent: contentBlocks.map((block) => ({ ...block })),
+        changedLineIds: [] as string[],
+      };
+    })
+    .filter(
+      (
+        mutation,
+      ): mutation is {
+        readingId: string;
+        nextContent: IReading["content"];
+        changedLineIds: string[];
+      } => mutation !== null,
+    );
 
-      result.total += 1;
-
-      const lineOrder =
-        typeof block.order === "number" && Number.isFinite(block.order)
-          ? block.order
-          : index + 1;
-      const lineId = `${reading._id}:line-${lineOrder}`;
-
-      try {
-        const currentAudioUrl = normalizeString(block.textAudio);
-        const audio = await resolveAudioUrlForText({
-          scope: "reading-line",
-          text,
-          currentAudioUrl,
-          forceRegenerate,
-          dedupeCache,
-          accessToken,
-        });
-
-        applyCounter(result, audio.mode);
-
-        if (audio.url === currentAudioUrl) {
-          result.skipped += 1;
+  await mapWithConcurrency(
+    readingMutations,
+    AUDIO_GENERATION_CONCURRENCY,
+    async (mutation) => {
+      for (let index = 0; index < mutation.nextContent.length; index += 1) {
+        const block = mutation.nextContent[index];
+        if (!block) {
           continue;
         }
 
-        nextContent[index] = {
-          ...block,
-          textAudio: audio.url,
-        };
-        changedLineIds.push(lineId);
+        const text = normalizeString(block.textZh);
+        if (!text) {
+          continue;
+        }
+
+        result.total += 1;
+
+        const lineOrder =
+          typeof block.order === "number" && Number.isFinite(block.order)
+            ? block.order
+            : index + 1;
+        const lineId = `${mutation.readingId}:line-${lineOrder}`;
+
+        try {
+          const currentAudioUrl = normalizeString(block.textAudio);
+          const audio = await resolveAudioUrlForText({
+            scope: "reading-line",
+            text,
+            currentAudioUrl,
+            forceRegenerate,
+            dedupeCache,
+            dedupeInFlight,
+            accessToken,
+          });
+
+          applyCounter(result, audio.mode);
+
+          if (audio.url === currentAudioUrl) {
+            result.skipped += 1;
+            continue;
+          }
+
+          mutation.nextContent[index] = {
+            ...block,
+            textAudio: audio.url,
+          };
+          mutation.changedLineIds.push(lineId);
+        } catch (error) {
+          pushFailure(result, lineId, toErrorMessage(error));
+        }
+      }
+    },
+  );
+
+  const pendingUpdates = readingMutations.filter(
+    (mutation) => mutation.changedLineIds.length > 0,
+  );
+
+  await mapWithConcurrency(
+    pendingUpdates,
+    FIRESTORE_UPDATE_CONCURRENCY,
+    async (mutation) => {
+      try {
+        await updateAdminReadingData(
+          mutation.readingId,
+          {
+            content: mutation.nextContent,
+          },
+          accessToken,
+        );
+        result.updated += mutation.changedLineIds.length;
       } catch (error) {
-        pushFailure(result, lineId, toErrorMessage(error));
+        const reason = toErrorMessage(error);
+        for (const lineId of mutation.changedLineIds) {
+          pushFailure(result, lineId, reason);
+        }
       }
-    }
-
-    if (changedLineIds.length === 0) {
-      continue;
-    }
-
-    try {
-      await updateAdminReadingData(
-        reading._id,
-        {
-          content: nextContent,
-        },
-        accessToken,
-      );
-      result.updated += changedLineIds.length;
-    } catch (error) {
-      const reason = toErrorMessage(error);
-      for (const lineId of changedLineIds) {
-        pushFailure(result, lineId, reason);
-      }
-    }
-  }
+    },
+  );
 
   return result;
 }
@@ -341,6 +441,7 @@ export async function generateGrammarLessonAudioInFirestore(
   );
   const result = createResult("grammar-example", courseId, lessonId);
   const dedupeCache = new Map<string, string>();
+  const dedupeInFlight = new Map<string, Promise<string>>();
 
   const grammarItems = await fetchAdminGrammarData(
     {
@@ -352,82 +453,109 @@ export async function generateGrammarLessonAudioInFirestore(
     accessToken,
   );
 
-  for (const grammar of grammarItems) {
-    const examples = Array.isArray(grammar.examples) ? grammar.examples : [];
-    if (examples.length === 0) {
-      continue;
-    }
+  const grammarMutations = grammarItems
+    .map((grammar) => {
+      const examples = Array.isArray(grammar.examples) ? grammar.examples : [];
 
-    const nextExamples = examples.map((example) => ({ ...example }));
-    const changedExampleIds: string[] = [];
-
-    for (let index = 0; index < nextExamples.length; index += 1) {
-      const example = nextExamples[index];
-      if (!example) {
-        continue;
+      if (examples.length === 0) {
+        return null;
       }
 
-      const text = normalizeString(example.textZh);
-      if (!text) {
-        continue;
-      }
+      return {
+        grammarId: grammar._id,
+        nextExamples: examples.map((example) => ({ ...example })),
+        changedExampleIds: [] as string[],
+      };
+    })
+    .filter(
+      (
+        mutation,
+      ): mutation is {
+        grammarId: string;
+        nextExamples: IGrammar["examples"];
+        changedExampleIds: string[];
+      } => mutation !== null,
+    );
 
-      result.total += 1;
-
-      const exampleOrder =
-        typeof example.order === "number" && Number.isFinite(example.order)
-          ? example.order
-          : index + 1;
-      const exampleId = `${grammar._id}:example-${exampleOrder}`;
-
-      try {
-        const currentAudioUrl = normalizeString(example.textAudio);
-        const audio = await resolveAudioUrlForText({
-          scope: "grammar-example",
-          text,
-          currentAudioUrl,
-          forceRegenerate,
-          dedupeCache,
-          accessToken,
-        });
-
-        applyCounter(result, audio.mode);
-
-        if (audio.url === currentAudioUrl) {
-          result.skipped += 1;
+  await mapWithConcurrency(
+    grammarMutations,
+    AUDIO_GENERATION_CONCURRENCY,
+    async (mutation) => {
+      for (let index = 0; index < mutation.nextExamples.length; index += 1) {
+        const example = mutation.nextExamples[index];
+        if (!example) {
           continue;
         }
 
-        nextExamples[index] = {
-          ...example,
-          textAudio: audio.url,
-        };
-        changedExampleIds.push(exampleId);
+        const text = normalizeString(example.textZh);
+        if (!text) {
+          continue;
+        }
+
+        result.total += 1;
+
+        const exampleOrder =
+          typeof example.order === "number" && Number.isFinite(example.order)
+            ? example.order
+            : index + 1;
+        const exampleId = `${mutation.grammarId}:example-${exampleOrder}`;
+
+        try {
+          const currentAudioUrl = normalizeString(example.textAudio);
+          const audio = await resolveAudioUrlForText({
+            scope: "grammar-example",
+            text,
+            currentAudioUrl,
+            forceRegenerate,
+            dedupeCache,
+            dedupeInFlight,
+            accessToken,
+          });
+
+          applyCounter(result, audio.mode);
+
+          if (audio.url === currentAudioUrl) {
+            result.skipped += 1;
+            continue;
+          }
+
+          mutation.nextExamples[index] = {
+            ...example,
+            textAudio: audio.url,
+          };
+          mutation.changedExampleIds.push(exampleId);
+        } catch (error) {
+          pushFailure(result, exampleId, toErrorMessage(error));
+        }
+      }
+    },
+  );
+
+  const pendingUpdates = grammarMutations.filter(
+    (mutation) => mutation.changedExampleIds.length > 0,
+  );
+
+  await mapWithConcurrency(
+    pendingUpdates,
+    FIRESTORE_UPDATE_CONCURRENCY,
+    async (mutation) => {
+      try {
+        await updateAdminGrammarData(
+          mutation.grammarId,
+          {
+            examples: mutation.nextExamples as IGrammar["examples"],
+          },
+          accessToken,
+        );
+        result.updated += mutation.changedExampleIds.length;
       } catch (error) {
-        pushFailure(result, exampleId, toErrorMessage(error));
+        const reason = toErrorMessage(error);
+        for (const exampleId of mutation.changedExampleIds) {
+          pushFailure(result, exampleId, reason);
+        }
       }
-    }
-
-    if (changedExampleIds.length === 0) {
-      continue;
-    }
-
-    try {
-      await updateAdminGrammarData(
-        grammar._id,
-        {
-          examples: nextExamples as IGrammar["examples"],
-        },
-        accessToken,
-      );
-      result.updated += changedExampleIds.length;
-    } catch (error) {
-      const reason = toErrorMessage(error);
-      for (const exampleId of changedExampleIds) {
-        pushFailure(result, exampleId, reason);
-      }
-    }
-  }
+    },
+  );
 
   return result;
 }

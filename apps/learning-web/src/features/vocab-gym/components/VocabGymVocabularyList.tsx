@@ -91,7 +91,7 @@ export function VocabGymVocabularyList({
   }, [items, page, pageSize]);
 
   return (
-    <div className="grid min-w-0 gap-2.5">
+    <div className="grid min-w-0 gap-2.5 [overflow-anchor:none]">
       {/* Header with pagination info and toggles */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+﻿import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { Link, useLoaderData, useNavigate } from "react-router";
 import {
@@ -10,10 +10,12 @@ import {
   PenSquare,
   type LucideIcon,
 } from "lucide-react";
+import type { VocabGymFlashDirection } from "@repo/types";
 import {
   useLessonPreferencesStore,
   type StandardTab,
 } from "@/stores/lessonPreferences.store";
+import { FlashcardDirectionSelector } from "@/features/vocab-gym/components/FlashcardDirectionSelector";
 import type { LessonLoaderData } from "./lesson.types";
 import { LessonHeader } from "./LessonHeader";
 import { useLessonProgress } from "../hooks/useLessonProgress";
@@ -207,6 +209,8 @@ export function LessonPage() {
   const setActiveStandardTab = useLessonPreferencesStore(
     (state) => state.setActiveStandardTab,
   );
+  const [flashcardDirection, setFlashcardDirection] =
+    useState<VocabGymFlashDirection>("zh-en");
 
   const sortedLessons = useMemo(
     () => data.lessons.slice().sort((left, right) => left.order - right.order),
@@ -680,12 +684,17 @@ export function LessonPage() {
           </div>
         ) : null}
         {activeStandardTab === "flashcards" ? (
-          <div data-tab-motion-item>
+          <div data-tab-motion-item className="grid gap-3">
+            <FlashcardDirectionSelector
+              value={flashcardDirection}
+              onChange={setFlashcardDirection}
+            />
             <Suspense fallback={<TabLoadingFallback label="flashcards" />}>
               <LazyFlashcardsTab
                 vocabulary={vocabulary}
                 courseId={data.course._id}
                 lessonId={data.lesson._id}
+                direction={flashcardDirection}
               />
             </Suspense>
           </div>

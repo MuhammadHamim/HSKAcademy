@@ -10,6 +10,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
@@ -151,6 +152,28 @@ function ensureReadingContent(value: unknown): IContentBlock[] {
   return blocks;
 }
 
+function isMissingIndexFirestoreError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const code = (error as { code?: unknown }).code;
+  const message =
+    (error as { message?: unknown }).message ??
+    (error as { toString?: () => string }).toString?.();
+
+  if (typeof message !== "string") {
+    return false;
+  }
+
+  const normalized = message.toLowerCase();
+  const hasIndexHint =
+    normalized.includes("requires an index") ||
+    normalized.includes("create it here");
+
+  return code === "failed-precondition" && hasIndexHint;
+}
+
 function ensureReadingPayload(payload: Partial<IReading>): {
   course: string;
   lesson: string;
@@ -252,9 +275,26 @@ async function fetchAdminReadingsFromFirestore(
 ): Promise<IReading[]> {
   await ensureFirebaseAdminAccess();
 
-  const snapshot = await getDocs(
-    query(collection(firestoreDb, READING_COLLECTION)),
-  );
+  const courseFilter = normalizeString(params?.course);
+  const lessonFilter = normalizeString(params?.lesson);
+  const constraints = [
+    ...(courseFilter ? [where("course", "==", courseFilter)] : []),
+    ...(lessonFilter ? [where("lesson", "==", lessonFilter)] : []),
+  ];
+
+  let snapshot;
+
+  try {
+    snapshot = await getDocs(
+      query(collection(firestoreDb, READING_COLLECTION), ...constraints),
+    );
+  } catch (error) {
+    if (constraints.length > 0 && isMissingIndexFirestoreError(error)) {
+      snapshot = await getDocs(query(collection(firestoreDb, READING_COLLECTION)));
+    } else {
+      throw error;
+    }
+  }
 
   const mapped: IReading[] = [];
 

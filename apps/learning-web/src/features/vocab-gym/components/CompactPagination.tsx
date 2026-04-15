@@ -61,7 +61,13 @@ export function CompactPagination({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => onPageChange(Math.max(1, page - 1))}
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClick={(event) => {
+              event.currentTarget.blur();
+              onPageChange(Math.max(1, page - 1));
+            }}
             disabled={page <= 1}
             className="h-8 px-2 rounded-md border border-border bg-card hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition inline-flex items-center"
             title="Previous page"
@@ -77,7 +83,13 @@ export function CompactPagination({
 
           <button
             type="button"
-            onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClick={(event) => {
+              event.currentTarget.blur();
+              onPageChange(Math.min(totalPages, page + 1));
+            }}
             disabled={page >= totalPages}
             className="h-8 px-2 rounded-md border border-border bg-card hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition inline-flex items-center"
             title="Next page"
@@ -95,6 +107,7 @@ export function CompactPagination({
           onChange={(e) => {
             const p = Number.parseInt(e.target.value, 10);
             if (Number.isFinite(p) && p > 0) {
+              e.currentTarget.blur();
               onPageChange(p);
             }
           }}
