@@ -1,0 +1,923 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { Plus } from "lucide-react";
+import { gsap } from "gsap";
+import type {
+  ICourse,
+  ID,
+  ILesson,
+  IVocabGymPracticeConfig,
+  IVocabulary,
+  VocabGymOrderMode,
+} from "@repo/types";
+import { usePublishedCoursesQuery } from "@/features/course/queries";
+import {
+  type CreateVocabGymPracticeInput,
+  VocabGymCreatePracticeModal,
+} from "@/features/vocab-gym/components/VocabGymCreatePracticeModal";
+import { VocabGymPracticeList } from "@/features/vocab-gym/components/VocabGymPracticeList";
+import { VocabGymVocabularyList } from "@/features/vocab-gym/components/VocabGymVocabularyList";
+import { VocabGymFilterBar } from "@/features/vocab-gym/components/VocabGymFilterBar";
+import { useVocabGymVocabularyBrowse } from "@/features/vocab-gym/hooks/useVocabGymVocabularyBrowse";
+import {
+  patchVocabGymCloudState,
+  preloadVocabGymCloudState,
+} from "@/features/vocab-gym/queries";
+import {
+  fetchLessonsByCourseIds,
+  sortLessonsByCourseOrder,
+  fetchVocabularyByCourseIds,
+} from "@/features/vocab-gym/services/vocab-gym-deck.service";
+import { smoothScrollToElement } from "@/lib/motion";
+import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
+import {
+  isAccessTokenActive,
+  useLearnerAuthStore,
+} from "@/stores/learnerAuth.store";
+import { useLearnerToastStore } from "@/stores/learner-toast-store";
+
+function normalizeLessonCourseId(lesson: ILesson): ID {
+  return typeof lesson.course === "string" ? lesson.course : lesson.course._id;
+}
+
+function generatePracticeId(): ID {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+
+  return `practice-${Date.now()}-${Math.round(Math.random() * 1_000_000)}`;
+}
+
+function buildPracticeName(existingCount: number, targetCount: number): string {
+  return `Practice ${existingCount + 1} (${targetCount} words)`;
+}
+
+function normalizeCourseIds(values: ID[]): ID[] {
+  return Array.from(
+    new Set(values.map((value) => value.trim()).filter(Boolean)),
+  );
+}
+
+function mergeLessonsById(current: ILesson[], incoming: ILesson[]): ILesson[] {
+  if (incoming.length < 1) {
+    return current;
+  }
+
+  const merged = new Map<ID, ILesson>();
+
+  for (const lesson of current) {
+    merged.set(lesson._id, lesson);
+  }
+
+  for (const lesson of incoming) {
+    merged.set(lesson._id, lesson);
+  }
+
+  return sortLessonsByCourseOrder(Array.from(merged.values()));
+}
+
+export default function VocabGymPage() {
+  const navigate = useNavigate();
+  const pageRootRef = useRef<HTMLElement | null>(null);
+  const vocabularyTopRef = useRef<HTMLDivElement | null>(null);
+  const vocabularyByCourseIdRef = useRef<Partial<Record<ID, IVocabulary[]>>>(
+    {},
+  );
+  const vocabularyFetchInflightRef = useRef<Set<ID>>(new Set());
+
+  const accessToken = useLearnerAuthStore((state) => state.accessToken.trim());
+  const userId = useLearnerAuthStore((state) => state.user?._id ?? "");
+
+  const toastSuccess = useLearnerToastStore((state) => state.success);
+  const toastError = useLearnerToastStore((state) => state.error);
+  const toastInfo = useLearnerToastStore((state) => state.info);
+
+  const isAuthenticated = useMemo(
+    () => isAccessTokenActive(accessToken) && Boolean(userId.trim()),
+    [accessToken, userId],
+  );
+
+  const coursesQuery = usePublishedCoursesQuery({
+    enabled: isAuthenticated,
+    limit: 100,
+    staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
+  });
+
+  const allCourseIds = useMemo(
+    () => (coursesQuery.data ?? []).map((course) => course._id),
+    [coursesQuery.data],
+  );
+
+  const [vocabularyByCourseId, setVocabularyByCourseId] = useState<
+    Partial<Record<ID, IVocabulary[]>>
+  >({});
+  const [lessonsPool, setLessonsPool] = useState<ILesson[]>([]);
+  const [isLessonsLoading, setIsLessonsLoading] = useState(false);
+  const [isVocabularyLoading, setIsVocabularyLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<Error | null>(null);
+
+  const [savedPractices, setSavedPractices] = useState<
+    IVocabGymPracticeConfig[]
+  >([]);
+  const [activePracticeId, setActivePracticeId] = useState<ID | null>(null);
+  const [isPracticeBusy, setIsPracticeBusy] = useState(false);
+  const [isPracticeModalOpen, setIsPracticeModalOpen] = useState(false);
+
+  useEffect(() => {
+    vocabularyByCourseIdRef.current = vocabularyByCourseId;
+  }, [vocabularyByCourseId]);
+
+  useEffect(() => {
+    if (!isAuthenticated || allCourseIds.length < 1) {
+      setLessonsPool([]);
+      setIsLessonsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    let deferredLessonsLoadTimeoutId: ReturnType<typeof setTimeout> | null =
+      null;
+
+    const loadLessons = async () => {
+      setIsLessonsLoading(true);
+      setCatalogError(null);
+
+      try {
+        const firstCourseId = allCourseIds[0]!;
+        const firstLessons = await fetchLessonsByCourseIds([firstCourseId]);
+
+        if (!cancelled) {
+          setLessonsPool(firstLessons);
+          setIsLessonsLoading(false);
+        }
+
+        const remainingCourseIds = allCourseIds.slice(1);
+        if (remainingCourseIds.length < 1) {
+          return;
+        }
+
+        deferredLessonsLoadTimeoutId = setTimeout(() => {
+          void fetchLessonsByCourseIds(remainingCourseIds)
+            .then((remainingLessons) => {
+              if (cancelled || remainingLessons.length < 1) {
+                return;
+              }
+
+              setLessonsPool((current) => {
+                return mergeLessonsById(current, remainingLessons);
+              });
+            })
+            .catch((caughtError) => {
+              if (cancelled) {
+                return;
+              }
+
+              setCatalogError(
+                caughtError instanceof Error
+                  ? caughtError
+                  : new Error("Could not load lesson catalog."),
+              );
+            });
+        }, 80);
+      } catch (caughtError) {
+        if (!cancelled) {
+          setCatalogError(
+            caughtError instanceof Error
+              ? caughtError
+              : new Error("Could not load lesson catalog."),
+          );
+          setLessonsPool([]);
+          setIsLessonsLoading(false);
+        }
+      }
+    };
+
+    void loadLessons();
+
+    return () => {
+      cancelled = true;
+      if (deferredLessonsLoadTimeoutId) {
+        clearTimeout(deferredLessonsLoadTimeoutId);
+      }
+    };
+  }, [allCourseIds, isAuthenticated]);
+
+  const ensureVocabularyForCourseIds = useCallback(
+    async (courseIds: ID[], foreground = true) => {
+      const normalizedCourseIds = normalizeCourseIds(courseIds);
+      if (normalizedCourseIds.length < 1) {
+        return;
+      }
+
+      const missingCourseIds = normalizedCourseIds.filter((courseId) => {
+        if (vocabularyByCourseIdRef.current[courseId]) {
+          return false;
+        }
+
+        if (vocabularyFetchInflightRef.current.has(courseId)) {
+          return false;
+        }
+
+        return true;
+      });
+
+      if (missingCourseIds.length < 1) {
+        return;
+      }
+
+      for (const courseId of missingCourseIds) {
+        vocabularyFetchInflightRef.current.add(courseId);
+      }
+
+      if (foreground) {
+        const hasAnyVocabulary =
+          Object.keys(vocabularyByCourseIdRef.current).length > 0;
+        if (!hasAnyVocabulary) {
+          setIsVocabularyLoading(true);
+        }
+      }
+
+      setCatalogError(null);
+
+      try {
+        const fetchedEntries = await Promise.all(
+          missingCourseIds.map(async (courseId) => {
+            const vocabulary = await fetchVocabularyByCourseIds({
+              courseIds: [courseId],
+              maxFetchPerCourse: 800,
+            });
+
+            return {
+              courseId,
+              vocabulary,
+            };
+          }),
+        );
+
+        setVocabularyByCourseId((current) => {
+          const next = {
+            ...current,
+          };
+
+          for (const entry of fetchedEntries) {
+            next[entry.courseId] = entry.vocabulary;
+          }
+
+          return next;
+        });
+      } catch (caughtError) {
+        setCatalogError(
+          caughtError instanceof Error
+            ? caughtError
+            : new Error("Could not load vocabulary catalog."),
+        );
+      } finally {
+        for (const courseId of missingCourseIds) {
+          vocabularyFetchInflightRef.current.delete(courseId);
+        }
+
+        if (foreground) {
+          setIsVocabularyLoading(false);
+        }
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!isAuthenticated || allCourseIds.length < 1) {
+      setVocabularyByCourseId({});
+      vocabularyFetchInflightRef.current.clear();
+      setIsVocabularyLoading(false);
+      return;
+    }
+
+    void ensureVocabularyForCourseIds([allCourseIds[0]!], true);
+  }, [allCourseIds, ensureVocabularyForCourseIds, isAuthenticated]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    const root = pageRootRef.current;
+    if (!root) {
+      return;
+    }
+
+    const context = gsap.context(() => {
+      gsap.fromTo(
+        "[data-vocab-gym-animate]",
+        { opacity: 0, y: 14 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.5,
+          stagger: 0.08,
+          ease: "power2.out",
+          clearProps: "opacity,transform",
+        },
+      );
+    }, root);
+
+    return () => {
+      context.revert();
+    };
+  }, []);
+
+  const vocabularyPool = useMemo(() => {
+    return Object.values(vocabularyByCourseId).flatMap((items) => items ?? []);
+  }, [vocabularyByCourseId]);
+
+  const browse = useVocabGymVocabularyBrowse({
+    courses: coursesQuery.data ?? [],
+    lessons: lessonsPool,
+    vocabulary: vocabularyPool,
+  });
+
+  const isAllCoursesSelected =
+    browse.filters.selectedCourseId === browse.allCoursesValue;
+  const selectedCourseId = browse.filters.selectedCourseId;
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+
+    if (!selectedCourseId || selectedCourseId === browse.allCoursesValue) {
+      return;
+    }
+
+    void ensureVocabularyForCourseIds([selectedCourseId], true);
+  }, [
+    browse.allCoursesValue,
+    ensureVocabularyForCourseIds,
+    isAuthenticated,
+    selectedCourseId,
+  ]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+
+    if (!selectedCourseId || selectedCourseId === browse.allCoursesValue) {
+      return;
+    }
+
+    const alreadyLoaded = lessonsPool.some((lesson) => {
+      return normalizeLessonCourseId(lesson) === selectedCourseId;
+    });
+
+    if (alreadyLoaded) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void fetchLessonsByCourseIds([selectedCourseId])
+      .then((lessons) => {
+        if (cancelled || lessons.length < 1) {
+          return;
+        }
+
+        setLessonsPool((current) => mergeLessonsById(current, lessons));
+      })
+      .catch((caughtError) => {
+        if (cancelled) {
+          return;
+        }
+
+        setCatalogError(
+          caughtError instanceof Error
+            ? caughtError
+            : new Error("Could not load lesson catalog."),
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [browse.allCoursesValue, isAuthenticated, lessonsPool, selectedCourseId]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !isAllCoursesSelected || allCourseIds.length < 1) {
+      return;
+    }
+
+    const missingCourseIds = allCourseIds.filter((courseId) => {
+      return !vocabularyByCourseIdRef.current[courseId];
+    });
+
+    if (missingCourseIds.length < 1) {
+      return;
+    }
+
+    let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const prefetchSequentially = async () => {
+      for (const courseId of missingCourseIds) {
+        if (cancelled) {
+          return;
+        }
+
+        await ensureVocabularyForCourseIds([courseId], false);
+
+        if (cancelled) {
+          return;
+        }
+
+        await new Promise<void>((resolve) => {
+          timeoutId = setTimeout(() => {
+            resolve();
+          }, 12);
+        });
+      }
+    };
+
+    timeoutId = setTimeout(() => {
+      void prefetchSequentially();
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    };
+  }, [
+    allCourseIds,
+    ensureVocabularyForCourseIds,
+    isAllCoursesSelected,
+    isAuthenticated,
+  ]);
+
+  const loadedCourseCount = useMemo(() => {
+    return allCourseIds.filter((courseId) => {
+      return Boolean(vocabularyByCourseId[courseId]);
+    }).length;
+  }, [allCourseIds, vocabularyByCourseId]);
+
+  const shouldShowCatalogLoading =
+    coursesQuery.isPending ||
+    isLessonsLoading ||
+    (isVocabularyLoading && vocabularyPool.length < 1);
+
+  const courseMap = useMemo(() => {
+    const map = new Map<ID, ICourse>();
+    for (const course of coursesQuery.data ?? []) {
+      map.set(course._id, course);
+    }
+    return map;
+  }, [coursesQuery.data]);
+
+  const courseOptions = useMemo(() => {
+    return (coursesQuery.data ?? []).map((course) => ({
+      id: course._id,
+      label: `HSK ${course.level}: ${course.titleEn}`,
+    }));
+  }, [coursesQuery.data]);
+
+  const lessonOptionsForModal = useMemo(() => {
+    return lessonsPool.map((lesson) => {
+      const courseId = normalizeLessonCourseId(lesson);
+      const course = courseMap.get(courseId);
+      const lessonLabel = course
+        ? `HSK ${course.level} · Lesson ${lesson.order}: ${lesson.titleEn}`
+        : `Lesson ${lesson.order}: ${lesson.titleEn}`;
+
+      return {
+        id: lesson._id,
+        courseId,
+        label: lessonLabel,
+        order: lesson.order,
+      };
+    });
+  }, [courseMap, lessonsPool]);
+
+  const loadPractices = useCallback(async () => {
+    if (!isAuthenticated) {
+      setSavedPractices([]);
+      setActivePracticeId(null);
+      return;
+    }
+
+    try {
+      const cloudState = await preloadVocabGymCloudState({
+        userId,
+      });
+      const practices = cloudState?.practices ?? [];
+      setSavedPractices(practices);
+      setActivePracticeId((current) => {
+        if (current && practices.some((entry) => entry.id === current)) {
+          return current;
+        }
+
+        return null;
+      });
+    } catch (caughtError) {
+      toastError(
+        "Practice list failed",
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Could not load saved practice list.",
+      );
+    }
+  }, [isAuthenticated, toastError, userId]);
+
+  useEffect(() => {
+    void loadPractices();
+  }, [loadPractices]);
+
+  const persistPractices = useCallback(
+    async (nextPractices: IVocabGymPracticeConfig[]) => {
+      if (!isAuthenticated) {
+        throw new Error("Sign in is required to save practice.");
+      }
+
+      setIsPracticeBusy(true);
+
+      try {
+        const nextState = await patchVocabGymCloudState({
+          userId,
+          patch: {
+            practices: nextPractices,
+          },
+        });
+
+        setSavedPractices(nextState.practices);
+        return nextState.practices;
+      } finally {
+        setIsPracticeBusy(false);
+      }
+    },
+    [isAuthenticated, userId],
+  );
+
+  const createPractice = useCallback(
+    async (input: CreateVocabGymPracticeInput) => {
+      const cleanCourseIds = Array.from(
+        new Set(input.courseIds.map((id) => id.trim()).filter(Boolean)),
+      );
+
+      if (cleanCourseIds.length < 1) {
+        toastError("Create failed", "Select at least one course.");
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const nextPractice: IVocabGymPracticeConfig = {
+        id: generatePracticeId(),
+        name: buildPracticeName(savedPractices.length, input.targetCount),
+        targetCount: input.targetCount,
+        courseIds: cleanCourseIds,
+        lessonSelectionMode: input.lessonSelectionMode,
+        lessonIds: input.lessonIds,
+        lessonRangeStartId: input.lessonRangeStartId ?? null,
+        lessonRangeEndId: input.lessonRangeEndId ?? null,
+        orderMode: "random",
+        direction: input.direction,
+        completedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      try {
+        const nextPractices = [nextPractice, ...savedPractices].slice(0, 30);
+        const persistedPractices = await persistPractices(nextPractices);
+        setActivePracticeId(nextPractice.id);
+        setIsPracticeModalOpen(false);
+        navigate(`/vocab-gym/practice/${nextPractice.id}`);
+        toastSuccess(
+          "Practice created",
+          `Saved ${nextPractice.targetCount} words.`,
+        );
+
+        if (!persistedPractices.some((entry) => entry.id === nextPractice.id)) {
+          toastInfo(
+            "Practice list trimmed",
+            "Old practice items were pruned to keep the list compact.",
+          );
+        }
+      } catch (caughtError) {
+        toastError(
+          "Practice save failed",
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Could not save the new practice.",
+        );
+      }
+    },
+    [
+      navigate,
+      persistPractices,
+      savedPractices,
+      toastError,
+      toastInfo,
+      toastSuccess,
+    ],
+  );
+
+  const deletePractice = useCallback(
+    async (practiceId: ID) => {
+      try {
+        const nextPractices = savedPractices.filter(
+          (entry) => entry.id !== practiceId,
+        );
+        const persistedPractices = await persistPractices(nextPractices);
+        setActivePracticeId((current) => {
+          if (current !== practiceId) {
+            return current;
+          }
+
+          const next = persistedPractices[0];
+          return next ? next.id : null;
+        });
+        toastInfo("Practice deleted", "The selected practice was removed.");
+      } catch (caughtError) {
+        toastError(
+          "Delete failed",
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Could not delete this practice.",
+        );
+      }
+    },
+    [persistPractices, savedPractices, toastError, toastInfo],
+  );
+
+  const startPractice = useCallback(
+    async (practiceId: ID) => {
+      const targetPractice = savedPractices.find(
+        (entry) => entry.id === practiceId,
+      );
+      if (!targetPractice) {
+        navigate(`/vocab-gym/practice/${practiceId}`);
+        return;
+      }
+
+      if (targetPractice.completedAt) {
+        const nowIso = new Date().toISOString();
+        const nextPractices = savedPractices.map((entry) => {
+          if (entry.id !== practiceId) {
+            return entry;
+          }
+
+          return {
+            ...entry,
+            completedAt: null,
+            updatedAt: nowIso,
+          };
+        });
+
+        try {
+          await persistPractices(nextPractices);
+        } catch (caughtError) {
+          toastError(
+            "Practice resume failed",
+            caughtError instanceof Error
+              ? caughtError.message
+              : "Could not reset completion status before starting this practice.",
+          );
+        }
+      }
+
+      setActivePracticeId(practiceId);
+      navigate(`/vocab-gym/practice/${practiceId}`);
+    },
+    [navigate, persistPractices, savedPractices, toastError],
+  );
+
+  const scrollVocabularyToTop = useCallback(() => {
+    smoothScrollToElement(vocabularyTopRef.current, {
+      offsetTop: 96,
+      minDurationMs: 220,
+      maxDurationMs: 420,
+    });
+  }, []);
+
+  const handleVocabularyPageChange = useCallback(
+    (nextPage: number) => {
+      browse.setPage(nextPage);
+      scrollVocabularyToTop();
+    },
+    [browse, scrollVocabularyToTop],
+  );
+
+  const handleVocabularyPageSizeChange = useCallback(
+    (nextPageSize: number) => {
+      browse.setPageSize(nextPageSize);
+      scrollVocabularyToTop();
+    },
+    [browse, scrollVocabularyToTop],
+  );
+
+  if (!isAuthenticated) {
+    return (
+      <section className="grid gap-4">
+        <article className="rounded-md border border-border bg-card p-5 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Vocab Gym
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+            Build custom practice from your vocabulary
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Sign in to browse vocabulary by course and save practice presets.
+          </p>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              to="/login"
+              className="inline-flex h-9 items-center rounded-md border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
+            >
+              Login
+            </Link>
+            <Link
+              to="/courses"
+              className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted"
+            >
+              Browse courses
+            </Link>
+          </div>
+        </article>
+      </section>
+    );
+  }
+
+  return (
+    <section ref={pageRootRef} className="grid min-w-0 gap-4">
+      <article
+        className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
+        data-vocab-gym-animate
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <nav className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
+              <Link to="/" className="transition hover:text-foreground">
+                Workspace
+              </Link>
+              <span>/</span>
+              <span className="font-semibold text-foreground">Vocab Gym</span>
+            </nav>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Vocab Gym
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+              Vocabulary browser
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Filter by course and lesson, then create focused practice runs.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsPracticeModalOpen(true);
+            }}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground transition hover:opacity-95"
+            aria-label="Create practice"
+            title="Create practice"
+          >
+            <Plus size={14} aria-hidden />
+          </button>
+        </div>
+      </article>
+
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[1.25fr,0.75fr]">
+        <article
+          className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
+          data-vocab-gym-animate
+        >
+          <VocabGymFilterBar
+            query={browse.filters.query}
+            allCoursesValue={browse.allCoursesValue}
+            selectedCourseId={browse.filters.selectedCourseId}
+            selectedLessonId={browse.filters.selectedLessonId}
+            orderMode={browse.filters.orderMode}
+            courseOptions={courseOptions}
+            lessonOptions={browse.lessonsForCourse}
+            onQueryChange={(query) => {
+              browse.setFilters((current) => ({ ...current, query }));
+            }}
+            onCourseChange={(courseId) => {
+              browse.setFilters((current) => ({
+                ...current,
+                selectedCourseId: courseId,
+              }));
+            }}
+            onLessonChange={(lessonId) => {
+              browse.setFilters((current) => ({
+                ...current,
+                selectedLessonId: lessonId as ID | "",
+              }));
+            }}
+            onOrderChange={(mode) => {
+              browse.setFilters((current) => ({ ...current, orderMode: mode }));
+            }}
+            onShuffle={() => {
+              browse.setFilters((current) => ({
+                ...current,
+                orderMode: "random",
+              }));
+              browse.shuffle();
+            }}
+          />
+
+          <div ref={vocabularyTopRef} />
+
+          <div className="mt-3 text-xs text-muted-foreground">
+            {browse.filteredCount} total matches
+          </div>
+
+          {browse.isFilteringPending ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Updating matches...
+            </p>
+          ) : null}
+
+          {isAllCoursesSelected && loadedCourseCount < allCourseIds.length ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Loading course vocabulary: {loadedCourseCount}/
+              {allCourseIds.length}
+            </p>
+          ) : null}
+
+          <div className="mt-3">
+            {catalogError ? (
+              <article className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {catalogError.message}
+              </article>
+            ) : null}
+
+            {shouldShowCatalogLoading ? (
+              <article className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground shadow-sm">
+                Loading vocabulary catalog...
+              </article>
+            ) : (
+              <VocabGymVocabularyList
+                items={browse.pageItems}
+                totalCount={browse.filteredCount}
+                page={browse.page}
+                totalPages={browse.totalPages}
+                pageStart={browse.pageStart}
+                pageEnd={browse.pageEnd}
+                pageSize={browse.pageSize}
+                pageSizeOptions={browse.pageSizeOptions}
+                onPageChange={handleVocabularyPageChange}
+                onPageSizeChange={handleVocabularyPageSizeChange}
+              />
+            )}
+          </div>
+        </article>
+
+        <aside
+          className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
+          data-vocab-gym-animate
+        >
+          <header className="mb-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Saved practice
+            </p>
+            <h2 className="text-lg font-semibold text-foreground">
+              Run a practice deck
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Choose a saved setup to open the dedicated practice page.
+            </p>
+          </header>
+
+          <VocabGymPracticeList
+            practices={savedPractices}
+            activePracticeId={activePracticeId}
+            busy={isPracticeBusy}
+            onStart={(practiceId) => {
+              void startPractice(practiceId);
+            }}
+            onDelete={deletePractice}
+          />
+        </aside>
+      </div>
+
+      <VocabGymCreatePracticeModal
+        open={isPracticeModalOpen}
+        busy={isPracticeBusy}
+        courseOptions={courseOptions}
+        lessonOptions={lessonOptionsForModal}
+        onClose={() => {
+          setIsPracticeModalOpen(false);
+        }}
+        onCreate={createPractice}
+      />
+    </section>
+  );
+}

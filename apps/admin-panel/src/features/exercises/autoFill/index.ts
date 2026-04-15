@@ -1,4 +1,4 @@
-import type { ExerciseSection, ExerciseType } from "@repo/types";
+import type { ExerciseType } from "@repo/types";
 import { z } from "zod";
 import { parseAutoFillJsonInput } from "@/features/content/shared/autoFillJson";
 import {
@@ -50,45 +50,68 @@ const lessonExerciseAutoFillJsonSchema = z
   })
   .strict();
 
-const HSK3_EXERCISE_ORDER_SEQUENCE: ReadonlyArray<{
-  order: number;
-  type: ExerciseType;
-  section: ExerciseSection;
-}> = [
-  { order: 1, type: "listen-choose-picture", section: "Listening" },
-  {
-    order: 2,
-    type: "listen-decide-true-false-sentence",
-    section: "Listening",
-  },
-  { order: 3, type: "listen-choose-options", section: "Listening" },
-  { order: 4, type: "listen-choose-options", section: "Listening" },
-  { order: 5, type: "match-sentences", section: "Reading" },
-  { order: 6, type: "fill-the-blanks", section: "Reading" },
-  { order: 7, type: "choose-right-answers", section: "Reading" },
-  { order: 8, type: "rearrange-words", section: "Writing" },
+const DEFAULT_HSK4_EXERCISE_ORDER_SEQUENCE: ReadonlyArray<ExerciseType> = [
+  "listen-decide-true-false-sentence",
+  "listen-choose-options",
+  "listen-choose-options",
+  "fill-the-blanks",
+  "fill-the-blanks",
+  "rearrange-sentences",
+  "choose-right-answers",
+  "rearrange-words",
+  "picture-to-sentence",
 ];
 
-const CANONICAL_ORDERS_BY_TYPE = HSK3_EXERCISE_ORDER_SEQUENCE.reduce(
-  (acc, entry) => {
-    const existing = acc.get(entry.type) ?? [];
-    existing.push(entry.order);
-    acc.set(entry.type, existing);
+type CanonicalOrdersByType = Map<ExerciseType, number[]>;
+
+function normalizeRowTypes(
+  rowTypes: ExerciseType[] | undefined,
+): ExerciseType[] {
+  if (!Array.isArray(rowTypes)) {
+    return [];
+  }
+
+  return rowTypes.filter((type) => SUPPORTED_EXERCISE_TYPES.has(type));
+}
+
+function resolveEffectiveLessonRowTypes(
+  rowTypes: ExerciseType[] | undefined,
+): ExerciseType[] {
+  const normalizedRowTypes = normalizeRowTypes(rowTypes);
+  if (normalizedRowTypes.length > 0) {
+    return normalizedRowTypes;
+  }
+
+  return [...DEFAULT_HSK4_EXERCISE_ORDER_SEQUENCE];
+}
+
+function buildCanonicalOrdersByType(
+  types: ExerciseType[],
+): CanonicalOrdersByType {
+  return types.reduce((acc, type, index) => {
+    const existing = acc.get(type) ?? [];
+    existing.push(index + 1);
+    acc.set(type, existing);
     return acc;
-  },
-  new Map<ExerciseType, number[]>(),
-);
+  }, new Map<ExerciseType, number[]>());
+}
+
+function formatTypeSequence(types: ExerciseType[]) {
+  return types.map((type, index) => `${index + 1}.${type}`).join(" -> ");
+}
 
 function resolveCanonicalOrderByTypeOccurrence(
   type: ExerciseType,
   occurrence: number,
+  canonicalOrdersByType: CanonicalOrdersByType,
 ) {
-  const orders = CANONICAL_ORDERS_BY_TYPE.get(type) ?? [];
+  const orders = canonicalOrdersByType.get(type) ?? [];
   return orders[occurrence];
 }
 
 function normalizeLessonItemOrders(
   items: Array<z.infer<typeof lessonExerciseAutoFillItemSchema>>,
+  canonicalOrdersByType: CanonicalOrdersByType,
 ) {
   const occurrenceByType = new Map<ExerciseType, number>();
 
@@ -103,6 +126,7 @@ function normalizeLessonItemOrders(
     const canonicalOrder = resolveCanonicalOrderByTypeOccurrence(
       item.type,
       occurrence,
+      canonicalOrdersByType,
     );
     const fallbackOrder = canonicalOrder ?? index + 1;
 
@@ -179,6 +203,15 @@ const EXERCISE_JSON_TITLE_DEFAULTS: Partial<
   "rearrange-words": {
     titleZh: "第36-40题：连词成句",
     titleEn: "Questions 36-40: Rearrange words to form sentences.",
+  },
+  "rearrange-sentences": {
+    titleZh: "第31-34题：排列句序",
+    titleEn: "Questions 31-34: Rearrange sentences into the correct order.",
+  },
+  "picture-to-sentence": {
+    titleZh: "第49-50题：看图，用词造句",
+    titleEn:
+      "Questions 49-50: Look at the picture and make a sentence with the given words.",
   },
 };
 
@@ -341,11 +374,10 @@ export function getExerciseAutoFillTemplate(type: ExerciseType) {
 }
 
 export function getLessonExerciseAutoFillHint(types: ExerciseType[]) {
-  if (types.length === 0) {
-    return "Add exercise rows first, then paste strict JSON using { items: [{ type, order, titleZh, titleEn, payloadPatch }] }.";
-  }
+  const effectiveTypes = resolveEffectiveLessonRowTypes(types);
+  const sequenceHint = formatTypeSequence(effectiveTypes);
 
-  const uniqueTypes = Array.from(new Set(types));
+  const uniqueTypes = Array.from(new Set(effectiveTypes));
   const requirements = uniqueTypes
     .map((type) => {
       const keys = EXERCISE_REQUIRED_PAYLOAD_KEYS[type] ?? [];
@@ -353,23 +385,26 @@ export function getLessonExerciseAutoFillHint(types: ExerciseType[]) {
     })
     .join(" | ");
 
-  return `Paste strict JSON using { items: [{ type, order, titleZh, titleEn, payloadPatch }] }. Items are normalized and applied by order (1-4 Listening, 5-7 Reading, 8 Writing). Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.`;
+  return `Paste strict JSON using { items: [{ type, order, titleZh, titleEn, payloadPatch }] }. Items are normalized by row sequence: ${sequenceHint}. Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.`;
 }
 
 export function getLessonExerciseAutoFillTemplate(types: ExerciseType[]) {
-  const effectiveTypes =
-    types.length > 0 ? types : (["listen-choose-options"] as ExerciseType[]);
+  const effectiveTypes = resolveEffectiveLessonRowTypes(types);
+  const canonicalOrdersByType = buildCanonicalOrdersByType(effectiveTypes);
 
   const occurrenceByType = new Map<ExerciseType, number>();
 
   return stringifyPrettyJson({
-    items: effectiveTypes.map((type) => {
+    items: effectiveTypes.map((type, index) => {
       const occurrence = occurrenceByType.get(type) ?? 0;
       occurrenceByType.set(type, occurrence + 1);
 
       const normalizedOrder =
-        resolveCanonicalOrderByTypeOccurrence(type, occurrence) ??
-        occurrence + 1;
+        resolveCanonicalOrderByTypeOccurrence(
+          type,
+          occurrence,
+          canonicalOrdersByType,
+        ) ?? index + 1;
 
       const template = parseJsonObject(getExerciseAutoFillTemplate(type));
       return {
@@ -417,6 +452,9 @@ export async function parseExerciseAutoFillText(
 
 export async function parseLessonExerciseAutoFillText(
   input: string,
+  options?: {
+    rowTypes?: ExerciseType[];
+  },
 ): Promise<LessonExerciseAutoFillItem[]> {
   const parsed = parseAutoFillJsonInput(
     input,
@@ -424,7 +462,14 @@ export async function parseLessonExerciseAutoFillText(
     "Exercise lesson auto-fill",
   );
 
-  const normalizedOrderedItems = normalizeLessonItemOrders(parsed.items)
+  const canonicalOrdersByType = buildCanonicalOrdersByType(
+    resolveEffectiveLessonRowTypes(options?.rowTypes),
+  );
+
+  const normalizedOrderedItems = normalizeLessonItemOrders(
+    parsed.items,
+    canonicalOrdersByType,
+  )
     .slice()
     .sort((left, right) => left.order - right.order);
 

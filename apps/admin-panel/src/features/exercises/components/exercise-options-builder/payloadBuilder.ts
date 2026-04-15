@@ -3,12 +3,17 @@ import { toNumberValue, toOrderLetter } from "./helpers";
 import type {
   BankOptionsExampleDraft,
   CanonicalOptionDraft,
+  ChooseRightAnswersPassageDraft,
+  ChooseRightAnswersPassageExampleDraft,
   PictureChoiceExampleDraft,
   PictureChoiceQuestionDraft,
+  PictureToSentenceExampleDraft,
+  PictureToSentenceQuestionDraft,
   PictureDraft,
   QuestionWithAnswerDraft,
   QuestionWithOptionsExampleDraft,
   QuestionWithOptionsDraft,
+  RearrangeExampleDraft,
   RearrangeQuestionDraft,
   TrueFalsePictureExampleDraft,
   TrueFalsePictureQuestionDraft,
@@ -34,12 +39,16 @@ type BuildExercisePayloadFromDraftArgs = {
   type: ExerciseType;
   includePassageFields: boolean;
   useQuestionPinyinField: boolean;
+  supportsChooseRightAnswersPassages: boolean;
   supportsQuestionOptions: boolean;
   supportsBankOptions: boolean;
   supportsPictureChoice: boolean;
+  supportsPictureToSentence: boolean;
   supportsTrueFalsePicture: boolean;
   supportsTrueFalseSentence: boolean;
   supportsRearrange: boolean;
+  chooseRightAnswerPassages: ChooseRightAnswersPassageDraft[];
+  chooseRightAnswerPassageExamples: ChooseRightAnswersPassageExampleDraft[];
   questionsWithOptions: QuestionWithOptionsDraft[];
   questionOptionsExamples: QuestionWithOptionsExampleDraft[];
   optionBank: CanonicalOptionDraft[];
@@ -48,11 +57,14 @@ type BuildExercisePayloadFromDraftArgs = {
   pictures: PictureDraft[];
   pictureChoiceQuestions: PictureChoiceQuestionDraft[];
   pictureChoiceExamples: PictureChoiceExampleDraft[];
+  pictureToSentenceQuestions: PictureToSentenceQuestionDraft[];
+  pictureToSentenceExamples: PictureToSentenceExampleDraft[];
   trueFalsePictureQuestions: TrueFalsePictureQuestionDraft[];
   trueFalsePictureExamples: TrueFalsePictureExampleDraft[];
   trueFalseSentenceQuestions: TrueFalseSentenceQuestionDraft[];
   trueFalseSentenceExamples: TrueFalseSentenceExampleDraft[];
   rearrangeQuestions: RearrangeQuestionDraft[];
+  rearrangeExamples: RearrangeExampleDraft[];
 };
 
 export function buildExercisePayloadFromDraft({
@@ -60,12 +72,16 @@ export function buildExercisePayloadFromDraft({
   type,
   includePassageFields,
   useQuestionPinyinField,
+  supportsChooseRightAnswersPassages,
   supportsQuestionOptions,
   supportsBankOptions,
   supportsPictureChoice,
+  supportsPictureToSentence,
   supportsTrueFalsePicture,
   supportsTrueFalseSentence,
   supportsRearrange,
+  chooseRightAnswerPassages,
+  chooseRightAnswerPassageExamples,
   questionsWithOptions,
   questionOptionsExamples,
   optionBank,
@@ -74,11 +90,14 @@ export function buildExercisePayloadFromDraft({
   pictures,
   pictureChoiceQuestions,
   pictureChoiceExamples,
+  pictureToSentenceQuestions,
+  pictureToSentenceExamples,
   trueFalsePictureQuestions,
   trueFalsePictureExamples,
   trueFalseSentenceQuestions,
   trueFalseSentenceExamples,
   rearrangeQuestions,
+  rearrangeExamples,
 }: BuildExercisePayloadFromDraftArgs) {
   const payload: Record<string, unknown> = {
     ...basePayload,
@@ -95,6 +114,91 @@ export function buildExercisePayloadFromDraft({
     delete payload.example;
     payload.examples = normalizedExamples;
   };
+
+  if (supportsChooseRightAnswersPassages) {
+    const normalizeOption = (
+      option: CanonicalOptionDraft,
+      optionIndex: number,
+    ): NormalizedOption => {
+      const normalizedOption: NormalizedOption = {
+        zh: option.zh.trim(),
+        en: option.en.trim(),
+        order: option.order.trim().toUpperCase() || toOrderLetter(optionIndex),
+      };
+
+      const optionPinyin = option.pinyin.trim();
+      if (optionPinyin) {
+        normalizedOption.pinyin = optionPinyin;
+      }
+
+      return normalizedOption;
+    };
+
+    const normalizePassageQuestions = (
+      passage: ChooseRightAnswersPassageDraft,
+    ): Record<string, unknown>[] => {
+      const passageZh = passage.passageZh.trim();
+      const passageEn = passage.passageEn.trim();
+      const passagePinyin = passage.passagePinyin.trim();
+
+      return passage.questions.map((question, questionIndex) => {
+        const normalizedOptions = question.options.map((option, optionIndex) =>
+          normalizeOption(option, optionIndex),
+        );
+
+        const normalizedQuestion: Record<string, unknown> = {
+          zh: question.zh.trim(),
+          en: question.en.trim(),
+          order: toNumberValue(question.order, questionIndex + 1),
+          options: normalizedOptions,
+          answer:
+            question.answer.trim().toUpperCase() ||
+            normalizedOptions[0]?.order ||
+            "A",
+          passageZh,
+          passageEn,
+        };
+
+        const questionPinyin = question.questionPinyin.trim();
+        if (questionPinyin) {
+          normalizedQuestion.questionPinyin = questionPinyin;
+        }
+
+        if (passagePinyin) {
+          normalizedQuestion.passagePinyin = passagePinyin;
+        }
+
+        return normalizedQuestion;
+      });
+    };
+
+    payload.questions = chooseRightAnswerPassages.flatMap((passage) =>
+      normalizePassageQuestions(passage),
+    );
+
+    const normalizedExamples = chooseRightAnswerPassageExamples
+      .flatMap((examplePassage) => normalizePassageQuestions(examplePassage))
+      .filter((example) => {
+        const options = Array.isArray(example.options) ? example.options : [];
+
+        return (
+          Boolean(String(example.zh ?? "").trim()) &&
+          Boolean(String(example.en ?? "").trim()) &&
+          options.length >= 2
+        );
+      });
+
+    if (normalizedExamples.length > 0) {
+      setExamples(normalizedExamples);
+    } else {
+      const firstQuestion =
+        Array.isArray(payload.questions) && payload.questions[0]
+          ? { ...(payload.questions[0] as Record<string, unknown>), order: 0 }
+          : null;
+
+      setExamples(firstQuestion ? [firstQuestion] : []);
+    }
+  }
 
   if (supportsQuestionOptions) {
     const normalizedQuestions = questionsWithOptions.map(
@@ -406,6 +510,80 @@ export function buildExercisePayloadFromDraft({
     }
   }
 
+  if (supportsPictureToSentence) {
+    const normalizePictureToSentenceQuestion = (
+      question: PictureToSentenceQuestionDraft,
+      fallbackOrder: number,
+    ) => {
+      const sentenceZh = question.sentenceZh.trim();
+      const sentenceEn = question.sentenceEn.trim();
+      const sentencePinyin = question.sentencePinyin.trim();
+      const wordPinyin = question.word.pinyin.trim();
+
+      const normalizedWord: Record<string, unknown> = {
+        zh: question.word.zh.trim(),
+        en: question.word.en.trim(),
+      };
+
+      if (wordPinyin) {
+        normalizedWord.pinyin = wordPinyin;
+      }
+
+      const normalizedQuestion: Record<string, unknown> = {
+        order: toNumberValue(question.order, fallbackOrder),
+        picture: question.picture.trim(),
+        word: normalizedWord,
+        sentenceZh,
+        sentenceEn,
+      };
+
+      if (sentencePinyin) {
+        normalizedQuestion.sentencePinyin = sentencePinyin;
+      }
+
+      return normalizedQuestion;
+    };
+
+    const normalizedQuestions = pictureToSentenceQuestions.map(
+      (question, questionIndex) =>
+        normalizePictureToSentenceQuestion(question, questionIndex + 1),
+    );
+
+    payload.questions = normalizedQuestions;
+
+    const normalizedExamples = pictureToSentenceExamples
+      .map((example, exampleIndex) =>
+        normalizePictureToSentenceQuestion(example, exampleIndex),
+      )
+      .filter((example) => {
+        const word =
+          example.word && typeof example.word === "object"
+            ? (example.word as Record<string, unknown>)
+            : null;
+        const picture = String(example.picture ?? "").trim();
+        const sentenceZh = String(example.sentenceZh ?? "").trim();
+
+        return (
+          Boolean(picture) &&
+          Boolean(sentenceZh) &&
+          Boolean(String(word?.zh ?? "").trim())
+        );
+      });
+
+    if (normalizedExamples.length > 0) {
+      setExamples(normalizedExamples);
+    } else if (normalizedQuestions[0]) {
+      setExamples([
+        {
+          ...normalizedQuestions[0],
+          order: 0,
+        },
+      ]);
+    } else {
+      setExamples([]);
+    }
+  }
+
   if (supportsTrueFalsePicture) {
     const normalizedQuestions = trueFalsePictureQuestions.map(
       (question, questionIndex) => {
@@ -544,40 +722,94 @@ export function buildExercisePayloadFromDraft({
   }
 
   if (supportsRearrange) {
-    const normalizedQuestions = rearrangeQuestions.map(
-      (question, questionIndex) => {
-        const normalizedQuestion: Record<string, unknown> = {
-          order: toNumberValue(question.order, questionIndex + 1),
-          sentenceZh: question.sentenceZh.trim(),
-          sentenceEn: question.sentenceEn.trim(),
-          words: question.words.map((word, wordIndex) => {
-            const normalizedWord: Record<string, unknown> = {
-              zh: word.zh.trim(),
-              en: word.en.trim(),
-              order: toNumberValue(word.order, wordIndex + 1),
-            };
-
-            const wordPinyin = word.pinyin.trim();
-            if (wordPinyin) {
-              normalizedWord.pinyin = wordPinyin;
-            }
-
-            return normalizedWord;
-          }),
+    const normalizeRearrangeQuestion = (
+      question: RearrangeQuestionDraft,
+      fallbackOrder: number,
+    ) => {
+      const normalizedParts = question.words.map((word, wordIndex) => {
+        const normalizedWord: Record<string, unknown> = {
+          zh: word.zh.trim(),
+          en: word.en.trim(),
+          order: toNumberValue(word.order, wordIndex + 1),
         };
+
+        const wordPinyin = word.pinyin.trim();
+        if (wordPinyin) {
+          normalizedWord.pinyin = wordPinyin;
+        }
+
+        return normalizedWord;
+      });
+
+      const normalizedAnswerOrder = Array.from(
+        new Set(
+          question.answerOrder
+            .map((value) => toNumberValue(value, Number.NaN))
+            .filter((value) => Number.isFinite(value))
+            .map((value) => Math.trunc(value))
+            .filter((value) => value >= 1),
+        ),
+      );
+
+      const fallbackAnswerOrder = normalizedParts
+        .map((part) => toNumberValue(part.order, Number.NaN))
+        .filter((value) => Number.isFinite(value))
+        .map((value) => Math.trunc(value))
+        .filter((value) => value >= 1);
+
+      const normalizedQuestion: Record<string, unknown> = {
+        order: toNumberValue(question.order, fallbackOrder),
+      };
+
+      if (type === "rearrange-sentences") {
+        normalizedQuestion.sentences = normalizedParts;
+        normalizedQuestion.answerOrder =
+          normalizedAnswerOrder.length > 0
+            ? normalizedAnswerOrder
+            : fallbackAnswerOrder;
+      } else {
+        normalizedQuestion.words = normalizedParts;
+
+        const sentenceZh = question.sentenceZh.trim();
+        if (sentenceZh) {
+          normalizedQuestion.sentenceZh = sentenceZh;
+        }
+
+        const sentenceEn = question.sentenceEn.trim();
+        if (sentenceEn) {
+          normalizedQuestion.sentenceEn = sentenceEn;
+        }
 
         const sentencePinyin = question.sentencePinyin.trim();
         if (sentencePinyin) {
           normalizedQuestion.sentencePinyin = sentencePinyin;
         }
+      }
 
-        return normalizedQuestion;
-      },
+      return normalizedQuestion;
+    };
+
+    const normalizedQuestions = rearrangeQuestions.map(
+      (question, questionIndex) =>
+        normalizeRearrangeQuestion(question, questionIndex + 1),
     );
 
     payload.questions = normalizedQuestions;
 
-    if (normalizedQuestions[0]) {
+    const normalizedExamples = rearrangeExamples
+      .map((example, exampleIndex) =>
+        normalizeRearrangeQuestion(example, exampleIndex),
+      )
+      .filter((example) => {
+        const parts =
+          type === "rearrange-sentences" ? example.sentences : example.words;
+
+        return Array.isArray(parts) && parts.length >= 2;
+      });
+
+    if (normalizedExamples.length > 0) {
+      setExamples(normalizedExamples);
+    } else if (normalizedQuestions[0]) {
       setExamples([
         {
           ...normalizedQuestions[0],

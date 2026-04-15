@@ -189,10 +189,20 @@ function getExampleEntries(payload: Record<string, unknown>): ExampleEntry[] {
   return [];
 }
 
-function validatePictureArray(value: unknown, path: string, errors: string[]) {
+function validatePictureArray(
+  value: unknown,
+  path: string,
+  errors: string[],
+  options?: {
+    min?: number;
+    max?: number;
+  },
+) {
+  const min = options?.min ?? 2;
+  const max = options?.max ?? 6;
   const pictures = toArray(value);
-  if (pictures.length < 2 || pictures.length > 6) {
-    errors.push(`${path}: requires 2-6 pictures.`);
+  if (pictures.length < min || pictures.length > max) {
+    errors.push(`${path}: requires ${min}-${max} pictures.`);
   }
 
   const seenOrders = new Set<string>();
@@ -628,6 +638,154 @@ function validateRearrangeWordsPayload(
   }
 }
 
+function validateRearrangeSentencesPayload(
+  payload: Record<string, unknown>,
+  errors: string[],
+) {
+  const validateEntry = (
+    entryRecord: Record<string, unknown>,
+    entryPath: string,
+    label: string,
+  ) => {
+    if (!isNonNegativeInteger(entryRecord.order)) {
+      errors.push(`${entryPath}.order: order must be an integer >= 0.`);
+    }
+
+    const sentences = toArray(entryRecord.sentences);
+    if (sentences.length < 2 || sentences.length > 20) {
+      errors.push(`${entryPath}.sentences: requires 2-20 sentence parts.`);
+    }
+
+    const sentenceOrders = new Set<number>();
+    sentences.forEach((sentence, sentenceIndex) => {
+      const sentencePath = `${entryPath}.sentences[${sentenceIndex}]`;
+      const sentenceRecord = toRecord(sentence);
+
+      validateRequiredString(
+        sentenceRecord.zh,
+        `${sentencePath}.zh`,
+        errors,
+        `${label} part ZH`,
+      );
+
+      if (!isPositiveInteger(sentenceRecord.order)) {
+        errors.push(`${sentencePath}.order: order must be an integer >= 1.`);
+        return;
+      }
+
+      const normalizedOrder = sentenceRecord.order;
+      if (sentenceOrders.has(normalizedOrder)) {
+        errors.push(
+          `${sentencePath}.order: duplicate sentence part order '${normalizedOrder}'.`,
+        );
+      }
+
+      sentenceOrders.add(normalizedOrder);
+    });
+
+    const answerOrder = toArray(entryRecord.answerOrder);
+    if (answerOrder.length < 2) {
+      errors.push(`${entryPath}.answerOrder: requires 2+ order values.`);
+      return;
+    }
+
+    if (sentences.length >= 2 && answerOrder.length !== sentences.length) {
+      errors.push(
+        `${entryPath}.answerOrder: must have the same number of items as sentences.`,
+      );
+    }
+
+    const seenAnswerOrders = new Set<number>();
+
+    answerOrder.forEach((answerOrderItem, answerOrderIndex) => {
+      const answerOrderPath = `${entryPath}.answerOrder[${answerOrderIndex}]`;
+      if (!isPositiveInteger(answerOrderItem)) {
+        errors.push(
+          `${answerOrderPath}: must be an integer sentence part order >= 1.`,
+        );
+        return;
+      }
+
+      if (seenAnswerOrders.has(answerOrderItem)) {
+        errors.push(
+          `${answerOrderPath}: duplicate answer order value '${answerOrderItem}'.`,
+        );
+      }
+
+      seenAnswerOrders.add(answerOrderItem);
+
+      if (sentenceOrders.size > 0 && !sentenceOrders.has(answerOrderItem)) {
+        errors.push(
+          `${answerOrderPath}: must reference an existing sentence part order.`,
+        );
+      }
+    });
+  };
+
+  const questions = validateQuestionsArray(
+    payload.questions,
+    "questions",
+    errors,
+  );
+  questions.forEach((question, index) => {
+    validateEntry(toRecord(question), `questions[${index}]`, "Question");
+  });
+
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    validateEntry(entry.record, entry.path, "Example");
+  }
+}
+
+function validatePictureToSentencePayload(
+  payload: Record<string, unknown>,
+  errors: string[],
+) {
+  const validateEntry = (
+    entryRecord: Record<string, unknown>,
+    entryPath: string,
+  ) => {
+    if (!isNonNegativeInteger(entryRecord.order)) {
+      errors.push(`${entryPath}.order: order must be an integer >= 0.`);
+    }
+
+    if (!isNonEmptyString(entryRecord.picture)) {
+      errors.push(`${entryPath}.picture: is required.`);
+    } else if (!isValidUrl(entryRecord.picture.trim())) {
+      errors.push(`${entryPath}.picture: must be a valid URL.`);
+    }
+
+    const wordRecord = toRecord(entryRecord.word);
+    validateRequiredString(
+      wordRecord.zh,
+      `${entryPath}.word.zh`,
+      errors,
+      "Word ZH",
+    );
+
+    validateRequiredString(
+      entryRecord.sentenceZh,
+      `${entryPath}.sentenceZh`,
+      errors,
+      "Answer sentence ZH",
+    );
+  };
+
+  const questions = validateQuestionsArray(
+    payload.questions,
+    "questions",
+    errors,
+  );
+  questions.forEach((question, index) => {
+    validateEntry(toRecord(question), `questions[${index}]`);
+  });
+
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    validateEntry(entry.record, entry.path);
+  }
+}
+
 function validateFillTheBlanksPayload(
   payload: Record<string, unknown>,
   errors: string[],
@@ -797,6 +955,12 @@ export function validateExercisePayload(
       break;
     case "rearrange-words":
       validateRearrangeWordsPayload(payload, errors);
+      break;
+    case "rearrange-sentences":
+      validateRearrangeSentencesPayload(payload, errors);
+      break;
+    case "picture-to-sentence":
+      validatePictureToSentencePayload(payload, errors);
       break;
     case "fill-the-blanks":
       validateFillTheBlanksPayload(payload, errors);

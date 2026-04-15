@@ -9,7 +9,9 @@ import { MatchSentencesRenderer } from "./exercise-renderers/MatchSentencesRende
 import { ChooseRightAnswersRenderer } from "./exercise-renderers/ChooseRightAnswersRenderer";
 import { ReadChoosePictureRenderer } from "./exercise-renderers/ReadChoosePictureRenderer";
 import { ReadDecideTrueFalseSentenceRenderer } from "./exercise-renderers/ReadDecideTrueFalseSentenceRenderer";
+import { RearrangeSentencesRenderer } from "./exercise-renderers/RearrangeSentencesRenderer";
 import { RearrangeWordsRenderer } from "./exercise-renderers/RearrangeWordsRenderer";
+import { PictureToSentenceRenderer } from "./exercise-renderers/PictureToSentenceRenderer";
 import type { ExerciseRendererProps } from "./exercise-renderers/types";
 
 function UnsupportedExerciseRenderer({
@@ -65,6 +67,14 @@ export function ExerciseRenderer(props: ExerciseRendererProps) {
 
   if (exercise.type === "rearrange-words") {
     return <RearrangeWordsRenderer {...props} />;
+  }
+
+  if (exercise.type === "rearrange-sentences") {
+    return <RearrangeSentencesRenderer {...props} />;
+  }
+
+  if (exercise.type === "picture-to-sentence") {
+    return <PictureToSentenceRenderer {...props} />;
   }
 
   if (exercise.type === "listen-choose-options") {

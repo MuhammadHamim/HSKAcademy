@@ -12,7 +12,8 @@ import {
   setDoc,
   updateDoc,
 } from "firebase/firestore";
-import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
+import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
+import { firestoreDb } from "@/lib/firebase/client";
 
 const LESSON_COLLECTION = "lessons";
 const DEFAULT_LIMIT = 300;
@@ -153,25 +154,6 @@ function ensureCreateLessonPayload(payload: Partial<ILesson>): {
     order: normalizeOrder(payload.order),
     isPublished: normalizeBoolean(payload.isPublished, false),
   };
-}
-
-async function ensureFirebaseAdminAccess(): Promise<void> {
-  const user = firebaseAuth.currentUser;
-  if (!user) {
-    throw new Error(
-      "Firebase admin session is missing. Sign in again with Firebase-enabled admin access.",
-    );
-  }
-
-  const token = await user.getIdTokenResult();
-  const role = normalizeString(token.claims.role).toLowerCase();
-  const isAdmin = role === "admin" || token.claims.admin === true;
-
-  if (!isAdmin) {
-    throw new Error(
-      "Firebase account is missing admin claim. Assign role=admin (or admin=true) custom claim.",
-    );
-  }
 }
 
 function mapLessonDoc(docId: string, raw: FirestoreLesson): ILesson | null {

@@ -50,6 +50,33 @@ function normalizeRoleFromClaims(claims: Record<string, unknown>): TAuthRole {
   return "learner";
 }
 
+function isFirebaseAdminConfigurationError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const code = (error as { code?: unknown }).code;
+  if (code === "app/invalid-credential") {
+    return true;
+  }
+
+  const message =
+    (error as { message?: unknown }).message ??
+    (error as { toString?: () => string }).toString?.();
+
+  if (typeof message !== "string") {
+    return false;
+  }
+
+  const normalized = message.toLowerCase();
+  return (
+    normalized.includes("could not load the default credentials") ||
+    normalized.includes("failed to determine project id") ||
+    normalized.includes("invalid credential") ||
+    normalized.includes("metadata.google.internal")
+  );
+}
+
 /**
  * Verifies the JWT access token from the Authorization header or cookie.
  * Attaches user to req.user.
@@ -93,6 +120,16 @@ export const requireAuth = async (
   } catch (error) {
     if (error instanceof AppError) {
       next(error);
+      return;
+    }
+
+    if (isFirebaseAdminConfigurationError(error)) {
+      next(
+        new AppError(
+          503,
+          "Firebase Admin SDK is not configured on the backend. Configure service account credentials and retry.",
+        ),
+      );
       return;
     }
 

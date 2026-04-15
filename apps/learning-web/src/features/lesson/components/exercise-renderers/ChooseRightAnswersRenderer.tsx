@@ -10,6 +10,7 @@ import type { ExerciseRendererProps } from "./types";
 import {
   fallbackChoiceId,
   resolveExerciseTitle,
+  toArray,
   toChoiceId,
   toPositiveOrder,
   toRecord,
@@ -126,20 +127,14 @@ function resolveAnswerOptionId(
   return matchedByLabel?.id;
 }
 
-function mapQuestionFromRecord(args: {
-  exerciseId: string;
-  record: GenericRecord;
-  index: number;
-}): ChooseRightAnswersQuestion {
-  const { exerciseId, record, index } = args;
-  const options = resolveOptionsFromUnknown(record.options);
-  const rawAnswer = toText(
-    record.answer ?? record.correctOptionId ?? record.correctAnswer,
-  );
+type PassageFields = {
+  passageZh?: string;
+  passagePinyin?: string;
+  passageEnglish?: string;
+};
 
+function resolvePassageFields(record: GenericRecord): PassageFields {
   return {
-    id: `${exerciseId}-choose-right-q-${index + 1}`,
-    order: toPositiveOrder(record.order, index + 1),
     passageZh: toText(record.passageZh ?? record.passage ?? record.contextZh),
     passagePinyin: toText(
       record.passagePinyin ?? record.passageZhPinyin ?? record.contextPinyin,
@@ -147,6 +142,33 @@ function mapQuestionFromRecord(args: {
     passageEnglish: toText(
       record.passageEn ?? record.passageEnglish ?? record.contextEn,
     ),
+  };
+}
+
+function mapQuestionFromRecord(args: {
+  record: GenericRecord;
+  id: string;
+  order: number;
+  inheritedPassage?: PassageFields;
+  passageGroupId?: string;
+}): ChooseRightAnswersQuestion {
+  const { id, order, record, inheritedPassage, passageGroupId } = args;
+  const options = resolveOptionsFromUnknown(record.options);
+  const rawAnswer = toText(
+    record.answer ?? record.correctOptionId ?? record.correctAnswer,
+  );
+
+  const directPassage = resolvePassageFields(record);
+
+  return {
+    id,
+    order,
+    passageGroupId,
+    passageZh: directPassage.passageZh ?? inheritedPassage?.passageZh,
+    passagePinyin:
+      directPassage.passagePinyin ?? inheritedPassage?.passagePinyin,
+    passageEnglish:
+      directPassage.passageEnglish ?? inheritedPassage?.passageEnglish,
     promptZh: toText(
       record.zh ?? record.question ?? record.questionZh ?? record.textZh,
     ),
@@ -169,24 +191,78 @@ function mapQuestionFromRecord(args: {
 function resolveQuestions(exercise: IExercise): ChooseRightAnswersQuestion[] {
   const payload = exercise as unknown as GenericRecord;
 
-  if (Array.isArray(payload.questions) && payload.questions.length > 0) {
-    const mapped = payload.questions
-      .map((entry, index) => {
-        const record = toRecord(entry);
-        if (!record) {
-          return null;
-        }
+  const topLevelEntries = toArray(payload.questions)
+    .map((entry, index) => {
+      const record = toRecord(entry);
+      if (!record) {
+        return null;
+      }
 
-        return mapQuestionFromRecord({
-          exerciseId: exercise._id,
+      return {
+        index,
+        record,
+        order: toPositiveOrder(record.order, index + 1),
+      };
+    })
+    .filter(
+      (
+        entry,
+      ): entry is {
+        index: number;
+        record: GenericRecord;
+        order: number;
+      } => entry !== null,
+    )
+    .sort((left, right) => left.order - right.order);
+
+  if (topLevelEntries.length > 0) {
+    let runningOrder = 1;
+    const mapped: ChooseRightAnswersQuestion[] = [];
+
+    topLevelEntries.forEach((entry, sortedPassageIndex) => {
+      const nestedRecords = toArray(entry.record.questions)
+        .map((questionEntry) => toRecord(questionEntry))
+        .filter((record): record is GenericRecord => record !== null)
+        .map((record, nestedIndex) => ({
           record,
-          index,
+          order: toPositiveOrder(record.order, nestedIndex + 1),
+        }))
+        .sort((left, right) => left.order - right.order);
+
+      if (nestedRecords.length > 0) {
+        const inheritedPassage = resolvePassageFields(entry.record);
+        const passageGroupId =
+          `${exercise._id}-choose-right-passage-` +
+          `${toPositiveOrder(entry.record.order, sortedPassageIndex + 1)}-` +
+          `${sortedPassageIndex + 1}`;
+
+        nestedRecords.forEach((nested, nestedIndex) => {
+          mapped.push(
+            mapQuestionFromRecord({
+              id:
+                `${exercise._id}-choose-right-p` +
+                `${sortedPassageIndex + 1}-q${nestedIndex + 1}`,
+              order: runningOrder,
+              record: nested.record,
+              inheritedPassage,
+              passageGroupId,
+            }),
+          );
+          runningOrder += 1;
         });
-      })
-      .filter(
-        (question): question is ChooseRightAnswersQuestion => question !== null,
-      )
-      .sort((left, right) => left.order - right.order);
+
+        return;
+      }
+
+      mapped.push(
+        mapQuestionFromRecord({
+          id: `${exercise._id}-choose-right-q-${runningOrder}`,
+          order: runningOrder,
+          record: entry.record,
+        }),
+      );
+      runningOrder += 1;
+    });
 
     if (mapped.length > 0) {
       return mapped;
@@ -205,7 +281,9 @@ function resolveQuestions(exercise: IExercise): ChooseRightAnswersQuestion[] {
     promptEnglish: toText(payload.questionEn),
     options: fallbackOptions,
     correctOptionId: resolveAnswerOptionId(
-      toText(payload.correctOptionId),
+      toText(
+        payload.answer ?? payload.correctOptionId ?? payload.correctAnswer,
+      ),
       fallbackOptions,
     ),
   };
@@ -226,26 +304,53 @@ function resolveExample(exercise: IExercise): {
   exampleAnswerOptionId?: string;
 } {
   const payload = exercise as unknown as GenericRecord;
-  const example = toRecord(payload.example);
-  if (!example) {
+  const exampleFromArray = toArray(payload.examples)
+    .map((entry) => toRecord(entry))
+    .find(
+      (record): record is GenericRecord =>
+        record !== null && Object.keys(record).length > 0,
+    );
+
+  const example = exampleFromArray ?? toRecord(payload.example);
+  if (!example || Object.keys(example).length === 0) {
     return {};
   }
 
-  const mappedExample = mapQuestionFromRecord({
-    exerciseId: exercise._id,
-    record: {
-      ...example,
+  const groupedExampleQuestions = toArray(example.questions)
+    .map((entry) => toRecord(entry))
+    .filter((record): record is GenericRecord => record !== null)
+    .map((record, index) => ({
+      record,
+      order: toPositiveOrder(record.order, index + 1),
+    }))
+    .sort((left, right) => left.order - right.order);
+
+  const firstGroupedExample = groupedExampleQuestions[0];
+
+  if (firstGroupedExample) {
+    const inheritedPassage = resolvePassageFields(example);
+    const mappedGroupedExample = mapQuestionFromRecord({
+      id: `${exercise._id}-choose-right-example`,
       order: 0,
-    },
-    index: 0,
+      record: firstGroupedExample.record,
+      inheritedPassage,
+      passageGroupId: `${exercise._id}-choose-right-example-passage`,
+    });
+
+    return {
+      exampleQuestion: mappedGroupedExample,
+      exampleAnswerOptionId: mappedGroupedExample.correctOptionId,
+    };
+  }
+
+  const mappedExample = mapQuestionFromRecord({
+    id: `${exercise._id}-choose-right-example`,
+    order: 0,
+    record: example,
   });
 
   return {
-    exampleQuestion: {
-      ...mappedExample,
-      id: `${exercise._id}-choose-right-example`,
-      order: 0,
-    },
+    exampleQuestion: mappedExample,
     exampleAnswerOptionId: mappedExample.correctOptionId,
   };
 }

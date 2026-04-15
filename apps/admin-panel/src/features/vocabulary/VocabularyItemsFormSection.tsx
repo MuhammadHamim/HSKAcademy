@@ -1,7 +1,7 @@
 import { FieldArray, SelectField, TextField } from "@repo/forms";
 import { Plus, Trash2 } from "lucide-react";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
-import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
+import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   emptyVocabularyItem,
   type CreateVocabularyValues,
@@ -67,7 +67,9 @@ export function VocabularyItemsFormSection({
                   type="button"
                   className="admin-button h-8 w-full px-2 sm:w-auto"
                   onClick={() => vocabularyArray.remove(index)}
-                  disabled={structureLocked || vocabularyArray.fields.length === 1}
+                  disabled={
+                    structureLocked || vocabularyArray.fields.length === 1
+                  }
                 >
                   <Trash2 size={14} />
                 </button>
@@ -80,7 +82,9 @@ export function VocabularyItemsFormSection({
                     label="Reading (Optional)"
                     options={scopedReadingOptions}
                     placeholder={resolvedReadingPlaceholder}
-                    disabled={readingDisabled || scopedReadingOptions.length === 0}
+                    disabled={
+                      readingDisabled || scopedReadingOptions.length === 0
+                    }
                     className="xl:col-span-4"
                   />
                 ) : (
@@ -128,7 +132,7 @@ export function VocabularyItemsFormSection({
                 />
               </div>
 
-              <LivePinyinAutoFill<CreateVocabularyValues>
+              <LivePinyinSync<CreateVocabularyValues>
                 sourceName={`items.${index}.titleZh` as never}
                 targetName={`items.${index}.pinyin` as never}
               />

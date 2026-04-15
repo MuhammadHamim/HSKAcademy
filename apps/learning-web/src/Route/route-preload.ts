@@ -12,10 +12,16 @@ import {
   primeLessonContentCache,
 } from "@/features/lesson/queries/firestore-lesson-content.queries";
 import { preloadLessonBootstrap } from "@/features/lesson/queries/firestore-lesson-bootstrap.queries";
+import { preloadVocabGymCloudState } from "@/features/vocab-gym/queries";
 import {
   CATALOG_QUERY_STALE_TIME_MS,
   LESSON_CONTENT_QUERY_STALE_TIME_MS,
+  SESSION_QUERY_STALE_TIME_MS,
 } from "@/lib/queryStaleTimes";
+import {
+  isAccessTokenActive,
+  useLearnerAuthStore,
+} from "@/stores/learnerAuth.store";
 
 type LearningRoutePreloader = {
   key: string;
@@ -56,6 +62,16 @@ const LEARNING_ROUTE_PRELOADERS: LearningRoutePreloader[] = [
     key: "profile",
     match: (path) => path === "/profile",
     preload: () => import("@/pages/ProfilePage"),
+  },
+  {
+    key: "vocab-gym",
+    match: (path) => path === "/vocab-gym",
+    preload: () => import("@/pages/VocabGymPage"),
+  },
+  {
+    key: "vocab-gym-practice",
+    match: (path) => path.startsWith("/vocab-gym/practice/"),
+    preload: () => import("@/pages/VocabGymPracticePage"),
   },
   {
     key: "login",
@@ -191,6 +207,32 @@ async function preloadLearningRouteData(
   }
 }
 
+function preloadVocabGymRouteData(path: string): void {
+  if (!path.startsWith("/vocab-gym")) {
+    return;
+  }
+
+  void preloadPublishedCourses({
+    limit: 100,
+    staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
+  }).catch(() => {
+    // Keep navigation flow resilient when catalog warmup fails.
+  });
+
+  const authState = useLearnerAuthStore.getState();
+  const userId = authState.user?._id?.trim() ?? "";
+  if (!isAccessTokenActive(authState.accessToken) || !userId) {
+    return;
+  }
+
+  void preloadVocabGymCloudState({
+    userId,
+    staleTimeMs: SESSION_QUERY_STALE_TIME_MS,
+  }).catch(() => {
+    // Practice features continue with on-demand loading.
+  });
+}
+
 export function preloadLearningRoute(to: string): void {
   if (typeof window === "undefined") {
     return;
@@ -211,6 +253,8 @@ export function preloadLearningRoute(to: string): void {
       loadedModulePreloads.delete(targetPreloader.key);
     });
   }
+
+  preloadVocabGymRouteData(path);
 
   const parsedPath = parseLearningPath(path);
   if (!parsedPath) {

@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@/lib/realtime-query-client";
 import { FieldArray, GenericForm } from "@repo/forms";
-import type { ExerciseType, IAdminExercise, ILesson } from "@repo/types";
+import type {
+  ExerciseSection,
+  ExerciseType,
+  IAdminExercise,
+  ILesson,
+} from "@repo/types";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -42,7 +47,6 @@ import {
   createExercisesSchema,
   emptyExerciseItem,
   EXERCISE_REQUIRED_PAYLOAD_KEYS,
-  getDefaultExerciseSection,
   normalizeExerciseSection,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
@@ -63,15 +67,33 @@ type ExercisesManagerProps = {
   accessToken: string;
 };
 
-const HSK3_EXERCISE_ROW_SEQUENCE: readonly ExerciseType[] = [
-  "listen-choose-picture",
-  "listen-decide-true-false-sentence",
-  "listen-choose-options",
-  "listen-choose-options",
-  "match-sentences",
-  "fill-the-blanks",
-  "choose-right-answers",
-  "rearrange-words",
+const HSK3_EXERCISE_ROW_SEQUENCE: ReadonlyArray<{
+  type: ExerciseType;
+  section: ExerciseSection;
+}> = [
+  { type: "listen-choose-picture", section: "Listening" },
+  { type: "listen-decide-true-false-sentence", section: "Listening" },
+  { type: "listen-choose-options", section: "Listening" },
+  { type: "listen-choose-options", section: "Listening" },
+  { type: "match-sentences", section: "Reading" },
+  { type: "fill-the-blanks", section: "Reading" },
+  { type: "choose-right-answers", section: "Reading" },
+  { type: "rearrange-words", section: "Writing" },
+];
+
+const HSK4_EXERCISE_ROW_SEQUENCE: ReadonlyArray<{
+  type: ExerciseType;
+  section: ExerciseSection;
+}> = [
+  { type: "listen-decide-true-false-sentence", section: "Listening" },
+  { type: "listen-choose-options", section: "Listening" },
+  { type: "listen-choose-options", section: "Listening" },
+  { type: "fill-the-blanks", section: "Reading" },
+  { type: "fill-the-blanks", section: "Reading" },
+  { type: "rearrange-sentences", section: "Reading" },
+  { type: "choose-right-answers", section: "Reading" },
+  { type: "rearrange-words", section: "Writing" },
+  { type: "picture-to-sentence", section: "Writing" },
 ];
 
 export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
@@ -527,10 +549,10 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                         className="admin-button"
                         onClick={() => {
                           const hsk3Rows = HSK3_EXERCISE_ROW_SEQUENCE.map(
-                            (type, offset) => ({
+                            ({ type, section }, offset) => ({
                               ...emptyExerciseItem,
                               type,
-                              section: getDefaultExerciseSection(type),
+                              section,
                               order: nextLessonExerciseOrder + offset,
                               payloadJson: getExercisePayloadTemplate(type),
                             }),
@@ -545,6 +567,31 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
                         disabled={isSubmitting}
                       >
                         Add HSK3 Exercise Set
+                      </button>
+
+                      <button
+                        type="button"
+                        className="admin-button"
+                        onClick={() => {
+                          const hsk4Rows = HSK4_EXERCISE_ROW_SEQUENCE.map(
+                            ({ type, section }, offset) => ({
+                              ...emptyExerciseItem,
+                              type,
+                              section,
+                              order: nextLessonExerciseOrder + offset,
+                              payloadJson: getExercisePayloadTemplate(type),
+                            }),
+                          );
+
+                          exerciseArray.replace(hsk4Rows);
+
+                          handleStatusUpdate(
+                            "Loaded HSK4 exercise row set in the required 9-row order.",
+                          );
+                        }}
+                        disabled={isSubmitting}
+                      >
+                        Add HSK4 Exercise Set
                       </button>
                     </div>
                   )}
@@ -819,4 +866,3 @@ export function ExercisesManager({ accessToken }: ExercisesManagerProps) {
     </PageScaffold>
   );
 }
-

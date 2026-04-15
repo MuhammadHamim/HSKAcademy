@@ -81,21 +81,47 @@ const MatchSentencesExampleSchema = MatchSentencesQuestionSchema.extend({
     .optional(),
 });
 
+const RearrangePartSchema = z.object({
+  zh: z.string().min(1),
+  en: z.string().optional(),
+  pinyin: z.string().optional(),
+  order: z.number().int().min(1),
+});
+
 const RearrangeWordsQuestionSchema = z.object({
   order: z.number().int().min(0),
   sentenceZh: z.string().min(1).optional(),
   sentenceEn: z.string().min(1).optional(),
   sentencePinyin: z.string().optional(),
-  words: z
-    .array(
-      z.object({
-        zh: z.string().min(1),
-        en: z.string().optional(),
-        pinyin: z.string().optional(),
-        order: z.number().int().min(1),
-      }),
-    )
-    .min(2),
+  words: z.array(RearrangePartSchema).min(2),
+});
+
+const RearrangeSentencesQuestionSchema = z.object({
+  order: z.number().int().min(0),
+  sentences: z.array(RearrangePartSchema).min(2),
+  answerOrder: z.array(z.number().int().min(1)).min(2),
+});
+
+const PictureToSentenceWordSchema = z.object({
+  zh: z.string().min(1),
+  en: z.string().optional(),
+  pinyin: z.string().optional(),
+});
+
+const PictureToSentenceQuestionSchema = z.object({
+  order: z.number().int().min(0),
+  picture: z.string().min(1),
+  word: PictureToSentenceWordSchema,
+  // Legacy compatibility for existing payloads.
+  zh: z.string().optional(),
+  en: z.string().optional(),
+  pinyin: z.string().optional(),
+  answer: ExerciseOrderEnum.optional(),
+  pictureOrders: z.array(ExerciseOrderEnum).min(1).max(6).optional(),
+  words: z.array(RearrangePartSchema).min(2).optional(),
+  sentenceZh: z.string().min(1),
+  sentenceEn: z.string().optional(),
+  sentencePinyin: z.string().optional(),
 });
 
 const ChooseRightAnswersQuestionSchema = z.object({
@@ -119,6 +145,8 @@ const ExerciseExampleSchema = z.union([
   FillTheBlankQuestionSchema,
   MatchSentencesExampleSchema,
   RearrangeWordsQuestionSchema,
+  RearrangeSentencesQuestionSchema,
+  PictureToSentenceQuestionSchema,
   ChooseRightAnswersQuestionSchema,
 ]);
 
@@ -210,6 +238,20 @@ const RearrangeWordsV2 = ExerciseBaseBodySchema.extend({
   questions: z.array(RearrangeWordsQuestionSchema).min(1),
 });
 
+const RearrangeSentencesV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("rearrange-sentences"),
+  example: RearrangeSentencesQuestionSchema.optional(),
+  questions: z.array(RearrangeSentencesQuestionSchema).min(1),
+});
+
+const PictureToSentenceV2 = ExerciseBaseBodySchema.extend({
+  type: z.literal("picture-to-sentence"),
+  example: PictureToSentenceQuestionSchema.optional(),
+  // Legacy compatibility for existing payloads.
+  pictures: z.array(PictureItemSchema).min(1).optional(),
+  questions: z.array(PictureToSentenceQuestionSchema).min(1),
+});
+
 const ChooseRightAnswersV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("choose-right-answers"),
   example: ChooseRightAnswersQuestionSchema.optional(),
@@ -297,7 +339,7 @@ const MatchSentencesLegacy = ExerciseBaseBodySchema.extend({
 });
 
 const RearrangeWordsLegacy = ExerciseBaseBodySchema.extend({
-  type: z.literal("rearrange-words"),
+  type: z.enum(["rearrange-words", "rearrange-sentences"]),
   example: RearrangeWordsQuestionSchema.optional(),
   words: z.array(z.string().min(1)).min(2),
   correctOrder: z.array(z.string().min(1)).min(2),
@@ -322,6 +364,8 @@ const CreateExerciseBodyUnion = z.union([
   FillTheBlanksV2,
   MatchSentencesV2,
   RearrangeWordsV2,
+  RearrangeSentencesV2,
+  PictureToSentenceV2,
   ChooseRightAnswersV2,
 
   ListenChoosePictureLegacy,
@@ -376,6 +420,8 @@ export const ExerciseImportItemSchema = z
       "fill-the-blanks",
       "match-sentences",
       "rearrange-words",
+      "rearrange-sentences",
+      "picture-to-sentence",
       "choose-right-answers",
     ]),
     section: ExerciseSectionSchema,

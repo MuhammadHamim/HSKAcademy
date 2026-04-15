@@ -86,6 +86,29 @@ function extractRoleFromAccessToken(token: string): AuthRole | undefined {
   return normalizeAuthRole(payload?.role);
 }
 
+function isFirebaseTokenPayload(payload: Record<string, unknown>): boolean {
+  const issuer = payload.iss;
+  if (typeof issuer === "string" && issuer.includes("securetoken.google.com")) {
+    return true;
+  }
+
+  return typeof payload.firebase === "object" && payload.firebase !== null;
+}
+
+function isFirebaseAccessToken(token: string | undefined): boolean {
+  const normalizedToken = normalizeAccessToken(token);
+  if (!normalizedToken) {
+    return false;
+  }
+
+  const payload = decodeJwtPayload(normalizedToken);
+  if (!payload) {
+    return false;
+  }
+
+  return isFirebaseTokenPayload(payload);
+}
+
 function extractExpiresAtFromAccessToken(token: string): number | undefined {
   const payload = decodeJwtPayload(token);
   if (!payload) {
@@ -139,6 +162,16 @@ function readAccessTokenFromStorage(): string | undefined {
   return undefined;
 }
 
+function clearAccessTokensFromStorage(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  for (const key of ACCESS_TOKEN_STORAGE_KEYS) {
+    window.localStorage.removeItem(key);
+  }
+}
+
 function getCurrentAccessToken(): string | undefined {
   const storageToken = readAccessTokenFromStorage();
   if (!storageToken) {
@@ -146,7 +179,25 @@ function getCurrentAccessToken(): string | undefined {
     return undefined;
   }
 
-  return latestAccessToken ?? storageToken;
+  if (latestAccessToken !== storageToken) {
+    rememberAccessToken(storageToken);
+  }
+
+  return storageToken;
+}
+
+function resolveRequestAccessToken(
+  config: AxiosRequestConfig,
+): string | undefined {
+  const authorization = readAuthorizationHeader(config);
+  if (typeof authorization === "string") {
+    const bearerToken = extractBearerToken(authorization);
+    if (bearerToken) {
+      return bearerToken;
+    }
+  }
+
+  return getCurrentAccessToken();
 }
 
 function getRequestPath(config?: AxiosRequestConfig): string | undefined {
@@ -284,6 +335,11 @@ function shouldAttemptRefresh(config: RetryableRequestConfig): boolean {
     return false;
   }
 
+  const requestToken = resolveRequestAccessToken(config);
+  if (requestToken && isFirebaseAccessToken(requestToken)) {
+    return false;
+  }
+
   if (isRefreshRequest(config) || isPublicAuthRequest(config)) {
     return false;
   }
@@ -297,6 +353,11 @@ function shouldAttemptRefresh(config: RetryableRequestConfig): boolean {
 }
 
 function shouldDispatchExpired(config: RetryableRequestConfig): boolean {
+  const requestToken = resolveRequestAccessToken(config);
+  if (requestToken && isFirebaseAccessToken(requestToken)) {
+    return false;
+  }
+
   if (isPublicAuthRequest(config)) {
     return false;
   }
@@ -315,7 +376,7 @@ function isTerminalRefreshFailure(error: unknown): boolean {
   }
 
   const status = error.response?.status;
-  return status === 401 || status === 403;
+  return status === 401 || status === 403 || status === 404;
 }
 
 /**
@@ -350,8 +411,14 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
   };
 
   const syncSessionAccessToken = (token: string | undefined) => {
-    rememberAccessToken(token);
-    scheduleProactiveRefresh(token);
+    const normalizedToken = normalizeAccessToken(token);
+    rememberAccessToken(normalizedToken);
+
+    if (!normalizedToken) {
+      clearAccessTokensFromStorage();
+    }
+
+    scheduleProactiveRefresh(normalizedToken);
   };
 
   const resolveRefreshRoleHint = (
@@ -424,6 +491,12 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
       return;
     }
 
+    // Firebase ID tokens are rotated by the Firebase SDK, not /auth/refresh.
+    if (isFirebaseAccessToken(currentAccessToken)) {
+      clearProactiveRefreshTimer();
+      return;
+    }
+
     const roleHint = resolveRefreshRoleHint(undefined, currentAccessToken);
 
     try {
@@ -454,6 +527,11 @@ export const createApiClient = (baseURL: string): AxiosInstance => {
 
     const normalizedToken = normalizeAccessToken(token);
     if (!normalizedToken) {
+      return;
+    }
+
+    // Do not schedule legacy refresh for Firebase-managed sessions.
+    if (isFirebaseAccessToken(normalizedToken)) {
       return;
     }
 

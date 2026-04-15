@@ -23,22 +23,6 @@ type ExerciseLessonAutoFillPanelProps = {
   onStatus: (message: string) => void;
 };
 
-function getSectionByOrder(order: number, fallbackType: ExerciseType) {
-  if (order >= 1 && order <= 4) {
-    return "Listening";
-  }
-
-  if (order >= 5 && order <= 7) {
-    return "Reading";
-  }
-
-  if (order === 8) {
-    return "Writing";
-  }
-
-  return getDefaultExerciseSection(fallbackType);
-}
-
 export function ExerciseLessonAutoFillPanel({
   disabled = false,
   onStatus,
@@ -84,7 +68,9 @@ export function ExerciseLessonAutoFillPanel({
         throw new Error("Paste lesson exercise JSON first.");
       }
 
-      const parsedItems = await parseLessonExerciseAutoFillText(pasteText);
+      const parsedItems = await parseLessonExerciseAutoFillText(pasteText, {
+        rowTypes,
+      });
       if (parsedItems.length === 0) {
         throw new Error("No exercise items found in pasted JSON.");
       }
@@ -110,6 +96,9 @@ export function ExerciseLessonAutoFillPanel({
         if (!row || !nextAutoFill) {
           return row;
         }
+
+        const resolvedSection =
+          row.section || getDefaultExerciseSection(nextAutoFill.type);
 
         const existingPayload = safeParsePayload(row.payloadJson);
         const nextPayload: Record<string, unknown> = {
@@ -140,7 +129,7 @@ export function ExerciseLessonAutoFillPanel({
         return {
           ...row,
           type: nextAutoFill.type,
-          section: getSectionByOrder(nextAutoFill.order, nextAutoFill.type),
+          section: resolvedSection,
           order: nextAutoFill.order,
           titleZh: nextAutoFill.titleZh,
           titleEn: nextAutoFill.titleEn,

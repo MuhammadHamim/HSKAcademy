@@ -29,7 +29,7 @@ import {
   fetchAdminVocabularyData,
   updateAdminVocabularyData,
 } from "@/features/vocabulary/services/admin-vocabulary-data.service";
-import { firebaseAuth } from "@/lib/firebase/client";
+import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 
 export type AdminLessonContentExportData = {
   schemaVersion: number;
@@ -73,25 +73,6 @@ function sortByOrder<T extends { order?: number }>(items: T[]): T[] {
     const rightOrder = Number.isFinite(right.order) ? Number(right.order) : 0;
     return leftOrder - rightOrder;
   });
-}
-
-async function ensureFirebaseAdminAccess(): Promise<void> {
-  const user = firebaseAuth.currentUser;
-  if (!user) {
-    throw new Error(
-      "Firebase admin session is missing. Sign in again with Firebase-enabled admin access.",
-    );
-  }
-
-  const token = await user.getIdTokenResult();
-  const role = normalizeString(token.claims.role).toLowerCase();
-  const isAdmin = role === "admin" || token.claims.admin === true;
-
-  if (!isAdmin) {
-    throw new Error(
-      "Firebase account is missing admin claim. Assign role=admin (or admin=true) custom claim.",
-    );
-  }
 }
 
 type LessonContext = {

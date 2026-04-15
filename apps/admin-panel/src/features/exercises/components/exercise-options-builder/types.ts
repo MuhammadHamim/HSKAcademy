@@ -31,6 +31,26 @@ export type QuestionWithOptionsExampleDraft = {
   options: CanonicalOptionDraft[];
 };
 
+export type ChooseRightAnswersSubQuestionDraft = {
+  zh: string;
+  en: string;
+  questionPinyin: string;
+  order: number;
+  options: CanonicalOptionDraft[];
+  answer: string;
+};
+
+export type ChooseRightAnswersPassageDraft = {
+  order: number;
+  passageZh: string;
+  passageEn: string;
+  passagePinyin: string;
+  questions: ChooseRightAnswersSubQuestionDraft[];
+};
+
+export type ChooseRightAnswersPassageExampleDraft =
+  ChooseRightAnswersPassageDraft;
+
 export type QuestionWithAnswerDraft = {
   zh: string;
   en: string;
@@ -120,5 +140,25 @@ export type RearrangeQuestionDraft = {
   sentenceZh: string;
   sentenceEn: string;
   sentencePinyin: string;
+  answerOrder: number[];
   words: RearrangeWordDraft[];
 };
+
+export type RearrangeExampleDraft = RearrangeQuestionDraft;
+
+export type PictureToSentenceWordDraft = {
+  zh: string;
+  en: string;
+  pinyin: string;
+};
+
+export type PictureToSentenceQuestionDraft = {
+  order: number;
+  picture: string;
+  word: PictureToSentenceWordDraft;
+  sentenceZh: string;
+  sentenceEn: string;
+  sentencePinyin: string;
+};
+
+export type PictureToSentenceExampleDraft = PictureToSentenceQuestionDraft;

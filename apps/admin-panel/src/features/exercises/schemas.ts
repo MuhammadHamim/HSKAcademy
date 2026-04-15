@@ -48,6 +48,8 @@ export const EXERCISE_SECTION_BY_TYPE: Record<ExerciseType, ExerciseSection> = {
   "fill-the-blanks": "Writing",
   "match-sentences": "Writing",
   "rearrange-words": "Writing",
+  "rearrange-sentences": "Writing",
+  "picture-to-sentence": "Writing",
   "choose-right-answers": "Reading",
 };
 
@@ -85,6 +87,8 @@ export const EXERCISE_REQUIRED_PAYLOAD_KEYS: Record<
   "fill-the-blanks": ["options", "questions"],
   "match-sentences": ["options", "questions"],
   "rearrange-words": ["questions"],
+  "rearrange-sentences": ["questions"],
+  "picture-to-sentence": ["questions"],
   "choose-right-answers": ["questions"],
 };
 
@@ -108,6 +112,10 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
     "Requires options with order A-F and questions with answer A-F.",
   "rearrange-words":
     "Requires questions with ordered words array; sentenceZh/sentenceEn are supported for learner feedback and pinyin is generated automatically.",
+  "rearrange-sentences":
+    "Requires questions with sentence fragments in sentences[] and explicit answerOrder[] (correct sequence by sentence order values).",
+  "picture-to-sentence":
+    "Requires questions with picture URL, one word object (word.zh), and answer sentenceZh (sentencePinyin auto-generated).",
   "choose-right-answers":
     "Requires passage fields and questions with 2-3 options and answer A-C.",
 };

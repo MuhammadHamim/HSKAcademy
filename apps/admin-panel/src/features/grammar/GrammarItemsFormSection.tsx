@@ -1,7 +1,7 @@
 import { FieldArray, SelectField, TextField, TextareaField } from "@repo/forms";
 import { Plus, Trash2 } from "lucide-react";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
-import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
+import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import { RichTextEditorField } from "@/features/content/shared/RichTextEditorField";
 import {
   emptyGrammarItem,
@@ -80,7 +80,9 @@ export function GrammarItemsFormSection({
                     label="Reading (Optional)"
                     options={scopedReadingOptions}
                     placeholder={resolvedReadingPlaceholder}
-                    disabled={readingDisabled || scopedReadingOptions.length === 0}
+                    disabled={
+                      readingDisabled || scopedReadingOptions.length === 0
+                    }
                     className="xl:col-span-6"
                   />
                 ) : (
@@ -150,7 +152,8 @@ export function GrammarItemsFormSection({
                               className="admin-button h-7 px-2"
                               onClick={() => exampleArray.remove(exampleIndex)}
                               disabled={
-                                structureLocked || exampleArray.fields.length === 1
+                                structureLocked ||
+                                exampleArray.fields.length === 1
                               }
                             >
                               <Trash2 size={12} />
@@ -203,7 +206,7 @@ export function GrammarItemsFormSection({
                             />
                           </div>
 
-                          <LivePinyinAutoFill<CreateGrammarValues>
+                          <LivePinyinSync<CreateGrammarValues>
                             sourceName={
                               `items.${grammarIndex}.examples.${exampleIndex}.textZh` as never
                             }

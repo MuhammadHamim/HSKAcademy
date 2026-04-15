@@ -221,6 +221,8 @@ export const EXERCISE_TYPES = [
   "fill-the-blanks",
   "match-sentences",
   "rearrange-words",
+  "rearrange-sentences",
+  "picture-to-sentence",
   "choose-right-answers",
 ] as const;
 
@@ -274,6 +276,28 @@ export interface ExerciseRearrangeLearnerQuestion {
   wordBank: ExerciseRearrangeLearnerWord[];
 }
 
+export interface ExercisePictureToSentenceWord {
+  zh: string;
+  en?: string;
+  pinyin?: string;
+}
+
+export interface ExercisePictureToSentenceQuestion {
+  order: number;
+  picture: string;
+  word: ExercisePictureToSentenceWord;
+  // Legacy compatibility for existing payloads.
+  answer?: string;
+  pictureOrders?: string[];
+  words?: ExerciseCanonicalWord[];
+  zh?: string;
+  en?: string;
+  pinyin?: string;
+  sentenceZh: string;
+  sentenceEn?: string;
+  sentencePinyin?: string;
+}
+
 export type ExerciseExample =
   | (ExerciseCanonicalQuestionBase & {
       answer: string | boolean;
@@ -286,10 +310,19 @@ export type ExerciseExample =
     })
   | {
       order: number;
+      picture?: string;
+      word?: ExercisePictureToSentenceWord;
+      zh?: string;
+      en?: string;
+      pinyin?: string;
       sentenceZh?: string;
       sentenceEn?: string;
       sentencePinyin?: string;
-      words: ExerciseCanonicalWord[];
+      answer?: string;
+      pictureOrders?: string[];
+      words?: ExerciseCanonicalWord[];
+      sentences?: ExerciseCanonicalWord[];
+      answerOrder?: number[];
     };
 
 export interface ExerciseBase {
@@ -360,15 +393,23 @@ export interface ExerciseMatchSentences extends ExerciseBase {
   pairs: Array<{ left: string; right: string }>;
 }
 
-/** rearrange-words */
+/** rearrange-words | rearrange-sentences */
 export interface ExerciseRearrangeWords extends ExerciseBase {
-  type: "rearrange-words";
+  type: "rearrange-words" | "rearrange-sentences";
   words: string[];
   correctOrder: string[];
   sentenceZh?: string;
   sentenceEn?: string;
   sentencePinyin?: string;
   rearrangeQuestions?: ExerciseRearrangeLearnerQuestion[];
+}
+
+/** picture-to-sentence */
+export interface ExercisePictureToSentence extends ExerciseBase {
+  type: "picture-to-sentence";
+  // Legacy compatibility for historical payloads.
+  pictures?: Array<{ url: string; order: string }>;
+  questions: ExercisePictureToSentenceQuestion[];
 }
 
 export interface ExerciseAutoFillResponse {
@@ -413,7 +454,8 @@ export type IExercise =
   | ExerciseChooseOptions
   | ExerciseFillBlanks
   | ExerciseMatchSentences
-  | ExerciseRearrangeWords;
+  | ExerciseRearrangeWords
+  | ExercisePictureToSentence;
 
 // ─── User ─────────────────────────────────────────────────────
 export type UserRole = "admin" | "learner";
@@ -528,6 +570,93 @@ export interface IMarkLessonCompletePayload {
   course: ID;
   lesson: ID;
   completed?: boolean;
+}
+
+// ─── Vocab Gym (lean progress payload) ──────────────────────
+export type VocabGymOrderMode =
+  | "lesson"
+  | "random"
+  | "alpha-asc"
+  | "alpha-desc";
+
+export type VocabGymFlashDirection = "zh-en" | "en-zh" | "pinyin-zh";
+
+export type VocabGymSourceMode =
+  | "single-course"
+  | "course-range"
+  | "mixed";
+
+export type VocabGymLessonSelectionMode =
+  | "all"
+  | "single"
+  | "multiple"
+  | "range";
+
+export interface IVocabGymPracticeConfig {
+  id: ID;
+  name: string;
+  targetCount: number;
+  courseIds: ID[];
+  lessonSelectionMode: VocabGymLessonSelectionMode;
+  lessonIds: ID[];
+  lessonRangeStartId?: ID | null;
+  lessonRangeEndId?: ID | null;
+  orderMode: VocabGymOrderMode;
+  direction: VocabGymFlashDirection;
+  completedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IVocabGymSettings {
+  reminderEnabled: boolean;
+  reminderTimeHHmm: string;
+  reminderTimezone: string;
+  dailyLimit: number;
+  orderMode: VocabGymOrderMode;
+  sourceMode: VocabGymSourceMode;
+  sourceCourseIds: ID[];
+  flashDefaultDirection: VocabGymFlashDirection;
+}
+
+export interface IVocabGymTodayState {
+  dateKey: string;
+  plannedWordIds: ID[];
+  completedWordIds: ID[];
+  wrongWordIds: ID[];
+  reminderSnoozedUntil: string | null;
+  reminderLastShownDateKey: string | null;
+}
+
+export interface IVocabGymHistoryItem {
+  dateKey: string;
+  goalCount: number;
+  completedCount: number;
+  mode: "daily-dose" | "flash-flow" | "bootcamp";
+  updatedAt: string;
+}
+
+export interface IVocabGymWeakQueueItem {
+  wordId: ID;
+  courseId: ID;
+  lessonId: ID;
+  score: number;
+  updatedAt: string;
+}
+
+export interface IVocabGymStreakState {
+  current: number;
+  best: number;
+  lastCompletedDateKey: string | null;
+}
+
+export interface IVocabGymCloudState {
+  settings: IVocabGymSettings;
+  today: IVocabGymTodayState;
+  history14: IVocabGymHistoryItem[];
+  streak: IVocabGymStreakState;
+  weakQueue: IVocabGymWeakQueueItem[];
+  practices: IVocabGymPracticeConfig[];
 }
 
 export interface LessonCharacter {

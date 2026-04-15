@@ -327,12 +327,25 @@ export class ExerciseService extends BaseService<
   private toLearnerRearrangeQuestion(
     question: Record<string, unknown>,
     questionIndex: number,
+    type: string,
   ) {
-    const words = Array.isArray(question.words)
+    const sourceWords = Array.isArray(question.words)
       ? (question.words as Array<Record<string, unknown>>)
       : [];
+    const sourceSentences = Array.isArray(question.sentences)
+      ? (question.sentences as Array<Record<string, unknown>>)
+      : [];
 
-    const orderedWords = words
+    const sourceParts =
+      type === "rearrange-sentences"
+        ? sourceSentences.length > 0
+          ? sourceSentences
+          : sourceWords
+        : sourceWords.length > 0
+          ? sourceWords
+          : sourceSentences;
+
+    const orderedWords = sourceParts
       .slice()
       .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
       .map((word, wordIndex) => {
@@ -350,7 +363,7 @@ export class ExerciseService extends BaseService<
           zh,
           en,
           pinyin: pinyinText,
-          order: wordIndex + 1,
+          order: this.toPositiveOrder(word.order) ?? wordIndex + 1,
         };
       })
       .filter(
@@ -369,7 +382,35 @@ export class ExerciseService extends BaseService<
       return null;
     }
 
-    const fallbackSentenceZh = orderedWords.map((word) => word.zh).join("");
+    const partByOrder = new Map(orderedWords.map((word) => [word.order, word]));
+
+    const configuredAnswerOrder = Array.isArray(question.answerOrder)
+      ? question.answerOrder
+          .map((entry) => this.toPositiveOrder(entry))
+          .filter((entry): entry is number => entry !== null)
+      : [];
+
+    const resolvedSentenceOrder =
+      type === "rearrange-sentences" &&
+      configuredAnswerOrder.length === orderedWords.length
+        ? configuredAnswerOrder
+            .map((order) => partByOrder.get(order))
+            .filter(
+              (
+                word,
+              ): word is {
+                id: string;
+                zh: string;
+                en: string;
+                pinyin: string;
+                order: number;
+              } => word !== undefined,
+            )
+        : orderedWords;
+
+    const fallbackSentenceZh = resolvedSentenceOrder
+      .map((word) => word.zh)
+      .join("");
     const sentenceZh =
       String(question.sentenceZh ?? "").trim() || fallbackSentenceZh;
     const sentenceEn = String(question.sentenceEn ?? "").trim();
@@ -382,7 +423,7 @@ export class ExerciseService extends BaseService<
       sentenceZh,
       sentenceEn,
       sentencePinyin,
-      correctOrder: orderedWords.map((word) => word.zh),
+      correctOrder: resolvedSentenceOrder.map((word) => word.zh),
       wordBank: this.shuffleItems(orderedWords),
     };
   }
@@ -1255,10 +1296,10 @@ export class ExerciseService extends BaseService<
         }
       }
 
-      if (type === "rearrange-words") {
+      if (type === "rearrange-words" || type === "rearrange-sentences") {
         const learnerQuestions = questionList
           .map((question, questionIndex) =>
-            this.toLearnerRearrangeQuestion(question, questionIndex),
+            this.toLearnerRearrangeQuestion(question, questionIndex, type),
           )
           .filter(
             (
@@ -1284,7 +1325,18 @@ export class ExerciseService extends BaseService<
 
           result.rearrangeQuestions = learnerQuestions;
           result.correctOrder = [...firstLearnerQuestion.correctOrder];
-          result.words = firstLearnerQuestion.wordBank.map((word) => word.zh);
+
+          if (type === "rearrange-sentences") {
+            result.sentences = firstLearnerQuestion.wordBank.map((word) => ({
+              zh: word.zh,
+              en: word.en,
+              pinyin: word.pinyin,
+              order: word.order,
+            }));
+          } else {
+            result.words = firstLearnerQuestion.wordBank.map((word) => word.zh);
+          }
+
           result.sentenceZh = firstLearnerQuestion.sentenceZh;
           result.sentenceEn = firstLearnerQuestion.sentenceEn;
           result.sentencePinyin = firstLearnerQuestion.sentencePinyin;

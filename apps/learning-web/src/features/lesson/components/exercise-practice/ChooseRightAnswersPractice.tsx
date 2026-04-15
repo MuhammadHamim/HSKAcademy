@@ -22,6 +22,7 @@ export type ChooseRightAnswersOption = {
 export type ChooseRightAnswersQuestion = {
   id: string;
   order: number;
+  passageGroupId?: string;
   passageZh?: string;
   passagePinyin?: string;
   passageEnglish?: string;
@@ -30,6 +31,14 @@ export type ChooseRightAnswersQuestion = {
   promptEnglish?: string;
   options: ChooseRightAnswersOption[];
   correctOptionId?: string;
+};
+
+type ChooseRightAnswersQuestionGroup = {
+  id: string;
+  passageZh?: string;
+  passagePinyin?: string;
+  passageEnglish?: string;
+  questions: ChooseRightAnswersQuestion[];
 };
 
 export type ChooseRightAnswersVisibility = {
@@ -95,6 +104,20 @@ function resolvePassagePrimary(question: ChooseRightAnswersQuestion): string {
   );
 }
 
+function resolvePassagePrimaryFromGroup(
+  group: Pick<
+    ChooseRightAnswersQuestionGroup,
+    "passageZh" | "passagePinyin" | "passageEnglish"
+  >,
+): string {
+  return (
+    group.passageZh?.trim() ||
+    group.passageEnglish?.trim() ||
+    toLowercasePinyin(group.passagePinyin) ||
+    ""
+  );
+}
+
 function resolveOptionSecondaryLines(
   option: ChooseRightAnswersOption,
   visibility: ChooseRightAnswersVisibility,
@@ -132,6 +155,59 @@ function resolvePassageSecondaryLines(
     pinyin: question.passagePinyin,
     english: question.passageEnglish,
   });
+}
+
+function resolvePassageSecondaryLinesFromGroup(
+  group: Pick<
+    ChooseRightAnswersQuestionGroup,
+    "passagePinyin" | "passageEnglish"
+  >,
+  visibility: ChooseRightAnswersVisibility,
+): string[] {
+  return resolveSecondaryLines({
+    showPinyin: visibility.showPinyin,
+    showEnglish: visibility.showEnglish,
+    pinyin: group.passagePinyin,
+    english: group.passageEnglish,
+  });
+}
+
+function buildQuestionGroups(
+  sortedQuestions: ChooseRightAnswersQuestion[],
+): ChooseRightAnswersQuestionGroup[] {
+  const groups = new Map<string, ChooseRightAnswersQuestionGroup>();
+
+  for (const question of sortedQuestions) {
+    const groupId = question.passageGroupId?.trim() || question.id;
+    const existing = groups.get(groupId);
+
+    if (!existing) {
+      groups.set(groupId, {
+        id: groupId,
+        passageZh: question.passageZh,
+        passagePinyin: question.passagePinyin,
+        passageEnglish: question.passageEnglish,
+        questions: [question],
+      });
+      continue;
+    }
+
+    if (!existing.passageZh && question.passageZh) {
+      existing.passageZh = question.passageZh;
+    }
+
+    if (!existing.passagePinyin && question.passagePinyin) {
+      existing.passagePinyin = question.passagePinyin;
+    }
+
+    if (!existing.passageEnglish && question.passageEnglish) {
+      existing.passageEnglish = question.passageEnglish;
+    }
+
+    existing.questions.push(question);
+  }
+
+  return Array.from(groups.values());
 }
 
 function buildOptionLabelById(
@@ -244,6 +320,19 @@ export function ChooseRightAnswersPractice({
   const resolvedQuestionNumberStart = Number.isFinite(questionNumberStart)
     ? Math.max(1, Math.trunc(questionNumberStart))
     : 1;
+
+  const displayNumberByQuestionId = useMemo(() => {
+    const mapped = new Map<string, number>();
+    sortedQuestions.forEach((question, index) => {
+      mapped.set(question.id, resolvedQuestionNumberStart + index);
+    });
+    return mapped;
+  }, [resolvedQuestionNumberStart, sortedQuestions]);
+
+  const questionGroups = useMemo(
+    () => buildQuestionGroups(sortedQuestions),
+    [sortedQuestions],
+  );
 
   const evaluation = useMemo(
     () =>
@@ -375,154 +464,171 @@ export function ChooseRightAnswersPractice({
         </p>
       ) : null}
 
-      {sortedQuestions.map((question, questionIndex) => {
-        const displayQuestionNumber = resolvedQuestionNumberStart + questionIndex;
-        const selected = selectionsByQuestion[question.id] ?? "";
-
-        const optionLabelById = buildOptionLabelById(question.options);
-        const correctOptionLabel = question.correctOptionId
-          ? (optionLabelById.get(question.correctOptionId) ??
-            question.correctOptionId)
-          : "Not configured";
-        const selectedOptionLabel = selected
-          ? (optionLabelById.get(selected) ?? selected)
-          : "Not selected";
-
-        const isCorrect =
-          showAnswer &&
-          Boolean(question.correctOptionId) &&
-          selected === question.correctOptionId;
-        const isWrong =
-          showAnswer &&
-          Boolean(question.correctOptionId) &&
-          Boolean(selected) &&
-          selected !== question.correctOptionId;
-
+      {questionGroups.map((group) => {
         return (
           <article
-            key={question.id}
-            className={combineClasses(
-              "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
-              "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
-              isCorrect ? "ring-2 ring-primary/35" : "",
-              isWrong ? "ring-2 ring-destructive/35" : "",
-            )}
+            key={`passage-${group.id}`}
+            className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/60 p-2 dark:border-border dark:bg-muted/30 lg:gap-0.5 lg:p-1.5"
           >
-            <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-                Q{displayQuestionNumber}
-              </span>
-              <span
-                className={combineClasses(
-                  "text-[10px] font-semibold uppercase tracking-wider",
-                  selected ? "text-stone-600" : "text-stone-400",
-                )}
-              >
-                {selected || "-"}
-              </span>
-            </div>
-
-            <PracticeResultWatermark
-              visible={showAnswer}
-              state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
-            />
-
             <LocalizedTextStack
-              primary={resolvePassagePrimary(question) || "-"}
-              secondaryLines={resolvePassageSecondaryLines(
-                question,
+              primary={resolvePassagePrimaryFromGroup(group) || "-"}
+              secondaryLines={resolvePassageSecondaryLinesFromGroup(
+                group,
                 visibility,
               )}
               primaryClassName="text-xl font-medium leading-tight text-stone-900"
               secondaryClassName="text-xs leading-snug text-stone-700"
             />
 
-            <LocalizedTextStack
-              primary={`★ ${resolvePromptPrimary(question)}`}
-              secondaryLines={resolvePromptSecondaryLines(question, visibility)}
-              primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-snug text-stone-700"
-            />
+            <div className="grid gap-1">
+              {group.questions.map((question) => {
+                const displayQuestionNumber =
+                  displayNumberByQuestionId.get(question.id) ??
+                  resolvedQuestionNumberStart;
+                const selected = selectionsByQuestion[question.id] ?? "";
 
-            <div className="grid gap-1 sm:grid-cols-3">
-              {question.options.map((option, optionIndex) => {
-                const optionTheme = getPracticePairTheme(optionIndex);
-                const isSelected = selected === option.id;
+                const optionLabelById = buildOptionLabelById(question.options);
+                const correctOptionLabel = question.correctOptionId
+                  ? (optionLabelById.get(question.correctOptionId) ??
+                    question.correctOptionId)
+                  : "Not configured";
+                const selectedOptionLabel = selected
+                  ? (optionLabelById.get(selected) ?? selected)
+                  : "Not selected";
+
+                const isCorrect =
+                  showAnswer &&
+                  Boolean(question.correctOptionId) &&
+                  selected === question.correctOptionId;
+                const isWrong =
+                  showAnswer &&
+                  Boolean(question.correctOptionId) &&
+                  Boolean(selected) &&
+                  selected !== question.correctOptionId;
 
                 return (
-                  <PracticeChoiceOptionCard
-                    key={`${question.id}:${option.id}`}
-                    id={option.id}
-                    primary={resolveOptionPrimary(option)}
-                    secondaryLines={resolveOptionSecondaryLines(
-                      option,
-                      visibility,
+                  <section
+                    key={question.id}
+                    className={combineClasses(
+                      "relative grid gap-1 rounded-md border border-stone-200 bg-white/80 p-2 pt-5 dark:border-border dark:bg-card/70 lg:gap-0.5 lg:p-1.5",
+                      isCorrect ? "ring-2 ring-primary/35" : "",
+                      isWrong ? "ring-2 ring-destructive/35" : "",
                     )}
-                    themeClass={optionTheme.option}
-                    selected={isSelected}
-                    onSelect={() => {
-                      if (submitted) {
-                        setSubmitted(exerciseId, false);
+                  >
+                    <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                        Q{displayQuestionNumber}
+                      </span>
+                      <span
+                        className={combineClasses(
+                          "text-[10px] font-semibold uppercase tracking-wider",
+                          selected ? "text-stone-600" : "text-stone-400",
+                        )}
+                      >
+                        {selected || "-"}
+                      </span>
+                    </div>
+
+                    <PracticeResultWatermark
+                      visible={showAnswer}
+                      state={
+                        isCorrect ? "correct" : isWrong ? "wrong" : "neutral"
                       }
-                      selectOption(exerciseId, question.id, option.id);
-                    }}
-                  />
+                    />
+
+                    <LocalizedTextStack
+                      primary={`★ ${resolvePromptPrimary(question)}`}
+                      secondaryLines={resolvePromptSecondaryLines(
+                        question,
+                        visibility,
+                      )}
+                      primaryClassName="text-2xl font-medium leading-tight text-stone-900"
+                      secondaryClassName="text-xs leading-snug text-stone-700"
+                    />
+
+                    <div className="grid gap-1 sm:grid-cols-3">
+                      {question.options.map((option, optionIndex) => {
+                        const optionTheme = getPracticePairTheme(optionIndex);
+                        const isSelected = selected === option.id;
+
+                        return (
+                          <PracticeChoiceOptionCard
+                            key={`${question.id}:${option.id}`}
+                            id={option.id}
+                            primary={resolveOptionPrimary(option)}
+                            secondaryLines={resolveOptionSecondaryLines(
+                              option,
+                              visibility,
+                            )}
+                            themeClass={optionTheme.option}
+                            selected={isSelected}
+                            onSelect={() => {
+                              if (submitted) {
+                                setSubmitted(exerciseId, false);
+                              }
+                              selectOption(exerciseId, question.id, option.id);
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p
+                        className={combineClasses(
+                          "text-[11px] font-semibold",
+                          selected ? "text-stone-700" : "text-stone-500",
+                        )}
+                      >
+                        {selected ? `Paired: ${selected}` : "Unpaired"}
+                      </p>
+                      <button
+                        type="button"
+                        className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground"
+                        disabled={!selected}
+                        onClick={() => {
+                          if (submitted) {
+                            setSubmitted(exerciseId, false);
+                          }
+
+                          selectOption(exerciseId, question.id, "");
+                        }}
+                      >
+                        Reset
+                      </button>
+                    </div>
+
+                    {showAnswer && !hideInlineAnswerDetails ? (
+                      <div className="grid gap-0.5">
+                        <p className="text-xs font-semibold text-foreground">
+                          Answer: {question.correctOptionId ?? "-"}
+                        </p>
+                        <p
+                          className={combineClasses(
+                            "text-xs font-semibold",
+                            isCorrect
+                              ? "text-primary"
+                              : isWrong
+                                ? "text-destructive"
+                                : "text-primary",
+                          )}
+                        >
+                          Your pair: {selected || "Not selected"}
+                        </p>
+                        <p className="text-[11px] leading-snug text-stone-700">
+                          Answer text: {correctOptionLabel}
+                        </p>
+                        {isWrong ? (
+                          <p className="text-[11px] leading-snug text-destructive">
+                            Your selected text: {selectedOptionLabel}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </section>
                 );
               })}
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <p
-                className={combineClasses(
-                  "text-[11px] font-semibold",
-                  selected ? "text-stone-700" : "text-stone-500",
-                )}
-              >
-                {selected ? `Paired: ${selected}` : "Unpaired"}
-              </p>
-              <button
-                type="button"
-                className="inline-flex h-6 items-center justify-center rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground"
-                disabled={!selected}
-                onClick={() => {
-                  if (submitted) {
-                    setSubmitted(exerciseId, false);
-                  }
-
-                  selectOption(exerciseId, question.id, "");
-                }}
-              >
-                Reset
-              </button>
-            </div>
-
-            {showAnswer && !hideInlineAnswerDetails ? (
-              <div className="grid gap-0.5">
-                <p className="text-xs font-semibold text-foreground">
-                  Answer: {question.correctOptionId ?? "-"}
-                </p>
-                <p
-                  className={combineClasses(
-                    "text-xs font-semibold",
-                    isCorrect
-                      ? "text-primary"
-                      : isWrong
-                        ? "text-destructive"
-                        : "text-primary",
-                  )}
-                >
-                  Your pair: {selected || "Not selected"}
-                </p>
-                <p className="text-[11px] leading-snug text-stone-700">
-                  Answer text: {correctOptionLabel}
-                </p>
-                {isWrong ? (
-                  <p className="text-[11px] leading-snug text-destructive">
-                    Your selected text: {selectedOptionLabel}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
           </article>
         );
       })}
@@ -586,5 +692,3 @@ export function ChooseRightAnswersPractice({
     </section>
   );
 }
-
-

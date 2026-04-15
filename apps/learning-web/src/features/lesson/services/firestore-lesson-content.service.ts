@@ -38,6 +38,8 @@ const EXERCISE_TYPES = [
   "fill-the-blanks",
   "match-sentences",
   "rearrange-words",
+  "rearrange-sentences",
+  "picture-to-sentence",
   "choose-right-answers",
 ] as const;
 

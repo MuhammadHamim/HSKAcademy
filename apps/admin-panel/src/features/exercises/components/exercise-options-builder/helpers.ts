@@ -1,13 +1,21 @@
 import { pinyin } from "pinyin-pro";
+import type { ExerciseType } from "@repo/types";
 import type {
   BankOptionsExampleDraft,
   CanonicalOptionDraft,
+  ChooseRightAnswersPassageDraft,
+  ChooseRightAnswersPassageExampleDraft,
+  ChooseRightAnswersSubQuestionDraft,
   PictureChoiceExampleDraft,
   PictureChoiceQuestionDraft,
+  PictureToSentenceExampleDraft,
+  PictureToSentenceQuestionDraft,
+  PictureToSentenceWordDraft,
   PictureDraft,
   QuestionWithAnswerDraft,
   QuestionWithOptionsExampleDraft,
   QuestionWithOptionsDraft,
+  RearrangeExampleDraft,
   RearrangeQuestionDraft,
   RearrangeWordDraft,
   TrueFalsePictureExampleDraft,
@@ -19,6 +27,7 @@ import type {
 const ORDER_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 const ANSWER_ORDER_PATTERN = /\b([A-F])\b/i;
+const ANSWER_ORDER_VALUES = new Set(["A", "B", "C", "D", "E", "F"]);
 
 export function toTonePinyin(text: string): string {
   const trimmed = text.trim();
@@ -38,9 +47,9 @@ export function toTonePinyin(text: string): string {
 
 export function autofillPinyinFromZh(
   zh: string,
-  existingPinyin: string,
+  _existingPinyin: string,
 ): string {
-  return existingPinyin.trim() ? existingPinyin : toTonePinyin(zh);
+  return toTonePinyin(zh);
 }
 
 export function toOrderLetter(index: number) {
@@ -226,6 +235,43 @@ export function createDefaultQuestionWithOptionsExample(): QuestionWithOptionsEx
   };
 }
 
+export function createDefaultChooseRightAnswersSubQuestion(
+  index: number,
+): ChooseRightAnswersSubQuestionDraft {
+  const defaultOptions = [
+    createDefaultCanonicalOption(0),
+    createDefaultCanonicalOption(1),
+  ];
+
+  return {
+    zh: "",
+    en: "",
+    questionPinyin: "",
+    order: index + 1,
+    options: defaultOptions,
+    answer: defaultOptions[0]?.order ?? "A",
+  };
+}
+
+export function createDefaultChooseRightAnswersPassage(
+  index: number,
+): ChooseRightAnswersPassageDraft {
+  return {
+    order: index + 1,
+    passageZh: "",
+    passageEn: "",
+    passagePinyin: "",
+    questions: [createDefaultChooseRightAnswersSubQuestion(0)],
+  };
+}
+
+export function createDefaultChooseRightAnswersPassageExample(): ChooseRightAnswersPassageExampleDraft {
+  return {
+    ...createDefaultChooseRightAnswersPassage(0),
+    order: 0,
+  };
+}
+
 export function createDefaultQuestionWithAnswer(
   index: number,
 ): QuestionWithAnswerDraft {
@@ -336,7 +382,43 @@ export function createDefaultRearrangeQuestion(
     sentenceZh: "",
     sentenceEn: "",
     sentencePinyin: "",
+    answerOrder: [1, 2],
     words: [createDefaultRearrangeWord(0), createDefaultRearrangeWord(1)],
+  };
+}
+
+export function createDefaultRearrangeExample(): RearrangeExampleDraft {
+  return {
+    ...createDefaultRearrangeQuestion(0),
+    order: 0,
+  };
+}
+
+export function createDefaultPictureToSentenceQuestion(
+  index: number,
+): PictureToSentenceQuestionDraft {
+  return {
+    order: index + 1,
+    picture: "",
+    word: createDefaultPictureToSentenceWord(),
+    sentenceZh: "",
+    sentenceEn: "",
+    sentencePinyin: "",
+  };
+}
+
+export function createDefaultPictureToSentenceWord(): PictureToSentenceWordDraft {
+  return {
+    zh: "",
+    en: "",
+    pinyin: "",
+  };
+}
+
+export function createDefaultPictureToSentenceExample(): PictureToSentenceExampleDraft {
+  return {
+    ...createDefaultPictureToSentenceQuestion(0),
+    order: 0,
   };
 }
 
@@ -447,6 +529,150 @@ export function readQuestionOptionsExample(
     questionPinyin: useQuestionPinyinField ? questionPinyin : "",
     options,
   };
+}
+
+function readChooseRightSubQuestionDraft(
+  source: Record<string, unknown>,
+  fallbackOrder: number,
+): ChooseRightAnswersSubQuestionDraft {
+  const options = normalizeOptions(source.options);
+  const zh = toStringValue(source.zh || source.question || source.questionZh);
+  const en = toStringValue(source.en || source.questionEn || source.textEn);
+
+  return {
+    zh,
+    en,
+    questionPinyin:
+      toStringValue(source.questionPinyin || source.pinyin) || toTonePinyin(zh),
+    order: toNumberValue(source.order, fallbackOrder),
+    options,
+    answer: resolveLegacyAnswerOrder(
+      toStringValue(
+        source.answer || source.correctOptionId || source.correctAnswer,
+      ),
+      options,
+      options[0]?.order || "A",
+    ),
+  };
+}
+
+function readChooseRightPassageDraft(
+  source: Record<string, unknown>,
+  fallbackOrder: number,
+): ChooseRightAnswersPassageDraft {
+  const nestedQuestionRecords = Array.isArray(source.questions)
+    ? source.questions
+    : [];
+
+  const parsedQuestions = nestedQuestionRecords
+    .map((entry, index) =>
+      readChooseRightSubQuestionDraft(toRecord(entry), index + 1),
+    )
+    .filter((entry) =>
+      Boolean(
+        entry.zh.trim() ||
+        entry.en.trim() ||
+        entry.questionPinyin.trim() ||
+        entry.options.some(
+          (option) =>
+            option.zh.trim() || option.en.trim() || option.pinyin.trim(),
+        ),
+      ),
+    );
+
+  const hasNestedQuestions = parsedQuestions.length > 0;
+
+  const fallbackFromFlat = hasNestedQuestions
+    ? []
+    : [readChooseRightSubQuestionDraft(source, 1)];
+
+  const questions =
+    hasNestedQuestions || fallbackFromFlat.some((entry) => entry.zh || entry.en)
+      ? hasNestedQuestions
+        ? parsedQuestions
+        : fallbackFromFlat
+      : [createDefaultChooseRightAnswersSubQuestion(0)];
+
+  const passageZh = toStringValue(
+    source.passageZh || source.passage || source.contextZh,
+  );
+  const passageEn = toStringValue(
+    source.passageEn || source.passageEnglish || source.contextEn,
+  );
+
+  return {
+    order: toNumberValue(source.order, fallbackOrder),
+    passageZh,
+    passageEn,
+    passagePinyin:
+      toStringValue(
+        source.passagePinyin || source.passageZhPinyin || source.contextPinyin,
+      ) || toTonePinyin(passageZh),
+    questions,
+  };
+}
+
+export function readChooseRightAnswersPassages(
+  payload: Record<string, unknown>,
+): ChooseRightAnswersPassageDraft[] {
+  const questionRecords = Array.isArray(payload.questions)
+    ? payload.questions
+    : [];
+
+  const mappedPassages = questionRecords
+    .map((entry, index) =>
+      readChooseRightPassageDraft(toRecord(entry), index + 1),
+    )
+    .filter((entry) =>
+      Boolean(
+        entry.passageZh.trim() ||
+        entry.passageEn.trim() ||
+        entry.passagePinyin.trim() ||
+        entry.questions.some((question) =>
+          Boolean(question.zh.trim() || question.en.trim()),
+        ),
+      ),
+    );
+
+  if (mappedPassages.length > 0) {
+    return mappedPassages;
+  }
+
+  const fallbackFromPayload = readChooseRightPassageDraft(payload, 1);
+  const hasFallbackContent =
+    fallbackFromPayload.passageZh.trim() ||
+    fallbackFromPayload.passageEn.trim() ||
+    fallbackFromPayload.questions.some((question) =>
+      Boolean(question.zh.trim() || question.en.trim()),
+    );
+
+  return hasFallbackContent
+    ? [fallbackFromPayload]
+    : [createDefaultChooseRightAnswersPassage(0)];
+}
+
+export function readChooseRightAnswersPassageExample(
+  payload: Record<string, unknown>,
+): ChooseRightAnswersPassageExampleDraft {
+  const source = toFirstExampleRecord(payload);
+
+  if (Object.keys(source).length > 0) {
+    const parsed = readChooseRightPassageDraft(source, 0);
+    return {
+      ...parsed,
+      order: toNumberValue(source.order, 0),
+    };
+  }
+
+  const firstPassage = readChooseRightAnswersPassages(payload)[0];
+  if (firstPassage) {
+    return {
+      ...firstPassage,
+      order: 0,
+    };
+  }
+
+  return createDefaultChooseRightAnswersPassageExample();
 }
 
 export function readOptionBank(
@@ -750,44 +976,371 @@ export function readTrueFalsePictureExample(
   };
 }
 
+function normalizePositiveIntegerArray(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((entry) => toNumberValue(entry, Number.NaN))
+    .filter((entry) => Number.isFinite(entry))
+    .map((entry) => Math.trunc(entry))
+    .filter((entry) => entry >= 1);
+}
+
+function readRearrangePartsFromSource(
+  source: Record<string, unknown>,
+  type: ExerciseType,
+): RearrangeWordDraft[] {
+  const prefersSentences = type === "rearrange-sentences";
+  const sentenceRecords = Array.isArray(source.sentences)
+    ? source.sentences
+    : [];
+  const wordRecords = Array.isArray(source.words) ? source.words : [];
+  const partRecords = prefersSentences
+    ? sentenceRecords.length > 0
+      ? sentenceRecords
+      : wordRecords
+    : wordRecords.length > 0
+      ? wordRecords
+      : sentenceRecords;
+
+  const parts = partRecords.map((part, partIndex) => {
+    const partSource = toRecord(part);
+    const zh = toStringValue(partSource.zh);
+
+    return {
+      zh,
+      en: toStringValue(partSource.en),
+      pinyin: toStringValue(partSource.pinyin) || toTonePinyin(zh),
+      order: toNumberValue(partSource.order, partIndex + 1),
+    };
+  });
+
+  return parts.length > 0
+    ? parts
+    : [createDefaultRearrangeWord(0), createDefaultRearrangeWord(1)];
+}
+
+function readRearrangeDraftFromSource(args: {
+  source: Record<string, unknown>;
+  fallbackOrder: number;
+  type: ExerciseType;
+}): RearrangeQuestionDraft {
+  const { source, fallbackOrder, type } = args;
+  const words = readRearrangePartsFromSource(source, type);
+
+  const fallbackSentenceZh = words
+    .slice()
+    .sort((a, b) => a.order - b.order)
+    .map((word) => word.zh.trim())
+    .filter(Boolean)
+    .join("");
+
+  const fallbackAnswerOrder = words
+    .slice()
+    .sort((a, b) => a.order - b.order)
+    .map((word) => Math.trunc(toNumberValue(word.order, 0)))
+    .filter((value) => value >= 1);
+
+  const configuredAnswerOrder = normalizePositiveIntegerArray(
+    source.answerOrder,
+  );
+
+  return {
+    order: toNumberValue(source.order, fallbackOrder),
+    sentenceZh: toStringValue(source.sentenceZh) || fallbackSentenceZh,
+    sentenceEn: toStringValue(source.sentenceEn),
+    sentencePinyin:
+      toStringValue(source.sentencePinyin) ||
+      toTonePinyin(toStringValue(source.sentenceZh) || fallbackSentenceZh),
+    answerOrder:
+      configuredAnswerOrder.length > 0
+        ? configuredAnswerOrder
+        : fallbackAnswerOrder.length > 0
+          ? fallbackAnswerOrder
+          : [1, 2],
+    words,
+  };
+}
+
 export function readRearrangeQuestions(
   payload: Record<string, unknown>,
+  type: ExerciseType,
 ): RearrangeQuestionDraft[] {
   const records = Array.isArray(payload.questions) ? payload.questions : [];
   const mapped = records.map((question, questionIndex) => {
     const source = toRecord(question);
-    const wordRecords = Array.isArray(source.words) ? source.words : [];
-    const words = wordRecords.map((word, wordIndex) => {
-      const wordSource = toRecord(word);
-      const zh = toStringValue(wordSource.zh);
-
-      return {
-        zh,
-        en: toStringValue(wordSource.en),
-        pinyin: toStringValue(wordSource.pinyin) || toTonePinyin(zh),
-        order: toNumberValue(wordSource.order, wordIndex + 1),
-      };
+    return readRearrangeDraftFromSource({
+      source,
+      fallbackOrder: questionIndex + 1,
+      type,
     });
-    const fallbackSentenceZh = words
-      .slice()
-      .sort((a, b) => a.order - b.order)
-      .map((word) => word.zh.trim())
-      .filter(Boolean)
-      .join("");
-
-    return {
-      order: toNumberValue(source.order, questionIndex + 1),
-      sentenceZh: toStringValue(source.sentenceZh) || fallbackSentenceZh,
-      sentenceEn: toStringValue(source.sentenceEn),
-      sentencePinyin:
-        toStringValue(source.sentencePinyin) ||
-        toTonePinyin(toStringValue(source.sentenceZh) || fallbackSentenceZh),
-      words:
-        words.length > 0
-          ? words
-          : [createDefaultRearrangeWord(0), createDefaultRearrangeWord(1)],
-    };
   });
 
   return mapped.length > 0 ? mapped : [createDefaultRearrangeQuestion(0)];
+}
+
+export function readRearrangeExamples(
+  payload: Record<string, unknown>,
+  type: ExerciseType,
+): RearrangeExampleDraft[] {
+  const directExamples = Array.isArray(payload.examples)
+    ? payload.examples
+    : [];
+  const mappedDirectExamples = directExamples
+    .map((entry, index) => {
+      const source = toRecord(entry);
+      if (Object.keys(source).length === 0) {
+        return null;
+      }
+
+      return readRearrangeDraftFromSource({
+        source,
+        fallbackOrder: index,
+        type,
+      });
+    })
+    .filter((entry): entry is RearrangeExampleDraft => entry !== null);
+
+  if (mappedDirectExamples.length > 0) {
+    return mappedDirectExamples;
+  }
+
+  const directExample = toFirstExampleRecord(payload);
+  if (Object.keys(directExample).length > 0) {
+    return [
+      readRearrangeDraftFromSource({
+        source: directExample,
+        fallbackOrder: 0,
+        type,
+      }),
+    ];
+  }
+
+  const questions = readRearrangeQuestions(payload, type);
+  const firstQuestion = questions[0];
+  if (firstQuestion) {
+    return [
+      {
+        ...firstQuestion,
+        order: 0,
+      },
+    ];
+  }
+
+  return [createDefaultRearrangeExample()];
+}
+
+function normalizePictureAnswer(value: unknown): string {
+  const normalized = toStringValue(value).trim().toUpperCase();
+  return ANSWER_ORDER_VALUES.has(normalized) ? normalized : "";
+}
+
+function createPictureLookup(payload: Record<string, unknown>) {
+  const pictures = toRecord(payload.pictures);
+  const lookup = new Map<string, string>();
+
+  Object.entries(pictures).forEach(([order, value]) => {
+    const normalizedOrder = normalizePictureAnswer(order);
+    const picture = toStringValue(value).trim();
+    if (!normalizedOrder || !picture) {
+      return;
+    }
+
+    lookup.set(normalizedOrder, picture);
+  });
+
+  return lookup;
+}
+
+function readPictureOrderCandidates(
+  source: Record<string, unknown>,
+  fallbackOrder: string,
+) {
+  const orders = [
+    source.answer,
+    source.pictureOrder,
+    ...(Array.isArray(source.pictureOrders) ? source.pictureOrders : []),
+    fallbackOrder,
+  ]
+    .map((candidate) => normalizePictureAnswer(candidate))
+    .filter((candidate): candidate is string => Boolean(candidate));
+
+  return [...new Set(orders)];
+}
+
+function resolvePictureToSentencePicture(args: {
+  source: Record<string, unknown>;
+  fallbackOrder: string;
+  pictureLookup: Map<string, string>;
+}): string {
+  const { source, fallbackOrder, pictureLookup } = args;
+
+  const directPicture = toStringValue(
+    source.picture || source.photo || source.image,
+  ).trim();
+  if (directPicture) {
+    return directPicture;
+  }
+
+  const candidateOrders = readPictureOrderCandidates(source, fallbackOrder);
+  for (const order of candidateOrders) {
+    const picture = pictureLookup.get(order);
+    if (picture) {
+      return picture;
+    }
+  }
+
+  return "";
+}
+
+function readPictureToSentenceWord(
+  source: Record<string, unknown>,
+): PictureToSentenceWordDraft {
+  const directWord = toRecord(source.word);
+  if (Object.keys(directWord).length > 0) {
+    const zh = toStringValue(directWord.zh).trim();
+    const en = toStringValue(directWord.en).trim();
+    const pinyin =
+      toStringValue(directWord.pinyin).trim() ||
+      toTonePinyin(zh || en);
+
+    return {
+      zh,
+      en,
+      pinyin,
+    };
+  }
+
+  const legacyWords = Array.isArray(source.words) ? source.words : [];
+  const firstWordSource = legacyWords
+    .map((word) => toRecord(word))
+    .sort(
+      (left, right) =>
+        toNumberValue(left.order, Number.MAX_SAFE_INTEGER) -
+        toNumberValue(right.order, Number.MAX_SAFE_INTEGER),
+    )[0];
+
+  if (firstWordSource) {
+    const zh = toStringValue(firstWordSource.zh).trim();
+    const en = toStringValue(firstWordSource.en).trim();
+    const pinyin =
+      toStringValue(firstWordSource.pinyin).trim() ||
+      toTonePinyin(zh || en);
+
+    return {
+      zh,
+      en,
+      pinyin,
+    };
+  }
+
+  const fallbackZh = toStringValue(source.zh).trim();
+  const fallbackEn = toStringValue(source.en).trim();
+  const fallbackPinyin =
+    toStringValue(source.pinyin).trim() ||
+    toTonePinyin(fallbackZh || fallbackEn);
+
+  return {
+    zh: fallbackZh,
+    en: fallbackEn,
+    pinyin: fallbackPinyin,
+  };
+}
+
+function readPictureToSentenceDraft(args: {
+  source: Record<string, unknown>;
+  fallbackOrder: number;
+  pictureLookup: Map<string, string>;
+}): PictureToSentenceQuestionDraft {
+  const { source, fallbackOrder, pictureLookup } = args;
+  const order = toNumberValue(source.order, fallbackOrder);
+  const normalizedOrder = toOrderLetter(Math.max(order, 1) - 1);
+  const word = readPictureToSentenceWord(source);
+  const fallbackSentenceZh = word.zh.trim();
+
+  return {
+    order,
+    picture: resolvePictureToSentencePicture({
+      source,
+      fallbackOrder: normalizedOrder,
+      pictureLookup,
+    }),
+    word,
+    sentenceZh: toStringValue(source.sentenceZh).trim() || fallbackSentenceZh,
+    sentenceEn: toStringValue(source.sentenceEn).trim(),
+    sentencePinyin:
+      toStringValue(source.sentencePinyin).trim() ||
+      toTonePinyin(toStringValue(source.sentenceZh).trim() || fallbackSentenceZh),
+  };
+}
+
+export function readPictureToSentenceQuestions(
+  payload: Record<string, unknown>,
+): PictureToSentenceQuestionDraft[] {
+  const pictureLookup = createPictureLookup(payload);
+  const records = Array.isArray(payload.questions) ? payload.questions : [];
+  const mapped = records.map((question, questionIndex) =>
+    readPictureToSentenceDraft({
+      source: toRecord(question),
+      fallbackOrder: questionIndex + 1,
+      pictureLookup,
+    }),
+  );
+
+  return mapped.length > 0
+    ? mapped
+    : [createDefaultPictureToSentenceQuestion(0)];
+}
+
+export function readPictureToSentenceExamples(
+  payload: Record<string, unknown>,
+): PictureToSentenceExampleDraft[] {
+  const pictureLookup = createPictureLookup(payload);
+  const directExamples = Array.isArray(payload.examples)
+    ? payload.examples
+    : [];
+  const mappedDirectExamples = directExamples
+    .map((entry, index) => {
+      const source = toRecord(entry);
+      if (Object.keys(source).length === 0) {
+        return null;
+      }
+
+      return readPictureToSentenceDraft({
+        source,
+        fallbackOrder: index,
+        pictureLookup,
+      });
+    })
+    .filter((entry): entry is PictureToSentenceExampleDraft => entry !== null);
+
+  if (mappedDirectExamples.length > 0) {
+    return mappedDirectExamples;
+  }
+
+  const directExample = toFirstExampleRecord(payload);
+  if (Object.keys(directExample).length > 0) {
+    return [
+      readPictureToSentenceDraft({
+        source: directExample,
+        fallbackOrder: 0,
+        pictureLookup,
+      }),
+    ];
+  }
+
+  const questions = readPictureToSentenceQuestions(payload);
+  const firstQuestion = questions[0];
+  if (firstQuestion) {
+    return [
+      {
+        ...firstQuestion,
+        order: 0,
+      },
+    ];
+  }
+
+  return [createDefaultPictureToSentenceExample()];
 }

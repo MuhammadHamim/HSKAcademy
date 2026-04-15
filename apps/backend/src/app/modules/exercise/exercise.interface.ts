@@ -53,7 +53,31 @@ export interface IExerciseRearrangeQuestion {
   sentenceZh?: string;
   sentenceEn?: string;
   sentencePinyin?: string;
-  words: IExerciseRearrangeWord[];
+  words?: IExerciseRearrangeWord[];
+  sentences?: IExerciseRearrangeWord[];
+  answerOrder?: number[];
+}
+
+export interface IExercisePictureToSentenceWord {
+  zh: string;
+  en?: string;
+  pinyin?: string;
+}
+
+export interface IExercisePictureToSentenceQuestion {
+  order: number;
+  picture: string;
+  word: IExercisePictureToSentenceWord;
+  // Legacy fields kept optional for backward compatibility with existing data.
+  answer?: ExerciseOrderChoice;
+  pictureOrders?: ExerciseOrderChoice[];
+  words?: IExerciseRearrangeWord[];
+  zh?: string;
+  en?: string;
+  pinyin?: string;
+  sentenceZh: string;
+  sentenceEn?: string;
+  sentencePinyin?: string;
 }
 
 export interface IExerciseRearrangeLearnerWord {
@@ -89,6 +113,7 @@ export interface IExerciseChooseRightAnswerQuestion {
 export type IExerciseQuestion =
   | IExerciseQuestionWithAnswer
   | IExerciseRearrangeQuestion
+  | IExercisePictureToSentenceQuestion
   | IExerciseChooseRightAnswerQuestion;
 
 export type IExerciseExample = IExerciseQuestion;

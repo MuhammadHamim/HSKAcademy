@@ -19,3 +19,7 @@ export const ResetPasswordPage = lazy(
 export const VocabularyListPage = lazy(
   () => import("@/pages/VocabularyListPage"),
 );
+export const VocabGymPage = lazy(() => import("@/pages/VocabGymPage"));
+export const VocabGymPracticePage = lazy(
+  () => import("@/pages/VocabGymPracticePage"),
+);

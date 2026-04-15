@@ -234,7 +234,7 @@ export function LearnerFeedbackModal({
 
   return (
     <div
-      className="fixed inset-0 z-120 flex items-center justify-center bg-black/45 p-3 backdrop-blur-[1px] sm:p-6"
+      className="fixed inset-0 z-500 flex items-center justify-center bg-black/45 p-3 backdrop-blur-[1px] sm:p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !isSubmitting) {

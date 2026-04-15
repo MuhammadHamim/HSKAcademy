@@ -1,10 +1,13 @@
 import type { IExercise } from "@repo/types";
 import {
+  toArray,
   toPositiveOrder,
   toRecord,
   toText,
   type GenericRecord,
 } from "./shared";
+
+type RearrangeCanonicalType = "rearrange-words" | "rearrange-sentences";
 
 export type RearrangeWordsToken = {
   id: string;
@@ -209,6 +212,23 @@ function resolveTextSequence(value: unknown): string[] {
     .filter((entry): entry is string => Boolean(entry));
 }
 
+function parsePositiveInteger(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const normalized = Math.trunc(value);
+    return normalized >= 1 ? normalized : null;
+  }
+
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      const normalized = Math.trunc(parsed);
+      return normalized >= 1 ? normalized : null;
+    }
+  }
+
+  return null;
+}
+
 function buildQuestionFromLearnerRecord(args: {
   exercise: IExercise;
   questionRecord: GenericRecord;
@@ -269,11 +289,22 @@ function buildQuestionFromCanonicalRecord(args: {
   questionRecord: GenericRecord;
   questionIndex: number;
   idPrefix: string;
+  rearrangeType: RearrangeCanonicalType;
 }): RearrangeWordsQuestion | null {
-  const { exercise, questionRecord, questionIndex, idPrefix } = args;
+  const { exercise, questionRecord, questionIndex, idPrefix, rearrangeType } =
+    args;
+
+  const sourceParts =
+    rearrangeType === "rearrange-sentences"
+      ? Array.isArray(questionRecord.sentences)
+        ? questionRecord.sentences
+        : questionRecord.words
+      : Array.isArray(questionRecord.words)
+        ? questionRecord.words
+        : questionRecord.sentences;
 
   const tokens = resolveTokensFromWords({
-    wordsValue: questionRecord.words,
+    wordsValue: sourceParts,
     tokenIdPrefix: `${exercise._id}-${idPrefix}-q-${questionIndex + 1}-word`,
   });
 
@@ -289,6 +320,24 @@ function buildQuestionFromCanonicalRecord(args: {
     toText(questionRecord.sentenceZh) ??
     orderedTokens.map((token) => token.textZh).join("");
 
+  const defaultCorrectTokenIds = orderedTokens.map((token) => token.id);
+  const answerOrder = toArray(questionRecord.answerOrder)
+    .map((entry) => parsePositiveInteger(entry))
+    .filter((entry): entry is number => entry !== null);
+  const tokenIdByOrder = new Map(
+    orderedTokens.map((token) => [token.order, token.id]),
+  );
+
+  const answerOrderTokenIds = answerOrder
+    .map((order) => tokenIdByOrder.get(order))
+    .filter((tokenId): tokenId is string => Boolean(tokenId));
+
+  const resolvedCorrectTokenIds =
+    rearrangeType === "rearrange-sentences" &&
+    answerOrderTokenIds.length === orderedTokens.length
+      ? answerOrderTokenIds
+      : defaultCorrectTokenIds;
+
   return {
     id: `${exercise._id}-${idPrefix}-q-${questionIndex + 1}`,
     order: toPositiveOrder(questionRecord.order, questionIndex + 1),
@@ -298,7 +347,7 @@ function buildQuestionFromCanonicalRecord(args: {
       questionRecord.sentenceEn ?? questionRecord.sentenceEnglish,
     ),
     tokens: toShuffledArray(tokens),
-    correctTokenIds: orderedTokens.map((token) => token.id),
+    correctTokenIds: resolvedCorrectTokenIds,
   };
 }
 
@@ -374,6 +423,10 @@ export function resolveRearrangeWordsQuestions(
   idPrefix = "rearrange-words",
 ): RearrangeWordsQuestion[] {
   const payload = exercise as unknown as GenericRecord;
+  const rearrangeType: RearrangeCanonicalType =
+    idPrefix === "rearrange-sentences"
+      ? "rearrange-sentences"
+      : "rearrange-words";
 
   if (
     Array.isArray(payload.rearrangeQuestions) &&
@@ -417,6 +470,7 @@ export function resolveRearrangeWordsQuestions(
           questionRecord,
           questionIndex: index,
           idPrefix,
+          rearrangeType,
         });
       })
       .filter(
@@ -442,8 +496,9 @@ function buildExampleQuestionFromRecord(args: {
   exercise: IExercise;
   exampleRecord: GenericRecord;
   idPrefix: string;
+  rearrangeType: RearrangeCanonicalType;
 }): RearrangeWordsQuestion | null {
-  const { exercise, exampleRecord, idPrefix } = args;
+  const { exercise, exampleRecord, idPrefix, rearrangeType } = args;
 
   if (Array.isArray(exampleRecord.wordBank)) {
     return buildQuestionFromLearnerRecord({
@@ -454,12 +509,16 @@ function buildExampleQuestionFromRecord(args: {
     });
   }
 
-  if (Array.isArray(exampleRecord.words)) {
+  if (
+    Array.isArray(exampleRecord.words) ||
+    Array.isArray(exampleRecord.sentences)
+  ) {
     const canonicalQuestion = buildQuestionFromCanonicalRecord({
       exercise,
       questionRecord: exampleRecord,
       questionIndex: 0,
       idPrefix: `${idPrefix}-example`,
+      rearrangeType,
     });
 
     if (!canonicalQuestion) {
@@ -483,13 +542,23 @@ export function resolveRearrangeWordsExample(
   exampleQuestion?: RearrangeWordsQuestion;
 } {
   const payload = exercise as unknown as GenericRecord;
-  const exampleRecord = toRecord(payload.example);
+  const rearrangeType: RearrangeCanonicalType =
+    idPrefix === "rearrange-sentences"
+      ? "rearrange-sentences"
+      : "rearrange-words";
+
+  const rawExamples = toArray(payload.examples);
+  const firstExampleFromArray = rawExamples
+    .map((entry) => toRecord(entry))
+    .find((record): record is GenericRecord => Boolean(record));
+  const exampleRecord = firstExampleFromArray ?? toRecord(payload.example);
 
   if (exampleRecord) {
     const parsedExample = buildExampleQuestionFromRecord({
       exercise,
       exampleRecord,
       idPrefix,
+      rearrangeType,
     });
 
     if (parsedExample && hasRenderableQuestion(parsedExample)) {

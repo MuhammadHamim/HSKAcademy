@@ -768,35 +768,126 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
       },
     ],
   },
-  "choose-right-answers": {
+  "rearrange-sentences": {
     example: {
-      passageZh: "他是老师。",
-      passageEn: "He is a teacher.",
-      passagePinyin: "ta shi lao shi",
-      questionPinyin: "ta shi shen me",
-      zh: "他是什么？",
-      en: "What is he?",
       order: 0,
-      options: [
-        { zh: "老师", en: "teacher", pinyin: "lao shi", order: "A" },
-        { zh: "学生", en: "student", pinyin: "xue sheng", order: "B" },
+      sentences: [
+        {
+          zh: "虽然我很喜欢读书",
+          en: "Although I really like reading",
+          pinyin: "sui ran wo hen xi huan du shu",
+          order: 1,
+        },
+        { zh: "然而", en: "however", pinyin: "ran er", order: 2 },
+        {
+          zh: "每个人的时间是有限的",
+          en: "everyone has limited time",
+          pinyin: "mei ge ren de shi jian shi you xian de",
+          order: 3,
+        },
       ],
-      answer: "A",
+      answerOrder: [2, 1, 3],
     },
     questions: [
       {
+        order: 1,
+        sentences: [
+          {
+            zh: "虽然我很喜欢读书",
+            en: "Although I really like reading",
+            pinyin: "sui ran wo hen xi huan du shu",
+            order: 1,
+          },
+          { zh: "然而", en: "however", pinyin: "ran er", order: 2 },
+          {
+            zh: "每个人的时间是有限的",
+            en: "everyone has limited time",
+            pinyin: "mei ge ren de shi jian shi you xian de",
+            order: 3,
+          },
+        ],
+        answerOrder: [2, 1, 3],
+      },
+    ],
+  },
+  "picture-to-sentence": {
+    example: {
+      order: 0,
+      picture: "https://example.com/pictures/football-match.jpg",
+      word: { zh: "比赛", en: "match", pinyin: "bi sai" },
+      sentenceZh: "比赛很精彩。",
+      sentenceEn: "The match is very exciting.",
+      sentencePinyin: "bi sai hen jing cai",
+    },
+    questions: [
+      {
+        order: 1,
+        picture: "https://example.com/pictures/family-reading.jpg",
+        word: { zh: "家人", en: "family", pinyin: "jia ren" },
+        sentenceZh: "家人一起看书。",
+        sentenceEn: "The family reads books together.",
+        sentencePinyin: "jia ren yi qi kan shu",
+      },
+      {
+        order: 2,
+        picture: "https://example.com/pictures/football-match.jpg",
+        word: { zh: "比赛", en: "match", pinyin: "bi sai" },
+        sentenceZh: "比赛很精彩。",
+        sentenceEn: "The match is very exciting.",
+        sentencePinyin: "bi sai hen jing cai",
+      },
+    ],
+  },
+  "choose-right-answers": {
+    example: {
+      order: 0,
+      passageZh: "他是老师。",
+      passageEn: "He is a teacher.",
+      passagePinyin: "ta shi lao shi",
+      questions: [
+        {
+          order: 1,
+          questionPinyin: "ta shi shen me",
+          zh: "他是什么？",
+          en: "What is he?",
+          options: [
+            { zh: "老师", en: "teacher", pinyin: "lao shi", order: "A" },
+            { zh: "学生", en: "student", pinyin: "xue sheng", order: "B" },
+          ],
+          answer: "A",
+        },
+      ],
+    },
+    questions: [
+      {
+        order: 1,
         passageZh: "他是老师。",
         passageEn: "He is a teacher.",
         passagePinyin: "ta shi lao shi",
-        questionPinyin: "ta shi shen me",
-        zh: "他是什么？",
-        en: "What is he?",
-        order: 1,
-        options: [
-          { zh: "老师", en: "teacher", pinyin: "lao shi", order: "A" },
-          { zh: "学生", en: "student", pinyin: "xue sheng", order: "B" },
+        questions: [
+          {
+            order: 1,
+            questionPinyin: "ta shi shen me",
+            zh: "他是什么？",
+            en: "What is he?",
+            options: [
+              { zh: "老师", en: "teacher", pinyin: "lao shi", order: "A" },
+              { zh: "学生", en: "student", pinyin: "xue sheng", order: "B" },
+            ],
+            answer: "A",
+          },
+          {
+            order: 2,
+            questionPinyin: "ta de zhi ye shi shen me",
+            zh: "他的职业是什么？",
+            en: "What is his profession?",
+            options: [
+              { zh: "老师", en: "teacher", pinyin: "lao shi", order: "A" },
+              { zh: "医生", en: "doctor", pinyin: "yi sheng", order: "B" },
+            ],
+            answer: "A",
+          },
         ],
-        answer: "A",
       },
     ],
   },

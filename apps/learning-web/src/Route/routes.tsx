@@ -20,6 +20,8 @@ import {
   ForgotPasswordPage,
   ResetPasswordPage,
   VocabularyListPage,
+  VocabGymPage,
+  VocabGymPracticePage,
 } from "@/Route/lazy-pages";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 
@@ -150,6 +152,28 @@ export const routes: RouteObject[] = [
         element: (
           <SuspenseWrapper variant="lesson">
             <VocabularyListPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "vocab-gym",
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="home" />
+        ),
+        element: (
+          <SuspenseWrapper variant="home">
+            <VocabGymPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "vocab-gym/practice/:practiceId",
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="home" />
+        ),
+        element: (
+          <SuspenseWrapper variant="home">
+            <VocabGymPracticePage />
           </SuspenseWrapper>
         ),
       },

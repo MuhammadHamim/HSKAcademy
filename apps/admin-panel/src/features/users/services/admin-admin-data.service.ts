@@ -1,7 +1,8 @@
 import type { IUser, PaginationMeta, UserStatus } from "@repo/types";
 import { apiClient } from "@repo/queries";
 import { Timestamp, collection, getDocs, query } from "firebase/firestore";
-import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
+import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
+import { firestoreDb } from "@/lib/firebase/client";
 import { getAdminFirebaseAccessToken } from "@/features/auth/services/firebase-admin-auth.service";
 
 const ADMINS_COLLECTION = "admins";
@@ -119,25 +120,6 @@ function normalizeTimestamp(value: unknown, fallbackIso: string): string {
   }
 
   return fallbackIso;
-}
-
-async function ensureFirebaseAdminAccess(): Promise<void> {
-  const user = firebaseAuth.currentUser;
-  if (!user) {
-    throw new Error(
-      "Firebase admin session is missing. Sign in again with Firebase-enabled admin access.",
-    );
-  }
-
-  const token = await user.getIdTokenResult();
-  const role = normalizeString(token.claims.role).toLowerCase();
-  const isAdmin = role === "admin" || token.claims.admin === true;
-
-  if (!isAdmin) {
-    throw new Error(
-      "Firebase account is missing admin claim. Assign role=admin (or admin=true) custom claim.",
-    );
-  }
 }
 
 function mapAdminProfile(

@@ -1,7 +1,7 @@
 import { FieldArray, TextField, TextareaField } from "@repo/forms";
 import { Plus, Trash2 } from "lucide-react";
 import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
-import { LivePinyinAutoFill } from "@/features/content/shared/LivePinyinSync";
+import { LivePinyinSync } from "@/features/content/shared/LivePinyinSync";
 import {
   emptyReadingItem,
   type CreateReadingsValues,
@@ -78,7 +78,7 @@ export function ReadingItemsFormSection({
                 />
               </div>
 
-              <LivePinyinAutoFill<CreateReadingsValues>
+              <LivePinyinSync<CreateReadingsValues>
                 sourceName={`items.${readingIndex}.titleZh` as never}
                 targetName={`items.${readingIndex}.titlePinyin` as never}
               />
@@ -112,7 +112,8 @@ export function ReadingItemsFormSection({
                               className="admin-button h-7 px-2"
                               onClick={() => contentArray.remove(contentIndex)}
                               disabled={
-                                structureLocked || contentArray.fields.length === 1
+                                structureLocked ||
+                                contentArray.fields.length === 1
                               }
                             >
                               <Trash2 size={12} />
@@ -171,7 +172,7 @@ export function ReadingItemsFormSection({
                             />
                           </div>
 
-                          <LivePinyinAutoFill<CreateReadingsValues>
+                          <LivePinyinSync<CreateReadingsValues>
                             sourceName={
                               `items.${readingIndex}.content.${contentIndex}.textZh` as never
                             }

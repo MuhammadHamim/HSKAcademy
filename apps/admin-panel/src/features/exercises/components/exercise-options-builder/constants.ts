@@ -16,6 +16,10 @@ export const PICTURE_CHOICE_TYPES = new Set<ExerciseType>([
   "read-choose-picture",
 ]);
 
+export const PICTURE_TO_SENTENCE_TYPES = new Set<ExerciseType>([
+  "picture-to-sentence",
+]);
+
 export const TRUE_FALSE_PICTURE_TYPES = new Set<ExerciseType>([
   "listen-decide-true-false-picture",
 ]);
@@ -25,4 +29,7 @@ export const TRUE_FALSE_SENTENCE_TYPES = new Set<ExerciseType>([
   "read-decide-true-false-sentence",
 ]);
 
-export const REARRANGE_TYPES = new Set<ExerciseType>(["rearrange-words"]);
+export const REARRANGE_TYPES = new Set<ExerciseType>([
+  "rearrange-words",
+  "rearrange-sentences",
+]);

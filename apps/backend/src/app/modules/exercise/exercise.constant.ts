@@ -9,6 +9,8 @@ export const EXERCISE_TYPES = [
   "fill-the-blanks",
   "match-sentences",
   "rearrange-words",
+  "rearrange-sentences",
+  "picture-to-sentence",
   "choose-right-answers",
 ] as const;
 
@@ -31,6 +33,8 @@ export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
   "fill-the-blanks": "Fill the blanks",
   "match-sentences": "Match sentences",
   "rearrange-words": "Rearrange words",
+  "rearrange-sentences": "Rearrange sentences",
+  "picture-to-sentence": "Picture to sentence",
   "choose-right-answers": "Choose right answers",
 };
 

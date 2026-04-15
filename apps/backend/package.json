@@ -15,6 +15,7 @@
     "db:repair-reading-audio-scope": "tsx scripts/repair-reading-audio-scope-assignment.ts",
     "db:backfill-hsk3-exercise-pinyin": "tsx scripts/backfill-hsk3-exercise-pinyin.ts",
     "db:explain-courses": "tsx scripts/explain-course-list.ts",
+    "firestore:migrate:choose-right-answers-grouped": "tsx scripts/migrate-choose-right-answers-grouped.ts",
     "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts",
     "db:drop-dictionary-collection": "tsx scripts/drop-dictionary-collection.ts",
     "firestore:import:canonical": "tsx scripts/import-canonical-json-to-firestore.ts",

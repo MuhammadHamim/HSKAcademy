@@ -71,6 +71,12 @@ const RAIL_LINKS = [
     icon: LibraryBig,
   },
   {
+    to: "/vocab-gym",
+    label: "Vocab Gym",
+    hint: "Daily Practice",
+    icon: BookText,
+  },
+  {
     to: "/profile",
     label: "Profile",
     hint: "Progress",
@@ -90,7 +96,13 @@ type DictionaryWarmupOptions = {
 };
 
 const STARTUP_DICTIONARY_PRELOAD_DELAY_MS = 2_500;
-const TOP_LEVEL_ROUTE_ORDER = ["/", "/courses", "/profile", "/account"];
+const TOP_LEVEL_ROUTE_ORDER = [
+  "/",
+  "/courses",
+  "/vocab-gym",
+  "/profile",
+  "/account",
+];
 const MOBILE_BREAKPOINT_QUERY = "(max-width: 767px)";
 
 function getPathDepth(pathname: string): number {
@@ -123,7 +135,8 @@ function resolveRouteDirection(
     return 1;
   }
 
-  const depthDelta = getPathDepth(nextPathname) - getPathDepth(previousPathname);
+  const depthDelta =
+    getPathDepth(nextPathname) - getPathDepth(previousPathname);
   if (depthDelta !== 0) {
     return depthDelta > 0 ? 1 : -1;
   }
@@ -216,7 +229,7 @@ function MobileRailLink({ item }: { item: RailItem }) {
       }}
       className={({ isActive }) =>
         [
-          "flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-2 py-1 text-center transition-all duration-200",
+          "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-md border px-1.5 py-1 text-center transition-all duration-200",
           isActive
             ? "border-red-300/70 bg-red-50 text-red-700 shadow-sm"
             : "border-stone-200 bg-white text-stone-600 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
@@ -224,7 +237,7 @@ function MobileRailLink({ item }: { item: RailItem }) {
       }
     >
       <Icon size={15} aria-hidden />
-      <span className="text-[11px] font-semibold leading-none">
+      <span className="w-full truncate px-0.5 text-[10px] font-semibold leading-none sm:text-[11px]">
         {item.label}
       </span>
     </NavLink>
@@ -589,12 +602,7 @@ export function RootLayout() {
     return () => {
       timeline.kill();
     };
-  }, [
-    location.pathname,
-    navigation.state,
-    navigationType,
-    pendingPathname,
-  ]);
+  }, [location.pathname, navigation.state, navigationType, pendingPathname]);
 
   useEffect(() => {
     const routeViewport = outletTransitionRef.current;
@@ -608,7 +616,9 @@ export function RootLayout() {
       location.pathname,
       navigationType,
     );
-    const isCompactViewport = window.matchMedia(MOBILE_BREAKPOINT_QUERY).matches;
+    const isCompactViewport = window.matchMedia(
+      MOBILE_BREAKPOINT_QUERY,
+    ).matches;
     const entryOffsetX = direction * (isCompactViewport ? 10 : 18);
     const entryOffsetY = isCompactViewport ? 7 : 10;
     const routeTransitionLayers = [
@@ -872,7 +882,7 @@ export function RootLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[17rem_1fr]">
+    <div className="min-h-screen overflow-x-clip bg-background text-foreground lg:grid lg:grid-cols-[17rem_1fr]">
       <aside
         ref={desktopRailRef}
         className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-border bg-card/80 p-4 backdrop-blur lg:flex"
@@ -1222,10 +1232,10 @@ export function RootLayout() {
         </main>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 overflow-x-hidden border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
           aria-label="Primary Navigation"
         >
-          <div className="mx-auto grid w-full max-w-xl grid-cols-3 gap-1">
+          <div className="mx-auto grid min-w-0 w-full max-w-xl grid-cols-4 gap-1">
             {RAIL_LINKS.map((item) => (
               <MobileRailLink key={item.to} item={item} />
             ))}

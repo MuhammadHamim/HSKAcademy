@@ -337,7 +337,16 @@ registerDiscriminator(
   }),
 );
 
-// rearrange-words
+const RearrangePartSchema = new Schema(
+  {
+    zh: { type: String, required: true },
+    en: { type: String },
+    pinyin: { type: String },
+    order: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
 registerDiscriminator(
   "rearrange-words",
   new Schema({
@@ -350,17 +359,7 @@ registerDiscriminator(
             sentenceEn: { type: String },
             sentencePinyin: { type: String },
             words: {
-              type: [
-                new Schema(
-                  {
-                    zh: { type: String, required: true },
-                    en: { type: String },
-                    pinyin: { type: String, required: true },
-                    order: { type: Number, required: true },
-                  },
-                  { _id: false },
-                ),
-              ],
+              type: [RearrangePartSchema],
               default: [],
             },
           },
@@ -373,5 +372,79 @@ registerDiscriminator(
     // Compatibility fields
     words: { type: [String], default: [] },
     correctOrder: { type: [String], default: [] },
+  }),
+);
+
+registerDiscriminator(
+  "rearrange-sentences",
+  new Schema({
+    questions: {
+      type: [
+        new Schema(
+          {
+            order: { type: Number, required: true },
+            sentences: {
+              type: [RearrangePartSchema],
+              default: [],
+            },
+            answerOrder: {
+              type: [Number],
+              default: [],
+            },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+
+    // Compatibility fields
+    words: { type: [String], default: [] },
+    correctOrder: { type: [String], default: [] },
+  }),
+);
+
+registerDiscriminator(
+  "picture-to-sentence",
+  new Schema({
+    // Legacy compatibility for historical payloads that used a shared picture bank.
+    pictures: { type: [PictureItemSchema], default: [] },
+    questions: {
+      type: [
+        new Schema(
+          {
+            order: { type: Number, required: true },
+            picture: { type: String, required: true },
+            word: {
+              type: new Schema(
+                {
+                  zh: { type: String, required: true },
+                  en: { type: String },
+                  pinyin: { type: String },
+                },
+                { _id: false },
+              ),
+              required: true,
+            },
+            // Legacy compatibility for historical payloads.
+            zh: { type: String },
+            en: { type: String },
+            pinyin: { type: String },
+            answer: { type: String },
+            // Legacy compatibility for historical payloads.
+            pictureOrders: { type: [String], default: [] },
+            words: {
+              type: [RearrangePartSchema],
+              default: [],
+            },
+            sentenceZh: { type: String, required: true },
+            sentenceEn: { type: String },
+            sentencePinyin: { type: String },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
   }),
 );

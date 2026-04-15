@@ -36,6 +36,7 @@ const envSchema = z.object({
   CLOUDINARY_API_SECRET: z.string().optional(),
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional(),
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
 
   TTS_DEFAULT_VOICE: z.string().default("zh-CN-XiaoxiaoNeural"),
   TTS_MAX_TEXT_LENGTH: z.coerce.number().int().min(20).max(4000).default(500),
@@ -192,6 +193,7 @@ const sanitizedEnv = {
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
   FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
   FIREBASE_SERVICE_ACCOUNT_PATH: process.env.FIREBASE_SERVICE_ACCOUNT_PATH,
+  FIREBASE_SERVICE_ACCOUNT_JSON: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
   TTS_DEFAULT_VOICE: toNonEmptyString(process.env.TTS_DEFAULT_VOICE),
   TTS_MAX_TEXT_LENGTH: sanitizeNumericString(
     process.env.TTS_MAX_TEXT_LENGTH,
@@ -252,6 +254,7 @@ const config = {
   firebase: {
     projectId: resolved.FIREBASE_PROJECT_ID,
     serviceAccountPath: resolved.FIREBASE_SERVICE_ACCOUNT_PATH,
+    serviceAccountJson: resolved.FIREBASE_SERVICE_ACCOUNT_JSON,
   },
   tts: {
     defaultVoice: resolved.TTS_DEFAULT_VOICE,

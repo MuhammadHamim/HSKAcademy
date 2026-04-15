@@ -13,6 +13,15 @@ function normalizeString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function isUnauthorizedError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const response = (error as { response?: { status?: unknown } }).response;
+  return response?.status === 401;
+}
+
 async function resolveAdminAccessToken(accessToken?: string): Promise<string> {
   const provided = normalizeString(accessToken);
 
@@ -27,27 +36,55 @@ async function resolveAdminAccessToken(accessToken?: string): Promise<string> {
   }
 }
 
+async function withFirebaseTokenRetry<T>(
+  accessToken: string | undefined,
+  run: (token: string) => Promise<T>,
+): Promise<T> {
+  const initialToken = await resolveAdminAccessToken(accessToken);
+
+  try {
+    return await run(initialToken);
+  } catch (error) {
+    if (!isUnauthorizedError(error)) {
+      throw error;
+    }
+
+    const refreshedToken = normalizeString(
+      await getAdminFirebaseAccessToken(true).catch(() => ""),
+    );
+
+    if (!refreshedToken || refreshedToken === initialToken) {
+      throw error;
+    }
+
+    return run(refreshedToken);
+  }
+}
+
 export async function uploadAdminMediaData(
   file: File,
   accessToken?: string,
   options?: UploadMediaOptions,
 ): Promise<UploadMediaResponse> {
-  const token = await resolveAdminAccessToken(accessToken);
-  return uploadMedia(file, token, options);
+  return withFirebaseTokenRetry(accessToken, (token) =>
+    uploadMedia(file, token, options),
+  );
 }
 
 export async function synthesizeAdminAudioData(
   options: SynthesizeAudioOptions,
   accessToken?: string,
 ): Promise<UploadMediaResponse> {
-  const token = await resolveAdminAccessToken(accessToken);
-  return synthesizeAudio(options, token);
+  return withFirebaseTokenRetry(accessToken, (token) =>
+    synthesizeAudio(options, token),
+  );
 }
 
 export async function findUploadedAdminAudioData(
   params: FindUploadedAudioParams,
   accessToken?: string,
 ): Promise<UploadMediaResponse | null> {
-  const token = await resolveAdminAccessToken(accessToken);
-  return findUploadedAudio(params, token);
+  return withFirebaseTokenRetry(accessToken, (token) =>
+    findUploadedAudio(params, token),
+  );
 }

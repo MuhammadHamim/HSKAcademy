@@ -5,6 +5,17 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function hasAdminRoleClaim() {
+      return request.auth.token.role == "admin"
+        || request.auth.token.role == "Admin"
+        || request.auth.token.role == "ADMIN";
+    }
+
+    function hasAdminProfile() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
@@ -13,7 +24,8 @@ service cloud.firestore {
       return isAuthenticated()
         && (
           request.auth.token.admin == true
-          || request.auth.token.role == "admin"
+          || hasAdminRoleClaim()
+          || hasAdminProfile()
         );
     }
 

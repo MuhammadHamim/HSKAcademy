@@ -12,6 +12,7 @@ import {
 import {
   BANK_OPTIONS_TYPES,
   PICTURE_CHOICE_TYPES,
+  PICTURE_TO_SENTENCE_TYPES,
   QUESTION_OPTIONS_TYPES,
   REARRANGE_TYPES,
   TRUE_FALSE_PICTURE_TYPES,
@@ -20,12 +21,17 @@ import {
 import {
   createDefaultBankOptionsExample,
   createDefaultCanonicalOption,
+  createDefaultChooseRightAnswersPassage,
+  createDefaultChooseRightAnswersPassageExample,
   createDefaultPicture,
   createDefaultPictureChoiceExample,
   createDefaultPictureChoiceQuestion,
+  createDefaultPictureToSentenceExample,
+  createDefaultPictureToSentenceQuestion,
   createDefaultQuestionWithAnswer,
   createDefaultQuestionWithOptionsExample,
   createDefaultQuestionWithOptions,
+  createDefaultRearrangeExample,
   createDefaultRearrangeQuestion,
   createDefaultTrueFalsePictureExample,
   createDefaultTrueFalsePictureQuestion,
@@ -33,12 +39,17 @@ import {
   createDefaultTrueFalseSentenceQuestion,
   readOptionBank,
   readBankOptionsExample,
+  readChooseRightAnswersPassageExample,
+  readChooseRightAnswersPassages,
   readPictureChoiceExample,
   readPictureChoiceQuestions,
+  readPictureToSentenceExamples,
+  readPictureToSentenceQuestions,
   readPictures,
   readQuestionOptionsExample,
   readQuestionsWithAnswers,
   readQuestionsWithOptions,
+  readRearrangeExamples,
   readRearrangeQuestions,
   readTrueFalsePictureExample,
   readTrueFalsePictureQuestions,
@@ -51,12 +62,17 @@ import { buildExercisePayloadFromDraft } from "./exercise-options-builder/payloa
 import type {
   BankOptionsExampleDraft,
   CanonicalOptionDraft,
+  ChooseRightAnswersPassageDraft,
+  ChooseRightAnswersPassageExampleDraft,
   PictureChoiceExampleDraft,
   PictureChoiceQuestionDraft,
+  PictureToSentenceExampleDraft,
+  PictureToSentenceQuestionDraft,
   PictureDraft,
   QuestionWithAnswerDraft,
   QuestionWithOptionsExampleDraft,
   QuestionWithOptionsDraft,
+  RearrangeExampleDraft,
   RearrangeQuestionDraft,
   TrueFalsePictureExampleDraft,
   TrueFalsePictureQuestionDraft,
@@ -64,7 +80,9 @@ import type {
   TrueFalseSentenceQuestionDraft,
 } from "./exercise-options-builder/types";
 import { BankOptionsSection } from "./exercise-options-builder/BankOptionsSection";
+import { ChooseRightAnswersPassageSection } from "./exercise-options-builder/ChooseRightAnswersPassageSection";
 import { PictureChoiceSection } from "./exercise-options-builder/PictureChoiceSection";
+import { PictureToSentenceSection } from "./exercise-options-builder/PictureToSentenceSection";
 import { QuestionOptionsSection } from "./exercise-options-builder/QuestionOptionsSection";
 import { RearrangeSection } from "./exercise-options-builder/RearrangeSection";
 import { TrueFalsePictureSection } from "./exercise-options-builder/TrueFalsePictureSection";
@@ -117,6 +135,15 @@ export function ExerciseOptionsBuilder({
   const [questionOptionsExamples, setQuestionOptionsExamples] = useState<
     QuestionWithOptionsExampleDraft[]
   >([createDefaultQuestionWithOptionsExample()]);
+  const [chooseRightAnswerPassages, setChooseRightAnswerPassages] = useState<
+    ChooseRightAnswersPassageDraft[]
+  >([createDefaultChooseRightAnswersPassage(0)]);
+  const [
+    chooseRightAnswerPassageExamples,
+    setChooseRightAnswerPassageExamples,
+  ] = useState<ChooseRightAnswersPassageExampleDraft[]>([
+    createDefaultChooseRightAnswersPassageExample(),
+  ]);
   const [optionBank, setOptionBank] = useState<CanonicalOptionDraft[]>([
     createDefaultCanonicalOption(0),
     createDefaultCanonicalOption(1),
@@ -137,6 +164,12 @@ export function ExerciseOptionsBuilder({
   const [pictureChoiceExamples, setPictureChoiceExamples] = useState<
     PictureChoiceExampleDraft[]
   >([createDefaultPictureChoiceExample()]);
+  const [pictureToSentenceQuestions, setPictureToSentenceQuestions] = useState<
+    PictureToSentenceQuestionDraft[]
+  >([createDefaultPictureToSentenceQuestion(0)]);
+  const [pictureToSentenceExamples, setPictureToSentenceExamples] = useState<
+    PictureToSentenceExampleDraft[]
+  >([createDefaultPictureToSentenceExample()]);
   const [trueFalsePictureQuestions, setTrueFalsePictureQuestions] = useState<
     TrueFalsePictureQuestionDraft[]
   >([createDefaultTrueFalsePictureQuestion(0)]);
@@ -152,28 +185,37 @@ export function ExerciseOptionsBuilder({
   const [rearrangeQuestions, setRearrangeQuestions] = useState<
     RearrangeQuestionDraft[]
   >([createDefaultRearrangeQuestion(0)]);
+  const [rearrangeExamples, setRearrangeExamples] = useState<
+    RearrangeExampleDraft[]
+  >([createDefaultRearrangeExample()]);
 
-  const supportsQuestionOptions = QUESTION_OPTIONS_TYPES.has(type);
+  const supportsChooseRightAnswersPassages = type === "choose-right-answers";
+  const supportsQuestionOptions =
+    QUESTION_OPTIONS_TYPES.has(type) && !supportsChooseRightAnswersPassages;
   const supportsBankOptions = BANK_OPTIONS_TYPES.has(type);
   const supportsPictureChoice = PICTURE_CHOICE_TYPES.has(type);
+  const supportsPictureToSentence = PICTURE_TO_SENTENCE_TYPES.has(type);
   const supportsTrueFalsePicture = TRUE_FALSE_PICTURE_TYPES.has(type);
   const supportsTrueFalseSentence = TRUE_FALSE_SENTENCE_TYPES.has(type);
   const supportsRearrange = REARRANGE_TYPES.has(type);
   const supportsBuilder =
+    supportsChooseRightAnswersPassages ||
     supportsQuestionOptions ||
     supportsBankOptions ||
     supportsPictureChoice ||
+    supportsPictureToSentence ||
     supportsTrueFalsePicture ||
     supportsTrueFalseSentence ||
     supportsRearrange;
 
-  const includePassageFields =
-    type === "choose-right-answers" || type === "listen-choose-options";
-  const useQuestionPinyinField = type === "choose-right-answers";
+  const includePassageFields = type === "listen-choose-options";
+  const useQuestionPinyinField = false;
 
   const builderTitle = useMemo(() => {
+    if (supportsChooseRightAnswersPassages) return "Guided Passage Builder";
     if (supportsQuestionOptions) return "Guided Options Builder";
     if (supportsPictureChoice) return "Guided Picture Builder";
+    if (supportsPictureToSentence) return "Guided Picture-to-Sentence Builder";
     if (supportsTrueFalsePicture || supportsTrueFalseSentence) {
       return "Guided True/False Builder";
     }
@@ -182,7 +224,9 @@ export function ExerciseOptionsBuilder({
     return "Guided Payload Builder";
   }, [
     supportsBankOptions,
+    supportsChooseRightAnswersPassages,
     supportsPictureChoice,
+    supportsPictureToSentence,
     supportsQuestionOptions,
     supportsRearrange,
     supportsTrueFalsePicture,
@@ -197,6 +241,18 @@ export function ExerciseOptionsBuilder({
     try {
       const payload = parseJsonObject(payloadText || "{}");
       const payloadExampleRecords = getPayloadExampleRecords(payload);
+
+      if (supportsChooseRightAnswersPassages) {
+        setChooseRightAnswerPassages(readChooseRightAnswersPassages(payload));
+        setChooseRightAnswerPassageExamples(
+          payloadExampleRecords.length > 0
+            ? payloadExampleRecords.map((record, index) => ({
+                ...readChooseRightAnswersPassageExample({ example: record }),
+                order: toNumberValue(record.order, index),
+              }))
+            : [readChooseRightAnswersPassageExample(payload)],
+        );
+      }
 
       if (supportsQuestionOptions) {
         setQuestionsWithOptions(
@@ -317,6 +373,12 @@ export function ExerciseOptionsBuilder({
         );
       }
 
+      if (supportsPictureToSentence) {
+        setPictures(readPictures(payload));
+        setPictureToSentenceQuestions(readPictureToSentenceQuestions(payload));
+        setPictureToSentenceExamples(readPictureToSentenceExamples(payload));
+      }
+
       if (supportsTrueFalsePicture) {
         setTrueFalsePictureQuestions(readTrueFalsePictureQuestions(payload));
         setTrueFalsePictureExamples(
@@ -342,13 +404,23 @@ export function ExerciseOptionsBuilder({
       }
 
       if (supportsRearrange) {
-        setRearrangeQuestions(readRearrangeQuestions(payload));
+        setRearrangeQuestions(readRearrangeQuestions(payload, type));
+        setRearrangeExamples(readRearrangeExamples(payload, type));
       }
 
       if (showStatus) {
         onStatus(`Exercise #${rowNumber}: guided form loaded from payload.`);
       }
     } catch (error) {
+      if (supportsChooseRightAnswersPassages) {
+        setChooseRightAnswerPassages([
+          createDefaultChooseRightAnswersPassage(0),
+        ]);
+        setChooseRightAnswerPassageExamples([
+          createDefaultChooseRightAnswersPassageExample(),
+        ]);
+      }
+
       if (supportsQuestionOptions) {
         setQuestionsWithOptions([createDefaultQuestionWithOptions(0)]);
         setQuestionOptionsExamples([createDefaultQuestionWithOptionsExample()]);
@@ -369,6 +441,14 @@ export function ExerciseOptionsBuilder({
         setPictureChoiceExamples([createDefaultPictureChoiceExample()]);
       }
 
+      if (supportsPictureToSentence) {
+        setPictures([createDefaultPicture(0), createDefaultPicture(1)]);
+        setPictureToSentenceQuestions([
+          createDefaultPictureToSentenceQuestion(0),
+        ]);
+        setPictureToSentenceExamples([createDefaultPictureToSentenceExample()]);
+      }
+
       if (supportsTrueFalsePicture) {
         setTrueFalsePictureQuestions([
           createDefaultTrueFalsePictureQuestion(0),
@@ -385,6 +465,7 @@ export function ExerciseOptionsBuilder({
 
       if (supportsRearrange) {
         setRearrangeQuestions([createDefaultRearrangeQuestion(0)]);
+        setRearrangeExamples([createDefaultRearrangeExample()]);
       }
 
       if (showStatus) {
@@ -399,12 +480,16 @@ export function ExerciseOptionsBuilder({
       type,
       includePassageFields,
       useQuestionPinyinField,
+      supportsChooseRightAnswersPassages,
       supportsQuestionOptions,
       supportsBankOptions,
       supportsPictureChoice,
+      supportsPictureToSentence,
       supportsTrueFalsePicture,
       supportsTrueFalseSentence,
       supportsRearrange,
+      chooseRightAnswerPassages,
+      chooseRightAnswerPassageExamples,
       questionsWithOptions,
       questionOptionsExamples,
       optionBank,
@@ -413,11 +498,14 @@ export function ExerciseOptionsBuilder({
       pictures,
       pictureChoiceQuestions,
       pictureChoiceExamples,
+      pictureToSentenceQuestions,
+      pictureToSentenceExamples,
       trueFalsePictureQuestions,
       trueFalsePictureExamples,
       trueFalseSentenceQuestions,
       trueFalseSentenceExamples,
       rearrangeQuestions,
+      rearrangeExamples,
     });
 
   useEffect(() => {
@@ -445,6 +533,8 @@ export function ExerciseOptionsBuilder({
   }, [
     bankOptionsExamples,
     builderHydrated,
+    chooseRightAnswerPassageExamples,
+    chooseRightAnswerPassages,
     includePassageFields,
     useQuestionPinyinField,
     onPayloadChange,
@@ -452,14 +542,19 @@ export function ExerciseOptionsBuilder({
     payloadText,
     pictureChoiceExamples,
     pictureChoiceQuestions,
+    pictureToSentenceExamples,
+    pictureToSentenceQuestions,
     pictures,
     questionOptionsExamples,
     questionsWithAnswers,
     questionsWithOptions,
+    rearrangeExamples,
     rearrangeQuestions,
     supportsBankOptions,
     supportsBuilder,
+    supportsChooseRightAnswersPassages,
     supportsPictureChoice,
+    supportsPictureToSentence,
     supportsQuestionOptions,
     supportsRearrange,
     supportsTrueFalsePicture,
@@ -568,6 +663,15 @@ export function ExerciseOptionsBuilder({
         />
       ) : null}
 
+      {supportsChooseRightAnswersPassages ? (
+        <ChooseRightAnswersPassageSection
+          passages={chooseRightAnswerPassages}
+          setPassages={setChooseRightAnswerPassages}
+          examples={chooseRightAnswerPassageExamples}
+          setExamples={setChooseRightAnswerPassageExamples}
+        />
+      ) : null}
+
       {supportsPictureChoice ? (
         <PictureChoiceSection
           accessToken={accessToken}
@@ -590,6 +694,18 @@ export function ExerciseOptionsBuilder({
         />
       ) : null}
 
+      {supportsPictureToSentence ? (
+        <PictureToSentenceSection
+          accessToken={accessToken}
+          pictures={pictures}
+          setPictures={setPictures}
+          questions={pictureToSentenceQuestions}
+          setQuestions={setPictureToSentenceQuestions}
+          examples={pictureToSentenceExamples}
+          setExamples={setPictureToSentenceExamples}
+        />
+      ) : null}
+
       {supportsTrueFalseSentence ? (
         <TrueFalseSentenceSection
           showSentenceFields={
@@ -605,8 +721,11 @@ export function ExerciseOptionsBuilder({
 
       {supportsRearrange ? (
         <RearrangeSection
+          type={type}
           rearrangeQuestions={rearrangeQuestions}
           setRearrangeQuestions={setRearrangeQuestions}
+          rearrangeExamples={rearrangeExamples}
+          setRearrangeExamples={setRearrangeExamples}
         />
       ) : null}
 

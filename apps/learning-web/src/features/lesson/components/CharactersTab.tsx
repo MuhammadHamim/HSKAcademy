@@ -56,7 +56,7 @@ function CharacterWriterOverlay({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-stone-900/35 p-3 dark:bg-slate-950/70"
+      className="fixed inset-0 z-500 grid place-items-center bg-stone-900/35 p-3 dark:bg-slate-950/70"
       onClick={onClose}
     >
       <div

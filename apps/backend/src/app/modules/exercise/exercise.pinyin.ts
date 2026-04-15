@@ -130,6 +130,19 @@ function normalizeRearrangeWordPinyin(words: unknown): boolean {
   return changed;
 }
 
+function normalizePictureToSentenceWordPinyin(word: unknown): boolean {
+  if (!word || typeof word !== "object" || Array.isArray(word)) {
+    return false;
+  }
+
+  return updateGeneratedPinyin({
+    record: word as Record<string, unknown>,
+    sourceKeys: ["zh", "textZh", "text"],
+    targetKey: "pinyin",
+    forceTargetKey: true,
+  });
+}
+
 function normalizeQuestionLikePinyin(params: {
   question: Record<string, unknown>;
   forceQuestionPinyin: boolean;
@@ -180,6 +193,8 @@ function normalizeQuestionLikePinyin(params: {
 
   changed = normalizeOptionPinyin(question.options, "ensure") || changed;
   changed = normalizeRearrangeWordPinyin(question.words) || changed;
+  changed = normalizeRearrangeWordPinyin(question.sentences) || changed;
+  changed = normalizePictureToSentenceWordPinyin(question.word) || changed;
 
   return changed;
 }

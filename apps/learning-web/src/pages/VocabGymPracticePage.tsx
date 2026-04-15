@@ -1,0 +1,360 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { ArrowLeft } from "lucide-react";
+import type {
+  IVocabGymPracticeConfig,
+  IVocabulary,
+  VocabGymFlashDirection,
+} from "@repo/types";
+import { FlashcardsTab } from "@/features/lesson/components/FlashcardsTab";
+import {
+  patchVocabGymCloudState,
+  preloadVocabGymCloudState,
+} from "@/features/vocab-gym/queries";
+import {
+  fetchLessonsByCourseIds,
+  fetchVocabularyByCourseIds,
+} from "@/features/vocab-gym/services/vocab-gym-deck.service";
+import { buildPracticeDeck } from "@/features/vocab-gym/utils/practice-deck";
+import {
+  isAccessTokenActive,
+  useLearnerAuthStore,
+} from "@/stores/learnerAuth.store";
+import { useLearnerToastStore } from "@/stores/learner-toast-store";
+
+const DIRECTION_OPTIONS: Array<{
+  value: VocabGymFlashDirection;
+  label: string;
+}> = [
+  { value: "zh-en", label: "Chinese to English" },
+  { value: "en-zh", label: "English to Chinese" },
+  { value: "pinyin-zh", label: "Pinyin to Chinese" },
+];
+
+export default function VocabGymPracticePage() {
+  const navigate = useNavigate();
+  const params = useParams();
+  const practiceId = params.practiceId?.trim() ?? "";
+
+  const accessToken = useLearnerAuthStore((state) => state.accessToken.trim());
+  const userId = useLearnerAuthStore((state) => state.user?._id ?? "");
+
+  const toastError = useLearnerToastStore((state) => state.error);
+  const toastSuccess = useLearnerToastStore((state) => state.success);
+
+  const isAuthenticated = useMemo(
+    () => isAccessTokenActive(accessToken) && Boolean(userId.trim()),
+    [accessToken, userId],
+  );
+
+  const [practice, setPractice] = useState<IVocabGymPracticeConfig | null>(
+    null,
+  );
+  const [practiceSnapshot, setPracticeSnapshot] = useState<
+    IVocabGymPracticeConfig[]
+  >([]);
+  const [deck, setDeck] = useState<IVocabulary[]>([]);
+  const [direction, setDirection] = useState<VocabGymFlashDirection>("zh-en");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const loadPractice = useCallback(async () => {
+    if (!isAuthenticated || !practiceId) {
+      setPractice(null);
+      setDeck([]);
+      setErrorMessage(
+        practiceId
+          ? "Sign in is required to open practice."
+          : "Practice ID is missing.",
+      );
+      return;
+    }
+
+    setIsLoading(true);
+    setErrorMessage("");
+
+    try {
+      const cloudState = await preloadVocabGymCloudState({
+        userId,
+      });
+      const practices = cloudState?.practices ?? [];
+      setPracticeSnapshot(practices);
+      const targetPractice =
+        practices.find((entry) => entry.id === practiceId) ?? null;
+
+      if (!targetPractice) {
+        setPractice(null);
+        setDeck([]);
+        setErrorMessage("This practice no longer exists.");
+        return;
+      }
+
+      const requiresLessons = targetPractice.lessonSelectionMode === "range";
+      const maxFetchPerCourse = Math.min(
+        450,
+        Math.max(
+          120,
+          Math.ceil(
+            (targetPractice.targetCount * 5) /
+              Math.max(1, targetPractice.courseIds.length),
+          ),
+        ),
+      );
+
+      const [vocabularyPool, lessonsPool] = await Promise.all([
+        fetchVocabularyByCourseIds({
+          courseIds: targetPractice.courseIds,
+          maxFetchPerCourse,
+        }),
+        requiresLessons
+          ? fetchLessonsByCourseIds(targetPractice.courseIds)
+          : Promise.resolve([]),
+      ]);
+
+      const nextDeck = buildPracticeDeck({
+        practice: targetPractice,
+        vocabularyPool,
+        lessonsPool,
+      });
+
+      setPractice(targetPractice);
+      setDirection(targetPractice.direction);
+      setDeck(nextDeck);
+    } catch (caughtError) {
+      setPractice(null);
+      setDeck([]);
+      const message =
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Could not open this practice deck.";
+      setErrorMessage(message);
+      toastError("Practice load failed", message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isAuthenticated, practiceId, toastError, userId]);
+
+  useEffect(() => {
+    void loadPractice();
+  }, [loadPractice]);
+
+  const completePractice = useCallback(async () => {
+    if (!practice || !isAuthenticated) {
+      navigate("/vocab-gym");
+      return;
+    }
+
+    setIsCompleting(true);
+
+    try {
+      const currentPractices =
+        practiceSnapshot.length > 0
+          ? practiceSnapshot
+          : ((
+              await preloadVocabGymCloudState({
+                userId,
+                force: true,
+              })
+            )?.practices ?? []);
+      const nowIso = new Date().toISOString();
+
+      const nextPractices = currentPractices.map((entry) => {
+        if (entry.id !== practice.id) {
+          return entry;
+        }
+
+        return {
+          ...entry,
+          completedAt: nowIso,
+          updatedAt: nowIso,
+        };
+      });
+
+      await patchVocabGymCloudState({
+        userId,
+        patch: {
+          practices: nextPractices,
+        },
+      });
+
+      setPracticeSnapshot(nextPractices);
+
+      toastSuccess("Practice completed", `${practice.name} completed.`);
+      navigate("/vocab-gym");
+    } catch (caughtError) {
+      toastError(
+        "Complete practice failed",
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Could not mark this practice as completed.",
+      );
+    } finally {
+      setIsCompleting(false);
+    }
+  }, [
+    isAuthenticated,
+    navigate,
+    practice,
+    practiceSnapshot,
+    toastError,
+    toastSuccess,
+    userId,
+  ]);
+
+  if (!isAuthenticated) {
+    return (
+      <section className="grid min-w-0 gap-4">
+        <article className="min-w-0 rounded-md border border-border bg-card p-5 shadow-sm">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Practice deck
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Please sign in to continue your saved vocabulary practice.
+          </p>
+          <div className="mt-4">
+            <Link
+              to="/login"
+              className="inline-flex h-9 items-center rounded-md border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
+            >
+              Login
+            </Link>
+          </div>
+        </article>
+      </section>
+    );
+  }
+
+  return (
+    <section className="grid min-w-0 gap-4">
+      <article className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <nav className="mb-2 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+              <Link to="/" className="transition hover:text-foreground">
+                Workspace
+              </Link>
+              <span>/</span>
+              <Link
+                to="/vocab-gym"
+                className="transition hover:text-foreground"
+              >
+                Vocab Gym
+              </Link>
+              <span>/</span>
+              <span className="font-semibold text-foreground">Practice</span>
+            </nav>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Vocab Gym
+            </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+              {practice ? practice.name : "Practice deck"}
+            </h1>
+            {practice ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {deck.length} cards
+              </p>
+            ) : null}
+          </div>
+
+          <div className="grid w-full grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:w-auto sm:grid-cols-none sm:auto-cols-max sm:grid-flow-col sm:justify-end">
+            <Link
+              to="/vocab-gym"
+              className="inline-flex h-9 w-full items-center justify-center gap-1 whitespace-nowrap rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted"
+            >
+              <ArrowLeft size={12} aria-hidden />
+              Back
+            </Link>
+
+            {practice ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void completePractice();
+                }}
+                disabled={isCompleting}
+                className="inline-flex h-9 w-full items-center justify-center whitespace-nowrap rounded-md border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isCompleting ? (
+                  "Completing..."
+                ) : (
+                  <>
+                    <span className="min-[420px]:hidden">Complete</span>
+                    <span className="hidden min-[420px]:inline">
+                      Complete practice
+                    </span>
+                  </>
+                )}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </article>
+
+      {isLoading ? (
+        <article className="rounded-md border border-border bg-card p-5 shadow-sm sm:p-6">
+          <div className="animate-pulse space-y-4">
+            <div className="h-4 w-40 rounded-md bg-muted/70" />
+            <div className="h-14 rounded-md bg-muted/50" />
+            <div className="h-48 rounded-md bg-muted/40" />
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Preparing your practice deck...
+          </p>
+        </article>
+      ) : null}
+
+      {errorMessage && !isLoading ? (
+        <article className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {errorMessage}
+        </article>
+      ) : null}
+
+      {!isLoading && !errorMessage && practice ? (
+        deck.length < 1 ? (
+          <article className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground shadow-sm">
+            This practice has no matching vocabulary right now.
+          </article>
+        ) : (
+          <article className="rounded-md border border-border bg-card p-4 shadow-sm sm:p-5">
+            {/* Compact direction selector */}
+            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Direction
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {DIRECTION_OPTIONS.map((option) => {
+                  const active = option.value === direction;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        setDirection(option.value);
+                      }}
+                      className={[
+                        "inline-flex h-8 px-3 rounded-md border text-xs font-semibold transition whitespace-nowrap",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-foreground hover:bg-muted",
+                      ].join(" ")}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <FlashcardsTab
+              vocabulary={deck}
+              courseId="vocab-gym"
+              lessonId={practice.id}
+              direction={direction}
+            />
+          </article>
+        )
+      ) : null}
+    </section>
+  );
+}

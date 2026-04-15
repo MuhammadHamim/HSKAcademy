@@ -826,7 +826,7 @@ export function FloatingDictionarySearch({
       ) : null}
 
       {isModalMounted ? (
-        <div className="fixed inset-0 z-120 flex items-end justify-center p-2 sm:items-center sm:p-5">
+        <div className="fixed inset-0 z-500 flex items-end justify-center p-2 sm:items-center sm:p-5">
           <div
             ref={modalBackdropRef}
             className="absolute inset-0 bg-black/40"
