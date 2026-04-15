@@ -44,12 +44,22 @@ type RearrangeWordsPracticeProps = {
   questions: RearrangeWordsQuestion[];
   exampleQuestion?: RearrangeWordsQuestion;
   visibility: RearrangeWordsVisibility;
+  variant?: "words" | "sentences";
   onVisibilityChange: (patch: Partial<RearrangeWordsVisibility>) => void;
   onSubmitResult?: (result: RearrangeWordsSubmitResult) => void;
 };
 
 const EMPTY_ARRANGEMENTS: Record<string, string[]> = {};
 const EMPTY_ORDER: string[] = [];
+
+const SENTENCE_TOKEN_THEMES = [
+  "border-emerald-400 bg-emerald-100/80 text-emerald-900 dark:border-emerald-400/70 dark:bg-emerald-500/20 dark:text-emerald-100",
+  "border-sky-400 bg-sky-100/80 text-sky-900 dark:border-sky-400/70 dark:bg-sky-500/20 dark:text-sky-100",
+  "border-violet-400 bg-violet-100/80 text-violet-900 dark:border-violet-400/70 dark:bg-violet-500/20 dark:text-violet-100",
+  "border-amber-400 bg-amber-100/80 text-amber-900 dark:border-amber-400/70 dark:bg-amber-500/20 dark:text-amber-100",
+  "border-rose-400 bg-rose-100/80 text-rose-900 dark:border-rose-400/70 dark:bg-rose-500/20 dark:text-rose-100",
+  "border-teal-400 bg-teal-100/80 text-teal-900 dark:border-teal-400/70 dark:bg-teal-500/20 dark:text-teal-100",
+];
 
 function toShuffledIds(ids: string[]): string[] {
   const shuffled = ids.slice();
@@ -136,6 +146,39 @@ function resolveTokenSecondaryLines(
   });
 }
 
+function resolveSentenceTokenTheme(token: RearrangeWordsToken): string {
+  const normalizedOrder =
+    Number.isFinite(token.order) && token.order > 0
+      ? Math.trunc(token.order)
+      : 1;
+  const themed =
+    SENTENCE_TOKEN_THEMES[(normalizedOrder - 1) % SENTENCE_TOKEN_THEMES.length];
+
+  return themed ?? SENTENCE_TOKEN_THEMES[0] ?? "";
+}
+
+function renderTokenLocalizedTextStack(args: {
+  token: RearrangeWordsToken;
+  visibility: RearrangeWordsVisibility;
+  tokenPrimaryClassName: string;
+}) {
+  const { token, visibility, tokenPrimaryClassName } = args;
+  const [pinyinLine, englishLine] = resolveTokenSecondaryLines(
+    token,
+    visibility,
+  );
+
+  return (
+    <LocalizedTextStack className="space-y-0">
+      <LocalizedTextStack.Chinese className={tokenPrimaryClassName}>
+        {token.textZh}
+      </LocalizedTextStack.Chinese>
+      <LocalizedTextStack.Pinyin>{pinyinLine}</LocalizedTextStack.Pinyin>
+      <LocalizedTextStack.English>{englishLine}</LocalizedTextStack.English>
+    </LocalizedTextStack>
+  );
+}
+
 function evaluateArrangements(args: {
   sortedQuestions: RearrangeWordsQuestion[];
   arrangedByQuestion: Record<string, string[]>;
@@ -198,9 +241,18 @@ export function RearrangeWordsPractice({
   questions,
   exampleQuestion,
   visibility,
+  variant = "words",
   onVisibilityChange,
   onSubmitResult,
 }: RearrangeWordsPracticeProps) {
+  const isSentenceVariant = variant === "sentences";
+  const sentencePrimaryClassName = isSentenceVariant
+    ? "text-[2.35rem] font-medium leading-tight text-stone-900"
+    : "text-[2.15rem] font-medium leading-tight text-stone-900";
+  const tokenPrimaryClassName = isSentenceVariant
+    ? "text-[1.65rem] font-medium leading-tight"
+    : "text-[1.45rem] font-medium leading-tight";
+
   const sortedQuestions = useMemo(
     () => questions.slice().sort((left, right) => left.order - right.order),
     [questions],
@@ -335,7 +387,7 @@ export function RearrangeWordsPractice({
                 exampleQuestion,
                 visibility,
               )}
-              primaryClassName="text-2xl font-medium leading-tight text-stone-900"
+              primaryClassName={sentencePrimaryClassName}
               secondaryClassName="text-xs leading-snug text-stone-700"
             />
           ) : (
@@ -346,14 +398,25 @@ export function RearrangeWordsPractice({
           )}
 
           <div className="flex flex-wrap gap-1">
-            {exampleQuestion.tokens.map((token) => (
-              <span
-                key={`example-token-${token.id}`}
-                className="inline-flex rounded-md border border-primary/35 dark:border-primary/45 bg-white/80 px-2 py-1 text-lg font-semibold text-foreground dark:text-primary-foreground"
-              >
-                {token.textZh}
-              </span>
-            ))}
+            {exampleQuestion.tokens.map((token) => {
+              return (
+                <span
+                  key={`example-token-${token.id}`}
+                  className={combineClasses(
+                    "inline-flex items-start rounded-md border px-2 py-1",
+                    isSentenceVariant
+                      ? resolveSentenceTokenTheme(token)
+                      : "border-primary/35 dark:border-primary/45 bg-white/80 text-foreground dark:text-primary-foreground",
+                  )}
+                >
+                  {renderTokenLocalizedTextStack({
+                    token,
+                    visibility,
+                    tokenPrimaryClassName,
+                  })}
+                </span>
+              );
+            })}
           </div>
 
           {exampleCorrectOrderLabel ? (
@@ -371,7 +434,8 @@ export function RearrangeWordsPractice({
       ) : null}
 
       {sortedQuestions.map((question, questionIndex) => {
-        const displayQuestionNumber = resolvedQuestionNumberStart + questionIndex;
+        const displayQuestionNumber =
+          resolvedQuestionNumberStart + questionIndex;
         const theme = getPracticePairTheme(questionIndex);
         const arrangedTokenIds = arrangedByQuestion[question.id] ?? EMPTY_ORDER;
         const tokenMap = tokenByQuestionId.get(question.id) ?? new Map();
@@ -443,7 +507,7 @@ export function RearrangeWordsPractice({
                   question,
                   visibility,
                 )}
-                primaryClassName="text-2xl font-medium leading-tight text-stone-900"
+                primaryClassName={sentencePrimaryClassName}
                 secondaryClassName="text-xs leading-snug text-stone-700"
               />
             ) : (
@@ -460,18 +524,15 @@ export function RearrangeWordsPractice({
               {arrangedTokens.length > 0 ? (
                 <div className="mt-1 flex flex-wrap gap-1">
                   {arrangedTokens.map((token) => {
-                    const secondaryLines = resolveTokenSecondaryLines(
-                      token,
-                      visibility,
-                    );
-
                     return (
                       <button
                         key={`${question.id}-arranged-${token.id}`}
                         type="button"
                         className={combineClasses(
-                          "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-left transition hover:brightness-95",
-                          theme.badge,
+                          "inline-flex items-start rounded-md border px-2 py-1 text-left transition hover:brightness-95",
+                          isSentenceVariant
+                            ? resolveSentenceTokenTheme(token)
+                            : theme.badge,
                         )}
                         onClick={() => {
                           setSubmitted(false);
@@ -497,14 +558,11 @@ export function RearrangeWordsPractice({
                         }}
                         title="Remove token"
                       >
-                        <span className="text-lg font-medium text-stone-900">
-                          {token.textZh}
-                        </span>
-                        {secondaryLines.length > 0 ? (
-                          <span className="text-[10px] leading-snug text-stone-700">
-                            {secondaryLines.join(" | ")}
-                          </span>
-                        ) : null}
+                        {renderTokenLocalizedTextStack({
+                          token,
+                          visibility,
+                          tokenPrimaryClassName,
+                        })}
                       </button>
                     );
                   })}
@@ -518,18 +576,15 @@ export function RearrangeWordsPractice({
 
             <div className="flex flex-wrap gap-1">
               {availableTokens.map((token) => {
-                const secondaryLines = resolveTokenSecondaryLines(
-                  token,
-                  visibility,
-                );
-
                 return (
                   <button
                     key={`${question.id}-bank-${token.id}`}
                     type="button"
                     className={combineClasses(
-                      "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-left transition hover:brightness-95",
-                      theme.option,
+                      "inline-flex items-start rounded-md border px-2 py-1 text-left transition hover:brightness-95",
+                      isSentenceVariant
+                        ? resolveSentenceTokenTheme(token)
+                        : theme.option,
                     )}
                     onClick={() => {
                       setSubmitted(false);
@@ -547,14 +602,11 @@ export function RearrangeWordsPractice({
                       });
                     }}
                   >
-                    <span className="text-lg font-medium text-stone-900">
-                      {token.textZh}
-                    </span>
-                    {secondaryLines.length > 0 ? (
-                      <span className="text-[10px] leading-snug text-stone-700">
-                        {secondaryLines.join(" | ")}
-                      </span>
-                    ) : null}
+                    {renderTokenLocalizedTextStack({
+                      token,
+                      visibility,
+                      tokenPrimaryClassName,
+                    })}
                   </button>
                 );
               })}
@@ -721,5 +773,3 @@ export function RearrangeWordsPractice({
     </section>
   );
 }
-
-

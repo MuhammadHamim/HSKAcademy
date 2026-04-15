@@ -81,11 +81,23 @@ const MatchSentencesExampleSchema = MatchSentencesQuestionSchema.extend({
     .optional(),
 });
 
+const RearrangeOrderSchema = z.union([
+  z.number().int().min(1),
+  z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z]$/),
+]);
+
 const RearrangePartSchema = z.object({
   zh: z.string().min(1),
   en: z.string().optional(),
   pinyin: z.string().optional(),
   order: z.number().int().min(1),
+});
+
+const RearrangeSentencePartSchema = RearrangePartSchema.extend({
+  order: RearrangeOrderSchema,
 });
 
 const RearrangeWordsQuestionSchema = z.object({
@@ -98,8 +110,8 @@ const RearrangeWordsQuestionSchema = z.object({
 
 const RearrangeSentencesQuestionSchema = z.object({
   order: z.number().int().min(0),
-  sentences: z.array(RearrangePartSchema).min(2),
-  answerOrder: z.array(z.number().int().min(1)).min(2),
+  sentences: z.array(RearrangeSentencePartSchema).min(2),
+  answerOrder: z.array(RearrangeOrderSchema).min(2),
 });
 
 const PictureToSentenceWordSchema = z.object({
@@ -124,17 +136,41 @@ const PictureToSentenceQuestionSchema = z.object({
   sentencePinyin: z.string().optional(),
 });
 
-const ChooseRightAnswersQuestionSchema = z.object({
+const ChooseRightAnswersFlatQuestionSchema = z.object({
   passageZh: z.string().min(1),
   passageEn: z.string().min(1),
   passagePinyin: z.string().optional(),
   questionPinyin: z.string().optional(),
   zh: z.string().min(1),
   en: z.string().min(1),
-  options: z.array(OptionItemSchema).min(2).max(3),
-  answer: z.enum(["A", "B", "C"]),
+  options: z.array(OptionItemSchema).min(2).max(6),
+  answer: ExerciseOrderEnum,
   order: z.number().int().min(0),
 });
+
+const ChooseRightAnswersSubQuestionSchema = z.object({
+  zh: z.string().min(1),
+  en: z.string().min(1),
+  questionPinyin: z.string().optional(),
+  options: z.array(OptionItemSchema).min(2).max(6),
+  answer: ExerciseOrderEnum,
+  order: z.number().int().min(1),
+});
+
+const ChooseRightAnswersPassageSchema = z.object({
+  order: z.number().int().min(0),
+  passageZh: z.string().min(1),
+  passageEn: z.string().min(1),
+  passagePinyin: z.string().optional(),
+  questions: z.array(ChooseRightAnswersSubQuestionSchema).min(1),
+});
+
+const ChooseRightAnswersEntrySchema = z.union([
+  ChooseRightAnswersPassageSchema,
+  ChooseRightAnswersFlatQuestionSchema,
+]);
+
+const ChooseRightAnswersExampleSchema = ChooseRightAnswersEntrySchema;
 
 const ExerciseExampleSchema = z.union([
   PictureChoiceQuestionSchema,
@@ -147,7 +183,7 @@ const ExerciseExampleSchema = z.union([
   RearrangeWordsQuestionSchema,
   RearrangeSentencesQuestionSchema,
   PictureToSentenceQuestionSchema,
-  ChooseRightAnswersQuestionSchema,
+  ChooseRightAnswersExampleSchema,
 ]);
 
 const ExerciseBaseBodySchema = z.object({
@@ -254,8 +290,8 @@ const PictureToSentenceV2 = ExerciseBaseBodySchema.extend({
 
 const ChooseRightAnswersV2 = ExerciseBaseBodySchema.extend({
   type: z.literal("choose-right-answers"),
-  example: ChooseRightAnswersQuestionSchema.optional(),
-  questions: z.array(ChooseRightAnswersQuestionSchema).min(1),
+  example: ChooseRightAnswersExampleSchema.optional(),
+  questions: z.array(ChooseRightAnswersEntrySchema).min(1),
 });
 
 // Legacy compatibility validators
@@ -347,7 +383,7 @@ const RearrangeWordsLegacy = ExerciseBaseBodySchema.extend({
 
 const ChooseRightAnswersLegacy = ExerciseBaseBodySchema.extend({
   type: z.literal("choose-right-answers"),
-  example: ChooseRightAnswersQuestionSchema.optional(),
+  example: ChooseRightAnswersExampleSchema.optional(),
   question: z.string().min(1),
   options: z.array(LegacyOptionSchema).min(2),
   correctOptionId: z.string().min(1),

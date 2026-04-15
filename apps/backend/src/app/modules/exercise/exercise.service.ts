@@ -347,7 +347,11 @@ export class ExerciseService extends BaseService<
 
     const orderedWords = sourceParts
       .slice()
-      .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+      .sort(
+        (a, b) =>
+          (this.toPositiveOrderLike(a.order) ?? Number.MAX_SAFE_INTEGER) -
+          (this.toPositiveOrderLike(b.order) ?? Number.MAX_SAFE_INTEGER),
+      )
       .map((word, wordIndex) => {
         const zh = String(word.zh ?? word.en ?? "").trim();
         if (!zh) {
@@ -363,7 +367,7 @@ export class ExerciseService extends BaseService<
           zh,
           en,
           pinyin: pinyinText,
-          order: this.toPositiveOrder(word.order) ?? wordIndex + 1,
+          order: this.toPositiveOrderLike(word.order) ?? wordIndex + 1,
         };
       })
       .filter(
@@ -386,7 +390,7 @@ export class ExerciseService extends BaseService<
 
     const configuredAnswerOrder = Array.isArray(question.answerOrder)
       ? question.answerOrder
-          .map((entry) => this.toPositiveOrder(entry))
+          .map((entry) => this.toPositiveOrderLike(entry))
           .filter((entry): entry is number => entry !== null)
       : [];
 
@@ -511,6 +515,13 @@ export class ExerciseService extends BaseService<
     const normalizedPayload: Record<string, unknown> = {
       ...payload,
     };
+
+    const exerciseType = this.toNonEmptyString(
+      normalizedPayload.type ?? existing?.type,
+    );
+    if (exerciseType === "rearrange-sentences") {
+      this.normalizeRearrangeSentencesOrderFields(normalizedPayload);
+    }
 
     const normalizedAudio = this.resolvePayloadAudioUrl(payload);
     if (normalizedAudio) {
@@ -842,6 +853,77 @@ export class ExerciseService extends BaseService<
 
     const normalized = Math.trunc(parsed);
     return normalized >= 1 ? normalized : null;
+  }
+
+  private toPositiveOrderLike(value: unknown): number | null {
+    const numeric = this.toPositiveOrder(value);
+    if (numeric !== null) {
+      return numeric;
+    }
+
+    if (typeof value !== "string") {
+      return null;
+    }
+
+    const normalized = value.trim().toUpperCase();
+    if (!/^[A-Z]$/.test(normalized)) {
+      return null;
+    }
+
+    return normalized.charCodeAt(0) - 64;
+  }
+
+  private normalizeRearrangeSentencesOrderFields(
+    payload: Record<string, unknown>,
+  ) {
+    const normalizeEntry = (entry: Record<string, unknown>) => {
+      const sentences = Array.isArray(entry.sentences)
+        ? (entry.sentences as unknown[])
+        : [];
+
+      sentences.forEach((sentence) => {
+        const sentenceRecord = this.toRecord(sentence);
+        if (Object.keys(sentenceRecord).length === 0) {
+          return;
+        }
+
+        const normalizedOrder = this.toPositiveOrderLike(sentenceRecord.order);
+        if (normalizedOrder !== null) {
+          sentenceRecord.order = normalizedOrder;
+        }
+      });
+
+      if (Array.isArray(entry.answerOrder)) {
+        entry.answerOrder = (entry.answerOrder as unknown[]).map((value) => {
+          const normalizedValue = this.toPositiveOrderLike(value);
+          return normalizedValue ?? value;
+        });
+      }
+    };
+
+    const normalizeEntries = (value: unknown) => {
+      if (!Array.isArray(value)) {
+        return;
+      }
+
+      value.forEach((entry) => {
+        const entryRecord = this.toRecord(entry);
+        if (Object.keys(entryRecord).length === 0) {
+          return;
+        }
+
+        normalizeEntry(entryRecord);
+      });
+    };
+
+    normalizeEntries(payload.questions);
+    normalizeEntries(payload.examples);
+
+    const exampleRecord = this.toRecord(payload.example);
+    if (Object.keys(exampleRecord).length > 0) {
+      normalizeEntry(exampleRecord);
+      payload.example = exampleRecord;
+    }
   }
 
   private async getNextLessonOrder(lessonId: string) {

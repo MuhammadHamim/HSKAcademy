@@ -813,7 +813,7 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
   "picture-to-sentence": {
     example: {
       order: 0,
-      picture: "https://example.com/pictures/football-match.jpg",
+      picture: "image[[305, 253, 469, 354]]",
       word: { zh: "比赛", en: "match", pinyin: "bi sai" },
       sentenceZh: "比赛很精彩。",
       sentenceEn: "The match is very exciting.",
@@ -822,7 +822,7 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
     questions: [
       {
         order: 1,
-        picture: "https://example.com/pictures/family-reading.jpg",
+        picture: "image[[120, 120, 260, 260]]",
         word: { zh: "家人", en: "family", pinyin: "jia ren" },
         sentenceZh: "家人一起看书。",
         sentenceEn: "The family reads books together.",
@@ -830,7 +830,7 @@ const exercisePayloadByType: Record<ExerciseType, Record<string, unknown>> = {
       },
       {
         order: 2,
-        picture: "https://example.com/pictures/football-match.jpg",
+        picture: "image[[305, 253, 469, 354]]",
         word: { zh: "比赛", en: "match", pinyin: "bi sai" },
         sentenceZh: "比赛很精彩。",
         sentenceEn: "The match is very exciting.",

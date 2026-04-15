@@ -20,11 +20,15 @@ type ChooseRightAnswersPassageSectionProps = {
   passages: ChooseRightAnswersPassageDraft[];
   setPassages: Dispatch<SetStateAction<ChooseRightAnswersPassageDraft[]>>;
   examples: ChooseRightAnswersPassageExampleDraft[];
-  setExamples: Dispatch<SetStateAction<ChooseRightAnswersPassageExampleDraft[]>>;
+  setExamples: Dispatch<
+    SetStateAction<ChooseRightAnswersPassageExampleDraft[]>
+  >;
 };
 
 type PassageMutator = (
-  updater: (draft: ChooseRightAnswersPassageDraft) => ChooseRightAnswersPassageDraft,
+  updater: (
+    draft: ChooseRightAnswersPassageDraft,
+  ) => ChooseRightAnswersPassageDraft,
 ) => void;
 
 function renderPassageEditor(args: {
@@ -64,7 +68,9 @@ function renderPassageEditor(args: {
               const parsed = Number(event.target.value);
               onChangePassage((prev) => ({
                 ...prev,
-                order: Number.isFinite(parsed) ? Math.trunc(parsed) : prev.order,
+                order: Number.isFinite(parsed)
+                  ? Math.trunc(parsed)
+                  : prev.order,
               }));
             }}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
@@ -129,7 +135,9 @@ function renderPassageEditor(args: {
                 ...prev,
                 questions: [
                   ...prev.questions,
-                  createDefaultChooseRightAnswersSubQuestion(prev.questions.length),
+                  createDefaultChooseRightAnswersSubQuestion(
+                    prev.questions.length,
+                  ),
                 ],
               }));
             }}
@@ -224,7 +232,9 @@ function renderPassageEditor(args: {
                     onChangePassage((prev) => ({
                       ...prev,
                       questions: prev.questions.map((entry, index) =>
-                        index === questionIndex ? { ...entry, en: value } : entry,
+                        index === questionIndex
+                          ? { ...entry, en: value }
+                          : entry,
                       ),
                     }));
                   }}
@@ -232,7 +242,7 @@ function renderPassageEditor(args: {
                 />
               </label>
               <label className="space-y-1 text-xs text-muted-foreground">
-                Answer (A/B/C)
+                Answer (A/B/C/D/E/F)
                 <input
                   value={question.answer}
                   onChange={(event) => {
@@ -465,7 +475,9 @@ export function ChooseRightAnswersPassageSection({
           title: `Passage ${passageIndex + 1}`,
           passage,
           onChangePassage: (updater) => {
-            setPassages((prev) => updateDraftAtIndex(prev, passageIndex, updater));
+            setPassages((prev) =>
+              updateDraftAtIndex(prev, passageIndex, updater),
+            );
           },
           onRemovePassage: () => {
             setPassages((prev) => removeDraftAtIndex(prev, passageIndex));
@@ -494,7 +506,10 @@ export function ChooseRightAnswersPassageSection({
         </div>
 
         {examples.map((example, exampleIndex) => (
-          <div key={`choose-right-example-${exampleIndex}`} className="space-y-3">
+          <div
+            key={`choose-right-example-${exampleIndex}`}
+            className="space-y-3"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-semibold text-foreground">
                 Example {exampleIndex + 1}
@@ -520,7 +535,9 @@ export function ChooseRightAnswersPassageSection({
                   className="admin-button h-8 px-2"
                   disabled={examples.length === 1}
                   onClick={() => {
-                    setExamples((prev) => removeDraftAtIndex(prev, exampleIndex));
+                    setExamples((prev) =>
+                      removeDraftAtIndex(prev, exampleIndex),
+                    );
                   }}
                 >
                   Remove
@@ -532,7 +549,9 @@ export function ChooseRightAnswersPassageSection({
               title: `Example Passage ${exampleIndex + 1}`,
               passage: example,
               onChangePassage: (updater) => {
-                setExamples((prev) => updateDraftAtIndex(prev, exampleIndex, updater));
+                setExamples((prev) =>
+                  updateDraftAtIndex(prev, exampleIndex, updater),
+                );
               },
               onRemovePassage: () => {
                 setExamples((prev) => removeDraftAtIndex(prev, exampleIndex));

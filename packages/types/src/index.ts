@@ -256,7 +256,7 @@ export interface ExerciseCanonicalWord {
   zh: string;
   en: string;
   pinyin: string;
-  order: number;
+  order: number | string;
 }
 
 export interface ExerciseRearrangeLearnerWord {
@@ -307,6 +307,7 @@ export type ExerciseExample =
       passageEn?: string;
       passagePinyin?: string;
       questionPinyin?: string;
+      questions?: Array<Record<string, unknown>>;
     })
   | {
       order: number;
@@ -322,7 +323,8 @@ export type ExerciseExample =
       pictureOrders?: string[];
       words?: ExerciseCanonicalWord[];
       sentences?: ExerciseCanonicalWord[];
-      answerOrder?: number[];
+      answerOrder?: Array<number | string>;
+      questions?: Array<Record<string, unknown>>;
     };
 
 export interface ExerciseBase {
@@ -367,16 +369,24 @@ export interface ExerciseTrueFalseSentence extends ExerciseBase {
   isTrue: boolean;
 }
 
-/** listen-choose-options | read-choose-options | choose-right-answers */
+/** listen-choose-options | read-choose-options */
 export interface ExerciseChooseOptions extends ExerciseBase {
-  type:
-    | "listen-choose-options"
-    | "read-choose-options"
-    | "choose-right-answers";
+  type: "listen-choose-options" | "read-choose-options";
   audioUrl?: string;
   question: string;
   options: ExerciseOption[];
   correctOptionId: string;
+}
+
+/** choose-right-answers */
+export interface ExerciseChooseRightAnswers extends ExerciseBase {
+  type: "choose-right-answers";
+  // Legacy flat compatibility fields.
+  question?: string;
+  options?: ExerciseOption[];
+  correctOptionId?: string;
+  // Canonical grouped (passage -> nested questions) payload shape.
+  questions?: Array<Record<string, unknown>>;
 }
 
 /** fill-the-blanks */
@@ -452,6 +462,7 @@ export type IExercise =
   | ExerciseTrueFalsePicture
   | ExerciseTrueFalseSentence
   | ExerciseChooseOptions
+  | ExerciseChooseRightAnswers
   | ExerciseFillBlanks
   | ExerciseMatchSentences
   | ExerciseRearrangeWords
@@ -581,10 +592,7 @@ export type VocabGymOrderMode =
 
 export type VocabGymFlashDirection = "zh-en" | "en-zh" | "pinyin-zh";
 
-export type VocabGymSourceMode =
-  | "single-course"
-  | "course-range"
-  | "mixed";
+export type VocabGymSourceMode = "single-course" | "course-range" | "mixed";
 
 export type VocabGymLessonSelectionMode =
   | "all"

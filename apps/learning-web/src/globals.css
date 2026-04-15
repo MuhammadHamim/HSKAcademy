@@ -193,8 +193,12 @@
     font-weight: 560;
     font-feature-settings: "kern" 1;
     font-kerning: none;
-    letter-spacing: -0.1em !important;
+    letter-spacing: 0;
     text-rendering: geometricPrecision;
+  }
+
+  .hsk-kai-available .hanzi-text {
+    letter-spacing: -0.1em !important;
   }
 
   .dark .hanzi-text {

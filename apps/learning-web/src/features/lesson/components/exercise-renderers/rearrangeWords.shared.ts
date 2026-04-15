@@ -219,10 +219,15 @@ function parsePositiveInteger(value: unknown): number | null {
   }
 
   if (typeof value === "string") {
-    const parsed = Number(value);
+    const normalized = value.trim().toUpperCase();
+    const parsed = Number(normalized);
     if (Number.isFinite(parsed)) {
       const normalized = Math.trunc(parsed);
       return normalized >= 1 ? normalized : null;
+    }
+
+    if (/^[A-Z]$/.test(normalized)) {
+      return normalized.charCodeAt(0) - 64;
     }
   }
 

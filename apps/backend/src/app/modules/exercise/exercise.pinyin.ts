@@ -146,7 +146,7 @@ function normalizePictureToSentenceWordPinyin(word: unknown): boolean {
 function normalizeQuestionLikePinyin(params: {
   question: Record<string, unknown>;
   forceQuestionPinyin: boolean;
-}) {
+}): boolean {
   const { question, forceQuestionPinyin } = params;
 
   let changed = false;
@@ -192,6 +192,8 @@ function normalizeQuestionLikePinyin(params: {
     }) || changed;
 
   changed = normalizeOptionPinyin(question.options, "ensure") || changed;
+  changed =
+    normalizeEntries(question.questions, forceQuestionPinyin) || changed;
   changed = normalizeRearrangeWordPinyin(question.words) || changed;
   changed = normalizeRearrangeWordPinyin(question.sentences) || changed;
   changed = normalizePictureToSentenceWordPinyin(question.word) || changed;
@@ -199,7 +201,10 @@ function normalizeQuestionLikePinyin(params: {
   return changed;
 }
 
-function normalizeEntries(value: unknown, forceQuestionPinyin: boolean) {
+function normalizeEntries(
+  value: unknown,
+  forceQuestionPinyin: boolean,
+): boolean {
   if (!Array.isArray(value)) {
     return false;
   }

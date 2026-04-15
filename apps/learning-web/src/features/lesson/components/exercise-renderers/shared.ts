@@ -48,9 +48,14 @@ export function toPositiveOrder(value: unknown, fallback: number): number {
   }
 
   if (typeof value === "string") {
-    const parsed = Number(value);
+    const normalized = value.trim().toUpperCase();
+    const parsed = Number(normalized);
     if (Number.isFinite(parsed)) {
       return Math.max(1, Math.trunc(parsed));
+    }
+
+    if (/^[A-Z]$/.test(normalized)) {
+      return normalized.charCodeAt(0) - 64;
     }
   }
 

@@ -14,6 +14,35 @@ import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import { startWebVitalTracking } from "@/lib/webVitals";
 import "./index.css";
 
+function updateKaiAvailabilityClass(): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+
+  const root = document.documentElement;
+  const fontSet = document.fonts;
+
+  if (!fontSet || typeof fontSet.check !== "function") {
+    root.classList.remove("hsk-kai-available");
+    return;
+  }
+
+  const applyClass = () => {
+    const hasKaiFont = fontSet.check('16px "HSK Chinese Kai"', "汉字");
+    root.classList.toggle("hsk-kai-available", hasKaiFont);
+  };
+
+  applyClass();
+
+  void fontSet.ready
+    .then(() => {
+      applyClass();
+    })
+    .catch(() => {
+      root.classList.remove("hsk-kai-available");
+    });
+}
+
 void initializeFirebaseServices().catch(() => {
   // Firebase still works online if persistence setup is unavailable.
 });
@@ -47,6 +76,7 @@ if ("serviceWorker" in navigator) {
 }
 
 if (typeof window !== "undefined") {
+  updateKaiAvailabilityClass();
   startWebVitalTracking();
 
   const pathname = window.location.pathname;

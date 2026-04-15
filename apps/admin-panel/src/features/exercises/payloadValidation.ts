@@ -1,7 +1,7 @@
 import type { ExerciseType } from "@repo/types";
 
-const ANSWER_A_TO_C = new Set(["A", "B", "C"]);
 const ANSWER_A_TO_F = new Set(["A", "B", "C", "D", "E", "F"]);
+const LETTER_ORDER_PATTERN = /^[A-Z]$/;
 
 type ValidationResult = {
   errors: string[];
@@ -56,6 +56,32 @@ function isPositiveInteger(value: unknown): value is number {
     Number.isFinite(value) &&
     value >= 1
   );
+}
+
+function parsePositiveOrderValue(value: unknown): number | null {
+  if (isPositiveInteger(value)) {
+    return value;
+  }
+
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const normalized = value.trim().toUpperCase();
+  if (!normalized) {
+    return null;
+  }
+
+  const parsed = Number(normalized);
+  if (Number.isInteger(parsed) && Number.isFinite(parsed) && parsed >= 1) {
+    return parsed;
+  }
+
+  if (LETTER_ORDER_PATTERN.test(normalized)) {
+    return normalized.charCodeAt(0) - 64;
+  }
+
+  return null;
 }
 
 function validateRequiredString(
@@ -681,12 +707,14 @@ function validateRearrangeSentencesPayload(
         `${label} part ZH`,
       );
 
-      if (!isPositiveInteger(sentenceRecord.order)) {
-        errors.push(`${sentencePath}.order: order must be an integer >= 1.`);
+      const normalizedOrder = parsePositiveOrderValue(sentenceRecord.order);
+      if (normalizedOrder === null) {
+        errors.push(
+          `${sentencePath}.order: order must be an integer >= 1 or letter A-Z.`,
+        );
         return;
       }
 
-      const normalizedOrder = sentenceRecord.order;
       if (sentenceOrders.has(normalizedOrder)) {
         errors.push(
           `${sentencePath}.order: duplicate sentence part order '${normalizedOrder}'.`,
@@ -712,22 +740,26 @@ function validateRearrangeSentencesPayload(
 
     answerOrder.forEach((answerOrderItem, answerOrderIndex) => {
       const answerOrderPath = `${entryPath}.answerOrder[${answerOrderIndex}]`;
-      if (!isPositiveInteger(answerOrderItem)) {
+      const normalizedAnswerOrder = parsePositiveOrderValue(answerOrderItem);
+      if (normalizedAnswerOrder === null) {
         errors.push(
-          `${answerOrderPath}: must be an integer sentence part order >= 1.`,
+          `${answerOrderPath}: must be an integer or letter sentence part order >= 1 (A=1, B=2, ...).`,
         );
         return;
       }
 
-      if (seenAnswerOrders.has(answerOrderItem)) {
+      if (seenAnswerOrders.has(normalizedAnswerOrder)) {
         errors.push(
-          `${answerOrderPath}: duplicate answer order value '${answerOrderItem}'.`,
+          `${answerOrderPath}: duplicate answer order value '${normalizedAnswerOrder}'.`,
         );
       }
 
-      seenAnswerOrders.add(answerOrderItem);
+      seenAnswerOrders.add(normalizedAnswerOrder);
 
-      if (sentenceOrders.size > 0 && !sentenceOrders.has(answerOrderItem)) {
+      if (
+        sentenceOrders.size > 0 &&
+        !sentenceOrders.has(normalizedAnswerOrder)
+      ) {
         errors.push(
           `${answerOrderPath}: must reference an existing sentence part order.`,
         );
@@ -764,8 +796,6 @@ function validatePictureToSentencePayload(
 
     if (!isNonEmptyString(entryRecord.picture)) {
       errors.push(`${entryPath}.picture: is required.`);
-    } else if (!isValidUrl(entryRecord.picture.trim())) {
-      errors.push(`${entryPath}.picture: must be a valid URL.`);
     }
 
     const wordRecord = toRecord(entryRecord.word);
@@ -796,6 +826,138 @@ function validatePictureToSentencePayload(
   const exampleEntries = getExampleEntries(payload);
   for (const entry of exampleEntries) {
     validateEntry(entry.record, entry.path);
+  }
+}
+
+function hasGroupedChooseRightQuestions(value: unknown): boolean {
+  return toArray(value).some((entry) =>
+    Array.isArray(toRecord(entry).questions),
+  );
+}
+
+function validateChooseRightSubQuestion(
+  subQuestionRecord: Record<string, unknown>,
+  subQuestionPath: string,
+  errors: string[],
+) {
+  validateQuestionBase(subQuestionRecord, subQuestionPath, errors, false);
+
+  const optionOrders = validateOptionArray(
+    subQuestionRecord.options,
+    `${subQuestionPath}.options`,
+    errors,
+    2,
+    6,
+    ANSWER_A_TO_F,
+  );
+
+  if (!isNonEmptyString(subQuestionRecord.answer)) {
+    errors.push(`${subQuestionPath}.answer: is required.`);
+    return;
+  }
+
+  const normalizedAnswer = subQuestionRecord.answer.trim().toUpperCase();
+  if (!ANSWER_A_TO_F.has(normalizedAnswer)) {
+    errors.push(`${subQuestionPath}.answer: must be one of A/B/C/D/E/F.`);
+  }
+
+  if (optionOrders.size > 0 && !optionOrders.has(normalizedAnswer)) {
+    errors.push(
+      `${subQuestionPath}.answer: must match one of the option orders.`,
+    );
+  }
+}
+
+function validateChooseRightPassage(
+  passageRecord: Record<string, unknown>,
+  passagePath: string,
+  errors: string[],
+) {
+  if (!isNonNegativeInteger(passageRecord.order)) {
+    errors.push(`${passagePath}.order: order must be an integer >= 0.`);
+  }
+
+  validateRequiredString(
+    passageRecord.passageZh,
+    `${passagePath}.passageZh`,
+    errors,
+    "Passage ZH",
+  );
+  validateRequiredString(
+    passageRecord.passageEn,
+    `${passagePath}.passageEn`,
+    errors,
+    "Passage EN",
+  );
+
+  const subQuestions = validateQuestionsArray(
+    passageRecord.questions,
+    `${passagePath}.questions`,
+    errors,
+  );
+
+  subQuestions.forEach((subQuestion, subQuestionIndex) => {
+    const subQuestionPath = `${passagePath}.questions[${subQuestionIndex}]`;
+    validateChooseRightSubQuestion(
+      toRecord(subQuestion),
+      subQuestionPath,
+      errors,
+    );
+  });
+}
+
+function validateChooseRightAnswersPayload(
+  payload: Record<string, unknown>,
+  errors: string[],
+) {
+  const groupedQuestions = hasGroupedChooseRightQuestions(payload.questions);
+  const groupedExamples = getExampleEntries(payload).some((entry) =>
+    Array.isArray(entry.record.questions),
+  );
+
+  if (!groupedQuestions && !groupedExamples) {
+    validateChooseOptionsPayload(payload, errors, {
+      requirePassageFields: true,
+      allowPassageFields: true,
+      minOptions: 2,
+      maxOptions: 6,
+      answerSet: ANSWER_A_TO_F,
+    });
+    return;
+  }
+
+  const passages = validateQuestionsArray(
+    payload.questions,
+    "questions",
+    errors,
+  );
+  passages.forEach((passage, passageIndex) => {
+    const passagePath = `questions[${passageIndex}]`;
+    validateChooseRightPassage(toRecord(passage), passagePath, errors);
+  });
+
+  const exampleEntries = getExampleEntries(payload);
+  for (const entry of exampleEntries) {
+    const { path: examplePath, record: exampleRecord } = entry;
+
+    if (Array.isArray(exampleRecord.questions)) {
+      validateChooseRightPassage(exampleRecord, examplePath, errors);
+      continue;
+    }
+
+    validateRequiredString(
+      exampleRecord.passageZh,
+      `${examplePath}.passageZh`,
+      errors,
+      "Passage ZH",
+    );
+    validateRequiredString(
+      exampleRecord.passageEn,
+      `${examplePath}.passageEn`,
+      errors,
+      "Passage EN",
+    );
+    validateChooseRightSubQuestion(exampleRecord, examplePath, errors);
   }
 }
 
@@ -951,13 +1113,7 @@ export function validateExercisePayload(
       });
       break;
     case "choose-right-answers":
-      validateChooseOptionsPayload(payload, errors, {
-        requirePassageFields: true,
-        allowPassageFields: true,
-        minOptions: 2,
-        maxOptions: 3,
-        answerSet: ANSWER_A_TO_C,
-      });
+      validateChooseRightAnswersPayload(payload, errors);
       break;
     case "listen-choose-picture":
     case "read-choose-picture":

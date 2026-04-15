@@ -45,7 +45,7 @@ export interface IExerciseRearrangeWord {
   zh: string;
   en?: string;
   pinyin: string;
-  order: number;
+  order: number | string;
 }
 
 export interface IExerciseRearrangeQuestion {
@@ -55,7 +55,7 @@ export interface IExerciseRearrangeQuestion {
   sentencePinyin?: string;
   words?: IExerciseRearrangeWord[];
   sentences?: IExerciseRearrangeWord[];
-  answerOrder?: number[];
+  answerOrder?: Array<number | string>;
 }
 
 export interface IExercisePictureToSentenceWord {
@@ -110,11 +110,29 @@ export interface IExerciseChooseRightAnswerQuestion {
   answer: string;
 }
 
+export interface IExerciseChooseRightAnswerSubQuestion {
+  zh: string;
+  en: string;
+  questionPinyin?: string;
+  order: number;
+  options: IExerciseOption[];
+  answer: string;
+}
+
+export interface IExerciseChooseRightAnswerPassage {
+  order: number;
+  passageZh: string;
+  passageEn: string;
+  passagePinyin?: string;
+  questions: IExerciseChooseRightAnswerSubQuestion[];
+}
+
 export type IExerciseQuestion =
   | IExerciseQuestionWithAnswer
   | IExerciseRearrangeQuestion
   | IExercisePictureToSentenceQuestion
-  | IExerciseChooseRightAnswerQuestion;
+  | IExerciseChooseRightAnswerQuestion
+  | IExerciseChooseRightAnswerPassage;
 
 export type IExerciseExample = IExerciseQuestion;
 

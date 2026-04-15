@@ -57,6 +57,7 @@ export function RearrangeWordsRenderer({
       questions={questions}
       exampleQuestion={exampleData.exampleQuestion}
       visibility={resolvedVisibility}
+      variant="words"
       onVisibilityChange={(patch) => {
         const nextPatch: Partial<{
           showQuestion: boolean;
