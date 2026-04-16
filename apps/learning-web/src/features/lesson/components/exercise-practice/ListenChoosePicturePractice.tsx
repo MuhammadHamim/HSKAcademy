@@ -376,17 +376,11 @@ export function ListenChoosePicturePractice({
             <article
               key={question.id}
               className={combineClasses(
-                "relative cursor-pointer rounded-md border border-stone-200 bg-stone-50/50 p-2 pt-5 transition dark:border-border dark:bg-muted/35",
+                "relative cursor-pointer rounded-md border border-stone-200 bg-stone-50/50 p-2 transition dark:border-border dark:bg-muted/35",
                 isActive ? "ring-2 ring-primary/35" : "",
               )}
               onClick={() => setActiveQuestionId(question.id)}
             >
-              <div className="pointer-events-none absolute right-2 top-1.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-                  Q{displayQuestionNumber}
-                </span>
-              </div>
-
               <PracticeResultWatermark
                 visible={showAnswers}
                 state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}

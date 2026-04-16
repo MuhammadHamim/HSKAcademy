@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   PRACTICE_EXAMPLE_THEME,
   PracticeHeader,
+  InlineQuestionLabel,
   LocalizedTextStack,
   PracticeResultWatermark,
   combineClasses,
@@ -122,6 +123,19 @@ function buildTokenOrderLabel(
   return sequence || "Not answered";
 }
 
+function buildTokenSequenceLabel(
+  tokenById: Map<string, RearrangeWordsToken>,
+  orderedIds: string[],
+): string {
+  const sequence = orderedIds
+    .map((tokenId) => tokenById.get(tokenId))
+    .filter((token): token is RearrangeWordsToken => Boolean(token))
+    .map((token) => resolveTokenOrderLabel(token))
+    .join("");
+
+  return sequence || "-";
+}
+
 function resolveSentenceSecondaryLines(
   question: Pick<RearrangeWordsQuestion, "sentencePinyin" | "sentenceEnglish">,
   visibility: RearrangeWordsVisibility,
@@ -157,16 +171,61 @@ function resolveSentenceTokenTheme(token: RearrangeWordsToken): string {
   return themed ?? SENTENCE_TOKEN_THEMES[0] ?? "";
 }
 
+function toOrderLetters(value: number): string {
+  let normalized = Math.max(1, Math.trunc(value));
+  let result = "";
+
+  while (normalized > 0) {
+    const offset = (normalized - 1) % 26;
+    result = String.fromCharCode(65 + offset) + result;
+    normalized = Math.floor((normalized - 1) / 26);
+  }
+
+  return result;
+}
+
+function resolveTokenOrderLabel(token: RearrangeWordsToken): string {
+  const fromPayload = token.orderLabel?.trim().toUpperCase();
+  if (fromPayload && /^[A-Z]+$/.test(fromPayload)) {
+    return fromPayload;
+  }
+
+  return toOrderLetters(token.order);
+}
+
 function renderTokenLocalizedTextStack(args: {
   token: RearrangeWordsToken;
   visibility: RearrangeWordsVisibility;
   tokenPrimaryClassName: string;
+  showOrderLabel?: boolean;
 }) {
-  const { token, visibility, tokenPrimaryClassName } = args;
+  const {
+    token,
+    visibility,
+    tokenPrimaryClassName,
+    showOrderLabel = false,
+  } = args;
   const [pinyinLine, englishLine] = resolveTokenSecondaryLines(
     token,
     visibility,
   );
+
+  if (showOrderLabel) {
+    return (
+      <div className="inline-flex items-start gap-1.5">
+        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-current/45 bg-white/70 px-1 text-[10px] font-semibold leading-none dark:bg-card/80">
+          {resolveTokenOrderLabel(token)}
+        </span>
+        <LocalizedTextStack className="space-y-0">
+          <LocalizedTextStack.Chinese className={tokenPrimaryClassName}>
+            {token.textZh}
+          </LocalizedTextStack.Chinese>
+          <LocalizedTextStack.Pinyin>{pinyinLine}</LocalizedTextStack.Pinyin>
+          <LocalizedTextStack.English>{englishLine}</LocalizedTextStack.English>
+        </LocalizedTextStack>
+      </div>
+    );
+  }
 
   return (
     <LocalizedTextStack className="space-y-0">
@@ -305,6 +364,39 @@ export function RearrangeWordsPractice({
   );
 
   const showAnswer = visibility.showAnswers || submitted;
+  const shouldRevealSentence = !isSentenceVariant && visibility.showSentence;
+  const visibilityToggles = isSentenceVariant
+    ? [
+        {
+          id: "show-pinyin",
+          label: "Pinyin",
+          checked: visibility.showPinyin,
+          onChange: (showPinyin: boolean) => onVisibilityChange({ showPinyin }),
+        },
+        {
+          id: "show-english",
+          label: "English",
+          checked: visibility.showEnglish,
+          onChange: (showEnglish: boolean) =>
+            onVisibilityChange({ showEnglish }),
+        },
+        {
+          id: "show-answers",
+          label: "Answers",
+          checked: visibility.showAnswers,
+          onChange: (showAnswers: boolean) =>
+            onVisibilityChange({ showAnswers }),
+        },
+      ]
+    : [
+        {
+          id: "show-answers",
+          label: "Answers",
+          checked: visibility.showAnswers,
+          onChange: (showAnswers: boolean) =>
+            onVisibilityChange({ showAnswers }),
+        },
+      ];
 
   const exampleTokenById = useMemo(
     () =>
@@ -316,40 +408,29 @@ export function RearrangeWordsPractice({
     exampleQuestion && exampleQuestion.correctTokenIds.length > 0
       ? buildTokenOrderLabel(exampleTokenById, exampleQuestion.correctTokenIds)
       : undefined;
-  const hideInlineAnswerDetails =
-    submitted && evaluation.wrongQuestions.length > 0;
+  const exampleTokenRecordById = useMemo(() => {
+    const mapped = new Map<string, RearrangeWordsToken>();
+    (exampleQuestion?.tokens ?? []).forEach((token) => {
+      mapped.set(token.id, token);
+    });
+    return mapped;
+  }, [exampleQuestion]);
+  const exampleCorrectSequenceLabel =
+    isSentenceVariant &&
+    exampleQuestion &&
+    exampleQuestion.correctTokenIds.length > 0
+      ? buildTokenSequenceLabel(
+          exampleTokenRecordById,
+          exampleQuestion.correctTokenIds,
+        )
+      : undefined;
 
   return (
     <section className="exercise-mode-shell grid gap-1.5 rounded-md border border-stone-300 bg-white/95 dark:border-border dark:bg-card/95 p-2.5 shadow-sm sm:p-3 lg:gap-1.5 lg:p-2.5">
       <PracticeHeader
         title={title}
         subtitle={subtitle}
-        toggles={[
-          {
-            id: "show-sentence",
-            label: "Sentence",
-            checked: visibility.showSentence,
-            onChange: (showSentence) => onVisibilityChange({ showSentence }),
-          },
-          {
-            id: "show-pinyin",
-            label: "Pinyin",
-            checked: visibility.showPinyin,
-            onChange: (showPinyin) => onVisibilityChange({ showPinyin }),
-          },
-          {
-            id: "show-english",
-            label: "English",
-            checked: visibility.showEnglish,
-            onChange: (showEnglish) => onVisibilityChange({ showEnglish }),
-          },
-          {
-            id: "show-answers",
-            label: "Answers",
-            checked: visibility.showAnswers,
-            onChange: (showAnswers) => onVisibilityChange({ showAnswers }),
-          },
-        ]}
+        toggles={visibilityToggles}
       />
 
       {exampleQuestion ? (
@@ -377,7 +458,7 @@ export function RearrangeWordsPractice({
             Example
           </span>
 
-          {visibility.showSentence ? (
+          {shouldRevealSentence ? (
             <LocalizedTextStack
               primary={
                 exampleQuestion.sentenceZh ??
@@ -390,10 +471,13 @@ export function RearrangeWordsPractice({
               primaryClassName={sentencePrimaryClassName}
               secondaryClassName="text-xs leading-snug text-stone-700"
             />
+          ) : isSentenceVariant ? (
+            <p className="text-[11px] font-semibold text-primary">
+              Follow the fragment labels to arrange the correct sequence.
+            </p>
           ) : (
             <p className="text-[11px] font-semibold text-primary">
-              Sentence hidden by default. Enable Sentence toggle to show target
-              sentence.
+              Arrange the words in the correct sequence.
             </p>
           )}
 
@@ -413,6 +497,7 @@ export function RearrangeWordsPractice({
                     token,
                     visibility,
                     tokenPrimaryClassName,
+                    showOrderLabel: isSentenceVariant,
                   })}
                 </span>
               );
@@ -420,9 +505,16 @@ export function RearrangeWordsPractice({
           </div>
 
           {exampleCorrectOrderLabel ? (
-            <p className="text-[11px] font-semibold text-primary">
-              Correct order: {exampleCorrectOrderLabel}
-            </p>
+            <div className="grid gap-0.5">
+              <p className="text-[11px] font-semibold text-primary">
+                Correct order: {exampleCorrectOrderLabel}
+              </p>
+              {exampleCorrectSequenceLabel ? (
+                <p className="text-[11px] font-semibold text-primary">
+                  Correct sequence: {exampleCorrectSequenceLabel}
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </section>
       ) : null}
@@ -457,15 +549,18 @@ export function RearrangeWordsPractice({
           .map((tokenId) => tokenMap.get(tokenId))
           .filter((token): token is RearrangeWordsToken => Boolean(token));
 
-        const tokenTextById = buildTokenTextById(question.tokens);
-        const arrangedSentence = buildSentenceFromIds(
-          tokenTextById,
-          arrangedTokenIds,
+        const tokenRecordById = new Map(
+          question.tokens.map((token) => [token.id, token] as const),
         );
+
+        const tokenTextById = buildTokenTextById(question.tokens);
         const expectedSentence = buildSentenceFromIds(
           tokenTextById,
           question.correctTokenIds,
         );
+        const expectedSequence = isSentenceVariant
+          ? buildTokenSequenceLabel(tokenRecordById, question.correctTokenIds)
+          : undefined;
 
         const isCorrect = areOrdersEqual(
           arrangedTokenIds,
@@ -476,7 +571,7 @@ export function RearrangeWordsPractice({
           <article
             key={question.id}
             className={combineClasses(
-              "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
+              "relative grid gap-1 rounded-md border p-2 lg:gap-0.5 lg:p-1.5",
               arrangedTokens.length > 0
                 ? theme.row
                 : "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
@@ -484,36 +579,38 @@ export function RearrangeWordsPractice({
               showAnswer && !isCorrect ? "ring-2 ring-destructive/35" : "",
             )}
           >
-            <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-                Q{displayQuestionNumber}
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
-                {arrangedTokens.length}/{question.correctTokenIds.length}
-              </span>
-            </div>
-
             <PracticeResultWatermark
               visible={showAnswer}
               state={isCorrect ? "correct" : "wrong"}
             />
 
-            {visibility.showSentence ? (
-              <LocalizedTextStack
-                primary={
-                  question.sentenceZh ?? "Arrange the words to form a sentence."
-                }
-                secondaryLines={resolveSentenceSecondaryLines(
-                  question,
-                  visibility,
-                )}
-                primaryClassName={sentencePrimaryClassName}
-                secondaryClassName="text-xs leading-snug text-stone-700"
-              />
+            {shouldRevealSentence ? (
+              <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+                <LocalizedTextStack
+                  primary={
+                    question.sentenceZh ??
+                    "Arrange the words to form a sentence."
+                  }
+                  secondaryLines={resolveSentenceSecondaryLines(
+                    question,
+                    visibility,
+                  )}
+                  primaryClassName={sentencePrimaryClassName}
+                  secondaryClassName="text-xs leading-snug text-stone-700"
+                />
+              </InlineQuestionLabel>
+            ) : isSentenceVariant ? (
+              <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+                <p className="text-[11px] font-semibold text-stone-600">
+                  Arrange the fragments in the correct sequence.
+                </p>
+              </InlineQuestionLabel>
             ) : (
-              <p className="text-[11px] font-semibold text-stone-500">
-                Sentence hidden by default.
-              </p>
+              <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+                <p className="text-[11px] font-semibold text-stone-600">
+                  Arrange the words in the correct sequence.
+                </p>
+              </InlineQuestionLabel>
             )}
 
             <div className="rounded-md border border-stone-300/80 bg-white/80 p-2 dark:border-border dark:bg-card/80">
@@ -562,6 +659,7 @@ export function RearrangeWordsPractice({
                           token,
                           visibility,
                           tokenPrimaryClassName,
+                          showOrderLabel: isSentenceVariant,
                         })}
                       </button>
                     );
@@ -606,6 +704,7 @@ export function RearrangeWordsPractice({
                       token,
                       visibility,
                       tokenPrimaryClassName,
+                      showOrderLabel: isSentenceVariant,
                     })}
                   </button>
                 );
@@ -684,27 +783,20 @@ export function RearrangeWordsPractice({
               </button>
             </div>
 
-            {showAnswer && !hideInlineAnswerDetails ? (
-              <div className="grid gap-0.5">
-                <p className="text-xs font-semibold text-foreground">
-                  Expected: {expectedSentence || "-"}
+            {showAnswer ? (
+              <section className="grid gap-1 rounded-md border border-emerald-300/70 bg-emerald-50/75 p-2 dark:border-emerald-500/45 dark:bg-emerald-500/12">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  Correct answer
                 </p>
-                <p
-                  className={combineClasses(
-                    "text-xs font-semibold",
-                    isCorrect ? "text-primary" : "text-destructive",
-                  )}
-                >
-                  Yours: {arrangedSentence || "Not answered"}
+                <p className="text-xl font-medium leading-tight text-emerald-900 dark:text-emerald-100 sm:text-2xl">
+                  {expectedSentence || "-"}
                 </p>
-                <p className="text-[11px] text-stone-600">
-                  Correct token order:{" "}
-                  {buildTokenOrderLabel(
-                    tokenTextById,
-                    question.correctTokenIds,
-                  )}
-                </p>
-              </div>
+                {expectedSequence ? (
+                  <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                    Sequence: {expectedSequence}
+                  </p>
+                ) : null}
+              </section>
             ) : null}
           </article>
         );

@@ -184,10 +184,10 @@ export function ExerciseOptionsBuilder({
   >([createDefaultTrueFalseSentenceExample()]);
   const [rearrangeQuestions, setRearrangeQuestions] = useState<
     RearrangeQuestionDraft[]
-  >([createDefaultRearrangeQuestion(0)]);
+  >([createDefaultRearrangeQuestion(0, type)]);
   const [rearrangeExamples, setRearrangeExamples] = useState<
     RearrangeExampleDraft[]
-  >([createDefaultRearrangeExample()]);
+  >([createDefaultRearrangeExample(type)]);
 
   const supportsChooseRightAnswersPassages = type === "choose-right-answers";
   const supportsQuestionOptions =
@@ -464,8 +464,8 @@ export function ExerciseOptionsBuilder({
       }
 
       if (supportsRearrange) {
-        setRearrangeQuestions([createDefaultRearrangeQuestion(0)]);
-        setRearrangeExamples([createDefaultRearrangeExample()]);
+        setRearrangeQuestions([createDefaultRearrangeQuestion(0, type)]);
+        setRearrangeExamples([createDefaultRearrangeExample(type)]);
       }
 
       if (showStatus) {

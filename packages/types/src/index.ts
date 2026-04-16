@@ -324,7 +324,8 @@ export type ExerciseExample =
       pictureOrders?: string[];
       words?: ExerciseCanonicalWord[];
       sentences?: ExerciseCanonicalWord[];
-      answerOrder?: Array<number | string>;
+      answerOrder?: Array<number | string> | string;
+      answerSequence?: string;
       questions?: Array<Record<string, unknown>>;
     };
 
@@ -455,6 +456,8 @@ export interface IAdminExercise extends ExerciseBase {
   pairs?: Array<{ left: string; right: string }>;
   words?: string[];
   correctOrder?: string[];
+  answerOrder?: Array<number | string> | string;
+  answerSequence?: string;
   isTrue?: boolean;
 }
 

@@ -388,11 +388,16 @@ export class ExerciseService extends BaseService<
 
     const partByOrder = new Map(orderedWords.map((word) => [word.order, word]));
 
-    const configuredAnswerOrder = Array.isArray(question.answerOrder)
-      ? question.answerOrder
-          .map((entry) => this.toPositiveOrderLike(entry))
-          .filter((entry): entry is number => entry !== null)
-      : [];
+    const configuredAnswerTokens = this.parseRearrangeAnswerSequence(
+      question.answerSequence,
+    );
+    const configuredAnswerOrder = (
+      configuredAnswerTokens.length > 0
+        ? configuredAnswerTokens
+        : this.parseRearrangeAnswerSequence(question.answerOrder)
+    )
+      .map((entry) => this.toPositiveOrderLike(entry))
+      .filter((entry): entry is number => entry !== null);
 
     const resolvedSentenceOrder =
       type === "rearrange-sentences" &&
@@ -866,11 +871,68 @@ export class ExerciseService extends BaseService<
     }
 
     const normalized = value.trim().toUpperCase();
-    if (!/^[A-Z]$/.test(normalized)) {
+    if (!/^[A-Z]+$/.test(normalized)) {
       return null;
     }
 
-    return normalized.charCodeAt(0) - 64;
+    let parsed = 0;
+    for (const char of normalized) {
+      parsed = parsed * 26 + (char.charCodeAt(0) - 64);
+    }
+
+    return parsed >= 1 ? parsed : null;
+  }
+
+  private toOrderLetters(value: number): string {
+    let normalized = Math.max(1, Math.trunc(value));
+    let result = "";
+
+    while (normalized > 0) {
+      const offset = (normalized - 1) % 26;
+      result = String.fromCharCode(65 + offset) + result;
+      normalized = Math.floor((normalized - 1) / 26);
+    }
+
+    return result;
+  }
+
+  private toOrderLabel(value: unknown, fallbackOrder: number): string {
+    if (typeof value === "string") {
+      const normalized = value.trim().toUpperCase();
+      if (/^[A-Z]+$/.test(normalized)) {
+        return normalized;
+      }
+
+      const parsedNumeric = this.toPositiveOrder(normalized);
+      if (parsedNumeric !== null) {
+        return this.toOrderLetters(parsedNumeric);
+      }
+    }
+
+    const parsed = this.toPositiveOrderLike(value) ?? fallbackOrder;
+    return this.toOrderLetters(parsed);
+  }
+
+  private parseRearrangeAnswerSequence(value: unknown): string[] {
+    if (Array.isArray(value)) {
+      return value
+        .map((entry, index) => this.toOrderLabel(entry, index + 1))
+        .filter((entry) => entry.length > 0);
+    }
+
+    const normalized = this.toNonEmptyString(value).toUpperCase();
+    if (!normalized) {
+      return [];
+    }
+
+    if (/^[A-Z]+$/.test(normalized)) {
+      return Array.from(normalized);
+    }
+
+    return normalized
+      .split(/[\s,\/\-|>]+/)
+      .map((entry, index) => this.toOrderLabel(entry, index + 1))
+      .filter((entry) => entry.length > 0);
   }
 
   private normalizeRearrangeSentencesOrderFields(
@@ -881,23 +943,64 @@ export class ExerciseService extends BaseService<
         ? (entry.sentences as unknown[])
         : [];
 
-      sentences.forEach((sentence) => {
+      const normalizedSentenceOrders: string[] = [];
+
+      sentences.forEach((sentence, sentenceIndex) => {
         const sentenceRecord = this.toRecord(sentence);
         if (Object.keys(sentenceRecord).length === 0) {
           return;
         }
 
-        const normalizedOrder = this.toPositiveOrderLike(sentenceRecord.order);
-        if (normalizedOrder !== null) {
-          sentenceRecord.order = normalizedOrder;
-        }
+        const normalizedOrder = this.toOrderLabel(
+          sentenceRecord.order,
+          sentenceIndex + 1,
+        );
+
+        sentenceRecord.order = normalizedOrder;
+        normalizedSentenceOrders.push(normalizedOrder);
       });
 
-      if (Array.isArray(entry.answerOrder)) {
-        entry.answerOrder = (entry.answerOrder as unknown[]).map((value) => {
-          const normalizedValue = this.toPositiveOrderLike(value);
-          return normalizedValue ?? value;
+      const configuredAnswerSequence = this.parseRearrangeAnswerSequence(
+        entry.answerSequence,
+      );
+      const configuredAnswerOrder = this.parseRearrangeAnswerSequence(
+        entry.answerOrder,
+      );
+      const defaultAnswerOrder = normalizedSentenceOrders
+        .slice()
+        .sort(
+          (left, right) =>
+            (this.toPositiveOrderLike(left) ?? Number.MAX_SAFE_INTEGER) -
+            (this.toPositiveOrderLike(right) ?? Number.MAX_SAFE_INTEGER),
+        );
+      const candidateOrder =
+        configuredAnswerSequence.length > 0
+          ? configuredAnswerSequence
+          : configuredAnswerOrder;
+
+      const seen = new Set<string>();
+      const isValidCandidate =
+        candidateOrder.length === defaultAnswerOrder.length &&
+        candidateOrder.every((order) => {
+          if (!defaultAnswerOrder.includes(order)) {
+            return false;
+          }
+
+          if (seen.has(order)) {
+            return false;
+          }
+
+          seen.add(order);
+          return true;
         });
+
+      const resolvedAnswerOrder = isValidCandidate
+        ? candidateOrder
+        : defaultAnswerOrder;
+
+      if (resolvedAnswerOrder.length > 0) {
+        entry.answerOrder = [...resolvedAnswerOrder];
+        entry.answerSequence = resolvedAnswerOrder.join("");
       }
     };
 
@@ -1413,7 +1516,7 @@ export class ExerciseService extends BaseService<
               zh: word.zh,
               en: word.en,
               pinyin: word.pinyin,
-              order: word.order,
+              order: this.toOrderLabel(word.order, word.order),
             }));
           } else {
             result.words = firstLearnerQuestion.wordBank.map((word) => word.zh);

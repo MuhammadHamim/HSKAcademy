@@ -5,33 +5,15 @@ import { LearnerHero } from "@/features/course/components/LearnerHero";
 import { LearningAssistantPanel } from "@/features/course/components/LearningAssistantPanel";
 import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 
-const HOME_PREVIEW_LIMIT = 3;
-const HOME_FULL_LIMIT = 8;
-
 export default function HomePage() {
   const {
-    data: previewCourses = [],
-    isPending: isPreviewPending,
-    isError: isPreviewError,
+    data: courses = [],
+    isPending,
+    isError,
+    isFetching,
   } = usePublishedCoursesQuery({
-    limit: HOME_PREVIEW_LIMIT,
     staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
   });
-
-  const {
-    data: fullCourses,
-    isFetching: isFullFetching,
-    isError: isFullError,
-  } = usePublishedCoursesQuery({
-    limit: HOME_FULL_LIMIT,
-    staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
-  });
-
-  const courses = fullCourses ?? previewCourses;
-  const isPending = isPreviewPending && courses.length === 0;
-  const isError = isPreviewError && courses.length === 0;
-  const isProgressivelyLoading =
-    !isPending && !isError && isFullFetching && fullCourses == null;
 
   const totalCourses = courses.length;
   const featuredCourse = courses[0];
@@ -53,8 +35,8 @@ export default function HomePage() {
         <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
           {isPending
             ? "Loading tracks..."
-            : isProgressivelyLoading
-              ? "Loading more tracks..."
+            : isFetching
+              ? "Refreshing tracks..."
               : `${totalCourses} active tracks`}
         </span>
       </header>
@@ -79,14 +61,14 @@ export default function HomePage() {
               HSK 1-9
             </span>
           </div>
-          {isError || (isFullError && courses.length === 0) ? (
+          {isError && courses.length === 0 ? (
             <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               Could not load courses. Please refresh the page.
             </p>
           ) : isPending ? (
             <PageSkeleton compact variant="courses" />
           ) : (
-            <CourseGrid courses={courses.slice(0, 8)} />
+            <CourseGrid courses={courses} />
           )}
         </div>
         <div data-motion-item>

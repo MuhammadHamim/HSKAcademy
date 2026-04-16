@@ -55,7 +55,8 @@ export interface IExerciseRearrangeQuestion {
   sentencePinyin?: string;
   words?: IExerciseRearrangeWord[];
   sentences?: IExerciseRearrangeWord[];
-  answerOrder?: Array<number | string>;
+  answerOrder?: Array<number | string> | string;
+  answerSequence?: string;
 }
 
 export interface IExercisePictureToSentenceWord {

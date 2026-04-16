@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
-import type { IExercise } from "@repo/types";
+import type { ExerciseType, IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
 import { ListeningStickyAudioPlayer } from "./ListeningStickyAudioPlayer";
+import {
+  ExerciseStickyControlBar,
+  type ExerciseStickyToggleItem,
+} from "./ExerciseStickyControlBar";
 import { LessonFlowAction } from "./LessonFlowAction";
 import { useExerciseProgress } from "../hooks/useExerciseProgress";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
+import {
+  useExerciseRendererPreferencesStore,
+  type ExerciseTypeVisibilityPreference,
+} from "@/stores/exerciseRendererPreferences.store";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import {
   buildAttemptFeedbackMessage,
@@ -16,6 +24,161 @@ const EXERCISE_SECTIONS = ["Listening", "Reading", "Writing"] as const;
 const MAX_LISTENING_AUDIO_TRACKS = 5;
 
 type ExerciseSectionTab = (typeof EXERCISE_SECTIONS)[number];
+type ExerciseVisibilityKey =
+  keyof Pick<
+    ExerciseTypeVisibilityPreference,
+    "showQuestion" | "showPinyin" | "showEnglish" | "showAnswers"
+  >;
+
+const DEFAULT_EXERCISE_VISIBILITY: ExerciseTypeVisibilityPreference = {
+  showQuestion: false,
+  showPinyin: false,
+  showEnglish: false,
+  showAnswers: false,
+};
+
+const EXERCISE_TYPE_VISIBILITY_FALLBACK: Partial<
+  Record<ExerciseType, Partial<ExerciseTypeVisibilityPreference>>
+> = {
+  "fill-the-blanks": {
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "match-sentences": {
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "choose-right-answers": {
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "rearrange-words": {
+    showQuestion: false,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "rearrange-sentences": {
+    showQuestion: false,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "picture-to-sentence": {
+    showQuestion: true,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "listen-choose-options": {
+    showQuestion: false,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "listen-decide-true-false-sentence": {
+    showQuestion: false,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "listen-decide-true-false-picture": {
+    showQuestion: false,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "listen-choose-picture": {
+    showQuestion: false,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "read-choose-picture": {
+    showQuestion: true,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+  "read-decide-true-false-sentence": {
+    showQuestion: true,
+    showPinyin: false,
+    showEnglish: false,
+    showAnswers: false,
+  },
+};
+
+const EXERCISE_TYPE_TOGGLE_SUPPORT: Partial<
+  Record<ExerciseType, ExerciseVisibilityKey[]>
+> = {
+  "fill-the-blanks": ["showPinyin", "showEnglish", "showAnswers"],
+  "match-sentences": ["showPinyin", "showEnglish", "showAnswers"],
+  "choose-right-answers": ["showPinyin", "showEnglish", "showAnswers"],
+  "rearrange-words": ["showAnswers"],
+  "rearrange-sentences": [
+    "showPinyin",
+    "showEnglish",
+    "showAnswers",
+  ],
+  "picture-to-sentence": ["showPinyin", "showEnglish", "showAnswers"],
+  "listen-choose-options": [
+    "showQuestion",
+    "showPinyin",
+    "showEnglish",
+    "showAnswers",
+  ],
+  "listen-decide-true-false-sentence": [
+    "showQuestion",
+    "showPinyin",
+    "showEnglish",
+    "showAnswers",
+  ],
+  "listen-decide-true-false-picture": [
+    "showQuestion",
+    "showPinyin",
+    "showEnglish",
+    "showAnswers",
+  ],
+  "listen-choose-picture": [
+    "showQuestion",
+    "showPinyin",
+    "showEnglish",
+    "showAnswers",
+  ],
+  "read-choose-picture": [
+    "showQuestion",
+    "showPinyin",
+    "showEnglish",
+    "showAnswers",
+  ],
+  "read-decide-true-false-sentence": [
+    "showQuestion",
+    "showPinyin",
+    "showEnglish",
+    "showAnswers",
+  ],
+};
+
+const VISIBILITY_KEY_ORDER: ExerciseVisibilityKey[] = [
+  "showQuestion",
+  "showPinyin",
+  "showEnglish",
+  "showAnswers",
+];
+
+function resolveExerciseTypeVisibility(
+  type: ExerciseType,
+  current?: ExerciseTypeVisibilityPreference,
+): ExerciseTypeVisibilityPreference {
+  return {
+    ...DEFAULT_EXERCISE_VISIBILITY,
+    ...(EXERCISE_TYPE_VISIBILITY_FALLBACK[type] ?? {}),
+    ...(current ?? {}),
+  };
+}
 
 function resolveLessonAudioPlaylist(
   lessonListeningAudioUrls: string[] | undefined,
@@ -141,18 +304,26 @@ export function ExercisesTab({
       lessonId,
     });
   const pushToast = useLearnerToastStore((state) => state.pushToast);
+  const visibilityByType = useExerciseRendererPreferencesStore(
+    (state) => state.visibilityByType,
+  );
+  const setTypeVisibility = useExerciseRendererPreferencesStore(
+    (state) => state.setTypeVisibility,
+  );
   const [retryVersion, setRetryVersion] = useState<Record<string, number>>({});
+  const [listeningToggleSignal, setListeningToggleSignal] = useState(0);
+  const [isStickyAudioPlaying, setIsStickyAudioPlaying] = useState(false);
+  const [hasStickyAudio, setHasStickyAudio] = useState(false);
   const sectionTopRef = useRef<HTMLDivElement | null>(null);
   const sectionPanelRef = useRef<HTMLDivElement | null>(null);
 
-  const sectionExercises = useMemo<
-    Record<ExerciseSectionTab, IExercise[]>
-  >(() => {
+  const orderedExerciseCollection = useMemo(() => {
     const grouped: Record<ExerciseSectionTab, IExercise[]> = {
       Listening: [],
       Reading: [],
       Writing: [],
     };
+    const ordered: IExercise[] = [];
 
     exercises
       .slice()
@@ -175,10 +346,17 @@ export function ExercisesTab({
         }
 
         grouped[section].push(exercise);
+        ordered.push(exercise);
       });
 
-    return grouped;
+    return {
+      grouped,
+      ordered,
+    };
   }, [exercises]);
+
+  const sectionExercises = orderedExerciseCollection.grouped;
+  const orderedExercises = orderedExerciseCollection.ordered;
 
   const preferredInitialSection = useMemo<ExerciseSectionTab>(() => {
     const firstAvailable = EXERCISE_SECTIONS.find(
@@ -221,7 +399,7 @@ export function ExercisesTab({
     >();
     let cursor = 1;
 
-    currentSectionExercises.forEach((exercise) => {
+    orderedExercises.forEach((exercise) => {
       const count = Math.max(0, resolveExerciseQuestionCount(exercise));
       const start = cursor;
       const end = count > 0 ? start + count - 1 : start - 1;
@@ -236,7 +414,7 @@ export function ExercisesTab({
     });
 
     return ranges;
-  }, [currentSectionExercises]);
+  }, [orderedExercises]);
 
   const lessonListeningAudioPlaylist = resolveLessonAudioPlaylist(
     lessonListeningAudioUrls,
@@ -253,6 +431,80 @@ export function ExercisesTab({
     lessonListeningAudioPlaylist.length > 0
       ? lessonListeningAudioPlaylist
       : fallbackListeningAudioUrls;
+  const activeExerciseTypes = useMemo<ExerciseType[]>(
+    () =>
+      Array.from(new Set(currentSectionExercises.map((exercise) => exercise.type))),
+    [currentSectionExercises],
+  );
+
+  const questionToggleLabel = useMemo(() => {
+    if (activeSection === "Listening") {
+      return activeExerciseTypes.includes("listen-choose-options")
+        ? "Passage"
+        : "Question";
+    }
+
+    if (activeSection === "Writing") {
+      return "Sentence";
+    }
+
+    return "Question";
+  }, [activeExerciseTypes, activeSection]);
+
+  const stickyToggleItems = useMemo<ExerciseStickyToggleItem[]>(() => {
+    return VISIBILITY_KEY_ORDER.flatMap((key) => {
+      const supportedTypes = activeExerciseTypes.filter((type) =>
+        (EXERCISE_TYPE_TOGGLE_SUPPORT[type] ?? []).includes(key),
+      );
+
+      if (supportedTypes.length === 0) {
+        return [];
+      }
+
+      const states = supportedTypes.map((type) => {
+        const resolved = resolveExerciseTypeVisibility(
+          type,
+          visibilityByType[type],
+        );
+
+        return resolved[key];
+      });
+
+      const allEnabled = states.every(Boolean);
+      const anyEnabled = states.some(Boolean);
+      const label =
+        key === "showQuestion"
+          ? questionToggleLabel
+          : key === "showPinyin"
+            ? "Pinyin"
+            : key === "showEnglish"
+              ? "English"
+              : "Answers";
+
+      return [
+        {
+          id: `exercise-sticky-${key}`,
+          label,
+          checked: allEnabled,
+          mixed: anyEnabled && !allEnabled,
+          onToggle: () => {
+            const nextValue = !allEnabled;
+
+            supportedTypes.forEach((type) => {
+              setTypeVisibility(type, {
+                [key]: nextValue,
+              } as Partial<ExerciseTypeVisibilityPreference>);
+            });
+          },
+        },
+      ];
+    });
+  }, [
+    activeExerciseTypes,
+    questionToggleLabel,
+    setTypeVisibility,
+    visibilityByType,
+  ]);
 
   const answered = currentSectionExercises.filter(
     (exercise) => (attemptsByExercise[exercise._id]?.attempts ?? 0) > 0,
@@ -441,6 +693,16 @@ export function ExercisesTab({
           );
         })}
       </div>
+
+      <ExerciseStickyControlBar
+        toggles={stickyToggleItems}
+        showAudioControl={activeSection === "Listening"}
+        isAudioPlaying={isStickyAudioPlaying}
+        isAudioDisabled={!hasStickyAudio}
+        onToggleAudio={() => {
+          setListeningToggleSignal((previous) => previous + 1);
+        }}
+      />
 
       <div className={["grid gap-2.5"].join(" ")}>
         <div
@@ -631,6 +893,11 @@ export function ExercisesTab({
             <ListeningStickyAudioPlayer
               audioUrls={listeningAudioUrls}
               fallbackText={lessonTitleZh ?? "听力练习"}
+              externalToggleSignal={listeningToggleSignal}
+              onPlaybackStateChange={({ isPlaying, hasAudio }) => {
+                setIsStickyAudioPlaying(isPlaying);
+                setHasStickyAudio(hasAudio);
+              }}
             />
           </div>
         ) : null}

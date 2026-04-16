@@ -347,6 +347,16 @@ const RearrangePartSchema = new Schema(
   { _id: false },
 );
 
+const RearrangeSentencePartSchema = new Schema(
+  {
+    zh: { type: String, required: true },
+    en: { type: String },
+    pinyin: { type: String },
+    order: { type: Schema.Types.Mixed, required: true },
+  },
+  { _id: false },
+);
+
 registerDiscriminator(
   "rearrange-words",
   new Schema({
@@ -384,13 +394,14 @@ registerDiscriminator(
           {
             order: { type: Number, required: true },
             sentences: {
-              type: [RearrangePartSchema],
+              type: [RearrangeSentencePartSchema],
               default: [],
             },
             answerOrder: {
-              type: [Number],
+              type: [Schema.Types.Mixed],
               default: [],
             },
+            answerSequence: { type: String },
           },
           { _id: false },
         ),

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
+  InlineQuestionLabel,
   LocalizedTextStack,
   PracticeResultWatermark,
   PracticeHeader,
@@ -527,7 +528,7 @@ export function MatchSentencesPractice({
                 key={question.id}
                 type="button"
                 className={combineClasses(
-                  "relative group grid gap-0 rounded-md border p-1.5 pt-5 text-left transition-all duration-200 xl:p-1.5",
+                  "relative group grid gap-0 rounded-md border p-1.5 text-left transition-all duration-200 xl:p-1.5",
                   "hover:-translate-y-0.5 hover:shadow-sm",
                   selectedOptionId
                     ? theme.row
@@ -538,34 +539,22 @@ export function MatchSentencesPractice({
                 )}
                 onClick={() => setActiveQuestionId(question.id)}
               >
-                <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-                    Q{displayQuestionNumber}
-                  </span>
-                  <span
-                    className={combineClasses(
-                      "text-[10px] font-semibold uppercase tracking-wider",
-                      selectedOptionId ? "text-stone-600" : "text-stone-400",
-                    )}
-                  >
-                    {selectedOptionId || "-"}
-                  </span>
-                </div>
-
                 <PracticeResultWatermark
                   visible={showAnswer}
                   state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
                 />
 
-                <LocalizedTextStack
-                  primary={displayQuestionPrimary(question)}
-                  secondaryLines={displayQuestionSecondary(
-                    question,
-                    visibility,
-                  )}
-                  primaryClassName="text-[26px] font-medium leading-tight text-stone-900"
-                  secondaryClassName="text-xs leading-snug font-semibold text-stone-700"
-                />
+                <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+                  <LocalizedTextStack
+                    primary={displayQuestionPrimary(question)}
+                    secondaryLines={displayQuestionSecondary(
+                      question,
+                      visibility,
+                    )}
+                    primaryClassName="text-[26px] font-medium leading-tight text-stone-900"
+                    secondaryClassName="text-xs leading-snug font-semibold text-stone-700"
+                  />
+                </InlineQuestionLabel>
 
                 {showAnswer &&
                 question.correctOptionId &&

@@ -34,7 +34,7 @@ export function RearrangeWordsRenderer({
   const { visibility, setVisibility } = useExerciseTypeVisibility(
     "rearrange-words",
     {
-      showQuestion: true,
+      showQuestion: false,
       showPinyin: false,
       showEnglish: false,
       showAnswers: false,
@@ -42,9 +42,9 @@ export function RearrangeWordsRenderer({
   );
 
   const resolvedVisibility: RearrangeWordsVisibility = {
-    showSentence: visibility.showQuestion,
-    showPinyin: visibility.showPinyin,
-    showEnglish: visibility.showEnglish,
+    showSentence: false,
+    showPinyin: false,
+    showEnglish: false,
     showAnswers: visibility.showAnswers,
   };
 
@@ -65,18 +65,6 @@ export function RearrangeWordsRenderer({
           showEnglish: boolean;
           showAnswers: boolean;
         }> = {};
-
-        if (typeof patch.showSentence === "boolean") {
-          nextPatch.showQuestion = patch.showSentence;
-        }
-
-        if (typeof patch.showPinyin === "boolean") {
-          nextPatch.showPinyin = patch.showPinyin;
-        }
-
-        if (typeof patch.showEnglish === "boolean") {
-          nextPatch.showEnglish = patch.showEnglish;
-        }
 
         if (typeof patch.showAnswers === "boolean") {
           nextPatch.showAnswers = patch.showAnswers;

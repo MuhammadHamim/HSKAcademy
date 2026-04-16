@@ -56,6 +56,19 @@ export function toOrderLetter(index: number) {
   return ORDER_LETTERS[index] ?? `X${index + 1}`;
 }
 
+function toOrderLetters(value: number) {
+  let normalized = Math.max(1, Math.trunc(value));
+  let result = "";
+
+  while (normalized > 0) {
+    const offset = (normalized - 1) % 26;
+    result = String.fromCharCode(65 + offset) + result;
+    normalized = Math.floor((normalized - 1) / 26);
+  }
+
+  return result;
+}
+
 export function toStringValue(value: unknown) {
   return typeof value === "string" ? value : "";
 }
@@ -376,20 +389,33 @@ export function createDefaultRearrangeWord(index: number): RearrangeWordDraft {
 
 export function createDefaultRearrangeQuestion(
   index: number,
+  type: ExerciseType = "rearrange-words",
 ): RearrangeQuestionDraft {
+  const usesSentenceLabels = type === "rearrange-sentences";
   return {
     order: index + 1,
     sentenceZh: "",
     sentenceEn: "",
     sentencePinyin: "",
-    answerOrder: [1, 2],
-    words: [createDefaultRearrangeWord(0), createDefaultRearrangeWord(1)],
+    answerOrder: "AB",
+    words: [
+      {
+        ...createDefaultRearrangeWord(0),
+        order: usesSentenceLabels ? "A" : 1,
+      },
+      {
+        ...createDefaultRearrangeWord(1),
+        order: usesSentenceLabels ? "B" : 2,
+      },
+    ],
   };
 }
 
-export function createDefaultRearrangeExample(): RearrangeExampleDraft {
+export function createDefaultRearrangeExample(
+  type: ExerciseType = "rearrange-words",
+): RearrangeExampleDraft {
   return {
-    ...createDefaultRearrangeQuestion(0),
+    ...createDefaultRearrangeQuestion(0, type),
     order: 0,
   };
 }
@@ -976,16 +1002,115 @@ export function readTrueFalsePictureExample(
   };
 }
 
-function normalizePositiveIntegerArray(value: unknown): number[] {
-  if (!Array.isArray(value)) {
+function toPositiveOrderLike(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const normalized = Math.trunc(value);
+    return normalized >= 1 ? normalized : null;
+  }
+
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const normalized = value.trim().toUpperCase();
+  if (!normalized) {
+    return null;
+  }
+
+  const numeric = Number(normalized);
+  if (Number.isFinite(numeric)) {
+    const resolved = Math.trunc(numeric);
+    return resolved >= 1 ? resolved : null;
+  }
+
+  if (/^[A-Z]+$/.test(normalized)) {
+    if (normalized.length === 1) {
+      return normalized.charCodeAt(0) - 64;
+    }
+
+    let result = 0;
+    for (const char of normalized) {
+      result = result * 26 + (char.charCodeAt(0) - 64);
+    }
+    return result >= 1 ? result : null;
+  }
+
+  return null;
+}
+
+function toRearrangeOrderLabel(value: unknown, fallbackOrder: number): string {
+  if (typeof value === "string") {
+    const normalized = value.trim().toUpperCase();
+    if (/^[A-Z]+$/.test(normalized)) {
+      return normalized;
+    }
+  }
+
+  const numericOrder = toPositiveOrderLike(value) ?? fallbackOrder;
+  return toOrderLetters(numericOrder);
+}
+
+function toRearrangeSortOrder(value: number | string, fallbackOrder: number) {
+  return toPositiveOrderLike(value) ?? fallbackOrder;
+}
+
+function parseRearrangeAnswerOrderTokens(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value
+      .map((entry, index) => toRearrangeOrderLabel(entry, index + 1))
+      .filter((entry) => entry.length > 0);
+  }
+
+  const normalized = toStringValue(value).trim().toUpperCase();
+  if (!normalized) {
     return [];
   }
 
-  return value
-    .map((entry) => toNumberValue(entry, Number.NaN))
-    .filter((entry) => Number.isFinite(entry))
-    .map((entry) => Math.trunc(entry))
-    .filter((entry) => entry >= 1);
+  if (/^[A-Z]+$/.test(normalized)) {
+    return Array.from(normalized);
+  }
+
+  return normalized
+    .split(/[\s,\/\-|>]+/)
+    .map((entry, index) => toRearrangeOrderLabel(entry, index + 1))
+    .filter((entry) => entry.length > 0);
+}
+
+function resolveRearrangeAnswerOrder(args: {
+  answerSequenceValue: unknown;
+  answerOrderValue: unknown;
+  validOrders: string[];
+}): string {
+  const { answerSequenceValue, answerOrderValue, validOrders } = args;
+
+  const candidateTokens = [
+    parseRearrangeAnswerOrderTokens(answerSequenceValue),
+    parseRearrangeAnswerOrderTokens(answerOrderValue),
+  ].find((tokens) => tokens.length > 0);
+
+  if (!candidateTokens || validOrders.length === 0) {
+    return "";
+  }
+
+  if (candidateTokens.length !== validOrders.length) {
+    return "";
+  }
+
+  const seen = new Set<string>();
+  const isValid = candidateTokens.every((token) => {
+    if (!validOrders.includes(token)) {
+      return false;
+    }
+
+    if (seen.has(token)) {
+      return false;
+    }
+
+    seen.add(token);
+    return true;
+  });
+
+  return isValid ? candidateTokens.join("") : "";
 }
 
 function readRearrangePartsFromSource(
@@ -1008,12 +1133,15 @@ function readRearrangePartsFromSource(
   const parts = partRecords.map((part, partIndex) => {
     const partSource = toRecord(part);
     const zh = toStringValue(partSource.zh);
+    const order = prefersSentences
+      ? toRearrangeOrderLabel(partSource.order, partIndex + 1)
+      : toNumberValue(partSource.order, partIndex + 1);
 
     return {
       zh,
       en: toStringValue(partSource.en),
       pinyin: toStringValue(partSource.pinyin) || toTonePinyin(zh),
-      order: toNumberValue(partSource.order, partIndex + 1),
+      order,
     };
   });
 
@@ -1029,23 +1157,30 @@ function readRearrangeDraftFromSource(args: {
 }): RearrangeQuestionDraft {
   const { source, fallbackOrder, type } = args;
   const words = readRearrangePartsFromSource(source, type);
-
-  const fallbackSentenceZh = words
+  const usesSentenceLabels = type === "rearrange-sentences";
+  const orderedWords = words
     .slice()
-    .sort((a, b) => a.order - b.order)
+    .sort(
+      (a, b) =>
+        toRearrangeSortOrder(a.order, 1) - toRearrangeSortOrder(b.order, 1),
+    );
+
+  const fallbackSentenceZh = orderedWords
     .map((word) => word.zh.trim())
     .filter(Boolean)
     .join("");
 
-  const fallbackAnswerOrder = words
-    .slice()
-    .sort((a, b) => a.order - b.order)
-    .map((word) => Math.trunc(toNumberValue(word.order, 0)))
-    .filter((value) => value >= 1);
-
-  const configuredAnswerOrder = normalizePositiveIntegerArray(
-    source.answerOrder,
+  const normalizedValidOrders = orderedWords.map((word, wordIndex) =>
+    toRearrangeOrderLabel(word.order, wordIndex + 1),
   );
+
+  const fallbackAnswerOrder = normalizedValidOrders.join("");
+
+  const configuredAnswerOrder = resolveRearrangeAnswerOrder({
+    answerSequenceValue: source.answerSequence,
+    answerOrderValue: source.answerOrder,
+    validOrders: normalizedValidOrders,
+  });
 
   return {
     order: toNumberValue(source.order, fallbackOrder),
@@ -1055,12 +1190,17 @@ function readRearrangeDraftFromSource(args: {
       toStringValue(source.sentencePinyin) ||
       toTonePinyin(toStringValue(source.sentenceZh) || fallbackSentenceZh),
     answerOrder:
-      configuredAnswerOrder.length > 0
+      usesSentenceLabels && configuredAnswerOrder
         ? configuredAnswerOrder
-        : fallbackAnswerOrder.length > 0
+        : usesSentenceLabels && fallbackAnswerOrder
           ? fallbackAnswerOrder
-          : [1, 2],
-    words,
+          : "AB",
+    words: usesSentenceLabels
+      ? words.map((word, wordIndex) => ({
+          ...word,
+          order: toRearrangeOrderLabel(word.order, wordIndex + 1),
+        }))
+      : words,
   };
 }
 
@@ -1078,7 +1218,7 @@ export function readRearrangeQuestions(
     });
   });
 
-  return mapped.length > 0 ? mapped : [createDefaultRearrangeQuestion(0)];
+  return mapped.length > 0 ? mapped : [createDefaultRearrangeQuestion(0, type)];
 }
 
 export function readRearrangeExamples(
@@ -1129,7 +1269,7 @@ export function readRearrangeExamples(
     ];
   }
 
-  return [createDefaultRearrangeExample()];
+  return [createDefaultRearrangeExample(type)];
 }
 
 function normalizePictureAnswer(value: unknown): string {
@@ -1203,8 +1343,7 @@ function readPictureToSentenceWord(
     const zh = toStringValue(directWord.zh).trim();
     const en = toStringValue(directWord.en).trim();
     const pinyin =
-      toStringValue(directWord.pinyin).trim() ||
-      toTonePinyin(zh || en);
+      toStringValue(directWord.pinyin).trim() || toTonePinyin(zh || en);
 
     return {
       zh,
@@ -1226,8 +1365,7 @@ function readPictureToSentenceWord(
     const zh = toStringValue(firstWordSource.zh).trim();
     const en = toStringValue(firstWordSource.en).trim();
     const pinyin =
-      toStringValue(firstWordSource.pinyin).trim() ||
-      toTonePinyin(zh || en);
+      toStringValue(firstWordSource.pinyin).trim() || toTonePinyin(zh || en);
 
     return {
       zh,
@@ -1272,7 +1410,9 @@ function readPictureToSentenceDraft(args: {
     sentenceEn: toStringValue(source.sentenceEn).trim(),
     sentencePinyin:
       toStringValue(source.sentencePinyin).trim() ||
-      toTonePinyin(toStringValue(source.sentenceZh).trim() || fallbackSentenceZh),
+      toTonePinyin(
+        toStringValue(source.sentenceZh).trim() || fallbackSentenceZh,
+      ),
   };
 }
 

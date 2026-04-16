@@ -113,7 +113,7 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
   "rearrange-words":
     "Requires questions with ordered words array; sentenceZh/sentenceEn are supported for learner feedback and pinyin is generated automatically.",
   "rearrange-sentences":
-    "Requires questions with sentence fragments in sentences[] and explicit answerOrder[] (correct sequence by sentence order values; supports numeric or A/B/C... order labels).",
+    "Requires questions with sentence fragments in sentences[] using order labels like A/B/C..., plus answerSequence (for example BAC) or answerOrder array with matching labels.",
   "picture-to-sentence":
     "Requires questions with a picture reference string, one word object (word.zh), and answer sentenceZh (sentencePinyin auto-generated).",
   "choose-right-answers":

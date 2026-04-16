@@ -89,6 +89,33 @@ const RearrangeOrderSchema = z.union([
     .regex(/^[A-Za-z]$/),
 ]);
 
+const RearrangeOrderSequenceSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z](?:[\s,\-/]*[A-Za-z])*$/)
+  .refine((value) => {
+    const normalized = value.trim().toUpperCase();
+    if (!normalized) {
+      return false;
+    }
+
+    if (/^[A-Z]+$/.test(normalized)) {
+      return normalized.length >= 2;
+    }
+
+    const tokens = normalized
+      .split(/[\s,\-/]+/)
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+
+    return tokens.length >= 2;
+  });
+
+const RearrangeAnswerOrderSchema = z.union([
+  z.array(RearrangeOrderSchema).min(2),
+  RearrangeOrderSequenceSchema,
+]);
+
 const RearrangePartSchema = z.object({
   zh: z.string().min(1),
   en: z.string().optional(),
@@ -111,7 +138,8 @@ const RearrangeWordsQuestionSchema = z.object({
 const RearrangeSentencesQuestionSchema = z.object({
   order: z.number().int().min(0),
   sentences: z.array(RearrangeSentencePartSchema).min(2),
-  answerOrder: z.array(RearrangeOrderSchema).min(2),
+  answerOrder: RearrangeAnswerOrderSchema,
+  answerSequence: RearrangeOrderSequenceSchema.optional(),
 });
 
 const PictureToSentenceWordSchema = z.object({

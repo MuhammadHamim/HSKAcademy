@@ -537,6 +537,7 @@ export function LessonPage() {
     stopAllAudioPlayback(true);
 
     if (nextLesson) {
+      setActiveStandardTab("vocabulary");
       navigate(`/course/${data.course.slug}/lesson/${nextLesson.order}`);
     }
   };

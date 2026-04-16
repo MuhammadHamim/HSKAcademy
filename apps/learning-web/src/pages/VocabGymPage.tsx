@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router";
 import { Plus } from "lucide-react";
 import { gsap } from "gsap";
@@ -582,10 +589,14 @@ export default function VocabGymPage() {
       const availableLessons = lessonOptionsForModal.filter((lesson) => {
         return cleanCourseIds.includes(lesson.courseId);
       });
-      const availableLessonIds = new Set(availableLessons.map((lesson) => lesson.id));
-      const scopedLessonIds = normalizeIdList(input.lessonIds).filter((lessonId) => {
-        return availableLessonIds.has(lessonId);
-      });
+      const availableLessonIds = new Set(
+        availableLessons.map((lesson) => lesson.id),
+      );
+      const scopedLessonIds = normalizeIdList(input.lessonIds).filter(
+        (lessonId) => {
+          return availableLessonIds.has(lessonId);
+        },
+      );
 
       const lessonValidation = validatePracticeLessonSelection({
         selectedCourseIds: cleanCourseIds,
@@ -828,7 +839,7 @@ export default function VocabGymPage() {
     });
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pendingVocabularyScrollRef.current) {
       return;
     }
@@ -840,13 +851,7 @@ export default function VocabGymPage() {
 
     pendingVocabularyScrollRef.current = false;
 
-    const frameId = window.requestAnimationFrame(() => {
-      scrollVocabularyToTop();
-    });
-
-    return () => {
-      window.cancelAnimationFrame(frameId);
-    };
+    scrollVocabularyToTop();
   }, [browse.page, browse.pageSize, scrollVocabularyToTop]);
 
   const handleVocabularyPageChange = useCallback(

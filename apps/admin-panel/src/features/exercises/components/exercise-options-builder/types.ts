@@ -132,7 +132,7 @@ export type RearrangeWordDraft = {
   zh: string;
   en: string;
   pinyin: string;
-  order: number;
+  order: number | string;
 };
 
 export type RearrangeQuestionDraft = {
@@ -140,7 +140,7 @@ export type RearrangeQuestionDraft = {
   sentenceZh: string;
   sentenceEn: string;
   sentencePinyin: string;
-  answerOrder: number[];
+  answerOrder: string;
   words: RearrangeWordDraft[];
 };
 

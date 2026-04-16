@@ -3,6 +3,7 @@ import { toLowercasePinyin } from "@/lib/pinyin";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
   PRACTICE_EXAMPLE_THEME,
+  InlineQuestionLabel,
   LocalizedTextStack,
   PracticeResultWatermark,
   PracticeChoiceOptionCard,
@@ -345,21 +346,12 @@ export function ListenDecideTrueFalsePicturePractice({
           <article
             key={question.id}
             className={combineClasses(
-              "relative grid gap-1 rounded-md border p-2 pt-5 lg:gap-0.5 lg:p-1.5",
+              "relative grid gap-1 rounded-md border p-2 lg:gap-0.5 lg:p-1.5",
               "border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30",
               isCorrect ? "ring-2 ring-primary/35" : "",
               isWrong ? "ring-2 ring-destructive/35" : "",
             )}
           >
-            <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-                Q{displayQuestionNumber}
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
-                {selectedMarker}
-              </span>
-            </div>
-
             <PracticeResultWatermark
               visible={showAnswer}
               state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
@@ -380,15 +372,17 @@ export function ListenDecideTrueFalsePicturePractice({
             )}
 
             {visibility.showQuestion ? (
-              <LocalizedTextStack
-                primary={`* ${resolveQuestionPrimary(question)}`}
-                secondaryLines={resolveQuestionSecondaryLines(
-                  question,
-                  visibility,
-                )}
-                primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-                secondaryClassName="text-xs leading-snug text-stone-700"
-              />
+              <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+                <LocalizedTextStack
+                  primary={`* ${resolveQuestionPrimary(question)}`}
+                  secondaryLines={resolveQuestionSecondaryLines(
+                    question,
+                    visibility,
+                  )}
+                  primaryClassName="text-2xl font-medium leading-tight text-stone-900"
+                  secondaryClassName="text-xs leading-snug text-stone-700"
+                />
+              </InlineQuestionLabel>
             ) : (
               <p className="text-[11px] font-semibold text-stone-500">
                 Question hidden by default.

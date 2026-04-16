@@ -15,6 +15,7 @@ export type RearrangeWordsToken = {
   textPinyin?: string;
   textEnglish?: string;
   order: number;
+  orderLabel?: string;
 };
 
 export type RearrangeWordsQuestion = {
@@ -82,6 +83,39 @@ function toShuffledArray<T>(items: T[]): T[] {
   return shuffled;
 }
 
+function toOrderLetters(value: number): string {
+  let normalized = Math.max(1, Math.trunc(value));
+  let result = "";
+
+  while (normalized > 0) {
+    const offset = (normalized - 1) % 26;
+    result = String.fromCharCode(65 + offset) + result;
+    normalized = Math.floor((normalized - 1) / 26);
+  }
+
+  return result;
+}
+
+function toOrderLabel(value: unknown, fallbackOrder: number): string {
+  if (typeof value === "string") {
+    const normalized = value.trim().toUpperCase();
+    if (/^[A-Z]+$/.test(normalized)) {
+      return normalized;
+    }
+
+    const parsedNumeric = Number(normalized);
+    if (Number.isFinite(parsedNumeric)) {
+      return toOrderLetters(Math.max(1, Math.trunc(parsedNumeric)));
+    }
+  }
+
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return toOrderLetters(Math.max(1, Math.trunc(value)));
+  }
+
+  return toOrderLetters(fallbackOrder);
+}
+
 function resolveTokensFromWords(args: {
   wordsValue: unknown;
   tokenIdPrefix: string;
@@ -113,6 +147,7 @@ function resolveTokensFromWords(args: {
         textZh: text,
         textEnglish: text,
         order: index + 1,
+        orderLabel: toOrderLabel(index + 1, index + 1),
       });
       return;
     }
@@ -136,6 +171,8 @@ function resolveTokensFromWords(args: {
       usedIds,
     });
 
+    const resolvedOrder = toPositiveOrder(wordRecord.order, index + 1);
+
     tokens.push({
       id,
       textZh,
@@ -146,7 +183,8 @@ function resolveTokensFromWords(args: {
           wordRecord.textEnglish ??
           wordRecord.english,
       ),
-      order: toPositiveOrder(wordRecord.order, index + 1),
+      order: resolvedOrder,
+      orderLabel: toOrderLabel(wordRecord.order, resolvedOrder),
     });
   });
 
@@ -232,6 +270,30 @@ function parsePositiveInteger(value: unknown): number | null {
   }
 
   return null;
+}
+
+function parseOrderTokens(value: unknown): unknown[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  if (typeof value !== "string") {
+    return [];
+  }
+
+  const normalized = value.trim().toUpperCase();
+  if (!normalized) {
+    return [];
+  }
+
+  if (/^[A-Z]+$/.test(normalized)) {
+    return Array.from(normalized);
+  }
+
+  return normalized
+    .split(/[\s,\/\-|>]+/)
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
 }
 
 function buildQuestionFromLearnerRecord(args: {
@@ -326,7 +388,12 @@ function buildQuestionFromCanonicalRecord(args: {
     orderedTokens.map((token) => token.textZh).join("");
 
   const defaultCorrectTokenIds = orderedTokens.map((token) => token.id);
-  const answerOrder = toArray(questionRecord.answerOrder)
+  const answerOrderSource = parseOrderTokens(questionRecord.answerSequence);
+  const answerOrder = (
+    answerOrderSource.length > 0
+      ? answerOrderSource
+      : parseOrderTokens(questionRecord.answerOrder)
+  )
     .map((entry) => parsePositiveInteger(entry))
     .filter((entry): entry is number => entry !== null);
   const tokenIdByOrder = new Map(

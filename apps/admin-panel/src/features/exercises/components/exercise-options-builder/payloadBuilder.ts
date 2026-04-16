@@ -722,15 +722,70 @@ export function buildExercisePayloadFromDraft({
   }
 
   if (supportsRearrange) {
+    const toOrderLetters = (value: number) => {
+      let normalized = Math.max(1, Math.trunc(value));
+      let result = "";
+
+      while (normalized > 0) {
+        const offset = (normalized - 1) % 26;
+        result = String.fromCharCode(65 + offset) + result;
+        normalized = Math.floor((normalized - 1) / 26);
+      }
+
+      return result;
+    };
+
+    const toOrderLabel = (value: unknown, fallbackOrder: number) => {
+      if (typeof value === "string") {
+        const normalized = value.trim().toUpperCase();
+        if (/^[A-Z]+$/.test(normalized)) {
+          return normalized;
+        }
+      }
+
+      const numeric = toNumberValue(value, fallbackOrder);
+      return toOrderLetters(Math.max(1, Math.trunc(numeric)));
+    };
+
+    const parseAnswerSequence = (value: string) => {
+      const normalized = value.trim().toUpperCase();
+      if (!normalized) {
+        return [] as string[];
+      }
+
+      if (/^[A-Z]+$/.test(normalized)) {
+        return Array.from(normalized);
+      }
+
+      return normalized
+        .split(/[\s,\/\-|>]+/)
+        .map((entry) => entry.replace(/[^A-Z]/g, ""))
+        .filter((entry) => entry.length > 0);
+    };
+
+    const toOrderRank = (label: string) => {
+      let result = 0;
+      for (const char of label) {
+        result = result * 26 + (char.charCodeAt(0) - 64);
+      }
+
+      return result;
+    };
+
     const normalizeRearrangeQuestion = (
       question: RearrangeQuestionDraft,
       fallbackOrder: number,
     ) => {
       const normalizedParts = question.words.map((word, wordIndex) => {
+        const normalizedOrder =
+          type === "rearrange-sentences"
+            ? toOrderLabel(word.order, wordIndex + 1)
+            : toNumberValue(word.order, wordIndex + 1);
+
         const normalizedWord: Record<string, unknown> = {
           zh: word.zh.trim(),
           en: word.en.trim(),
-          order: toNumberValue(word.order, wordIndex + 1),
+          order: normalizedOrder,
         };
 
         const wordPinyin = word.pinyin.trim();
@@ -741,32 +796,39 @@ export function buildExercisePayloadFromDraft({
         return normalizedWord;
       });
 
-      const normalizedAnswerOrder = Array.from(
-        new Set(
-          question.answerOrder
-            .map((value) => toNumberValue(value, Number.NaN))
-            .filter((value) => Number.isFinite(value))
-            .map((value) => Math.trunc(value))
-            .filter((value) => value >= 1),
-        ),
-      );
-
-      const fallbackAnswerOrder = normalizedParts
-        .map((part) => toNumberValue(part.order, Number.NaN))
-        .filter((value) => Number.isFinite(value))
-        .map((value) => Math.trunc(value))
-        .filter((value) => value >= 1);
-
       const normalizedQuestion: Record<string, unknown> = {
         order: toNumberValue(question.order, fallbackOrder),
       };
 
       if (type === "rearrange-sentences") {
+        const fallbackAnswerOrder = normalizedParts
+          .map((part, partIndex) => toOrderLabel(part.order, partIndex + 1))
+          .sort((left, right) => toOrderRank(left) - toOrderRank(right));
+
+        const configuredTokens = parseAnswerSequence(question.answerOrder);
+        const seen = new Set<string>();
+        const validConfiguredOrder =
+          configuredTokens.length === fallbackAnswerOrder.length &&
+          configuredTokens.every((token) => {
+            if (!fallbackAnswerOrder.includes(token)) {
+              return false;
+            }
+
+            if (seen.has(token)) {
+              return false;
+            }
+
+            seen.add(token);
+            return true;
+          });
+
+        const resolvedAnswerOrder = validConfiguredOrder
+          ? configuredTokens
+          : fallbackAnswerOrder;
+
         normalizedQuestion.sentences = normalizedParts;
-        normalizedQuestion.answerOrder =
-          normalizedAnswerOrder.length > 0
-            ? normalizedAnswerOrder
-            : fallbackAnswerOrder;
+        normalizedQuestion.answerOrder = resolvedAnswerOrder;
+        normalizedQuestion.answerSequence = resolvedAnswerOrder.join("");
       } else {
         normalizedQuestion.words = normalizedParts;
 

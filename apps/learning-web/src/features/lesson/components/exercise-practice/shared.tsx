@@ -256,6 +256,7 @@ type PracticeHeaderProps = {
   title: string;
   subtitle?: string;
   toggles: VisibilityToggleItem[];
+  showToggleRow?: boolean;
   rootClassName?: string;
   infoClassName?: string;
   titleClassName?: string;
@@ -273,11 +274,11 @@ const DEFAULT_TITLE_CLASS =
 const DEFAULT_SUBTITLE_CLASS =
   "text-[10px] text-stone-600 dark:text-muted-foreground leading-tight";
 const DEFAULT_TOGGLES_CLASS =
-  "sticky top-[4.5rem] z-40 flex flex-wrap items-center gap-1 rounded-md border border-stone-200/90 bg-white/95 p-1.5 text-[10px] font-semibold shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85 [overflow-anchor:none] dark:border-border dark:bg-card/95 dark:supports-[backdrop-filter]:bg-card/85";
+  "flex flex-wrap items-center gap-1 rounded-md border border-stone-200/90 bg-white/95 p-1.5 text-[10px] font-semibold shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/88 dark:border-border dark:bg-card/95 dark:supports-[backdrop-filter]:bg-card/88";
 const DEFAULT_TOGGLE_LABEL_CLASS =
-  "inline-flex select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-1.5 py-0.5 text-stone-700 transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 dark:border-border dark:bg-muted dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground";
+  "inline-flex min-h-6 select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-1.5 py-1 text-[10px] font-semibold text-stone-700 transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 dark:border-border dark:bg-muted dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground";
 const DEFAULT_TOGGLE_INPUT_CLASS =
-  "inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm border text-[10px] leading-none";
+  "inline-flex h-3 w-3 items-center justify-center rounded-sm border text-[9px] leading-none";
 
 function withPreservedWindowScroll(action: () => void): void {
   if (typeof window === "undefined") {
@@ -311,6 +312,7 @@ export function PracticeHeader({
   title,
   subtitle,
   toggles,
+  showToggleRow = false,
   rootClassName,
   infoClassName,
   titleClassName,
@@ -332,47 +334,49 @@ export function PracticeHeader({
         ) : null}
       </div>
 
-      <div className={joinClasses(DEFAULT_TOGGLES_CLASS, togglesClassName)}>
-        {toggles.map((toggle) => (
-          <button
-            type="button"
-            key={toggle.id}
-            className={joinClasses(
-              DEFAULT_TOGGLE_LABEL_CLASS,
-              toggle.checked
-                ? "border-primary/45 bg-primary/12 text-primary dark:border-primary/55 dark:bg-primary/22 dark:text-primary-foreground"
-                : "",
-              toggleLabelClassName,
-            )}
-            aria-pressed={toggle.checked}
-            onMouseDown={(event) => {
-              event.preventDefault();
-            }}
-            onPointerDown={(event) => {
-              event.preventDefault();
-            }}
-            onClick={() => {
-              withPreservedWindowScroll(() => {
-                toggle.onChange(!toggle.checked);
-              });
-            }}
-          >
-            <span
-              aria-hidden="true"
+      {showToggleRow && toggles.length > 0 ? (
+        <div className={joinClasses(DEFAULT_TOGGLES_CLASS, togglesClassName)}>
+          {toggles.map((toggle) => (
+            <button
+              type="button"
+              key={toggle.id}
               className={joinClasses(
-                DEFAULT_TOGGLE_INPUT_CLASS,
+                DEFAULT_TOGGLE_LABEL_CLASS,
                 toggle.checked
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-stone-400 bg-white text-transparent dark:border-stone-500 dark:bg-stone-900",
-                toggleInputClassName,
+                  ? "border-primary/45 bg-primary/12 text-primary dark:border-primary/55 dark:bg-primary/22 dark:text-primary-foreground"
+                  : "",
+                toggleLabelClassName,
               )}
+              aria-pressed={toggle.checked}
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              onPointerDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={() => {
+                withPreservedWindowScroll(() => {
+                  toggle.onChange(!toggle.checked);
+                });
+              }}
             >
-              {toggle.checked ? "✓" : ""}
-            </span>
-            {toggle.label}
-          </button>
-        ))}
-      </div>
+              <span
+                aria-hidden="true"
+                className={joinClasses(
+                  DEFAULT_TOGGLE_INPUT_CLASS,
+                  toggle.checked
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-stone-400 bg-white text-transparent dark:border-stone-500 dark:bg-stone-900",
+                  toggleInputClassName,
+                )}
+              >
+                {toggle.checked ? "✓" : ""}
+              </span>
+              {toggle.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -503,14 +507,61 @@ type ChoiceBadgeProps = {
   className?: string;
 };
 
+type QuestionNumberBadgeProps = {
+  questionNumber: number | string;
+  className?: string;
+};
+
+type InlineQuestionLabelProps = {
+  questionNumber: number | string;
+  className?: string;
+  contentClassName?: string;
+  children: ReactNode;
+};
+
 const DEFAULT_CHOICE_BADGE_CLASS =
   "inline-flex rounded border border-stone-300 bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 dark:border-border dark:bg-muted/50 dark:text-muted-foreground";
+
+const QUESTION_NUMBER_BADGE_CLASS =
+  "inline-flex h-5 w-fit min-w-8 items-center justify-center rounded-md border border-emerald-400/85 bg-transparent px-1.5 text-[10px] font-semibold leading-none text-emerald-700 dark:border-emerald-500/75 dark:text-emerald-300";
+const INLINE_QUESTION_LABEL_CLASS =
+  "flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-start sm:gap-2";
+const INLINE_QUESTION_LABEL_CONTENT_CLASS = "min-w-0 w-full sm:flex-1";
 
 export function ChoiceBadge({ id, className }: ChoiceBadgeProps) {
   return (
     <span className={joinClasses(DEFAULT_CHOICE_BADGE_CLASS, className)}>
       {id}
     </span>
+  );
+}
+
+export function QuestionNumberBadge({
+  questionNumber,
+  className,
+}: QuestionNumberBadgeProps) {
+  const resolvedNumber = String(questionNumber).trim() || "-";
+
+  return (
+    <span className={joinClasses(QUESTION_NUMBER_BADGE_CLASS, className)}>
+      Q{resolvedNumber}
+    </span>
+  );
+}
+
+export function InlineQuestionLabel({
+  questionNumber,
+  className,
+  contentClassName,
+  children,
+}: InlineQuestionLabelProps) {
+  return (
+    <div className={joinClasses(INLINE_QUESTION_LABEL_CLASS, className)}>
+      <QuestionNumberBadge questionNumber={questionNumber} />
+      <div className={joinClasses(INLINE_QUESTION_LABEL_CONTENT_CLASS, contentClassName)}>
+        {children}
+      </div>
+    </div>
   );
 }
 

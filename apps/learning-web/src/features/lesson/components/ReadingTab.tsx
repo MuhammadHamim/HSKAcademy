@@ -375,7 +375,7 @@ export function ReadingTab({
                     }
                     ctaLabel={
                       nextReading
-                        ? `Next reading: ${nextReading.titleEn || `Reading ${readingIndex + 2}`}`
+                        ? `Next reading: Reading ${readingIndex + 2}`
                         : `Next section: ${nextSectionLabel ?? "Continue"}`
                     }
                     onCtaClick={() => {

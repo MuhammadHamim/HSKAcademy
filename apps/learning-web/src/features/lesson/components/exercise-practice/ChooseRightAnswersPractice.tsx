@@ -4,6 +4,7 @@ import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
   PRACTICE_EXAMPLE_THEME,
   getPracticePairTheme,
+  InlineQuestionLabel,
   LocalizedTextStack,
   PracticeResultWatermark,
   PracticeChoiceOptionCard,
@@ -510,25 +511,11 @@ export function ChooseRightAnswersPractice({
                   <section
                     key={question.id}
                     className={combineClasses(
-                      "relative grid gap-1 rounded-md border border-stone-200 bg-white/80 p-2 pt-5 dark:border-border dark:bg-card/70 lg:gap-0.5 lg:p-1.5",
+                      "relative grid gap-1 rounded-md border border-stone-200 bg-white/80 p-2 dark:border-border dark:bg-card/70 lg:gap-0.5 lg:p-1.5",
                       isCorrect ? "ring-2 ring-primary/35" : "",
                       isWrong ? "ring-2 ring-destructive/35" : "",
                     )}
                   >
-                    <div className="pointer-events-none absolute right-2 top-1.5 flex flex-col items-end gap-0">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-                        Q{displayQuestionNumber}
-                      </span>
-                      <span
-                        className={combineClasses(
-                          "text-[10px] font-semibold uppercase tracking-wider",
-                          selected ? "text-stone-600" : "text-stone-400",
-                        )}
-                      >
-                        {selected || "-"}
-                      </span>
-                    </div>
-
                     <PracticeResultWatermark
                       visible={showAnswer}
                       state={
@@ -536,15 +523,17 @@ export function ChooseRightAnswersPractice({
                       }
                     />
 
-                    <LocalizedTextStack
-                      primary={`★ ${resolvePromptPrimary(question)}`}
-                      secondaryLines={resolvePromptSecondaryLines(
-                        question,
-                        visibility,
-                      )}
-                      primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-                      secondaryClassName="text-xs leading-snug text-stone-700"
-                    />
+                    <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+                      <LocalizedTextStack
+                        primary={`★ ${resolvePromptPrimary(question)}`}
+                        secondaryLines={resolvePromptSecondaryLines(
+                          question,
+                          visibility,
+                        )}
+                        primaryClassName="text-2xl font-medium leading-tight text-stone-900"
+                        secondaryClassName="text-xs leading-snug text-stone-700"
+                      />
+                    </InlineQuestionLabel>
 
                     <div className="grid gap-1 sm:grid-cols-3">
                       {question.options.map((option, optionIndex) => {

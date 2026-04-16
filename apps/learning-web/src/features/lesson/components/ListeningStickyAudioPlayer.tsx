@@ -20,6 +20,11 @@ type ListeningStickyAudioPlayerProps = {
   audioUrls?: string[];
   audioUrl?: string;
   fallbackText: string;
+  externalToggleSignal?: number;
+  onPlaybackStateChange?: (state: {
+    isPlaying: boolean;
+    hasAudio: boolean;
+  }) => void;
 };
 
 const SEEK_SECONDS = 5;
@@ -78,10 +83,15 @@ export function ListeningStickyAudioPlayer({
   audioUrls,
   audioUrl,
   fallbackText,
+  externalToggleSignal,
+  onPlaybackStateChange,
 }: ListeningStickyAudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const autoplayNextTrackRef = useRef(false);
   const trackIndexRef = useRef(0);
+  const previousToggleSignalRef = useRef<number | undefined>(
+    externalToggleSignal,
+  );
 
   const playlist = useMemo(
     () => normalizePlaylist(audioUrls, audioUrl),
@@ -352,19 +362,49 @@ export function ListeningStickyAudioPlayer({
     );
   };
 
+  useEffect(() => {
+    onPlaybackStateChange?.({
+      isPlaying,
+      hasAudio,
+    });
+  }, [hasAudio, isPlaying, onPlaybackStateChange]);
+
+  useEffect(() => {
+    if (typeof externalToggleSignal !== "number") {
+      return;
+    }
+
+    if (typeof previousToggleSignalRef.current === "undefined") {
+      previousToggleSignalRef.current = externalToggleSignal;
+      return;
+    }
+
+    if (externalToggleSignal === previousToggleSignalRef.current) {
+      return;
+    }
+
+    previousToggleSignalRef.current = externalToggleSignal;
+
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    if (audio.paused) {
+      void audio.play().catch(() => {
+        if (!advanceToNextTrack(true)) {
+          setIsPlaying(false);
+        }
+      });
+      return;
+    }
+
+    audio.pause();
+    setIsPlaying(false);
+  }, [externalToggleSignal]);
+
   return (
     <aside className="grid gap-2.5 rounded-md border border-slate-300 bg-linear-to-br from-slate-100/95 to-slate-200/75 p-3 shadow-sm dark:border-slate-700 dark:from-slate-950 dark:via-slate-900 dark:to-slate-900">
-      <div className="grid gap-1">
-        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-          Lesson Listening Audio: {fallbackText}
-        </p>
-        {hasAudio ? (
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            Track {trackIndex + 1}/{playlist.length}
-          </p>
-        ) : null}
-      </div>
-
       <audio
         ref={audioRef}
         src={activeAudioUrl ?? undefined}
@@ -403,6 +443,17 @@ export function ListeningStickyAudioPlayer({
           }
         }}
       />
+
+      <div className="grid gap-1">
+        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+          Lesson Listening Audio: {fallbackText}
+        </p>
+        {hasAudio ? (
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Track {trackIndex + 1}/{playlist.length}
+          </p>
+        ) : null}
+      </div>
 
       {hasAudio ? (
         <>

@@ -84,6 +84,33 @@ function parsePositiveOrderValue(value: unknown): number | null {
   return null;
 }
 
+function parseOrderTokens(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value
+      .map((entry) => (typeof entry === "string" ? entry : String(entry ?? "")))
+      .map((entry) => entry.trim().toUpperCase())
+      .filter((entry) => entry.length > 0);
+  }
+
+  if (typeof value !== "string") {
+    return [];
+  }
+
+  const normalized = value.trim().toUpperCase();
+  if (!normalized) {
+    return [];
+  }
+
+  if (/^[A-Z]+$/.test(normalized)) {
+    return Array.from(normalized);
+  }
+
+  return normalized
+    .split(/[\s,\/\-|>]+/)
+    .map((entry) => entry.trim().toUpperCase())
+    .filter((entry) => entry.length > 0);
+}
+
 function validateRequiredString(
   value: unknown,
   path: string,
@@ -724,22 +751,37 @@ function validateRearrangeSentencesPayload(
       sentenceOrders.add(normalizedOrder);
     });
 
-    const answerOrder = toArray(entryRecord.answerOrder);
+    const answerOrderCandidate = [
+      {
+        field: "answerSequence",
+        tokens: parseOrderTokens(entryRecord.answerSequence),
+      },
+      {
+        field: "answerOrder",
+        tokens: parseOrderTokens(entryRecord.answerOrder),
+      },
+    ].find((candidate) => candidate.tokens.length > 0);
+
+    const answerOrder = answerOrderCandidate?.tokens ?? [];
+    const answerOrderField = answerOrderCandidate?.field ?? "answerOrder";
+
     if (answerOrder.length < 2) {
-      errors.push(`${entryPath}.answerOrder: requires 2+ order values.`);
+      errors.push(
+        `${entryPath}.answerOrder: requires 2+ order values (or provide answerSequence like BAC).`,
+      );
       return;
     }
 
     if (sentences.length >= 2 && answerOrder.length !== sentences.length) {
       errors.push(
-        `${entryPath}.answerOrder: must have the same number of items as sentences.`,
+        `${entryPath}.${answerOrderField}: must have the same number of items as sentences.`,
       );
     }
 
     const seenAnswerOrders = new Set<number>();
 
     answerOrder.forEach((answerOrderItem, answerOrderIndex) => {
-      const answerOrderPath = `${entryPath}.answerOrder[${answerOrderIndex}]`;
+      const answerOrderPath = `${entryPath}.${answerOrderField}[${answerOrderIndex}]`;
       const normalizedAnswerOrder = parsePositiveOrderValue(answerOrderItem);
       if (normalizedAnswerOrder === null) {
         errors.push(

@@ -4,6 +4,7 @@ import {
   createDefaultRearrangeExample,
   createDefaultRearrangeQuestion,
   createDefaultRearrangeWord,
+  toOrderLetter,
   toTonePinyin,
 } from "./helpers";
 import {
@@ -13,19 +14,12 @@ import {
 } from "./exampleDraftList";
 import type { RearrangeExampleDraft, RearrangeQuestionDraft } from "./types";
 
-function parseAnswerOrderInput(value: string): number[] {
-  const segments = value
-    .split(/[,\s]+/)
-    .map((entry) => Number.parseInt(entry.trim(), 10))
-    .filter((entry) => Number.isFinite(entry))
-    .map((entry) => Math.trunc(entry))
-    .filter((entry) => entry >= 1);
-
-  return Array.from(new Set(segments));
+function parseAnswerOrderInput(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z]/g, "");
 }
 
-function formatAnswerOrder(value: number[]): string {
-  return value.join(", ");
+function formatAnswerOrder(value: string): string {
+  return value.toUpperCase();
 }
 
 type RearrangeSectionProps = {
@@ -89,10 +83,8 @@ export function RearrangeSection({
                 className="admin-button h-8 px-2"
                 onClick={() => {
                   setRearrangeExamples((prev) =>
-                    resetDraftAtIndex(
-                      prev,
-                      index,
-                      createDefaultRearrangeExample,
+                    resetDraftAtIndex(prev, index, () =>
+                      createDefaultRearrangeExample(type),
                     ),
                   );
                 }}
@@ -150,7 +142,7 @@ export function RearrangeSection({
 
         {usesOrderAsAnswer ? (
           <label className="space-y-1 text-xs text-muted-foreground">
-            Answer Order (comma separated {tokenLabel.toLowerCase()} orders)
+            Answer Sequence ({tokenLabel} labels in correct order)
             <input
               value={formatAnswerOrder(entry.answerOrder)}
               onChange={(event) => {
@@ -160,7 +152,7 @@ export function RearrangeSection({
                 }));
               }}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              placeholder="e.g. 2, 1, 3"
+              placeholder="e.g. BAC"
             />
           </label>
         ) : (
@@ -220,19 +212,24 @@ export function RearrangeSection({
               <label className="space-y-1 text-xs text-muted-foreground">
                 {tokenLabel} Order
                 <input
-                  value={word.order}
-                  type="number"
+                  value={String(word.order ?? "")}
+                  type={usesOrderAsAnswer ? "text" : "number"}
                   onChange={(event) => {
-                    const value = Number(event.target.value);
+                    const nextRaw = event.target.value;
                     setEntryAt(index, (prev) => ({
                       ...prev,
                       words: prev.words.map((item, currentWordIndex) =>
                         currentWordIndex === wordIndex
                           ? {
                               ...item,
-                              order: Number.isFinite(value)
-                                ? value
-                                : item.order,
+                              order: usesOrderAsAnswer
+                                ? nextRaw.toUpperCase().replace(/[^A-Z]/g, "")
+                                : (() => {
+                                    const value = Number(nextRaw);
+                                    return Number.isFinite(value)
+                                      ? value
+                                      : item.order;
+                                  })(),
                             }
                           : item,
                       ),
@@ -331,7 +328,12 @@ export function RearrangeSection({
                 ...prev,
                 words: [
                   ...prev.words,
-                  createDefaultRearrangeWord(prev.words.length),
+                  {
+                    ...createDefaultRearrangeWord(prev.words.length),
+                    order: usesOrderAsAnswer
+                      ? toOrderLetter(prev.words.length)
+                      : prev.words.length + 1,
+                  },
                 ],
               }));
             }}
@@ -354,7 +356,7 @@ export function RearrangeSection({
             onClick={() => {
               setRearrangeQuestions((prev) => [
                 ...prev,
-                createDefaultRearrangeQuestion(prev.length),
+                createDefaultRearrangeQuestion(prev.length, type),
               ]);
             }}
           >
@@ -387,7 +389,7 @@ export function RearrangeSection({
             onClick={() => {
               setRearrangeExamples((prev) => [
                 ...prev,
-                createDefaultRearrangeExample(),
+                createDefaultRearrangeExample(type),
               ]);
             }}
           >
