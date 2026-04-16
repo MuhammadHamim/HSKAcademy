@@ -117,7 +117,7 @@ const EXERCISE_TYPE_TOGGLE_SUPPORT: Partial<
   "fill-the-blanks": ["showPinyin", "showEnglish", "showAnswers"],
   "match-sentences": ["showPinyin", "showEnglish", "showAnswers"],
   "choose-right-answers": ["showPinyin", "showEnglish", "showAnswers"],
-  "rearrange-words": ["showAnswers"],
+  "rearrange-words": ["showPinyin", "showEnglish", "showAnswers"],
   "rearrange-sentences": [
     "showPinyin",
     "showEnglish",

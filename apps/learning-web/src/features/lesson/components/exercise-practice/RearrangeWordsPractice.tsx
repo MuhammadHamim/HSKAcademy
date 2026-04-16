@@ -365,38 +365,26 @@ export function RearrangeWordsPractice({
 
   const showAnswer = visibility.showAnswers || submitted;
   const shouldRevealSentence = !isSentenceVariant && visibility.showSentence;
-  const visibilityToggles = isSentenceVariant
-    ? [
-        {
-          id: "show-pinyin",
-          label: "Pinyin",
-          checked: visibility.showPinyin,
-          onChange: (showPinyin: boolean) => onVisibilityChange({ showPinyin }),
-        },
-        {
-          id: "show-english",
-          label: "English",
-          checked: visibility.showEnglish,
-          onChange: (showEnglish: boolean) =>
-            onVisibilityChange({ showEnglish }),
-        },
-        {
-          id: "show-answers",
-          label: "Answers",
-          checked: visibility.showAnswers,
-          onChange: (showAnswers: boolean) =>
-            onVisibilityChange({ showAnswers }),
-        },
-      ]
-    : [
-        {
-          id: "show-answers",
-          label: "Answers",
-          checked: visibility.showAnswers,
-          onChange: (showAnswers: boolean) =>
-            onVisibilityChange({ showAnswers }),
-        },
-      ];
+  const visibilityToggles = [
+    {
+      id: "show-pinyin",
+      label: "Pinyin",
+      checked: visibility.showPinyin,
+      onChange: (showPinyin: boolean) => onVisibilityChange({ showPinyin }),
+    },
+    {
+      id: "show-english",
+      label: "English",
+      checked: visibility.showEnglish,
+      onChange: (showEnglish: boolean) => onVisibilityChange({ showEnglish }),
+    },
+    {
+      id: "show-answers",
+      label: "Answers",
+      checked: visibility.showAnswers,
+      onChange: (showAnswers: boolean) => onVisibilityChange({ showAnswers }),
+    },
+  ];
 
   const exampleTokenById = useMemo(
     () =>

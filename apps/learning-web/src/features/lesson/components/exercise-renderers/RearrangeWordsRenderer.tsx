@@ -43,8 +43,8 @@ export function RearrangeWordsRenderer({
 
   const resolvedVisibility: RearrangeWordsVisibility = {
     showSentence: false,
-    showPinyin: false,
-    showEnglish: false,
+    showPinyin: visibility.showPinyin,
+    showEnglish: visibility.showEnglish,
     showAnswers: visibility.showAnswers,
   };
 
@@ -65,6 +65,14 @@ export function RearrangeWordsRenderer({
           showEnglish: boolean;
           showAnswers: boolean;
         }> = {};
+
+        if (typeof patch.showPinyin === "boolean") {
+          nextPatch.showPinyin = patch.showPinyin;
+        }
+
+        if (typeof patch.showEnglish === "boolean") {
+          nextPatch.showEnglish = patch.showEnglish;
+        }
 
         if (typeof patch.showAnswers === "boolean") {
           nextPatch.showAnswers = patch.showAnswers;

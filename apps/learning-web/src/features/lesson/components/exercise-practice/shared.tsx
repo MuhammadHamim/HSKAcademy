@@ -127,14 +127,14 @@ function normalizeExerciseEnglishClassName(className?: string): string {
 
 function enforceExercisePinyinTypography(className?: string): string {
   return joinClasses(
-    "text-[13px] font-semibold tracking-[0.02em] leading-snug text-sky-700 dark:text-sky-300 sm:text-sm sm:leading-relaxed",
+    "text-[13px] font-semibold tracking-[0.02em] leading-tight text-sky-700 dark:text-sky-300 sm:text-sm sm:leading-snug",
     normalizeExercisePinyinClassName(className),
   );
 }
 
 function enforceExerciseEnglishTypography(className?: string): string {
   return joinClasses(
-    "text-[11px] font-normal italic leading-snug text-slate-700 dark:text-slate-300 sm:text-xs sm:leading-relaxed",
+    "text-[11px] font-normal italic leading-tight text-slate-700 dark:text-slate-300 sm:text-xs sm:leading-snug",
     normalizeExerciseEnglishClassName(className),
   );
 }
@@ -163,7 +163,7 @@ function ExerciseLocalizedTextStack(
     return (
       <BaseLocalizedTextStack
         {...rest}
-        className={joinClasses("space-y-0.5 sm:space-y-1", className)}
+        className={joinClasses("space-y-0 sm:space-y-0.5", className)}
       />
     );
   }
@@ -182,7 +182,7 @@ function ExerciseLocalizedTextStack(
 
   return (
     <BaseLocalizedTextStack
-      className={joinClasses("space-y-0.5 sm:space-y-1", containerClassName)}
+      className={joinClasses("space-y-0 sm:space-y-0.5", containerClassName)}
     >
       <BaseLocalizedTextStack.Chinese
         as={primaryAs}
