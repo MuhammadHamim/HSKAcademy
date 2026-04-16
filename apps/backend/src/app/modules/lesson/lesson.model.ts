@@ -10,6 +10,7 @@ const LessonSchema = new Schema<ILessonDocument>(
     titleEn: { type: String, required: true },
     titlePinyin: { type: String, required: true },
     listeningAudioUrl: { type: String, trim: true },
+    listeningAudioUrls: [{ type: String, trim: true }],
     order: { type: Number, required: true },
     isPublished: { type: Boolean, default: false },
   },

@@ -7,6 +7,8 @@ import { TtsAudioService } from "@/app/modules/media/tts-audio.service.js";
 import { LessonRepository } from "./lesson.repository.js";
 import { IUpdateLessonInput, ILessonDocument } from "./lesson.interface.js";
 
+const MAX_LISTENING_AUDIO_TRACKS = 5;
+
 @injectable()
 export class LessonService extends BaseService<
   ILessonDocument,
@@ -22,6 +24,66 @@ export class LessonService extends BaseService<
 
   private toTrimmedString(value: unknown) {
     return typeof value === "string" ? value.trim() : "";
+  }
+
+  private toTrimmedStringArray(value: unknown) {
+    if (!Array.isArray(value)) {
+      return [] as string[];
+    }
+
+    const seen = new Set<string>();
+    const normalized: string[] = [];
+
+    for (const candidate of value) {
+      const trimmed = this.toTrimmedString(candidate);
+      if (!trimmed || seen.has(trimmed)) {
+        continue;
+      }
+
+      seen.add(trimmed);
+      normalized.push(trimmed);
+
+      if (normalized.length >= MAX_LISTENING_AUDIO_TRACKS) {
+        break;
+      }
+    }
+
+    return normalized;
+  }
+
+  private resolveListeningAudioTracks(lesson: {
+    listeningAudioUrl?: unknown;
+    listeningAudioUrls?: unknown;
+  }) {
+    const normalizedList = this.toTrimmedStringArray(lesson.listeningAudioUrls);
+    if (normalizedList.length > 0) {
+      return normalizedList;
+    }
+
+    const single = this.toTrimmedString(lesson.listeningAudioUrl);
+    return single ? [single] : [];
+  }
+
+  private resolveNextListeningAudioTracks(payload: Record<string, unknown>) {
+    const hasListUpdate = this.hasOwn(payload, "listeningAudioUrls");
+    const hasSingleUpdate = this.hasOwn(payload, "listeningAudioUrl");
+
+    if (!hasListUpdate && !hasSingleUpdate) {
+      return undefined;
+    }
+
+    const nextList = hasListUpdate
+      ? this.toTrimmedStringArray(payload.listeningAudioUrls)
+      : [];
+    const nextSingle = hasSingleUpdate
+      ? this.toTrimmedString(payload.listeningAudioUrl)
+      : "";
+
+    if (nextList.length > 0) {
+      return nextList;
+    }
+
+    return nextSingle ? [nextSingle] : [];
   }
 
   private hasOwn(payload: Record<string, unknown>, key: string) {
@@ -48,6 +110,14 @@ export class LessonService extends BaseService<
         payload.listeningAudioUrl = this.toTrimmedString(
           payload.listeningAudioUrl,
         );
+      }
+
+      const nextListeningAudioTracks =
+        this.resolveNextListeningAudioTracks(payload);
+
+      if (nextListeningAudioTracks) {
+        payload.listeningAudioUrls = nextListeningAudioTracks;
+        payload.listeningAudioUrl = nextListeningAudioTracks[0] ?? "";
       }
 
       return super.create(payload);
@@ -114,28 +184,23 @@ export class LessonService extends BaseService<
           : "";
       }
 
-      const hasListeningAudioUrlUpdate = Object.prototype.hasOwnProperty.call(
-        updatePayload,
-        "listeningAudioUrl",
-      );
+      const nextListeningAudioTracks =
+        this.resolveNextListeningAudioTracks(updatePayloadRecord);
 
-      if (hasListeningAudioUrlUpdate) {
-        const nextListeningAudioUrl =
-          typeof updatePayload.listeningAudioUrl === "string"
-            ? updatePayload.listeningAudioUrl.trim()
-            : "";
-        const currentListeningAudioUrl =
-          existingLesson.listeningAudioUrl?.trim() ?? "";
+      if (nextListeningAudioTracks) {
+        const currentListeningAudioTracks =
+          this.resolveListeningAudioTracks(existingLesson);
 
-        updatePayload.listeningAudioUrl = nextListeningAudioUrl;
+        updatePayload.listeningAudioUrls = nextListeningAudioTracks;
+        updatePayload.listeningAudioUrl = nextListeningAudioTracks[0] ?? "";
 
-        if (
-          currentListeningAudioUrl &&
-          currentListeningAudioUrl !== nextListeningAudioUrl
-        ) {
-          await this.ttsAudioService.deleteUploadedAudioByUrl(
-            currentListeningAudioUrl,
-          );
+        const nextTrackSet = new Set(nextListeningAudioTracks);
+        const removedTracks = currentListeningAudioTracks.filter(
+          (trackUrl) => !nextTrackSet.has(trackUrl),
+        );
+
+        for (const removedTrackUrl of removedTracks) {
+          await this.ttsAudioService.deleteUploadedAudioByUrl(removedTrackUrl);
         }
       }
 

@@ -18,6 +18,7 @@ const LESSON_COLLECTION = "lessons";
 const DEFAULT_MAX_FETCH_PER_COURSE = 300;
 const FIRESTORE_QUERY_TIMEOUT_MS = 10_000;
 const DECK_CACHE_STALE_TIME_MS = CATALOG_QUERY_STALE_TIME_MS;
+const MAX_LISTENING_AUDIO_TRACKS = 5;
 
 type CachedValue<T> = {
   data: T;
@@ -103,6 +104,31 @@ async function getDocsCacheFirst(
 
 function normalizeString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const item of value) {
+    const candidate = normalizeString(item);
+    if (!candidate || seen.has(candidate)) {
+      continue;
+    }
+
+    seen.add(candidate);
+    normalized.push(candidate);
+
+    if (normalized.length >= MAX_LISTENING_AUDIO_TRACKS) {
+      break;
+    }
+  }
+
+  return normalized;
 }
 
 function toNumber(value: unknown, fallback: number): number {
@@ -308,7 +334,9 @@ function mapLessonDocument(
   const titleZh = normalizeString(data.titleZh);
   const titleEn = normalizeString(data.titleEn);
   const titlePinyin = normalizeString(data.titlePinyin);
-  const listeningAudioUrl = normalizeString(data.listeningAudioUrl);
+  const listeningAudioUrls = normalizeStringArray(data.listeningAudioUrls);
+  const listeningAudioUrl =
+    listeningAudioUrls[0] ?? normalizeString(data.listeningAudioUrl);
 
   if (!id || !course || !slug || !titleZh || !titleEn || !titlePinyin) {
     return null;
@@ -323,6 +351,7 @@ function mapLessonDocument(
     titleEn,
     titlePinyin,
     ...(listeningAudioUrl ? { listeningAudioUrl } : {}),
+    ...(listeningAudioUrls.length > 0 ? { listeningAudioUrls } : {}),
     order: Math.max(0, Math.trunc(toNumber(data.order, 0))),
     isPublished: data.isPublished === true,
     createdAt: normalizeString(data.createdAt) || new Date().toISOString(),
@@ -402,7 +431,9 @@ export async function fetchLessonsByCourseIds(
   }
 
   const entries = await Promise.allSettled(
-    normalizedCourseIds.map((courseId) => fetchLessonsByCourseIdCached(courseId)),
+    normalizedCourseIds.map((courseId) =>
+      fetchLessonsByCourseIdCached(courseId),
+    ),
   );
 
   const flattened: ILesson[] = [];
@@ -574,4 +605,3 @@ export async function fetchVocabularyByIds(
     .map((id) => foundById.get(id))
     .filter((entry): entry is IVocabulary => Boolean(entry));
 }
-

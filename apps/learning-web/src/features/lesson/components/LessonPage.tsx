@@ -709,6 +709,7 @@ export function LessonPage() {
                   exercises={exercises}
                   courseId={data.course._id}
                   lessonId={data.lesson._id}
+                  lessonListeningAudioUrls={data.lesson.listeningAudioUrls}
                   lessonListeningAudioUrl={data.lesson.listeningAudioUrl}
                   lessonTitleZh={data.lesson.titleZh}
                   onMarkStepComplete={markFlowStepProgress}

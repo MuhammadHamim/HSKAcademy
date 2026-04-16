@@ -18,6 +18,7 @@ import { firestoreDb } from "@/lib/firebase/client";
 const LESSON_COLLECTION = "lessons";
 const DEFAULT_LIMIT = 300;
 const MAX_LIMIT = 3000;
+const MAX_LISTENING_AUDIO_TRACKS = 5;
 
 type AdminLessonQueryParams = Record<
   string,
@@ -32,6 +33,7 @@ type FirestoreLesson = {
   titleEn?: unknown;
   titlePinyin?: unknown;
   listeningAudioUrl?: unknown;
+  listeningAudioUrls?: unknown;
   order?: unknown;
   isPublished?: unknown;
   createdAt?: unknown;
@@ -45,6 +47,44 @@ function normalizeString(value: unknown): string {
 function normalizeOptionalString(value: unknown): string | undefined {
   const normalized = normalizeString(value);
   return normalized.length > 0 ? normalized : undefined;
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const deduped = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const item of value) {
+    const candidate = normalizeString(item);
+    if (!candidate || deduped.has(candidate)) {
+      continue;
+    }
+
+    deduped.add(candidate);
+    normalized.push(candidate);
+
+    if (normalized.length >= MAX_LISTENING_AUDIO_TRACKS) {
+      break;
+    }
+  }
+
+  return normalized;
+}
+
+function resolveListeningAudioUrls(value: {
+  listeningAudioUrl?: unknown;
+  listeningAudioUrls?: unknown;
+}): string[] {
+  const fromList = normalizeStringArray(value.listeningAudioUrls);
+  if (fromList.length > 0) {
+    return fromList;
+  }
+
+  const single = normalizeOptionalString(value.listeningAudioUrl);
+  return single ? [single] : [];
 }
 
 function normalizeBoolean(value: unknown, fallback = false): boolean {
@@ -126,6 +166,7 @@ function ensureCreateLessonPayload(payload: Partial<ILesson>): {
   titleEn: string;
   titlePinyin: string;
   listeningAudioUrl?: string;
+  listeningAudioUrls?: string[];
   order: number;
   isPublished: boolean;
 } {
@@ -135,7 +176,8 @@ function ensureCreateLessonPayload(payload: Partial<ILesson>): {
   const titleZh = normalizeString(payload.titleZh);
   const titleEn = normalizeString(payload.titleEn);
   const titlePinyin = normalizeString(payload.titlePinyin) || titleZh;
-  const listeningAudioUrl = normalizeOptionalString(payload.listeningAudioUrl);
+  const listeningAudioUrls = resolveListeningAudioUrls(payload);
+  const listeningAudioUrl = listeningAudioUrls[0];
 
   if (!course || !slug || !titleZh || !titleEn) {
     throw new Error(
@@ -151,6 +193,7 @@ function ensureCreateLessonPayload(payload: Partial<ILesson>): {
     titleEn,
     titlePinyin,
     ...(listeningAudioUrl ? { listeningAudioUrl } : {}),
+    ...(listeningAudioUrls.length > 0 ? { listeningAudioUrls } : {}),
     order: normalizeOrder(payload.order),
     isPublished: normalizeBoolean(payload.isPublished, false),
   };
@@ -168,6 +211,9 @@ function mapLessonDoc(docId: string, raw: FirestoreLesson): ILesson | null {
     return null;
   }
 
+  const listeningAudioUrls = resolveListeningAudioUrls(raw);
+  const listeningAudioUrl = listeningAudioUrls[0];
+
   return {
     _id: docId,
     course,
@@ -176,9 +222,8 @@ function mapLessonDoc(docId: string, raw: FirestoreLesson): ILesson | null {
     titleZh,
     titleEn,
     titlePinyin: normalizeString(raw.titlePinyin) || titleZh,
-    ...(normalizeOptionalString(raw.listeningAudioUrl)
-      ? { listeningAudioUrl: normalizeString(raw.listeningAudioUrl) }
-      : {}),
+    ...(listeningAudioUrl ? { listeningAudioUrl } : {}),
+    ...(listeningAudioUrls.length > 0 ? { listeningAudioUrls } : {}),
     order: normalizeOrder(raw.order),
     isPublished: normalizeBoolean(raw.isPublished, false),
     createdAt: normalizeTimestamp(raw.createdAt, nowIso),
@@ -337,9 +382,13 @@ async function updateLessonInFirestore(
     updates.titlePinyin = normalizeString(payload.titlePinyin);
   }
 
-  if (payload.listeningAudioUrl !== undefined) {
-    updates.listeningAudioUrl =
-      normalizeOptionalString(payload.listeningAudioUrl) ?? "";
+  if (
+    payload.listeningAudioUrl !== undefined ||
+    payload.listeningAudioUrls !== undefined
+  ) {
+    const listeningAudioUrls = resolveListeningAudioUrls(payload);
+    updates.listeningAudioUrls = listeningAudioUrls;
+    updates.listeningAudioUrl = listeningAudioUrls[0] ?? "";
   }
 
   if (payload.order !== undefined) {

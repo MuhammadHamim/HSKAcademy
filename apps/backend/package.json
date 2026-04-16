@@ -19,6 +19,7 @@
     "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts",
     "db:drop-dictionary-collection": "tsx scripts/drop-dictionary-collection.ts",
     "firestore:import:canonical": "tsx scripts/import-canonical-json-to-firestore.ts",
+    "firestore:backfill:lesson-listening-audio-playlists": "tsx scripts/backfill-lesson-listening-audio-playlists.ts",
     "firestore:indexes:deploy:service-account": "tsx scripts/deploy-firestore-indexes-via-service-account.ts",
     "dictionary:reindex:redis": "tsx scripts/reindex-dictionary-redis.ts",
     "dictionary:map:hsk": "tsx scripts/build-dictionary-hsk-map.ts",

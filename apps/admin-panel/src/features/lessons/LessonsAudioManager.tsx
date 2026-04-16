@@ -51,29 +51,43 @@ type UploadedLessonAudioDraft = {
   size: number;
   url: string;
   lessonId: string;
+  sequence: number | null;
   detectedLessonOrder: number | null;
+  detectedSequence: number | null;
   autoAssigned: boolean;
   autoAssignNote: string;
   hasExistingAudio: boolean;
 };
 
-type SaveDraftResult =
+type SaveLessonAssignmentPlan = {
+  lessonId: string;
+  listeningAudioUrls: string[];
+  drafts: UploadedLessonAudioDraft[];
+};
+
+type SaveLessonAssignmentResult =
   | {
-      draft: UploadedLessonAudioDraft;
+      plan: SaveLessonAssignmentPlan;
       ok: true;
     }
   | {
-      draft: UploadedLessonAudioDraft;
+      plan: SaveLessonAssignmentPlan;
       ok: false;
       error: string;
     };
 
 const AUDIO_EXTENSION_PATTERN = /\.(mp3|m4a|wav|aac|ogg|webm|flac)$/i;
-const LESSON_AUDIO_FILENAME_PATTERN = /^(\d{1,3})(?:[^0-9].*)?$/;
+const LESSON_AUDIO_FILENAME_PATTERN = /^(\d{1,3})(?:-(\d{1,2}))?$/;
 const AUDIO_UPLOAD_CONCURRENCY = 3;
 const AUDIO_SAVE_CONCURRENCY = 4;
 const LESSON_AUDIO_UPLOAD_SOURCE = "admin-panel";
 const LESSON_AUDIO_UPLOAD_PURPOSE = "lessons-bulk-listening-audio";
+const MAX_LISTENING_AUDIO_TRACKS = 5;
+
+type ParsedLessonAudioTarget = {
+  lessonOrder: number;
+  sequence: number;
+};
 
 function isAudioFile(file: File) {
   return (
@@ -92,7 +106,9 @@ function createUploadId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function parseLessonOrderFromFileName(fileName: string): number | null {
+function parseLessonAudioTargetFromFileName(
+  fileName: string,
+): ParsedLessonAudioTarget | null {
   const baseName = fileName.replace(/\.[^/.]+$/, "").trim();
   if (!baseName) {
     return null;
@@ -104,11 +120,24 @@ function parseLessonOrderFromFileName(fileName: string): number | null {
   }
 
   const lessonOrder = Number(matched[1]);
+  const sequence = matched[2] ? Number(matched[2]) : 1;
+
   if (!Number.isFinite(lessonOrder) || lessonOrder < 1) {
     return null;
   }
 
-  return lessonOrder;
+  if (
+    !Number.isFinite(sequence) ||
+    sequence < 1 ||
+    sequence > MAX_LISTENING_AUDIO_TRACKS
+  ) {
+    return null;
+  }
+
+  return {
+    lessonOrder,
+    sequence,
+  };
 }
 
 function buildLessonAudioScopeKey(params: {
@@ -131,6 +160,22 @@ function buildLessonAudioScopeKey(params: {
   }
 
   return scopeParts.join("-");
+}
+
+function normalizeLessonListeningTracks(lesson: ILesson): string[] {
+  const fromList = Array.isArray(lesson.listeningAudioUrls)
+    ? lesson.listeningAudioUrls
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, MAX_LISTENING_AUDIO_TRACKS)
+    : [];
+
+  if (fromList.length > 0) {
+    return fromList;
+  }
+
+  const single = lesson.listeningAudioUrl?.trim() ?? "";
+  return single ? [single] : [];
 }
 
 async function mapWithConcurrency<TInput, TResult>(
@@ -211,7 +256,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
     return new Map(
       lessons.map((lesson) => [
         lesson._id,
-        lesson.listeningAudioUrl?.trim() ?? "",
+        normalizeLessonListeningTracks(lesson),
       ]),
     );
   }, [lessons]);
@@ -297,71 +342,135 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
     drafts: UploadedLessonAudioDraft[],
     existingDrafts: UploadedLessonAudioDraft[],
   ) => {
-    const usedLessonIds = new Set(
+    const usedLessonSequenceKeys = new Set(
       existingDrafts
-        .map((draft) => draft.lessonId)
-        .filter((lessonId) => Boolean(lessonId)),
+        .filter(
+          (draft) =>
+            Boolean(draft.lessonId) &&
+            typeof draft.sequence === "number" &&
+            draft.sequence >= 1,
+        )
+        .map((draft) => `${draft.lessonId}:${draft.sequence}`),
     );
 
     return drafts.map((draft) => {
-      const lessonOrder = parseLessonOrderFromFileName(draft.fileName);
-      if (!lessonOrder) {
+      const parsedTarget = parseLessonAudioTargetFromFileName(draft.fileName);
+      if (!parsedTarget) {
         return {
           ...draft,
+          lessonId: "",
+          sequence: null,
           autoAssigned: false,
           autoAssignNote:
-            "Could not parse filename. Expected format like 01.mp3.",
+            "No auto-map. Expected filename like 03.mp3 or 04-2.mp3.",
           detectedLessonOrder: null,
+          detectedSequence: null,
           hasExistingAudio: false,
         };
       }
+
+      const lessonOrder = parsedTarget.lessonOrder;
+      const sequence = parsedTarget.sequence;
 
       const matchedLesson = lessonsByOrder.get(lessonOrder);
       if (!matchedLesson) {
         return {
           ...draft,
+          lessonId: "",
+          sequence: null,
           autoAssigned: false,
           autoAssignNote: `Lesson L${lessonOrder} does not exist in selected course.`,
           detectedLessonOrder: lessonOrder,
+          detectedSequence: sequence,
           hasExistingAudio: false,
         };
       }
 
-      const existingAudioUrl =
-        existingAudioByLessonId.get(matchedLesson._id)?.trim() ?? "";
-
-      if (existingAudioUrl) {
+      const assignmentKey = `${matchedLesson._id}:${sequence}`;
+      if (usedLessonSequenceKeys.has(assignmentKey)) {
         return {
           ...draft,
+          lessonId: "",
+          sequence: null,
           autoAssigned: false,
-          autoAssignNote:
-            "Lesson already has listening audio. Use Update Lesson to replace.",
+          autoAssignNote: `Lesson L${lessonOrder} track #${sequence} is already assigned by another uploaded file.`,
           detectedLessonOrder: lessonOrder,
-          hasExistingAudio: true,
-        };
-      }
-
-      if (usedLessonIds.has(matchedLesson._id)) {
-        return {
-          ...draft,
-          autoAssigned: false,
-          autoAssignNote: `Lesson L${lessonOrder} already assigned by another uploaded file.`,
-          detectedLessonOrder: lessonOrder,
+          detectedSequence: sequence,
           hasExistingAudio: false,
         };
       }
 
-      usedLessonIds.add(matchedLesson._id);
+      usedLessonSequenceKeys.add(assignmentKey);
+
+      const existingTracks =
+        existingAudioByLessonId.get(matchedLesson._id) ?? [];
+      const existingTrackAtSequence = existingTracks[sequence - 1] ?? "";
 
       return {
         ...draft,
         lessonId: matchedLesson._id,
+        sequence,
         autoAssigned: true,
-        autoAssignNote: `Auto-assigned to lesson L${lessonOrder}.`,
+        autoAssignNote: existingTrackAtSequence
+          ? `Auto-assigned to lesson L${lessonOrder}, track #${sequence}. Existing track at this position will be replaced.`
+          : `Auto-assigned to lesson L${lessonOrder}, track #${sequence}.`,
         detectedLessonOrder: lessonOrder,
-        hasExistingAudio: false,
+        detectedSequence: sequence,
+        hasExistingAudio: Boolean(existingTrackAtSequence),
       };
     });
+  };
+
+  const suggestSequenceForLesson = (params: {
+    lessonId: string;
+    currentDraftId: string;
+  }): number | null => {
+    const normalizedLessonId = params.lessonId.trim();
+    if (!normalizedLessonId) {
+      return null;
+    }
+
+    const usedSequences = new Set(
+      uploadedDrafts
+        .filter(
+          (draft) =>
+            draft.id !== params.currentDraftId &&
+            draft.lessonId === normalizedLessonId &&
+            typeof draft.sequence === "number" &&
+            draft.sequence >= 1,
+        )
+        .map((draft) => draft.sequence as number),
+    );
+
+    const existingTracks =
+      existingAudioByLessonId.get(normalizedLessonId) ?? [];
+
+    for (
+      let sequence = 1;
+      sequence <= MAX_LISTENING_AUDIO_TRACKS;
+      sequence += 1
+    ) {
+      if (usedSequences.has(sequence)) {
+        continue;
+      }
+
+      const hasExistingTrack = Boolean(existingTracks[sequence - 1]);
+      if (!hasExistingTrack) {
+        return sequence;
+      }
+    }
+
+    for (
+      let sequence = 1;
+      sequence <= MAX_LISTENING_AUDIO_TRACKS;
+      sequence += 1
+    ) {
+      if (!usedSequences.has(sequence)) {
+        return sequence;
+      }
+    }
+
+    return null;
   };
 
   const uploadQueuedFiles = async (targetUploadIds?: string[]) => {
@@ -408,9 +517,10 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
         uploadsToProcess,
         AUDIO_UPLOAD_CONCURRENCY,
         async (pending) => {
-          const detectedLessonOrder = parseLessonOrderFromFileName(
+          const parsedTarget = parseLessonAudioTargetFromFileName(
             pending.file.name,
           );
+          const detectedLessonOrder = parsedTarget?.lessonOrder ?? null;
           const uploadScopeKey = buildLessonAudioScopeKey({
             courseId: scopeCourseId,
             lessonOrder: detectedLessonOrder,
@@ -544,7 +654,9 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
             size: result.pending.file.size,
             url: result.response.url,
             lessonId: "",
+            sequence: null,
             detectedLessonOrder: null,
+            detectedSequence: null,
             autoAssigned: false,
             autoAssignNote: "",
             hasExistingAudio: false,
@@ -622,10 +734,12 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
       return;
     }
 
-    const unassigned = uploadedDrafts.filter((draft) => !draft.lessonId);
+    const unassigned = uploadedDrafts.filter(
+      (draft) => !draft.lessonId || typeof draft.sequence !== "number",
+    );
     if (unassigned.length > 0) {
       const message =
-        "Select one lesson entry for every uploaded audio file before saving.";
+        "Select one lesson entry and one sequence (1-5) for every uploaded audio file before saving.";
       setStatusMessage(message);
       toast.error("Lesson assignment required", {
         description: message,
@@ -633,98 +747,123 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
       return;
     }
 
-    const seenLessons = new Set<string>();
-    const duplicateLesson = uploadedDrafts.find((draft) => {
-      if (seenLessons.has(draft.lessonId)) {
+    const invalidSequenceDraft = uploadedDrafts.find(
+      (draft) =>
+        typeof draft.sequence !== "number" ||
+        draft.sequence < 1 ||
+        draft.sequence > MAX_LISTENING_AUDIO_TRACKS,
+    );
+
+    if (invalidSequenceDraft) {
+      const message = `Invalid sequence for ${invalidSequenceDraft.fileName}. Sequence must be between 1 and ${MAX_LISTENING_AUDIO_TRACKS}.`;
+      setStatusMessage(message);
+      toast.error("Invalid sequence", {
+        description: message,
+      });
+      return;
+    }
+
+    const seenLessonSequencePairs = new Set<string>();
+    const duplicateLessonSequence = uploadedDrafts.find((draft) => {
+      const pairKey = `${draft.lessonId}:${draft.sequence}`;
+      if (seenLessonSequencePairs.has(pairKey)) {
         return true;
       }
-      seenLessons.add(draft.lessonId);
+
+      seenLessonSequencePairs.add(pairKey);
       return false;
     });
 
-    if (duplicateLesson) {
+    if (duplicateLessonSequence) {
       const message =
-        "Each lesson can only receive one uploaded audio file per save. Remove duplicate mapping and try again.";
+        "Duplicate lesson + sequence mapping found in this batch. Keep one file per lesson sequence and retry.";
       setStatusMessage(message);
-      toast.error("Duplicate lesson assignment", {
+      toast.error("Duplicate lesson sequence", {
         description: message,
       });
       return;
     }
 
-    const blockedByExisting = uploadedDrafts.filter((draft) => {
-      const existingAudio = existingAudioByLessonId.get(draft.lessonId)?.trim();
-      return Boolean(existingAudio);
+    const draftsByLessonId = new Map<string, UploadedLessonAudioDraft[]>();
+    for (const draft of uploadedDrafts) {
+      const lessonDrafts = draftsByLessonId.get(draft.lessonId) ?? [];
+      lessonDrafts.push(draft);
+      draftsByLessonId.set(draft.lessonId, lessonDrafts);
+    }
+
+    const assignmentPlans: SaveLessonAssignmentPlan[] = Array.from(
+      draftsByLessonId.entries(),
+    ).map(([lessonId, drafts]) => {
+      const existingTracks = existingAudioByLessonId.get(lessonId) ?? [];
+      const sequenceToUrl = new Map<number, string>();
+
+      existingTracks.forEach((trackUrl, index) => {
+        const normalized = trackUrl.trim();
+        if (!normalized) {
+          return;
+        }
+
+        sequenceToUrl.set(index + 1, normalized);
+      });
+
+      drafts.forEach((draft) => {
+        sequenceToUrl.set(draft.sequence as number, draft.url.trim());
+      });
+
+      const listeningAudioUrls = Array.from(sequenceToUrl.entries())
+        .sort((left, right) => left[0] - right[0])
+        .map((entry) => entry[1])
+        .filter(Boolean)
+        .slice(0, MAX_LISTENING_AUDIO_TRACKS);
+
+      return {
+        lessonId,
+        listeningAudioUrls,
+        drafts,
+      };
     });
-
-    if (blockedByExisting.length > 0) {
-      const blockedDraftIds = new Set(
-        blockedByExisting.map((draft) => draft.id),
-      );
-
-      setUploadedDrafts((current) =>
-        current.map((draft) =>
-          blockedDraftIds.has(draft.id)
-            ? {
-                ...draft,
-                hasExistingAudio: true,
-                autoAssigned: false,
-                autoAssignNote:
-                  "Lesson already has listening audio. Use Update Lesson to replace.",
-              }
-            : draft,
-        ),
-      );
-
-      const message =
-        "Some mapped lessons already have listening audio. Replace those from Lesson Update, then retry save.";
-      setStatusMessage(message);
-      toast.error("Existing lesson audio found", {
-        description: message,
-      });
-      return;
-    }
 
     let progressToast: ReturnType<typeof createProgressToast> | null = null;
 
     try {
       setIsSavingAssignments(true);
-      const totalAssignments = uploadedDrafts.length;
+      const totalAssignments = assignmentPlans.length;
       let completedAssignments = 0;
       let succeededAssignments = 0;
       let failedAssignments = 0;
 
       progressToast = createProgressToast({
         id: `lesson-audio-save-${Date.now()}`,
-        loadingTitle: "Saving lesson audio assignments",
+        loadingTitle: "Saving lesson listening playlists",
       });
       progressToast.update(
-        `Processed 0/${totalAssignments} assignments • 0 saved • 0 failed`,
+        `Processed 0/${totalAssignments} lesson assignments • 0 saved • 0 failed`,
       );
 
       const saveResults = await mapWithConcurrency(
-        uploadedDrafts,
+        assignmentPlans,
         AUDIO_SAVE_CONCURRENCY,
-        async (draft): Promise<SaveDraftResult> => {
+        async (plan): Promise<SaveLessonAssignmentResult> => {
           let saveSucceeded = false;
 
           try {
             await updateAdminLessonData(
-              draft.lessonId,
+              plan.lessonId,
               {
-                listeningAudioUrl: draft.url,
+                listeningAudioUrls: plan.listeningAudioUrls,
+                listeningAudioUrl: plan.listeningAudioUrls[0] ?? "",
               },
               accessToken,
             );
             saveSucceeded = true;
 
             return {
-              draft,
+              plan,
               ok: true,
             };
           } catch (error) {
             return {
-              draft,
+              plan,
               ok: false,
               error: toErrorMessage(error),
             };
@@ -737,14 +876,16 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
             }
 
             progressToast?.update(
-              `Processed ${completedAssignments}/${totalAssignments} assignments • ${succeededAssignments} saved • ${failedAssignments} failed`,
+              `Processed ${completedAssignments}/${totalAssignments} lesson assignments • ${succeededAssignments} saved • ${failedAssignments} failed`,
             );
           }
         },
       );
 
       const failedResults = saveResults.filter(
-        (result): result is Extract<SaveDraftResult, { ok: false }> =>
+        (
+          result,
+        ): result is Extract<SaveLessonAssignmentResult, { ok: false }> =>
           !result.ok,
       );
 
@@ -754,18 +895,22 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
 
       if (failedResults.length === 0) {
         setUploadedDrafts([]);
-        const message = `Saved listening audio for ${seenLessons.size} lesson item(s).`;
+        const message = `Saved listening playlists for ${assignmentPlans.length} lesson(s).`;
         setStatusMessage(message);
         progressToast?.success("Lesson audio assignments saved", message);
         return;
       }
 
-      const failedDrafts = failedResults.map((result) => result.draft);
+      const failedLessonIds = new Set(
+        failedResults.map((result) => result.plan.lessonId),
+      );
       const failedMessages = failedResults.map((result) => result.error);
-      const savedCount = uploadedDrafts.length - failedDrafts.length;
+      const savedCount = assignmentPlans.length - failedResults.length;
 
-      setUploadedDrafts(failedDrafts);
-      const message = `${savedCount} assignment(s) saved. ${failedDrafts.length} failed and kept for retry.`;
+      setUploadedDrafts((current) =>
+        current.filter((draft) => failedLessonIds.has(draft.lessonId)),
+      );
+      const message = `${savedCount} lesson assignment(s) saved. ${failedResults.length} lesson assignment(s) failed and were kept for retry.`;
       setStatusMessage(message);
       progressToast?.error(
         "Lesson audio assignments saved with issues",
@@ -789,7 +934,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
   return (
     <PageScaffold
       title="Lesson Listening Audio Assignment"
-      description="Upload lesson listening audio in bulk, auto-map by filename pattern (01.mp3), review, then save lesson listening URLs."
+      description="Upload lesson listening audio in bulk, auto-map by filename patterns (03.mp3 or 04-2.mp3), review lesson + sequence, then save lesson listening playlists."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <span className="admin-pill">{lessons.length} lessons loaded</span>
@@ -809,12 +954,13 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
 
         <p className="text-sm text-muted-foreground">
           Filename pattern:{" "}
-          <span className="font-medium text-foreground">01.mp3</span>. Number =
-          lesson order in selected course.
+          <span className="font-medium text-foreground">03.mp3</span> or{" "}
+          <span className="font-medium text-foreground">04-2.mp3</span>. First
+          number = lesson order, optional second number = sequence.
         </p>
         <p className="text-xs text-muted-foreground">
-          Lessons with existing listening audio are skipped to prevent duplicate
-          assignment. Replace those from Lesson Update.
+          Non-matching filenames are uploaded but not auto-assigned. You can
+          manually select lesson and sequence (1-5).
         </p>
 
         {isScopeLoading ? (
@@ -1005,8 +1151,8 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
               Step 2: Map Audio To Lessons
             </h3>
             <p className="text-sm text-muted-foreground">
-              Review auto-detected mappings, adjust if needed, then save in
-              batch.
+              Review auto-detected lesson + sequence mappings, adjust manually
+              when needed, then save in batch.
             </p>
           </div>
           <span className="admin-pill">{uploadedDrafts.length} uploaded</span>
@@ -1030,7 +1176,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
                 key={draft.id}
                 className="rounded-md border border-border/50 bg-card/80 p-3"
               >
-                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_auto] lg:items-end">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Upload #{index + 1}
@@ -1041,6 +1187,9 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
                     {draft.detectedLessonOrder !== null ? (
                       <p className="text-xs text-muted-foreground">
                         Detected lesson L{draft.detectedLessonOrder}
+                        {draft.detectedSequence !== null
+                          ? `, track #${draft.detectedSequence}`
+                          : ""}
                       </p>
                     ) : null}
                     <p className="text-xs text-muted-foreground">
@@ -1055,9 +1204,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
                           "mt-1 text-xs",
                           draft.autoAssigned
                             ? "text-emerald-600"
-                            : draft.hasExistingAudio
-                              ? "text-destructive"
-                              : "text-amber-600",
+                            : "text-amber-600",
                         ].join(" ")}
                       >
                         {draft.autoAssignNote}
@@ -1074,9 +1221,12 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
                       value={draft.lessonId}
                       onChange={(event) => {
                         const nextLessonId = event.target.value;
-                        const nextExistingAudio =
-                          existingAudioByLessonId.get(nextLessonId)?.trim() ??
-                          "";
+                        const suggestedSequence = nextLessonId
+                          ? suggestSequenceForLesson({
+                              lessonId: nextLessonId,
+                              currentDraftId: draft.id,
+                            })
+                          : null;
 
                         setUploadedDrafts((current) =>
                           current.map((item) =>
@@ -1084,12 +1234,15 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
                               ? {
                                   ...item,
                                   lessonId: nextLessonId,
-                                  hasExistingAudio: Boolean(nextExistingAudio),
+                                  sequence: nextLessonId
+                                    ? suggestedSequence
+                                    : null,
+                                  hasExistingAudio: false,
                                   autoAssigned: false,
                                   autoAssignNote: nextLessonId
-                                    ? nextExistingAudio
-                                      ? "Lesson already has listening audio. Use Update Lesson to replace."
-                                      : "Manually selected lesson."
+                                    ? suggestedSequence
+                                      ? `Manually selected lesson. Sequence set to #${suggestedSequence}.`
+                                      : "Manually selected lesson. Pick sequence (1-5)."
                                     : "Assignment cleared.",
                                 }
                               : item,
@@ -1100,23 +1253,78 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
                     >
                       <option value="">Select lesson</option>
                       {lessonOptions.map((option) => {
-                        const existingAudio =
-                          existingAudioByLessonId.get(option.value)?.trim() ??
-                          "";
+                        const existingTracks =
+                          existingAudioByLessonId.get(option.value) ?? [];
+                        const existingTrackCount = existingTracks.filter(
+                          (track) => Boolean(track),
+                        ).length;
 
                         return (
-                          <option
-                            key={option.value}
-                            value={option.value}
-                            disabled={Boolean(existingAudio)}
-                          >
-                            {existingAudio
-                              ? `${option.label} (audio exists)`
+                          <option key={option.value} value={option.value}>
+                            {existingTrackCount > 0
+                              ? `${option.label} (${existingTrackCount} track${existingTrackCount > 1 ? "s" : ""} assigned)`
                               : option.label}
                           </option>
                         );
                       })}
                     </select>
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1 inline-block text-xs font-semibold text-muted-foreground">
+                      Sequence
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={MAX_LISTENING_AUDIO_TRACKS}
+                      className={assignmentSelectClass}
+                      value={draft.sequence ?? ""}
+                      onChange={(event) => {
+                        const rawValue = event.target.value.trim();
+                        const parsed = Number(rawValue);
+                        const nextSequence =
+                          rawValue &&
+                          Number.isFinite(parsed) &&
+                          Number.isInteger(parsed) &&
+                          parsed >= 1 &&
+                          parsed <= MAX_LISTENING_AUDIO_TRACKS
+                            ? parsed
+                            : null;
+
+                        setUploadedDrafts((current) =>
+                          current.map((item) => {
+                            if (item.id !== draft.id) {
+                              return item;
+                            }
+
+                            const existingTracks =
+                              item.lessonId && item.lessonId.length > 0
+                                ? (existingAudioByLessonId.get(item.lessonId) ??
+                                  [])
+                                : [];
+                            const willReplaceExisting =
+                              typeof nextSequence === "number" &&
+                              Boolean(existingTracks[nextSequence - 1]);
+
+                            return {
+                              ...item,
+                              sequence: nextSequence,
+                              hasExistingAudio: willReplaceExisting,
+                              autoAssigned: false,
+                              autoAssignNote: !item.lessonId
+                                ? "Select lesson first, then set sequence."
+                                : nextSequence
+                                  ? willReplaceExisting
+                                    ? `Manually set to track #${nextSequence}. Existing track at this position will be replaced.`
+                                    : `Manually set to track #${nextSequence}.`
+                                  : `Set a sequence between 1 and ${MAX_LISTENING_AUDIO_TRACKS}.`,
+                            };
+                          }),
+                        );
+                      }}
+                      disabled={isSavingAssignments}
+                    />
                   </label>
 
                   <button
@@ -1181,7 +1389,7 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
         ) : (
           <div className="space-y-2">
             {lessons.map((lesson) => {
-              const currentAudio = lesson.listeningAudioUrl?.trim() ?? "";
+              const currentTracks = normalizeLessonListeningTracks(lesson);
 
               return (
                 <div
@@ -1191,14 +1399,22 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
                   <p className="text-sm font-medium text-foreground">
                     L{lesson.order} {lesson.titleEn}
                   </p>
-                  <p
-                    className={[
-                      "break-all text-xs",
-                      currentAudio ? "text-muted-foreground" : "text-amber-600",
-                    ].join(" ")}
-                  >
-                    {currentAudio || "No listening audio assigned"}
-                  </p>
+                  {currentTracks.length > 0 ? (
+                    <div className="mt-1 space-y-1">
+                      {currentTracks.map((trackUrl, index) => (
+                        <p
+                          key={`${lesson._id}-track-${index + 1}`}
+                          className="break-all text-xs text-muted-foreground"
+                        >
+                          #{index + 1}: {trackUrl}
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="break-all text-xs text-amber-600">
+                      No listening audio assigned
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -1208,4 +1424,3 @@ export function LessonsAudioManager({ accessToken }: LessonsAudioManagerProps) {
     </PageScaffold>
   );
 }
-

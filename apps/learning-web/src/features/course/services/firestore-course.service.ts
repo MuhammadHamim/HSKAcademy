@@ -26,6 +26,7 @@ const COURSE_LEVEL_MAX = 9;
 const COURSE_ORDER_MIN = 0;
 const LESSON_ORDER_MIN = 1;
 const COURSE_SLUG_PATTERN = /^[a-z0-9-]+$/;
+const MAX_LISTENING_AUDIO_TRACKS = 5;
 
 export type CoursesPageCursor = {
   order: number;
@@ -59,6 +60,7 @@ type FirestoreLesson = {
   titleEn?: unknown;
   titlePinyin?: unknown;
   listeningAudioUrl?: unknown;
+  listeningAudioUrls?: unknown;
   order?: unknown;
   isPublished?: unknown;
   createdAt?: unknown;
@@ -167,6 +169,31 @@ function normalizeOptionalUrl(value: unknown): string | undefined {
   }
 }
 
+function normalizeUrlList(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const item of value) {
+    const candidate = normalizeOptionalUrl(item);
+    if (!candidate || seen.has(candidate)) {
+      continue;
+    }
+
+    seen.add(candidate);
+    normalized.push(candidate);
+
+    if (normalized.length >= MAX_LISTENING_AUDIO_TRACKS) {
+      break;
+    }
+  }
+
+  return normalized;
+}
+
 function normalizeTimestamp(value: unknown, fallbackIso: string): string {
   if (value instanceof Timestamp) {
     return value.toDate().toISOString();
@@ -251,7 +278,9 @@ function mapLessonSnapshot(
   }
 
   const titlePinyin = normalizeNonEmptyString(data.titlePinyin) ?? titleZh;
-  const listeningAudioUrl = normalizeOptionalUrl(data.listeningAudioUrl);
+  const listeningAudioUrls = normalizeUrlList(data.listeningAudioUrls);
+  const listeningAudioUrl =
+    listeningAudioUrls[0] ?? normalizeOptionalUrl(data.listeningAudioUrl);
 
   return {
     _id: id,
@@ -262,6 +291,7 @@ function mapLessonSnapshot(
     titleEn,
     titlePinyin,
     ...(listeningAudioUrl ? { listeningAudioUrl } : {}),
+    ...(listeningAudioUrls.length > 0 ? { listeningAudioUrls } : {}),
     order,
     isPublished: normalizeBoolean(data.isPublished, false),
     createdAt: normalizeTimestamp(data.createdAt, nowIso),

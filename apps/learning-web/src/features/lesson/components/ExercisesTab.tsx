@@ -13,18 +13,33 @@ import {
 } from "@/lib/progressMessageEngine";
 
 const EXERCISE_SECTIONS = ["Listening", "Reading", "Writing"] as const;
+const MAX_LISTENING_AUDIO_TRACKS = 5;
 
 type ExerciseSectionTab = (typeof EXERCISE_SECTIONS)[number];
 
-function resolveLessonAudioUrl(
+function resolveLessonAudioPlaylist(
+  lessonListeningAudioUrls: string[] | undefined,
   lessonListeningAudioUrl: string | undefined,
-): string | undefined {
-  if (typeof lessonListeningAudioUrl !== "string") {
-    return undefined;
+): string[] {
+  const normalizedFromList = Array.isArray(lessonListeningAudioUrls)
+    ? lessonListeningAudioUrls
+        .map((item) => (typeof item === "string" ? item.trim() : ""))
+        .filter(
+          (item, index, self) =>
+            item.length > 0 && self.indexOf(item) === index,
+        )
+        .slice(0, MAX_LISTENING_AUDIO_TRACKS)
+    : [];
+
+  if (normalizedFromList.length > 0) {
+    return normalizedFromList;
   }
 
-  const trimmed = lessonListeningAudioUrl.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
+  const trimmed =
+    typeof lessonListeningAudioUrl === "string"
+      ? lessonListeningAudioUrl.trim()
+      : "";
+  return trimmed.length > 0 ? [trimmed] : [];
 }
 
 function resolveExerciseAudioUrl(exercise: IExercise): string | undefined {
@@ -95,6 +110,7 @@ type ExercisesTabProps = {
   exercises: IExercise[];
   courseId: string;
   lessonId: string;
+  lessonListeningAudioUrls?: string[];
   lessonListeningAudioUrl?: string;
   lessonTitleZh?: string;
   onMarkStepComplete?: () => void;
@@ -109,6 +125,7 @@ export function ExercisesTab({
   exercises,
   courseId,
   lessonId,
+  lessonListeningAudioUrls,
   lessonListeningAudioUrl,
   lessonTitleZh,
   onMarkStepComplete,
@@ -221,11 +238,21 @@ export function ExercisesTab({
     return ranges;
   }, [currentSectionExercises]);
 
-  const lessonListeningAudio = resolveLessonAudioUrl(lessonListeningAudioUrl);
-  const fallbackListeningAudioUrl = sectionExercises.Listening.map((exercise) =>
-    resolveExerciseAudioUrl(exercise),
-  ).find((audioUrl): audioUrl is string => Boolean(audioUrl));
-  const listeningAudioUrl = lessonListeningAudio || fallbackListeningAudioUrl;
+  const lessonListeningAudioPlaylist = resolveLessonAudioPlaylist(
+    lessonListeningAudioUrls,
+    lessonListeningAudioUrl,
+  );
+  const fallbackListeningAudioUrls = Array.from(
+    new Set(
+      sectionExercises.Listening.map((exercise) =>
+        resolveExerciseAudioUrl(exercise),
+      ).filter((audioUrl): audioUrl is string => Boolean(audioUrl)),
+    ),
+  ).slice(0, MAX_LISTENING_AUDIO_TRACKS);
+  const listeningAudioUrls =
+    lessonListeningAudioPlaylist.length > 0
+      ? lessonListeningAudioPlaylist
+      : fallbackListeningAudioUrls;
 
   const answered = currentSectionExercises.filter(
     (exercise) => (attemptsByExercise[exercise._id]?.attempts ?? 0) > 0,
@@ -465,7 +492,9 @@ export function ExercisesTab({
           ) : null}
 
           {currentSectionExercises.map((exercise) => {
-            const range = questionNumberRangesByExerciseId.get(exercise._id) ?? {
+            const range = questionNumberRangesByExerciseId.get(
+              exercise._id,
+            ) ?? {
               start: 1,
               end: 1,
               count: 1,
@@ -490,47 +519,47 @@ export function ExercisesTab({
                   exercise={exercise}
                   questionNumberStart={range.start}
                   onAnswered={(exerciseId, correct) => {
-                  const previous = attemptsByExercise[exerciseId];
-                  const nextAttemptNumber = (previous?.attempts ?? 0) + 1;
-                  const recoveredFromMistake = Boolean(
-                    correct &&
-                    previous &&
-                    previous.attempts > 0 &&
-                    !previous.lastResult,
-                  );
+                    const previous = attemptsByExercise[exerciseId];
+                    const nextAttemptNumber = (previous?.attempts ?? 0) + 1;
+                    const recoveredFromMistake = Boolean(
+                      correct &&
+                      previous &&
+                      previous.attempts > 0 &&
+                      !previous.lastResult,
+                    );
 
-                  pushToast(
-                    buildAttemptFeedbackMessage({
-                      correct,
-                      exerciseId,
-                      section: activeSection,
-                      attemptNumber: nextAttemptNumber,
-                      recoveredFromMistake,
-                    }),
-                  );
-
-                  const wasAnswered = (previous?.attempts ?? 0) > 0;
-                  const nextAnsweredCount = wasAnswered
-                    ? answered
-                    : answered + 1;
-                  const shouldShowMilestone =
-                    !wasAnswered &&
-                    (nextAnsweredCount === currentSectionExercises.length ||
-                      crossedSeventyPercent(
-                        answered,
-                        nextAnsweredCount,
-                        currentSectionExercises.length,
-                      ));
-
-                  if (shouldShowMilestone) {
                     pushToast(
-                      buildSectionMilestoneMessage({
+                      buildAttemptFeedbackMessage({
+                        correct,
+                        exerciseId,
                         section: activeSection,
-                        answered: nextAnsweredCount,
-                        total: currentSectionExercises.length,
+                        attemptNumber: nextAttemptNumber,
+                        recoveredFromMistake,
                       }),
                     );
-                  }
+
+                    const wasAnswered = (previous?.attempts ?? 0) > 0;
+                    const nextAnsweredCount = wasAnswered
+                      ? answered
+                      : answered + 1;
+                    const shouldShowMilestone =
+                      !wasAnswered &&
+                      (nextAnsweredCount === currentSectionExercises.length ||
+                        crossedSeventyPercent(
+                          answered,
+                          nextAnsweredCount,
+                          currentSectionExercises.length,
+                        ));
+
+                    if (shouldShowMilestone) {
+                      pushToast(
+                        buildSectionMilestoneMessage({
+                          section: activeSection,
+                          answered: nextAnsweredCount,
+                          total: currentSectionExercises.length,
+                        }),
+                      );
+                    }
 
                     recordAttempt(exerciseId, activeSection, correct);
                   }}
@@ -600,7 +629,7 @@ export function ExercisesTab({
         {activeSection === "Listening" ? (
           <div className="order-1 self-start">
             <ListeningStickyAudioPlayer
-              audioUrl={listeningAudioUrl}
+              audioUrls={listeningAudioUrls}
               fallbackText={lessonTitleZh ?? "听力练习"}
             />
           </div>

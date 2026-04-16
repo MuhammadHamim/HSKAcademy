@@ -17,6 +17,7 @@ import {
 } from "react";
 
 type ListeningStickyAudioPlayerProps = {
+  audioUrls?: string[];
   audioUrl?: string;
   fallbackText: string;
 };
@@ -25,6 +26,7 @@ const SEEK_SECONDS = 5;
 const PLAYBACK_RATE_STEP = 0.25;
 const MIN_PLAYBACK_RATE = 0.5;
 const MAX_PLAYBACK_RATE = 2;
+const MAX_PLAYLIST_TRACKS = 5;
 
 function clampPlaybackRate(rate: number): number {
   return Math.min(MAX_PLAYBACK_RATE, Math.max(MIN_PLAYBACK_RATE, rate));
@@ -44,12 +46,49 @@ function formatClock(seconds: number): string {
   return `${minutes}:${remainSeconds}`;
 }
 
+function normalizePlaylist(audioUrls?: string[], audioUrl?: string): string[] {
+  if (Array.isArray(audioUrls)) {
+    const deduped = new Set<string>();
+    const normalized: string[] = [];
+
+    for (const candidate of audioUrls) {
+      const trimmed = typeof candidate === "string" ? candidate.trim() : "";
+      if (!trimmed || deduped.has(trimmed)) {
+        continue;
+      }
+
+      deduped.add(trimmed);
+      normalized.push(trimmed);
+
+      if (normalized.length >= MAX_PLAYLIST_TRACKS) {
+        break;
+      }
+    }
+
+    if (normalized.length > 0) {
+      return normalized;
+    }
+  }
+
+  const single = typeof audioUrl === "string" ? audioUrl.trim() : "";
+  return single ? [single] : [];
+}
+
 export function ListeningStickyAudioPlayer({
+  audioUrls,
   audioUrl,
   fallbackText,
 }: ListeningStickyAudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const autoplayNextTrackRef = useRef(false);
+  const trackIndexRef = useRef(0);
 
+  const playlist = useMemo(
+    () => normalizePlaylist(audioUrls, audioUrl),
+    [audioUrl, audioUrls],
+  );
+  const playlistSignature = useMemo(() => playlist.join("\n"), [playlist]);
+  const [trackIndex, setTrackIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [currentTime, setCurrentTime] = useState(0);
@@ -61,7 +100,28 @@ export function ListeningStickyAudioPlayer({
   } | null>(null);
   const timelineRef = useRef<HTMLButtonElement | null>(null);
 
-  const hasAudio = Boolean(audioUrl);
+  const activeAudioUrl = playlist[trackIndex];
+  const hasAudio = playlist.length > 0;
+
+  const storeTrackDuration = (nextDuration: number) => {
+    setDuration(nextDuration);
+  };
+
+  const advanceToNextTrack = (autoPlay: boolean): boolean => {
+    const nextIndex = trackIndexRef.current + 1;
+    if (nextIndex >= playlist.length) {
+      autoplayNextTrackRef.current = false;
+      return false;
+    }
+
+    autoplayNextTrackRef.current = autoPlay;
+    setTrackIndex(nextIndex);
+    return true;
+  };
+
+  useEffect(() => {
+    trackIndexRef.current = trackIndex;
+  }, [trackIndex]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -73,8 +133,16 @@ export function ListeningStickyAudioPlayer({
   }, [playbackRate]);
 
   useEffect(() => {
+    autoplayNextTrackRef.current = false;
+    trackIndexRef.current = 0;
+    setTrackIndex(0);
+
     const audio = audioRef.current;
     if (!audio) {
+      setIsPlaying(false);
+      setPlaybackRate(1);
+      setCurrentTime(0);
+      setDuration(0);
       return;
     }
 
@@ -86,7 +154,31 @@ export function ListeningStickyAudioPlayer({
     setPlaybackRate(1);
     setCurrentTime(0);
     setDuration(0);
-  }, [audioUrl]);
+  }, [playlist.length, playlistSignature]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    audio.pause();
+    audio.currentTime = 0;
+    setCurrentTime(0);
+    setDuration(0);
+    setTimelinePreview(null);
+
+    if (!autoplayNextTrackRef.current) {
+      return;
+    }
+
+    autoplayNextTrackRef.current = false;
+    void audio.play().catch(() => {
+      if (!advanceToNextTrack(true)) {
+        setIsPlaying(false);
+      }
+    });
+  }, [activeAudioUrl, trackIndex]);
 
   const progressPercent = useMemo(() => {
     if (!duration) {
@@ -107,7 +199,9 @@ export function ListeningStickyAudioPlayer({
         await audio.play();
         setIsPlaying(true);
       } catch {
-        setIsPlaying(false);
+        if (!advanceToNextTrack(true)) {
+          setIsPlaying(false);
+        }
       }
       return;
     }
@@ -264,26 +358,49 @@ export function ListeningStickyAudioPlayer({
         <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
           Lesson Listening Audio: {fallbackText}
         </p>
+        {hasAudio ? (
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Track {trackIndex + 1}/{playlist.length}
+          </p>
+        ) : null}
       </div>
 
       <audio
         ref={audioRef}
-        src={audioUrl ?? undefined}
+        src={activeAudioUrl ?? undefined}
         preload="metadata"
         onEnded={() => {
-          setIsPlaying(false);
-          setCurrentTime(0);
+          if (!advanceToNextTrack(true)) {
+            const audio = audioRef.current;
+            if (audio) {
+              audio.currentTime = 0;
+            }
+
+            setIsPlaying(false);
+            setCurrentTime(0);
+          }
         }}
         onLoadedMetadata={(event) => {
           const nextDuration = Number.isFinite(event.currentTarget.duration)
             ? event.currentTarget.duration
             : 0;
-          setDuration(nextDuration);
+          storeTrackDuration(nextDuration);
+        }}
+        onDurationChange={(event) => {
+          const nextDuration = Number.isFinite(event.currentTarget.duration)
+            ? event.currentTarget.duration
+            : 0;
+          storeTrackDuration(nextDuration);
         }}
         onPause={() => setIsPlaying(false)}
         onPlay={() => setIsPlaying(true)}
         onTimeUpdate={(event) => {
           setCurrentTime(event.currentTarget.currentTime || 0);
+        }}
+        onError={() => {
+          if (!advanceToNextTrack(true)) {
+            setIsPlaying(false);
+          }
         }}
       />
 

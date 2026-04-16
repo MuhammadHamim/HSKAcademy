@@ -10,6 +10,7 @@ export interface ILesson {
   titleEn: string;
   titlePinyin: string;
   listeningAudioUrl?: string;
+  listeningAudioUrls?: string[];
   order: number;
   isPublished: boolean;
 }

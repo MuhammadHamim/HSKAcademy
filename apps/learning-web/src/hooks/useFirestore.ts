@@ -72,6 +72,7 @@ export type UpdateUserProgressInput = {
 const realtimeListCache = new Map<string, unknown[]>();
 const hydratedRealtimeKeys = new Set<string>();
 const cacheSubscribers = new Map<string, Set<CacheSubscriber>>();
+const MAX_LISTENING_AUDIO_TRACKS = 5;
 
 function normalizeString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value.trim() : fallback;
@@ -80,6 +81,31 @@ function normalizeString(value: unknown, fallback = ""): string {
 function normalizeOptionalString(value: unknown): string | undefined {
   const normalized = normalizeString(value, "");
   return normalized || undefined;
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const deduped = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const item of value) {
+    const candidate = normalizeOptionalString(item);
+    if (!candidate || deduped.has(candidate)) {
+      continue;
+    }
+
+    deduped.add(candidate);
+    normalized.push(candidate);
+
+    if (normalized.length >= MAX_LISTENING_AUDIO_TRACKS) {
+      break;
+    }
+  }
+
+  return normalized;
 }
 
 function normalizeNumber(value: unknown, fallback = 0): number {
@@ -256,6 +282,9 @@ function mapLessonSnapshot(
 ): ILesson {
   const data = snapshot.data();
   const nowIso = new Date().toISOString();
+  const listeningAudioUrls = normalizeStringArray(data.listeningAudioUrls);
+  const listeningAudioUrl =
+    listeningAudioUrls[0] ?? normalizeOptionalString(data.listeningAudioUrl);
 
   return {
     _id: snapshot.id,
@@ -265,9 +294,8 @@ function mapLessonSnapshot(
     titleZh: normalizeString(data.titleZh),
     titleEn: normalizeString(data.titleEn),
     titlePinyin: normalizeString(data.titlePinyin),
-    ...(normalizeOptionalString(data.listeningAudioUrl)
-      ? { listeningAudioUrl: normalizeString(data.listeningAudioUrl) }
-      : {}),
+    ...(listeningAudioUrl ? { listeningAudioUrl } : {}),
+    ...(listeningAudioUrls.length > 0 ? { listeningAudioUrls } : {}),
     order: normalizeNumber(data.order, 0),
     isPublished: normalizeBoolean(data.isPublished, true),
     createdAt: toIsoString(data.createdAt, nowIso),

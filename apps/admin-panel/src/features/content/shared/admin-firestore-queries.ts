@@ -72,6 +72,7 @@ type RealtimeCollectionOptions<T> = {
 const realtimeListCache = new Map<string, unknown[]>();
 const hydratedRealtimeKeys = new Set<string>();
 const cacheSubscribers = new Map<string, Set<CacheSubscriber>>();
+const MAX_LISTENING_AUDIO_TRACKS = 5;
 
 function normalizeString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value.trim() : fallback;
@@ -107,6 +108,44 @@ function normalizeEmail(value: unknown): string {
 function normalizeOptionalString(value: unknown): string | undefined {
   const normalized = normalizeString(value);
   return normalized ? normalized : undefined;
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const item of value) {
+    const candidate = normalizeString(item);
+    if (!candidate || seen.has(candidate)) {
+      continue;
+    }
+
+    seen.add(candidate);
+    normalized.push(candidate);
+
+    if (normalized.length >= MAX_LISTENING_AUDIO_TRACKS) {
+      break;
+    }
+  }
+
+  return normalized;
+}
+
+function resolveListeningAudioUrls(data: {
+  listeningAudioUrl?: unknown;
+  listeningAudioUrls?: unknown;
+}): string[] {
+  const fromList = normalizeStringArray(data.listeningAudioUrls);
+  if (fromList.length > 0) {
+    return fromList;
+  }
+
+  const single = normalizeOptionalString(data.listeningAudioUrl);
+  return single ? [single] : [];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -476,6 +515,11 @@ function mapLessonSnapshot(
 ): ILesson {
   const data = snapshot.data();
   const nowIso = new Date().toISOString();
+  const listeningAudioUrls = resolveListeningAudioUrls({
+    listeningAudioUrl: data.listeningAudioUrl,
+    listeningAudioUrls: data.listeningAudioUrls,
+  });
+  const listeningAudioUrl = listeningAudioUrls[0];
 
   return {
     _id: snapshot.id,
@@ -485,9 +529,8 @@ function mapLessonSnapshot(
     titleZh: normalizeString(data.titleZh),
     titleEn: normalizeString(data.titleEn),
     titlePinyin: normalizeString(data.titlePinyin),
-    ...(normalizeOptionalString(data.listeningAudioUrl)
-      ? { listeningAudioUrl: normalizeString(data.listeningAudioUrl) }
-      : {}),
+    ...(listeningAudioUrl ? { listeningAudioUrl } : {}),
+    ...(listeningAudioUrls.length > 0 ? { listeningAudioUrls } : {}),
     order: normalizeInteger(data.order, 1),
     isPublished: normalizeBoolean(data.isPublished, false),
     createdAt: toIsoString(data.createdAt, nowIso),

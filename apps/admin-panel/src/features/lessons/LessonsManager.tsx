@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import type { ICourse, ILesson } from "@repo/types";
 import { z } from "zod";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { AudioUrlField } from "@/features/content/shared/AudioUrlField";
 import { ConfirmActionDialog } from "@/features/content/shared/ConfirmActionDialog";
 import { ContentLoadingSkeleton } from "@/features/content/shared/ContentLoadingSkeleton";
 import { DestructiveActionButton } from "@/features/content/shared/DestructiveActionButton";
@@ -32,6 +31,7 @@ import {
 } from "@/lib/query-stale-times";
 import { runCrudActionToast, toastStatusUpdate } from "@/lib/toast-feedback";
 import { useCurriculumScopeStore } from "@/stores/curriculum-scope-store";
+import { LessonListeningAudioPlaylistField } from "@/features/lessons/LessonListeningAudioPlaylistField";
 
 type LessonsManagerProps = {
   accessToken: string;
@@ -44,7 +44,7 @@ const lessonSchema = z.object({
   titleZh: z.string().min(1),
   titlePinyin: z.string().default(""),
   titleEn: z.string().min(1),
-  listeningAudioUrl: z.string().trim().url().or(z.literal("")).default(""),
+  listeningAudioUrls: z.array(z.string().trim().url()).max(5).default([]),
   order: z.coerce.number().int().min(1),
 });
 
@@ -188,7 +188,11 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
             titleZh: editingLesson?.titleZh ?? "",
             titlePinyin: editingLesson?.titlePinyin ?? "",
             titleEn: editingLesson?.titleEn ?? "",
-            listeningAudioUrl: editingLesson?.listeningAudioUrl ?? "",
+            listeningAudioUrls: editingLesson?.listeningAudioUrls?.length
+              ? editingLesson.listeningAudioUrls
+              : editingLesson?.listeningAudioUrl
+                ? [editingLesson.listeningAudioUrl]
+                : [],
             order: editingLesson?.order ?? 1,
           }}
           onSubmit={async (values) => {
@@ -200,12 +204,24 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
                 ? "Lesson updated successfully"
                 : "Lesson created successfully";
 
-              const listeningAudioUrl = values.listeningAudioUrl.trim();
-              const payload: Partial<LessonValues> = {
+              const listeningAudioUrls = Array.from(
+                new Set(
+                  values.listeningAudioUrls
+                    .map((item) => item.trim())
+                    .filter(Boolean),
+                ),
+              ).slice(0, 5);
+
+              const payload: Partial<ILesson> = {
                 ...values,
-                listeningAudioUrl,
+                listeningAudioUrls,
+                ...(listeningAudioUrls[0]
+                  ? { listeningAudioUrl: listeningAudioUrls[0] }
+                  : {}),
               };
-              if (!editingLesson && !listeningAudioUrl) {
+
+              if (!editingLesson && listeningAudioUrls.length === 0) {
+                delete payload.listeningAudioUrls;
                 delete payload.listeningAudioUrl;
               }
 
@@ -298,12 +314,12 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
               label="Title Pinyin"
               className="xl:col-span-4"
             />
-            <AudioUrlField<LessonValues>
-              name="listeningAudioUrl"
-              label="Listening Audio (Lesson-wide)"
+            <LessonListeningAudioPlaylistField<LessonValues>
+              name="listeningAudioUrls"
+              label="Listening Audio Sequence (Lesson-wide)"
               accessToken={accessToken}
               className="xl:col-span-12"
-              description="Upload once and reuse in learner Listening exercises for this lesson."
+              description="Learner Listening plays these tracks in order as one continuous lesson sequence."
             />
           </div>
 
@@ -496,4 +512,3 @@ export function LessonsManager({ accessToken }: LessonsManagerProps) {
     </PageScaffold>
   );
 }
-

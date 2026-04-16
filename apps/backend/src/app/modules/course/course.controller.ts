@@ -26,6 +26,7 @@ const COURSE_LESSON_ALLOWED_FIELDS = new Set([
   "titleEn",
   "titlePinyin",
   "listeningAudioUrl",
+  "listeningAudioUrls",
   "order",
   "isPublished",
   "createdAt",
