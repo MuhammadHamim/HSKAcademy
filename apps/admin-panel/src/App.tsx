@@ -14,6 +14,8 @@ const AdminLayout = lazy(async () => {
 });
 
 const LoginPage = lazy(() => import("@/pages/LoginPage"));
+const ForgotPasswordPage = lazy(() => import("@/pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("@/pages/ResetPasswordPage"));
 const CurriculumPage = lazy(() => import("@/pages/CurriculumPage"));
 const CoursesPage = lazy(() => import("@/pages/CoursesPage"));
 const LessonsPage = lazy(() => import("@/pages/LessonsPage"));
@@ -50,6 +52,16 @@ const router = createBrowserRouter([
   {
     path: "/login",
     element: withSuspense(<LoginPage />),
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/login/forgot-password",
+    element: withSuspense(<ForgotPasswordPage />),
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: "/login/reset-password",
+    element: withSuspense(<ResetPasswordPage />),
     errorElement: <RouteErrorBoundary />,
   },
   {

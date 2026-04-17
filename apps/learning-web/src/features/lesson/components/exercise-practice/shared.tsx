@@ -558,7 +558,12 @@ export function InlineQuestionLabel({
   return (
     <div className={joinClasses(INLINE_QUESTION_LABEL_CLASS, className)}>
       <QuestionNumberBadge questionNumber={questionNumber} />
-      <div className={joinClasses(INLINE_QUESTION_LABEL_CONTENT_CLASS, contentClassName)}>
+      <div
+        className={joinClasses(
+          INLINE_QUESTION_LABEL_CONTENT_CLASS,
+          contentClassName,
+        )}
+      >
         {children}
       </div>
     </div>

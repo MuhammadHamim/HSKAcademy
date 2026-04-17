@@ -24,11 +24,10 @@ const EXERCISE_SECTIONS = ["Listening", "Reading", "Writing"] as const;
 const MAX_LISTENING_AUDIO_TRACKS = 5;
 
 type ExerciseSectionTab = (typeof EXERCISE_SECTIONS)[number];
-type ExerciseVisibilityKey =
-  keyof Pick<
-    ExerciseTypeVisibilityPreference,
-    "showQuestion" | "showPinyin" | "showEnglish" | "showAnswers"
-  >;
+type ExerciseVisibilityKey = keyof Pick<
+  ExerciseTypeVisibilityPreference,
+  "showQuestion" | "showPinyin" | "showEnglish" | "showAnswers"
+>;
 
 const DEFAULT_EXERCISE_VISIBILITY: ExerciseTypeVisibilityPreference = {
   showQuestion: false,
@@ -118,11 +117,7 @@ const EXERCISE_TYPE_TOGGLE_SUPPORT: Partial<
   "match-sentences": ["showPinyin", "showEnglish", "showAnswers"],
   "choose-right-answers": ["showPinyin", "showEnglish", "showAnswers"],
   "rearrange-words": ["showPinyin", "showEnglish", "showAnswers"],
-  "rearrange-sentences": [
-    "showPinyin",
-    "showEnglish",
-    "showAnswers",
-  ],
+  "rearrange-sentences": ["showPinyin", "showEnglish", "showAnswers"],
   "picture-to-sentence": ["showPinyin", "showEnglish", "showAnswers"],
   "listen-choose-options": [
     "showQuestion",
@@ -433,7 +428,9 @@ export function ExercisesTab({
       : fallbackListeningAudioUrls;
   const activeExerciseTypes = useMemo<ExerciseType[]>(
     () =>
-      Array.from(new Set(currentSectionExercises.map((exercise) => exercise.type))),
+      Array.from(
+        new Set(currentSectionExercises.map((exercise) => exercise.type)),
+      ),
     [currentSectionExercises],
   );
 
