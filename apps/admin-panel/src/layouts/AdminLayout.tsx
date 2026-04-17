@@ -466,15 +466,6 @@ export function AdminLayout() {
               </h1>
             </div>
 
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="admin-button h-9 shrink-0 gap-2 border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive lg:hidden"
-            >
-              <LogOut size={13} />
-              Sign Out
-            </button>
-
             <ThemeToggle className="shrink-0" />
           </div>
 
