@@ -15,9 +15,15 @@
 
 @font-face {
   font-family: "HSK Chinese Kai";
+  /* Prefer hosted webfont (place woff2/woff into public/fonts/) then fall back to local installs */
   src:
-    local("Fangzheng Kaiti"), local("Fang Zheng Kai Ti"), local("FZKai-Z03"),
-    local("STKaiti"), local("KaiTi");
+    url("/fonts/hs-kai.woff2") format("woff2"),
+    url("/fonts/hs-kai.woff") format("woff"),
+    local("Fangzheng Kaiti"),
+    local("Fang Zheng Kai Ti"),
+    local("FZKai-Z03"),
+    local("STKaiti"),
+    local("KaiTi");
   font-style: normal;
   font-weight: 500;
   size-adjust: 112%;
