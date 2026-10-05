@@ -265,10 +265,9 @@ function evaluateArrangements(args: {
 
     wrongQuestions.push({
       questionOrder: questionNumberStart + questionIndex,
-      expectedSentence: buildSentenceFromIds(
-        tokenTextById,
-        question.correctTokenIds,
-      ),
+      expectedSentence:
+        question.sentenceZh ??
+        buildSentenceFromIds(tokenTextById, question.correctTokenIds),
       yourSentence: buildSentenceFromIds(tokenTextById, arranged),
       expectedTokenOrder: buildTokenOrderLabel(
         tokenTextById,
@@ -542,10 +541,9 @@ export function RearrangeWordsPractice({
         );
 
         const tokenTextById = buildTokenTextById(question.tokens);
-        const expectedSentence = buildSentenceFromIds(
-          tokenTextById,
-          question.correctTokenIds,
-        );
+        const expectedSentence =
+          question.sentenceZh ??
+          buildSentenceFromIds(tokenTextById, question.correctTokenIds);
         const expectedSequence = isSentenceVariant
           ? buildTokenSequenceLabel(tokenRecordById, question.correctTokenIds)
           : undefined;

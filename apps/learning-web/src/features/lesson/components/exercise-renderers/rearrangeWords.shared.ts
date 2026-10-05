@@ -240,6 +240,55 @@ function resolveCorrectIdsByTextSequence(
   return matchedIds;
 }
 
+function normalizeSentenceText(value: string): string {
+  return value.replace(/\s+/g, "").trim().toLowerCase();
+}
+
+function resolveCorrectIdsBySentenceText(
+  sentence: string,
+  tokens: RearrangeWordsToken[],
+): string[] {
+  const normalizedSentence = normalizeSentenceText(sentence);
+  if (!normalizedSentence) {
+    return [];
+  }
+
+  const normalizedTokenTexts = tokens.map((token) =>
+    normalizeSentenceText(token.textZh),
+  );
+  const used = new Set<number>();
+
+  const findMatch = (offset: number): string[] | null => {
+    if (offset === normalizedSentence.length) {
+      return [];
+    }
+
+    for (let tokenIndex = 0; tokenIndex < tokens.length; tokenIndex += 1) {
+      if (used.has(tokenIndex)) {
+        continue;
+      }
+
+      const tokenText = normalizedTokenTexts[tokenIndex];
+      if (!tokenText || !normalizedSentence.startsWith(tokenText, offset)) {
+        continue;
+      }
+
+      used.add(tokenIndex);
+      const remaining = findMatch(offset + tokenText.length);
+      used.delete(tokenIndex);
+
+      if (remaining) {
+        return [tokens[tokenIndex]?.id ?? "", ...remaining].filter(Boolean);
+      }
+    }
+
+    return null;
+  };
+
+  const matchedIds = findMatch(0);
+  return matchedIds?.length === tokens.length ? matchedIds : [];
+}
+
 function resolveTextSequence(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
@@ -388,6 +437,10 @@ function buildQuestionFromCanonicalRecord(args: {
     orderedTokens.map((token) => token.textZh).join("");
 
   const defaultCorrectTokenIds = orderedTokens.map((token) => token.id);
+  const sentenceCorrectTokenIds = resolveCorrectIdsBySentenceText(
+    sentenceZh,
+    tokens,
+  );
   const answerOrderSource = parseOrderTokens(questionRecord.answerSequence);
   const answerOrder = (
     answerOrderSource.length > 0
@@ -408,6 +461,9 @@ function buildQuestionFromCanonicalRecord(args: {
     rearrangeType === "rearrange-sentences" &&
     answerOrderTokenIds.length === orderedTokens.length
       ? answerOrderTokenIds
+      : rearrangeType === "rearrange-words" &&
+          sentenceCorrectTokenIds.length === tokens.length
+        ? sentenceCorrectTokenIds
       : defaultCorrectTokenIds;
 
   return {
@@ -418,7 +474,8 @@ function buildQuestionFromCanonicalRecord(args: {
     sentenceEnglish: toText(
       questionRecord.sentenceEn ?? questionRecord.sentenceEnglish,
     ),
-    tokens: toShuffledArray(tokens),
+    tokens:
+      rearrangeType === "rearrange-words" ? tokens : toShuffledArray(tokens),
     correctTokenIds: resolvedCorrectTokenIds,
   };
 }

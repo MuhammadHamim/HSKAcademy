@@ -129,7 +129,7 @@ const RearrangeSentencePartSchema = RearrangePartSchema.extend({
 
 const RearrangeWordsQuestionSchema = z.object({
   order: z.number().int().min(0),
-  sentenceZh: z.string().min(1).optional(),
+  sentenceZh: z.string().trim().min(1),
   sentenceEn: z.string().min(1).optional(),
   sentencePinyin: z.string().optional(),
   words: z.array(RearrangePartSchema).min(2),

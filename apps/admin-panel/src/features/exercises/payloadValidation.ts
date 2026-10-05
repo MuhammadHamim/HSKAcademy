@@ -632,6 +632,13 @@ function validateRearrangeWordsPayload(
       errors.push(`${questionPath}.order: order must be an integer >= 0.`);
     }
 
+    validateRequiredString(
+      questionRecord.sentenceZh,
+      `${questionPath}.sentenceZh`,
+      errors,
+      "Correct Sentence (ZH)",
+    );
+
     const words = toArray(questionRecord.words);
     if (words.length < 2 || words.length > 20) {
       errors.push(`${questionPath}.words: requires 2-20 words.`);
@@ -670,6 +677,13 @@ function validateRearrangeWordsPayload(
     if (!isNonNegativeInteger(exampleRecord.order)) {
       errors.push(`${examplePath}.order: order must be an integer >= 0.`);
     }
+
+    validateRequiredString(
+      exampleRecord.sentenceZh,
+      `${examplePath}.sentenceZh`,
+      errors,
+      "Correct Sentence (ZH)",
+    );
 
     const words = toArray(exampleRecord.words);
     if (words.length < 2 || words.length > 20) {
