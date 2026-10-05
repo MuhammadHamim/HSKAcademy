@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { BookText } from "lucide-react";
+import { BookText, Languages } from "lucide-react";
 import { requestDictionaryModalOpen } from "./dictionary-modal-events";
+import { SelectionPinyinModal } from "./SelectionPinyinModal";
 
 const DICTIONARY_CHINESE_CHAR_PATTERN = /[\u3400-\u9fff]/;
 const MAX_DICTIONARY_QUERY_LENGTH = 80;
@@ -52,6 +53,7 @@ function isSelectionIgnored(container: HTMLElement | null): boolean {
         "[contenteditable='true']",
         "[role='textbox']",
         "#dictionary-search-modal",
+        "#selection-pinyin-modal",
         "[data-disable-selection-dictionary='true']",
       ].join(","),
     ),
@@ -145,6 +147,7 @@ export function SelectionDictionaryAction({
 }: SelectionDictionaryActionProps) {
   const [selectionState, setSelectionState] =
     useState<SelectionDictionaryState | null>(null);
+  const [pinyinText, setPinyinText] = useState<string | null>(null);
   const [animateIn, setAnimateIn] = useState(false);
 
   useEffect(() => {
@@ -205,7 +208,12 @@ export function SelectionDictionaryAction({
   }, [selectionState]);
 
   if (!selectionState) {
-    return null;
+    return pinyinText ? (
+      <SelectionPinyinModal
+        text={pinyinText}
+        onClose={() => setPinyinText(null)}
+      />
+    ) : null;
   }
 
   const actionLabel = selectionState.prefersChinese
@@ -218,41 +226,68 @@ export function SelectionDictionaryAction({
       : "translate(-50%, 0.45rem)";
 
   return (
-    <div
-      className="pointer-events-none fixed z-130"
-      style={{
-        left: `${selectionState.left}px`,
-        top: `${selectionState.top}px`,
-        transform: `${baseTransform} scale(${animateIn ? 1 : 0.9})`,
-        opacity: animateIn ? 1 : 0,
-        transition:
-          "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out",
-      }}
-      aria-live="polite"
-      data-selection-dictionary-action="true"
-    >
-      <button
-        type="button"
-        className="group pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/75 bg-card/95 text-muted-foreground shadow-[0_1px_2px_rgba(15,23,42,0.08)] backdrop-blur transition-colors duration-200 hover:border-border hover:bg-muted/70 hover:text-foreground dark:hover:bg-muted/45"
-        onPointerDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
+    <>
+      <div
+        className="pointer-events-none fixed z-130 inline-flex gap-1"
+        style={{
+          left: `${selectionState.left}px`,
+          top: `${selectionState.top}px`,
+          transform: `${baseTransform} scale(${animateIn ? 1 : 0.9})`,
+          opacity: animateIn ? 1 : 0,
+          transition:
+            "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out",
         }}
-        onClick={() => {
-          onDictionaryIntent?.();
-          requestDictionaryModalOpen({ query: selectionState.text });
-          setSelectionState(null);
-          clearSelection();
-        }}
-        title={actionLabel}
-        aria-label={`${actionLabel}: ${selectionState.text}`}
+        aria-live="polite"
+        data-selection-dictionary-action="true"
       >
-        <BookText
-          size={14}
-          aria-hidden
-          className="transition-opacity duration-200 group-hover:opacity-95"
+        <button
+          type="button"
+          className="group pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/75 bg-card/95 text-muted-foreground shadow-[0_1px_2px_rgba(15,23,42,0.08)] backdrop-blur transition-colors duration-200 hover:border-border hover:bg-muted/70 hover:text-foreground dark:hover:bg-muted/45"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onClick={() => {
+            onDictionaryIntent?.();
+            requestDictionaryModalOpen({ query: selectionState.text });
+            setSelectionState(null);
+            clearSelection();
+          }}
+          title={actionLabel}
+          aria-label={`${actionLabel}: ${selectionState.text}`}
+        >
+          <BookText
+            size={14}
+            aria-hidden
+            className="transition-opacity duration-200 group-hover:opacity-95"
+          />
+        </button>
+        {selectionState.prefersChinese ? (
+          <button
+            type="button"
+            className="group pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/75 bg-card/95 text-muted-foreground shadow-[0_1px_2px_rgba(15,23,42,0.08)] backdrop-blur transition-colors duration-200 hover:border-border hover:bg-muted/70 hover:text-foreground dark:hover:bg-muted/45"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onClick={() => {
+              setPinyinText(selectionState.text);
+              setSelectionState(null);
+              clearSelection();
+            }}
+            title={`Show pinyin: ${selectionState.text}`}
+            aria-label={`Show pinyin: ${selectionState.text}`}
+          >
+            <Languages size={14} aria-hidden />
+          </button>
+        ) : null}
+      </div>
+      {pinyinText ? (
+        <SelectionPinyinModal
+          text={pinyinText}
+          onClose={() => setPinyinText(null)}
         />
-      </button>
-    </div>
+      ) : null}
+    </>
   );
 }
