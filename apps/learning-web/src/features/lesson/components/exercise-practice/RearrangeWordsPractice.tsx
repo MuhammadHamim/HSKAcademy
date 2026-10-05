@@ -75,18 +75,18 @@ function toShuffledIds(ids: string[]): string[] {
   return shuffled;
 }
 
-function areOrdersEqual(left: string[], right: string[]): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
+function normalizeSentenceForComparison(value: string): string {
+  return value
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}\s]/gu, "");
+}
 
-  for (let index = 0; index < left.length; index += 1) {
-    if (left[index] !== right[index]) {
-      return false;
-    }
-  }
+function areSentencesEqual(expected: string, actual: string): boolean {
+  const normalizedExpected = normalizeSentenceForComparison(expected);
+  const normalizedActual = normalizeSentenceForComparison(actual);
 
-  return true;
+  return normalizedExpected.length > 0 && normalizedExpected === normalizedActual;
 }
 
 function buildTokenTextById(
@@ -255,20 +255,21 @@ function evaluateArrangements(args: {
 
   sortedQuestions.forEach((question, questionIndex) => {
     const arranged = arrangedByQuestion[question.id] ?? EMPTY_ORDER;
+    const tokenTextById = buildTokenTextById(question.tokens);
+    const expectedSentence =
+      question.sentenceZh ??
+      buildSentenceFromIds(tokenTextById, question.correctTokenIds);
+    const yourSentence = buildSentenceFromIds(tokenTextById, arranged);
 
-    if (areOrdersEqual(arranged, question.correctTokenIds)) {
+    if (areSentencesEqual(expectedSentence, yourSentence)) {
       correctCount += 1;
       return;
     }
 
-    const tokenTextById = buildTokenTextById(question.tokens);
-
     wrongQuestions.push({
       questionOrder: questionNumberStart + questionIndex,
-      expectedSentence:
-        question.sentenceZh ??
-        buildSentenceFromIds(tokenTextById, question.correctTokenIds),
-      yourSentence: buildSentenceFromIds(tokenTextById, arranged),
+      expectedSentence,
+      yourSentence,
       expectedTokenOrder: buildTokenOrderLabel(
         tokenTextById,
         question.correctTokenIds,
@@ -544,14 +545,15 @@ export function RearrangeWordsPractice({
         const expectedSentence =
           question.sentenceZh ??
           buildSentenceFromIds(tokenTextById, question.correctTokenIds);
+        const yourSentence = buildSentenceFromIds(
+          tokenTextById,
+          arrangedTokenIds,
+        );
         const expectedSequence = isSentenceVariant
           ? buildTokenSequenceLabel(tokenRecordById, question.correctTokenIds)
           : undefined;
 
-        const isCorrect = areOrdersEqual(
-          arrangedTokenIds,
-          question.correctTokenIds,
-        );
+        const isCorrect = areSentencesEqual(expectedSentence, yourSentence);
 
         return (
           <article
