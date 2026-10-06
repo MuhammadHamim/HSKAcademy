@@ -18,6 +18,7 @@
     "db:explain-courses": "tsx scripts/explain-course-list.ts",
     "firestore:migrate:choose-right-answers-grouped": "tsx scripts/migrate-choose-right-answers-grouped.ts",
     "firestore:migrate:rearrange-sentences-sequence": "tsx scripts/migrate-firestore-rearrange-sentences-sequence.ts",
+    "firestore:migrate:feedback-conversations": "tsx scripts/migrate-firestore-feedback-conversations.ts",
     "db:trim-dictionary-indexes": "tsx scripts/trim-dictionary-indexes.ts",
     "db:drop-dictionary-collection": "tsx scripts/drop-dictionary-collection.ts",
     "firestore:import:canonical": "tsx scripts/import-canonical-json-to-firestore.ts",

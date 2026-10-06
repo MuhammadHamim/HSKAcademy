@@ -3,18 +3,21 @@ import {
   FEEDBACK_STATUSES,
   type FeedbackCategory,
   type FeedbackStatus,
+  type IAdminFeedbackUpdatePayload,
+  type IFeedbackMessage,
   type ILearnerFeedback,
-  type IUpdateFeedbackStatusPayload,
   type PaginationMeta,
 } from "@repo/types";
 import {
   Timestamp,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
   limit,
   query,
+  arrayUnion,
   serverTimestamp,
   updateDoc,
   where,
@@ -37,6 +40,9 @@ type FirestoreFeedback = {
   sourcePath?: unknown;
   status?: unknown;
   adminNote?: unknown;
+  messages?: unknown;
+  deletedAt?: unknown;
+  deletedBy?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 };
@@ -100,6 +106,32 @@ function parseStatus(value: unknown): FeedbackStatus | null {
   return null;
 }
 
+function normalizeMessages(value: unknown): IFeedbackMessage[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") {
+      return [];
+    }
+
+    const message = entry as Record<string, unknown>;
+    const body = normalizeString(message.body);
+    if (!body) {
+      return [];
+    }
+
+    return [{
+      id: normalizeString(message.id),
+      author: message.author === "admin" ? "admin" : "learner",
+      authorName: normalizeString(message.authorName) || "Learner",
+      body,
+      createdAt: normalizeTimestamp(message.createdAt, new Date().toISOString()),
+    }];
+  });
+}
+
 function normalizeLimit(value: unknown): number {
   const numeric = Number.parseInt(String(value ?? ""), 10);
   if (!Number.isFinite(numeric) || numeric < 1) {
@@ -136,6 +168,7 @@ function mapFeedbackDoc(
 
   const sourcePath = normalizeString(raw.sourcePath);
   const adminNote = normalizeString(raw.adminNote);
+  const deletedAt = normalizeString(raw.deletedAt);
 
   return {
     _id: docId,
@@ -147,6 +180,11 @@ function mapFeedbackDoc(
     ...(sourcePath ? { sourcePath } : {}),
     status: normalizeStatus(raw.status),
     ...(adminNote ? { adminNote } : {}),
+    messages: normalizeMessages(raw.messages),
+    ...(deletedAt ? { deletedAt } : {}),
+    ...(raw.deletedBy === "admin" || raw.deletedBy === "learner"
+      ? { deletedBy: raw.deletedBy }
+      : {}),
     createdAt: normalizeTimestamp(raw.createdAt, nowIso),
     updatedAt: normalizeTimestamp(raw.updatedAt, nowIso),
   };
@@ -239,9 +277,9 @@ export async function fetchAdminFeedbackFromFirestore(
   };
 }
 
-export async function updateFeedbackStatusInFirestore(
+export async function updateFeedbackInFirestore(
   feedbackId: string,
-  payload: IUpdateFeedbackStatusPayload,
+  payload: IAdminFeedbackUpdatePayload,
 ): Promise<ILearnerFeedback> {
   await ensureFirebaseAdminAccess();
 
@@ -250,8 +288,8 @@ export async function updateFeedbackStatusInFirestore(
     throw new Error("Feedback id is required.");
   }
 
-  const nextStatus = parseStatus(payload.status);
-  if (!nextStatus) {
+  const nextStatus = payload.status ? parseStatus(payload.status) : null;
+  if (payload.status && !nextStatus) {
     throw new Error("Feedback status is invalid.");
   }
 
@@ -262,6 +300,11 @@ export async function updateFeedbackStatusInFirestore(
     );
   }
 
+  const reply = normalizeString(payload.reply);
+  if (reply.length > 2000) {
+    throw new Error("Admin reply must be at most 2000 characters.");
+  }
+
   const feedbackRef = doc(
     firestoreDb,
     FEEDBACK_COLLECTION,
@@ -269,14 +312,21 @@ export async function updateFeedbackStatusInFirestore(
   );
 
   await updateDoc(feedbackRef, {
-    status: nextStatus,
-    ...(nextAdminNote
+    ...(nextStatus ? { status: nextStatus } : {}),
+    ...(payload.adminNote !== undefined
+      ? { adminNote: nextAdminNote }
+      : {}),
+    ...(reply
       ? {
-          adminNote: nextAdminNote,
+          messages: arrayUnion({
+            id: crypto.randomUUID(),
+            author: "admin",
+            authorName: "Admin",
+            body: reply,
+            createdAt: new Date().toISOString(),
+          }),
         }
-      : {
-          adminNote: "",
-        }),
+      : {}),
     updatedAt: serverTimestamp(),
   });
 
@@ -294,4 +344,21 @@ export async function updateFeedbackStatusInFirestore(
   }
 
   return mapped;
+}
+
+export async function updateFeedbackStatusInFirestore(
+  feedbackId: string,
+  payload: { status: FeedbackStatus; adminNote?: string },
+): Promise<ILearnerFeedback> {
+  return updateFeedbackInFirestore(feedbackId, payload);
+}
+
+export async function deleteFeedbackInFirestore(feedbackId: string): Promise<void> {
+  await ensureFirebaseAdminAccess();
+  const normalizedFeedbackId = normalizeString(feedbackId);
+  if (!normalizedFeedbackId) {
+    throw new Error("Feedback id is required.");
+  }
+
+  await deleteDoc(doc(firestoreDb, FEEDBACK_COLLECTION, normalizedFeedbackId));
 }

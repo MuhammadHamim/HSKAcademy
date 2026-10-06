@@ -67,6 +67,7 @@ service cloud.firestore {
         && data.message.size() >= 8
         && data.status is string
         && data.status == 'new'
+        && (!('messages' in data) || data.messages is list)
         && (!('sourcePath' in data) || data.sourcePath is string)
         && (
           (data.createdAt is string)
@@ -169,7 +170,43 @@ service cloud.firestore {
         && hasValidFeedbackShape(request.resource.data)
         && request.resource.data.user == request.auth.uid
         && request.resource.data.userEmail == request.auth.token.email;
-      allow read, update, delete: if isAdmin();
+      allow read: if isAdmin() || (
+        isAuthenticated() && resource.data.user == request.auth.uid
+      );
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && resource.data.user == request.auth.uid
+        && request.resource.data.user == resource.data.user
+        && request.resource.data.userEmail == resource.data.userEmail
+        && request.resource.data.message == resource.data.message
+        && request.resource.data.category == resource.data.category
+        && request.resource.data.status == resource.data.status
+        && (
+          (!('adminNote' in request.resource.data) && !('adminNote' in resource.data))
+          || request.resource.data.adminNote == resource.data.adminNote
+        )
+        && (
+          (
+            request.resource.data.deletedBy == 'learner'
+            && request.resource.data.deletedAt is string
+          )
+          || (
+            request.resource.data.messages is list
+            && (
+              (!('messages' in resource.data) && request.resource.data.messages.size() == 1)
+              || (
+                'messages' in resource.data
+                && request.resource.data.messages.size() == resource.data.messages.size() + 1
+              )
+            )
+            && request.resource.data.messages[request.resource.data.messages.size() - 1].author == 'learner'
+            && request.resource.data.messages[request.resource.data.messages.size() - 1].body is string
+            && request.resource.data.messages[request.resource.data.messages.size() - 1].body.size() >= 8
+            && request.resource.data.messages[request.resource.data.messages.size() - 1].body.size() <= 2000
+          )
+        )
+      );
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {

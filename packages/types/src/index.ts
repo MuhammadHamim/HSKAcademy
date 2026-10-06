@@ -733,6 +733,16 @@ export const FEEDBACK_STATUSES = ["new", "reviewed", "resolved"] as const;
 export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
 
+export type FeedbackMessageAuthor = "learner" | "admin";
+
+export interface IFeedbackMessage {
+  id: string;
+  author: FeedbackMessageAuthor;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface ILearnerFeedback {
   _id: ID;
   user: ID;
@@ -743,6 +753,9 @@ export interface ILearnerFeedback {
   sourcePath?: string;
   status: FeedbackStatus;
   adminNote?: string;
+  messages: IFeedbackMessage[];
+  deletedAt?: string;
+  deletedBy?: "learner" | "admin";
   createdAt: string;
   updatedAt: string;
 }
@@ -756,6 +769,16 @@ export interface ICreateLearnerFeedbackPayload {
 export interface IUpdateFeedbackStatusPayload {
   status: FeedbackStatus;
   adminNote?: string;
+}
+
+export interface ICreateFeedbackMessagePayload {
+  body: string;
+}
+
+export interface IAdminFeedbackUpdatePayload {
+  status?: FeedbackStatus;
+  adminNote?: string;
+  reply?: string;
 }
 
 // ─── JSON Import ─────────────────────────────────────────────

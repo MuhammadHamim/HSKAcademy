@@ -10,7 +10,11 @@ import {
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { useAdminFeedbackFirestoreQuery } from "@/features/content/shared/admin-firestore-queries";
-import { updateFeedbackStatusInFirestore } from "@/features/feedback/services/firestore-admin-feedback.service";
+import {
+  deleteFeedbackInFirestore,
+  updateFeedbackInFirestore,
+  updateFeedbackStatusInFirestore,
+} from "@/features/feedback/services/firestore-admin-feedback.service";
 
 type FeedbackManagerProps = {
   accessToken: string;
@@ -57,6 +61,7 @@ export function FeedbackManager({
   );
   const [statusFilter, setStatusFilter] = useState<"" | FeedbackStatus>("");
   const [updatingFeedbackId, setUpdatingFeedbackId] = useState("");
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
   const queryParams = useMemo(
     () => ({
@@ -107,6 +112,51 @@ export function FeedbackManager({
 
       toast.error("Update failed", {
         description: message,
+      });
+    } finally {
+      setUpdatingFeedbackId("");
+    }
+  }
+
+  async function onReply(item: ILearnerFeedback) {
+    const reply = replyDrafts[item._id]?.trim() ?? "";
+    if (reply.length < 8) {
+      toast.warning("Add more detail", {
+        description: "Replies must be at least 8 characters.",
+      });
+      return;
+    }
+
+    try {
+      setUpdatingFeedbackId(item._id);
+      await updateFeedbackInFirestore(item._id, { reply });
+      setReplyDrafts((current) => ({ ...current, [item._id]: "" }));
+      toast.success("Reply sent", {
+        description: "The learner can now see your update.",
+      });
+      await refresh();
+    } catch (error) {
+      toast.error("Reply failed", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setUpdatingFeedbackId("");
+    }
+  }
+
+  async function onDelete(item: ILearnerFeedback) {
+    if (!window.confirm("Permanently delete this feedback?")) {
+      return;
+    }
+
+    try {
+      setUpdatingFeedbackId(item._id);
+      await deleteFeedbackInFirestore(item._id);
+      toast.success("Feedback deleted");
+      await refresh();
+    } catch (error) {
+      toast.error("Delete failed", {
+        description: error instanceof Error ? error.message : "Please try again.",
       });
     } finally {
       setUpdatingFeedbackId("");
@@ -267,6 +317,66 @@ export function FeedbackManager({
                   {item.adminNote}
                 </div>
               ) : null}
+
+              {item.deletedAt ? (
+                <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">
+                  Learner deleted this feedback on {formatDate(item.deletedAt)}.
+                </p>
+              ) : null}
+
+              {item.messages.length > 0 ? (
+                <div className="space-y-2 rounded-md border border-border/60 bg-background/60 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Conversation
+                  </p>
+                  {item.messages.map((entry) => (
+                    <div key={entry.id} className="rounded-md border border-border/50 bg-card p-2 text-sm">
+                      <p className="mb-1 text-xs font-semibold text-muted-foreground">
+                        {entry.authorName} · {formatDate(entry.createdAt)}
+                      </p>
+                      <p className="whitespace-pre-wrap text-foreground">{entry.body}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="space-y-2 rounded-md border border-border/60 bg-background/60 p-3">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground" htmlFor={`feedback-reply-${item._id}`}>
+                  Reply to learner
+                </label>
+                <textarea
+                  id={`feedback-reply-${item._id}`}
+                  className="min-h-20 w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  value={replyDrafts[item._id] ?? ""}
+                  disabled={isUpdating}
+                  maxLength={2000}
+                  onChange={(event) => {
+                    setReplyDrafts((current) => ({
+                      ...current,
+                      [item._id]: event.target.value,
+                    }));
+                  }}
+                  placeholder="Share an update or ask for more details."
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    className="rounded-md border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                    disabled={isUpdating}
+                    onClick={() => void onDelete(item)}
+                  >
+                    Delete permanently
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                    disabled={isUpdating || !(replyDrafts[item._id] ?? "").trim()}
+                    onClick={() => void onReply(item)}
+                  >
+                    Send reply
+                  </button>
+                </div>
+              </div>
             </article>
           );
         })}

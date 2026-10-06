@@ -7,6 +7,7 @@ import type {
   IAdminExercise,
   ICourse,
   IGrammar,
+  IFeedbackMessage,
   ILearnerFeedback,
   ILesson,
   IReading,
@@ -749,6 +750,28 @@ function mapFeedbackSnapshot(
     return null;
   }
 
+  const messages: IFeedbackMessage[] = Array.isArray(data.messages)
+    ? data.messages.flatMap((entry: unknown) => {
+        if (!entry || typeof entry !== "object") {
+          return [];
+        }
+
+        const candidate = entry as Record<string, unknown>;
+        const body = normalizeString(candidate.body);
+        if (!body) {
+          return [];
+        }
+
+        return [{
+          id: normalizeString(candidate.id),
+          author: candidate.author === "admin" ? "admin" : "learner",
+          authorName: normalizeString(candidate.authorName) || "Learner",
+          body,
+          createdAt: toIsoString(candidate.createdAt, nowIso),
+        }];
+      })
+    : [];
+
   return {
     _id: snapshot.id,
     user,
@@ -762,6 +785,13 @@ function mapFeedbackSnapshot(
     status: normalizeFeedbackStatus(data.status),
     ...(normalizeOptionalString(data.adminNote)
       ? { adminNote: normalizeString(data.adminNote) }
+      : {}),
+    messages,
+    ...(normalizeOptionalString(data.deletedAt)
+      ? { deletedAt: normalizeString(data.deletedAt) }
+      : {}),
+    ...(data.deletedBy === "admin" || data.deletedBy === "learner"
+      ? { deletedBy: data.deletedBy }
       : {}),
     createdAt: toIsoString(data.createdAt, nowIso),
     updatedAt: toIsoString(data.updatedAt, nowIso),
