@@ -54,8 +54,6 @@ const HSK4_ROWS: Array<{
   { type: "listen-decide-true-false-sentence", section: "Listening" },
   { type: "listen-choose-options", section: "Listening" },
   { type: "listen-choose-options", section: "Listening" },
-  { type: "listen-choose-options", section: "Listening" },
-  { type: "listen-choose-options", section: "Listening" },
   { type: "fill-the-blanks", section: "Reading" },
   { type: "fill-the-blanks", section: "Reading" },
   { type: "rearrange-sentences", section: "Reading" },
@@ -369,7 +367,7 @@ export function TestPapersManager({ accessToken }: Props) {
                         onClick={() => {
                           array.replace(rowsForLevel(4, 1));
                           setStatus(
-                            "Loaded the HSK4 test paper set with 11 ordered question groups.",
+                            "Loaded the HSK4 test paper set with 9 ordered question groups.",
                           );
                         }}
                       >

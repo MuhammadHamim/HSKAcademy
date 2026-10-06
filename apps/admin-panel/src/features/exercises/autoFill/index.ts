@@ -428,7 +428,26 @@ export function getLessonExerciseAutoFillHint(types: ExerciseType[]) {
     })
     .join(" | ");
 
-  return `Paste strict JSON using { items: [{ type, order, titleZh, titleEn, payloadPatch }] }. Items are normalized by row sequence: ${sequenceHint}. Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.`;
+  const isHsk4TestPaperSequence =
+    effectiveTypes.length === 9 &&
+    effectiveTypes.join(",") ===
+      [
+        "listen-decide-true-false-sentence",
+        "listen-choose-options",
+        "listen-choose-options",
+        "fill-the-blanks",
+        "fill-the-blanks",
+        "rearrange-sentences",
+        "choose-right-answers",
+        "rearrange-words",
+        "picture-to-sentence",
+      ].join(",");
+
+  const hsk4QuestionCountHint = isHsk4TestPaperSequence
+    ? " For the HSK4 test paper use 9 items with question counts 10, 15, 20, 5, 5, 10, 20, 10, 5 in that order."
+    : "";
+
+  return `Paste strict JSON using { items: [{ type, order, titleZh, titleEn, payloadPatch }] }. Use one items[] entry per question group, not per individual question. Keep repeated exercise types as separate entries and put that group's questions inside payloadPatch.questions. Items are normalized by row sequence: ${sequenceHint}. Current row types: ${uniqueTypes.join(", ")}. Required payload keys by type: ${requirements}.${hsk4QuestionCountHint} Keep examples[] as the example question for each group.`;
 }
 
 export function getLessonExerciseAutoFillTemplate(types: ExerciseType[]) {
