@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@/lib/realtime-query-client";
 import {
   FEEDBACK_CATEGORIES,
@@ -12,6 +12,8 @@ import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { useAdminFeedbackFirestoreQuery } from "@/features/content/shared/admin-firestore-queries";
 import {
   deleteFeedbackInFirestore,
+  isAdminFeedbackUnread,
+  markAdminFeedbackReadInFirestore,
   updateFeedbackInFirestore,
   updateFeedbackStatusInFirestore,
 } from "@/features/feedback/services/firestore-admin-feedback.service";
@@ -62,6 +64,7 @@ export function FeedbackManager({
   const [statusFilter, setStatusFilter] = useState<"" | FeedbackStatus>("");
   const [updatingFeedbackId, setUpdatingFeedbackId] = useState("");
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const markedReadRef = useRef(new Set<string>());
 
   const queryParams = useMemo(
     () => ({
@@ -78,6 +81,27 @@ export function FeedbackManager({
   const feedbackQuery = useAdminFeedbackFirestoreQuery(queryParams);
 
   const feedbackItems = feedbackQuery.data?.data ?? [];
+
+  useEffect(() => {
+    const unreadItems = feedbackItems.filter(
+      (item) => isAdminFeedbackUnread(item) && !markedReadRef.current.has(item._id),
+    );
+    if (unreadItems.length === 0) {
+      return;
+    }
+
+    for (const item of unreadItems) {
+      markedReadRef.current.add(item._id);
+    }
+
+    void Promise.all(
+      unreadItems.map((item) => markAdminFeedbackReadInFirestore(item._id)),
+    ).catch(() => {
+      for (const item of unreadItems) {
+        markedReadRef.current.delete(item._id);
+      }
+    });
+  }, [feedbackItems]);
 
   async function refresh() {
     await queryClient.invalidateQueries({
@@ -170,6 +194,11 @@ export function FeedbackManager({
       actions={
         <span className="admin-pill">
           {feedbackQuery.data?.meta?.total ?? feedbackItems.length} feedback
+          {feedbackItems.filter(isAdminFeedbackUnread).length > 0 ? (
+            <span className="ml-2 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
+              {feedbackItems.filter(isAdminFeedbackUnread).length} new
+            </span>
+          ) : null}
         </span>
       }
     >
@@ -270,6 +299,11 @@ export function FeedbackManager({
                     <span className="text-xs text-muted-foreground">
                       {formatDate(item.createdAt)}
                     </span>
+                    {isAdminFeedbackUnread(item) ? (
+                      <span className="rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+                        New learner activity
+                      </span>
+                    ) : null}
                   </div>
 
                   <p className="text-sm font-semibold text-foreground">

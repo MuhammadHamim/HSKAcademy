@@ -48,6 +48,10 @@ import { requestDictionaryModalOpen } from "@/features/dictionary/components/dic
 import { SelectionDictionaryAction } from "@/features/dictionary/components/SelectionDictionaryAction";
 import { preloadLearningRoute } from "@/Route/route-preload";
 import { LearnerFeedbackModal } from "@/features/feedback/components/LearnerFeedbackModal";
+import {
+  isLearnerFeedbackUnread,
+  useLearnerFeedback,
+} from "@/features/feedback/services/firestore-feedback.service";
 
 const loadFloatingDictionarySearch = () =>
   import("@/features/dictionary/components/FloatingDictionarySearch");
@@ -81,6 +85,12 @@ const RAIL_LINKS = [
     label: "Profile",
     hint: "Progress",
     icon: UserRound,
+  },
+  {
+    to: "/feedback",
+    label: "My Feedback",
+    hint: "Support inbox",
+    icon: MessageSquare,
   },
 ] as const;
 
@@ -175,7 +185,7 @@ function getSkeletonVariant(pathname: string): SkeletonVariant {
   return "home";
 }
 
-function RailLink({ item }: { item: RailItem }) {
+function RailLink({ item, unreadCount = 0 }: { item: RailItem; unreadCount?: number }) {
   const Icon = item.icon;
 
   return (
@@ -204,7 +214,14 @@ function RailLink({ item }: { item: RailItem }) {
         <Icon size={15} />
       </span>
       <span className="mr-auto grid gap-0.5">
-        <span className="text-sm font-semibold leading-none">{item.label}</span>
+        <span className="flex items-center gap-2 text-sm font-semibold leading-none">
+          {item.label}
+          {unreadCount > 0 ? (
+            <span className="grid min-w-5 place-items-center rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          ) : null}
+        </span>
         <span className="text-xs text-stone-500 dark:text-slate-400">
           {item.hint}
         </span>
@@ -214,7 +231,7 @@ function RailLink({ item }: { item: RailItem }) {
   );
 }
 
-function MobileRailLink({ item }: { item: RailItem }) {
+function MobileRailLink({ item, unreadCount = 0 }: { item: RailItem; unreadCount?: number }) {
   const Icon = item.icon;
 
   return (
@@ -237,8 +254,13 @@ function MobileRailLink({ item }: { item: RailItem }) {
       }
     >
       <Icon size={15} aria-hidden />
-      <span className="text-[11px] font-semibold leading-none">
+      <span className="flex items-center gap-1 text-[11px] font-semibold leading-none">
         {item.label}
+        {unreadCount > 0 ? (
+          <span className="grid min-w-4 place-items-center rounded-md bg-red-600 px-1 text-[9px] font-black text-white">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        ) : null}
       </span>
     </NavLink>
   );
@@ -294,6 +316,8 @@ export function RootLayout() {
     ? learner?.email.trim() || "Signed in"
     : "";
   const accountInitials = getDisplayInitials(learnerName || "Learner");
+  const feedbackQuery = useLearnerFeedback(isAuthenticated ? learner?._id ?? "" : "");
+  const unreadFeedbackCount = feedbackQuery.data.filter(isLearnerFeedbackUnread).length;
 
   useEffect(() => {
     const rail = desktopRailRef.current;
@@ -916,7 +940,11 @@ export function RootLayout() {
 
             <div className="mt-2 grid gap-1.5">
               {RAIL_LINKS.map((item) => (
-                <RailLink key={item.to} item={item} />
+                <RailLink
+                  key={item.to}
+                  item={item}
+                  unreadCount={item.to === "/feedback" ? unreadFeedbackCount : 0}
+                />
               ))}
             </div>
           </section>
@@ -1237,9 +1265,13 @@ export function RootLayout() {
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
           aria-label="Primary Navigation"
         >
-          <div className="mx-auto grid w-full max-w-xl grid-cols-4 gap-1">
+          <div className="mx-auto grid w-full max-w-xl grid-cols-5 gap-1">
             {RAIL_LINKS.map((item) => (
-              <MobileRailLink key={item.to} item={item} />
+              <MobileRailLink
+                key={item.to}
+                item={item}
+                unreadCount={item.to === "/feedback" ? unreadFeedbackCount : 0}
+              />
             ))}
           </div>
         </nav>

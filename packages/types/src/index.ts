@@ -756,6 +756,10 @@ export interface ILearnerFeedback {
   messages: IFeedbackMessage[];
   deletedAt?: string;
   deletedBy?: "learner" | "admin";
+  lastLearnerActivityAt?: string;
+  lastAdminActivityAt?: string;
+  learnerLastReadAt?: string;
+  adminLastReadAt?: string;
   createdAt: string;
   updatedAt: string;
 }

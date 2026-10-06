@@ -793,6 +793,18 @@ function mapFeedbackSnapshot(
     ...(data.deletedBy === "admin" || data.deletedBy === "learner"
       ? { deletedBy: data.deletedBy }
       : {}),
+    ...(toIsoString(data.lastLearnerActivityAt, "")
+      ? { lastLearnerActivityAt: toIsoString(data.lastLearnerActivityAt, nowIso) }
+      : {}),
+    ...(toIsoString(data.lastAdminActivityAt, "")
+      ? { lastAdminActivityAt: toIsoString(data.lastAdminActivityAt, nowIso) }
+      : {}),
+    ...(toIsoString(data.learnerLastReadAt, "")
+      ? { learnerLastReadAt: toIsoString(data.learnerLastReadAt, nowIso) }
+      : {}),
+    ...(toIsoString(data.adminLastReadAt, "")
+      ? { adminLastReadAt: toIsoString(data.adminLastReadAt, nowIso) }
+      : {}),
     createdAt: toIsoString(data.createdAt, nowIso),
     updatedAt: toIsoString(data.updatedAt, nowIso),
   };

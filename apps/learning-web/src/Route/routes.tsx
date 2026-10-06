@@ -14,6 +14,7 @@ import {
   CoursePage,
   LessonPage,
   ProfilePage,
+  FeedbackPage,
   LoginPage,
   RegisterPage,
   FirebaseAuthActionPage,
@@ -129,6 +130,19 @@ export const routes: RouteObject[] = [
           <SuspenseWrapper variant="home">
             <ProfilePage />
           </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "feedback",
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="home" />
+        ),
+        element: (
+          <ProtectedRoute>
+            <SuspenseWrapper variant="home">
+              <FeedbackPage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
         ),
       },
       {

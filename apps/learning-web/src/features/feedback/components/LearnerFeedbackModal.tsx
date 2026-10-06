@@ -1,13 +1,9 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { FEEDBACK_CATEGORIES, type FeedbackCategory } from "@repo/types";
 import { Loader2, X } from "lucide-react";
+import { Link } from "react-router";
 import { toast } from "sonner";
-import {
-  replyToLearnerFeedbackInFirestore,
-  softDeleteLearnerFeedbackInFirestore,
-  submitLearnerFeedbackToFirestore,
-  useLearnerFeedback,
-} from "@/features/feedback/services/firestore-feedback.service";
+import { submitLearnerFeedbackToFirestore } from "@/features/feedback/services/firestore-feedback.service";
 import {
   isFirebaseAccessToken,
   useLearnerAuthStore,
@@ -140,39 +136,11 @@ export function LearnerFeedbackModal({
   const learner = useLearnerAuthStore((state) => state.user);
   const [draft, setDraft] = useState<FeedbackDraft>(INITIAL_DRAFT);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
-  const [activeActionId, setActiveActionId] = useState("");
-  const feedbackQuery = useLearnerFeedback(learner?._id ?? "");
-  const previousFeedbackState = useRef<Map<string, string> | null>(null);
 
   const selectedCategoryCopy = useMemo(
     () => CATEGORY_COPY[draft.category],
     [draft.category],
   );
-
-  useEffect(() => {
-    const nextState = new Map(
-      feedbackQuery.data.map((item) => [
-        item._id,
-        `${item.status}:${item.messages.map((entry) => entry.id).join(",")}`,
-      ]),
-    );
-
-    if (previousFeedbackState.current) {
-      const changedItem = feedbackQuery.data.find((item) => {
-        const previous = previousFeedbackState.current?.get(item._id);
-        return previous && previous !== nextState.get(item._id);
-      });
-
-      if (changedItem) {
-        toast.info("Feedback updated", {
-          description: "The support team added an update to your feedback.",
-        });
-      }
-    }
-
-    previousFeedbackState.current = nextState;
-  }, [feedbackQuery.data]);
 
   useEffect(() => {
     if (!open) {
@@ -264,61 +232,6 @@ export function LearnerFeedbackModal({
     }
   }
 
-  async function onReply(feedbackId: string) {
-    const body = replyDrafts[feedbackId]?.trim() ?? "";
-    if (!learner || body.length < MIN_MESSAGE_LENGTH) {
-      toast.warning("Add more detail", {
-        description: "Replies must be at least 8 characters.",
-      });
-      return;
-    }
-
-    try {
-      setActiveActionId(feedbackId);
-      await replyToLearnerFeedbackInFirestore(feedbackId, { body }, learner);
-      setReplyDrafts((current) => ({ ...current, [feedbackId]: "" }));
-      toast.success("Reply sent");
-    } catch (error) {
-      toast.error("Could not send reply", {
-        description: error instanceof Error ? error.message : "Please try again.",
-      });
-    } finally {
-      setActiveActionId("");
-    }
-  }
-
-  async function onDelete(feedbackId: string) {
-    if (!window.confirm("Temporarily remove this feedback from your history?")) {
-      return;
-    }
-
-    try {
-      setActiveActionId(feedbackId);
-      await softDeleteLearnerFeedbackInFirestore(feedbackId);
-      toast.success("Feedback removed", {
-        description: "The support team can still see the record.",
-      });
-    } catch (error) {
-      toast.error("Could not remove feedback", {
-        description: error instanceof Error ? error.message : "Please try again.",
-      });
-    } finally {
-      setActiveActionId("");
-    }
-  }
-
-  function formatDate(value: string) {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime())
-      ? "Recently"
-      : date.toLocaleString(undefined, {
-          month: "short",
-          day: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-  }
-
   return (
     <div
       className="fixed inset-0 z-500 flex items-center justify-center bg-black/45 p-3 backdrop-blur-[1px] sm:p-6"
@@ -346,6 +259,13 @@ export function LearnerFeedbackModal({
             <p className="text-sm text-muted-foreground">
               Report a bug, suggest a feature, or send appreciation.
             </p>
+            <Link
+              to="/feedback"
+              onClick={() => onOpenChange(false)}
+              className="inline-flex text-xs font-semibold text-red-700 hover:text-red-800"
+            >
+              View my feedback history
+            </Link>
           </div>
 
           <button
@@ -360,80 +280,6 @@ export function LearnerFeedbackModal({
             <X size={16} />
           </button>
         </header>
-
-        {feedbackQuery.error ? (
-          <p className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
-            We could not load your previous feedback right now.
-          </p>
-        ) : null}
-
-        {feedbackQuery.loading ? (
-          <p className="mb-4 text-sm text-muted-foreground">Loading your feedback...</p>
-        ) : null}
-
-        {feedbackQuery.data.length > 0 ? (
-          <section className="mb-5 max-h-72 space-y-3 overflow-y-auto rounded-md border border-border/60 bg-background/60 p-3" aria-label="Your feedback">
-            <h3 className="text-sm font-semibold text-foreground">Your feedback</h3>
-            {feedbackQuery.data.map((item) => {
-              const isActive = activeActionId === item._id;
-              return (
-                <article key={item._id} className="space-y-2 rounded-md border border-border bg-card p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-muted-foreground">
-                      {CATEGORY_COPY[item.category].label} · {formatDate(item.createdAt)}
-                    </p>
-                    <span className="text-xs font-semibold capitalize text-muted-foreground">{item.status}</span>
-                  </div>
-                  <p className="whitespace-pre-wrap text-sm text-foreground">{item.message}</p>
-                  {item.messages.map((entry) => (
-                    <div key={entry.id} className="rounded-md bg-muted/60 p-2 text-sm">
-                      <p className="mb-1 text-xs font-semibold text-muted-foreground">
-                        {entry.author === "admin" ? "Admin" : "You"} · {formatDate(entry.createdAt)}
-                      </p>
-                      <p className="whitespace-pre-wrap text-foreground">{entry.body}</p>
-                    </div>
-                  ))}
-                  {item.adminNote ? (
-                    <p className="rounded-md border border-sky-200 bg-sky-50 p-2 text-sm text-sky-900">
-                      Admin note: {item.adminNote}
-                    </p>
-                  ) : null}
-                  <textarea
-                    className="min-h-16 w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm"
-                    value={replyDrafts[item._id] ?? ""}
-                    disabled={isActive}
-                    maxLength={2000}
-                    onChange={(event) => {
-                      setReplyDrafts((current) => ({
-                        ...current,
-                        [item._id]: event.target.value,
-                      }));
-                    }}
-                    placeholder="Add more details or answer the admin."
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      className="rounded-md border border-border px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-accent disabled:opacity-50"
-                      disabled={isActive}
-                      onClick={() => void onDelete(item._id)}
-                    >
-                      Remove
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-                      disabled={isActive || !(replyDrafts[item._id] ?? "").trim()}
-                      onClick={() => void onReply(item._id)}
-                    >
-                      Reply
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </section>
-        ) : null}
 
         <form className="space-y-4" onSubmit={onSubmit}>
           <div className="space-y-1.5">

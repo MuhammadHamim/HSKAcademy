@@ -64,6 +64,11 @@ const LEARNING_ROUTE_PRELOADERS: LearningRoutePreloader[] = [
     preload: () => import("@/pages/ProfilePage"),
   },
   {
+    key: "feedback",
+    match: (path) => path === "/feedback",
+    preload: () => import("@/pages/FeedbackPage"),
+  },
+  {
     key: "vocab-gym",
     match: (path) => path === "/vocab-gym",
     preload: () => import("@/pages/VocabGymPage"),

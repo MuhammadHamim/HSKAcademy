@@ -31,6 +31,18 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 300;
 const MAX_NOTE_LENGTH = 1200;
 
+export function isAdminFeedbackUnread(item: ILearnerFeedback): boolean {
+  if (!item.lastLearnerActivityAt) {
+    return false;
+  }
+
+  if (!item.adminLastReadAt) {
+    return true;
+  }
+
+  return Date.parse(item.lastLearnerActivityAt) > Date.parse(item.adminLastReadAt);
+}
+
 type FirestoreFeedback = {
   user?: unknown;
   userName?: unknown;
@@ -45,6 +57,10 @@ type FirestoreFeedback = {
   deletedBy?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
+  lastLearnerActivityAt?: unknown;
+  lastAdminActivityAt?: unknown;
+  learnerLastReadAt?: unknown;
+  adminLastReadAt?: unknown;
 };
 
 type AdminFeedbackQueryParams = Record<
@@ -185,6 +201,18 @@ function mapFeedbackDoc(
     ...(raw.deletedBy === "admin" || raw.deletedBy === "learner"
       ? { deletedBy: raw.deletedBy }
       : {}),
+    ...(normalizeTimestamp(raw.lastLearnerActivityAt, "")
+      ? { lastLearnerActivityAt: normalizeTimestamp(raw.lastLearnerActivityAt, nowIso) }
+      : {}),
+    ...(normalizeTimestamp(raw.lastAdminActivityAt, "")
+      ? { lastAdminActivityAt: normalizeTimestamp(raw.lastAdminActivityAt, nowIso) }
+      : {}),
+    ...(normalizeTimestamp(raw.learnerLastReadAt, "")
+      ? { learnerLastReadAt: normalizeTimestamp(raw.learnerLastReadAt, nowIso) }
+      : {}),
+    ...(normalizeTimestamp(raw.adminLastReadAt, "")
+      ? { adminLastReadAt: normalizeTimestamp(raw.adminLastReadAt, nowIso) }
+      : {}),
     createdAt: normalizeTimestamp(raw.createdAt, nowIso),
     updatedAt: normalizeTimestamp(raw.updatedAt, nowIso),
   };
@@ -310,6 +338,9 @@ export async function updateFeedbackInFirestore(
     FEEDBACK_COLLECTION,
     normalizedFeedbackId,
   );
+  const adminActivityAt = new Date().toISOString();
+  const hasAdminActivity =
+    Boolean(reply) || Boolean(nextStatus) || payload.adminNote !== undefined;
 
   await updateDoc(feedbackRef, {
     ...(nextStatus ? { status: nextStatus } : {}),
@@ -327,6 +358,7 @@ export async function updateFeedbackInFirestore(
           }),
         }
       : {}),
+    ...(hasAdminActivity ? { lastAdminActivityAt: adminActivityAt } : {}),
     updatedAt: serverTimestamp(),
   });
 
@@ -344,6 +376,16 @@ export async function updateFeedbackInFirestore(
   }
 
   return mapped;
+}
+
+export async function markAdminFeedbackReadInFirestore(
+  feedbackId: string,
+): Promise<void> {
+  await ensureFirebaseAdminAccess();
+  await updateDoc(doc(firestoreDb, FEEDBACK_COLLECTION, feedbackId), {
+    adminLastReadAt: new Date().toISOString(),
+    updatedAt: serverTimestamp(),
+  });
 }
 
 export async function updateFeedbackStatusInFirestore(

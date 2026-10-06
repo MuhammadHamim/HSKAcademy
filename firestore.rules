@@ -178,20 +178,64 @@ service cloud.firestore {
         && resource.data.user == request.auth.uid
         && request.resource.data.user == resource.data.user
         && request.resource.data.userEmail == resource.data.userEmail
+        && request.resource.data.userName == resource.data.userName
         && request.resource.data.message == resource.data.message
         && request.resource.data.category == resource.data.category
         && request.resource.data.status == resource.data.status
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          (!('sourcePath' in request.resource.data) && !('sourcePath' in resource.data))
+          || request.resource.data.sourcePath == resource.data.sourcePath
+        )
         && (
           (!('adminNote' in request.resource.data) && !('adminNote' in resource.data))
           || request.resource.data.adminNote == resource.data.adminNote
         )
         && (
           (
+            request.resource.data.learnerLastReadAt is string
+            && request.resource.data.user == resource.data.user
+            && (
+              (!('messages' in resource.data) && !('messages' in request.resource.data))
+              || request.resource.data.messages == resource.data.messages
+            )
+            && (
+              (!('lastLearnerActivityAt' in resource.data) && !('lastLearnerActivityAt' in request.resource.data))
+              || request.resource.data.lastLearnerActivityAt == resource.data.lastLearnerActivityAt
+            )
+            && (
+              (!('lastAdminActivityAt' in resource.data) && !('lastAdminActivityAt' in request.resource.data))
+              || request.resource.data.lastAdminActivityAt == resource.data.lastAdminActivityAt
+            )
+            && (
+              (!('adminLastReadAt' in resource.data) && !('adminLastReadAt' in request.resource.data))
+              || request.resource.data.adminLastReadAt == resource.data.adminLastReadAt
+            )
+            && (
+              (!('deletedAt' in resource.data) && !('deletedAt' in request.resource.data))
+              || request.resource.data.deletedAt == resource.data.deletedAt
+            )
+            && (
+              (!('deletedBy' in resource.data) && !('deletedBy' in request.resource.data))
+              || request.resource.data.deletedBy == resource.data.deletedBy
+            )
+          )
+          ||
+          (
             request.resource.data.deletedBy == 'learner'
             && request.resource.data.deletedAt is string
           )
           || (
             request.resource.data.messages is list
+            && request.resource.data.lastLearnerActivityAt is string
+            && (
+              (!('deletedAt' in resource.data) && !('deletedAt' in request.resource.data))
+              || request.resource.data.deletedAt == resource.data.deletedAt
+            )
+            && (
+              (!('deletedBy' in resource.data) && !('deletedBy' in request.resource.data))
+              || request.resource.data.deletedBy == resource.data.deletedBy
+            )
             && (
               (!('messages' in resource.data) && request.resource.data.messages.size() == 1)
               || (

@@ -5,6 +5,7 @@ export const CoursesPage = lazy(() => import("@/pages/CoursesPage"));
 export const CoursePage = lazy(() => import("@/pages/CoursePage"));
 export const LessonPage = lazy(() => import("@/pages/LessonPage"));
 export const ProfilePage = lazy(() => import("@/pages/ProfilePage"));
+export const FeedbackPage = lazy(() => import("@/pages/FeedbackPage"));
 export const LoginPage = lazy(() => import("@/pages/LoginPage"));
 export const RegisterPage = lazy(() => import("@/pages/RegisterPage"));
 export const FirebaseAuthActionPage = lazy(
