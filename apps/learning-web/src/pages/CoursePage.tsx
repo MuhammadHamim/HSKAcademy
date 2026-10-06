@@ -171,13 +171,13 @@ export default function CoursePage() {
               {testPapers.map((paper) => (
                 <Link
                   key={paper._id}
-                  className="grid gap-2 rounded-md border border-amber-200 bg-amber-50/50 p-4 transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-50 hover:shadow-sm dark:border-slate-700 dark:bg-linear-to-br dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/45 dark:shadow-[inset_0_1px_0_rgba(251,191,36,0.12)] dark:hover:border-amber-300/70 dark:hover:from-slate-800 dark:hover:via-slate-900 dark:hover:to-cyan-950/45 dark:hover:shadow-[0_10px_28px_rgba(8,47,73,0.3)]"
+                  className="group grid gap-2 rounded-md border border-amber-200 bg-amber-50/50 p-4 transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-50 hover:shadow-sm dark:border-cyan-400/60 dark:bg-[#101827] dark:shadow-[inset_0_1px_0_rgba(103,232,249,0.16),0_8px_24px_rgba(2,8,23,0.28)] dark:hover:border-amber-300 dark:hover:bg-[#16263c] dark:hover:shadow-[inset_0_1px_0_rgba(251,191,36,0.22),0_12px_30px_rgba(8,47,73,0.38)]"
                   to={`/course/${course.slug}/test-paper/${paper._id}`}
                 >
-                  <strong className="text-sm font-bold text-stone-800 dark:text-slate-100">
+                  <strong className="text-sm font-bold text-stone-800 dark:text-cyan-50 dark:group-hover:text-amber-100">
                     {paper.titleEn}
                   </strong>
-                  <span className="text-sm text-stone-600 dark:text-slate-300">
+                  <span className="text-sm text-stone-600 dark:text-slate-300 dark:group-hover:text-slate-100">
                     {paper.titleZh} · {paper.items.length} question sets
                   </span>
                 </Link>
