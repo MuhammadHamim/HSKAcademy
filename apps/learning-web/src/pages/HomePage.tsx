@@ -49,17 +49,18 @@ export default function HomePage() {
       </div>
 
       <section
-        className="rounded-md border border-amber-200 bg-amber-50/80 p-4 shadow-sm sm:p-5"
+        className="rounded-md border border-amber-200 bg-amber-50/80 p-4 shadow-sm sm:p-5 dark:border-amber-300/55 dark:bg-[#21170d] dark:shadow-[0_0_28px_rgba(245,158,11,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]"
         data-motion-item
       >
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
           New practice material
         </p>
-        <h2 className="mt-1 text-xl font-black text-stone-900">
+        <h2 className="mt-1 text-xl font-black text-stone-900 dark:text-amber-50">
           HSK4 test papers are now available
         </h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Open an HSK3 or HSK4 course to find test papers alongside its lessons. More papers and levels are in development.
+        <p className="mt-1 text-sm text-stone-600 dark:text-slate-300">
+          Open an HSK3 or HSK4 course to find test papers alongside its lessons.
+          More papers and levels are in development.
         </p>
       </section>
 
