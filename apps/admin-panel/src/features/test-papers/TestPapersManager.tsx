@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@/lib/realtime-query-client";
 import { CheckboxField, FieldArray, GenericForm, TextField } from "@repo/forms";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
 import { toast } from "sonner";
-import type { ExerciseType, ICourse } from "@repo/types";
+import type { ExerciseType } from "@repo/types";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { useAdminCoursesFirestoreQuery } from "@/features/content/shared/admin-firestore-queries";
 import { ScopeSelectorCard } from "@/features/content/shared/ScopeSelectorCard";
@@ -98,26 +98,63 @@ function paperToForm(paper: IAdminTestPaper): TestPaperFormValues {
 export function TestPapersManager({ accessToken }: Props) {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
-  const [courseId, setCourseId] = useState("");
+  const storedCourseId = useCurriculumScopeStore((state) => state.courseId);
+  const setStoredCourseId = useCurriculumScopeStore(
+    (state) => state.setCourse,
+  );
+  const [courseId, setCourseId] = useState(storedCourseId);
   const [papers, setPapers] = useState<IAdminTestPaper[]>([]);
   const [editing, setEditing] = useState<IAdminTestPaper | null>(null);
   const [view, setView] = useState<"form" | "manage">(searchParams.get("mode") === "manage" ? "manage" : "form");
   const [formSeed, setFormSeed] = useState(0);
   const [status, setStatus] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const currentCourse = useMemo(() => (undefined as ICourse | undefined), []);
   const coursesQuery = useAdminCoursesFirestoreQuery();
   const courses = coursesQuery.data ?? [];
   const selectedCourse = courses.find((course) => course._id === courseId);
   const access = useAdminAuthStore((state) => state.accessToken) ?? accessToken;
-  const scope = useCurriculumScopeStore();
+
+  useEffect(() => {
+    const requestedView = searchParams.get("mode");
+    if (requestedView === "form" || requestedView === "manage") {
+      setView(requestedView);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (storedCourseId && storedCourseId !== courseId) {
+      setCourseId(storedCourseId);
+    }
+  }, [courseId, storedCourseId]);
+
+  useEffect(() => {
+    let isActive = true;
+    void fetchAdminTestPaperData(courseId || undefined)
+      .then((items) => {
+        if (isActive) {
+          setPapers(items);
+        }
+      })
+      .catch((error) => {
+        if (isActive) {
+          setStatus(toErrorMessage(error));
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [courseId]);
 
   const refresh = async () => {
     setPapers(await fetchAdminTestPaperData(courseId || undefined));
   };
 
-  const setPaperRows = (replace: (rows: TestPaperFormValues["items"]) => void) => {
-    void replace;
+  const handleCourseChange = (value: string) => {
+    setCourseId(value);
+    setStoredCourseId(value);
+    setEditing(null);
+    setStatus("");
   };
 
   return (
@@ -130,9 +167,9 @@ export function TestPapersManager({ accessToken }: Props) {
           lessonOptions={[]}
           initialCourseId={courseId}
           initialLessonId=""
-          onCourseChange={(value) => { setCourseId(value); setStatus(""); void fetchAdminTestPaperData(value || undefined).then(setPapers); }}
+          onCourseChange={handleCourseChange}
           onLessonChange={() => undefined}
-          onApply={(scopeValue) => { setCourseId(scopeValue.course); scope.setCourse(scopeValue.course); void fetchAdminTestPaperData(scopeValue.course || undefined).then(setPapers); }}
+          onApply={() => undefined}
         />
       </AdminCard>
 
@@ -146,7 +183,7 @@ export function TestPapersManager({ accessToken }: Props) {
           <GenericForm<TestPaperFormValues>
             key={`${courseId}-${editing?._id ?? "new"}-${formSeed}`}
             schema={testPaperSchema}
-            initialValues={editing ? paperToForm(editing) : { titleZh: "", titleEn: "", audioUrls: [], isPublished: false, items: [emptyExerciseItem] }}
+            initialValues={editing ? paperToForm(editing) : { titleZh: "", titleEn: "", audioUrls: [], isPublished: false, items: selectedCourse ? rowsForLevel(selectedCourse.level, 1) : [emptyExerciseItem] }}
             onSubmit={async (values) => {
               if (!selectedCourse) return;
               try {
@@ -189,7 +226,7 @@ export function TestPapersManager({ accessToken }: Props) {
 
       <AdminCard className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Manage Test Papers</h3><button type="button" className="admin-button" onClick={() => { setView("manage"); void refresh(); }}>Refresh</button></div>
-        {papers.map((paper) => <div key={paper._id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/50 p-3"><div><p className="font-semibold">{paper.titleEn}</p><p className="text-xs text-muted-foreground">{paper.titleZh} · {paper.items.length} questions · {paper.isPublished ? "Published" : "Draft"}</p></div><div className="flex gap-2"><button type="button" className="admin-button" onClick={() => { setEditing(paper); setView("form"); }}>Edit</button><button type="button" className="admin-button" onClick={async () => { await deleteAdminTestPaperData(paper._id); await refresh(); toast.success("Test paper deleted"); }}>Delete</button></div></div>)}
+        {papers.map((paper) => <div key={paper._id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/50 p-3"><div><p className="font-semibold">{paper.titleEn}</p><p className="text-xs text-muted-foreground">{paper.titleZh} · {paper.items.length} questions · {paper.isPublished ? "Published" : "Draft"}</p></div><div className="flex gap-2"><button type="button" className="admin-button" onClick={() => { setCourseId(paper.course); setStoredCourseId(paper.course); setEditing(paper); setView("form"); }}>Edit</button><button type="button" className="admin-button" onClick={async () => { await deleteAdminTestPaperData(paper._id); await refresh(); toast.success("Test paper deleted"); }}>Delete</button></div></div>)}
         {papers.length === 0 ? <p className="text-sm text-muted-foreground">Select a course to load test papers.</p> : null}
       </AdminCard>
     </PageScaffold>
