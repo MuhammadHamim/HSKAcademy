@@ -13,7 +13,8 @@ type CoursePageLoaderData = {
 };
 
 export default function CoursePage() {
-  const { course, lessons, testPapers } = useLoaderData() as CoursePageLoaderData;
+  const { course, lessons, testPapers } =
+    useLoaderData() as CoursePageLoaderData;
   const [activeCurriculumTab, setActiveCurriculumTab] = useState<
     "lessons" | "test-papers"
   >("lessons");
@@ -109,49 +110,49 @@ export default function CoursePage() {
                 </span>
               </div>
               {lessons.map((lesson) => (
-            <Link
-              key={lesson._id}
-              className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/70 p-4 text-stone-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/60 hover:shadow-sm dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-red-400/60 dark:hover:bg-red-500/10"
-              to={`/course/${course.slug}/lesson/${lesson.order}`}
-              onMouseEnter={() => {
-                preloadLearningRoute(
-                  `/course/${course.slug}/lesson/${lesson.order}`,
-                );
-              }}
-              onFocus={() => {
-                preloadLearningRoute(
-                  `/course/${course.slug}/lesson/${lesson.order}`,
-                );
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <strong className="text-sm font-bold text-stone-700 dark:text-slate-200">
-                  Lesson {lesson.order}
-                </strong>
-                <span className="inline-flex rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  {lesson.type}
-                </span>
-              </div>
-              <div className="text-base font-bold text-stone-900 dark:text-slate-100">
-                {lesson.titleEn}
-              </div>
-              {shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn) ? (
-                <div className="learning-zh-contrast text-2xl font-black leading-tight text-red-700">
-                  {lesson.titleZh}
-                </div>
-              ) : null}
-              {shouldShowLocalizedLine(
-                lesson.titlePinyin,
-                shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn)
-                  ? lesson.titleZh
-                  : lesson.titleEn,
-              ) ? (
-                <div className="learning-pinyin-contrast text-xs font-semibold lowercase tracking-widest text-amber-700">
-                  {toLowercasePinyin(lesson.titlePinyin)}
-                </div>
-              ) : null}
-            </Link>
-          ))}
+                <Link
+                  key={lesson._id}
+                  className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/70 p-4 text-stone-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/60 hover:shadow-sm dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-red-400/60 dark:hover:bg-red-500/10"
+                  to={`/course/${course.slug}/lesson/${lesson.order}`}
+                  onMouseEnter={() => {
+                    preloadLearningRoute(
+                      `/course/${course.slug}/lesson/${lesson.order}`,
+                    );
+                  }}
+                  onFocus={() => {
+                    preloadLearningRoute(
+                      `/course/${course.slug}/lesson/${lesson.order}`,
+                    );
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="text-sm font-bold text-stone-700 dark:text-slate-200">
+                      Lesson {lesson.order}
+                    </strong>
+                    <span className="inline-flex rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {lesson.type}
+                    </span>
+                  </div>
+                  <div className="text-base font-bold text-stone-900 dark:text-slate-100">
+                    {lesson.titleEn}
+                  </div>
+                  {shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn) ? (
+                    <div className="learning-zh-contrast text-2xl font-black leading-tight text-red-700">
+                      {lesson.titleZh}
+                    </div>
+                  ) : null}
+                  {shouldShowLocalizedLine(
+                    lesson.titlePinyin,
+                    shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn)
+                      ? lesson.titleZh
+                      : lesson.titleEn,
+                  ) ? (
+                    <div className="learning-pinyin-contrast text-xs font-semibold lowercase tracking-widest text-amber-700">
+                      {toLowercasePinyin(lesson.titlePinyin)}
+                    </div>
+                  ) : null}
+                </Link>
+              ))}
             </>
           ) : (
             <div className="grid gap-3">
@@ -164,12 +165,13 @@ export default function CoursePage() {
                 </span>
               </div>
               <p className="text-sm text-stone-600 dark:text-slate-300">
-                Practice complete test papers with the same interactive question experience.
+                Practice complete test papers with the same interactive question
+                experience.
               </p>
               {testPapers.map((paper) => (
                 <Link
                   key={paper._id}
-                  className="grid gap-1 rounded-md border border-amber-200 bg-amber-50/50 p-4 transition hover:border-amber-400 hover:bg-amber-50 dark:border-amber-400/40 dark:bg-amber-500/10 dark:hover:border-amber-300 dark:hover:bg-amber-500/20"
+                  className="grid gap-2 rounded-md border border-amber-200 bg-amber-50/50 p-4 transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-50 hover:shadow-sm dark:border-slate-700 dark:bg-linear-to-br dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/45 dark:shadow-[inset_0_1px_0_rgba(251,191,36,0.12)] dark:hover:border-amber-300/70 dark:hover:from-slate-800 dark:hover:via-slate-900 dark:hover:to-cyan-950/45 dark:hover:shadow-[0_10px_28px_rgba(8,47,73,0.3)]"
                   to={`/course/${course.slug}/test-paper/${paper._id}`}
                 >
                   <strong className="text-sm font-bold text-stone-800 dark:text-slate-100">
