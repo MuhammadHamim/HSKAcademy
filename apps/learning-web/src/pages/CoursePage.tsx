@@ -3,14 +3,16 @@ import type { ICourse, ILesson } from "@repo/types";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { preloadLearningRoute } from "@/Route/route-preload";
+import type { LearnerTestPaper } from "@/features/test-papers/services/firestore-test-paper.service";
 
 type CoursePageLoaderData = {
   course: ICourse;
   lessons: ILesson[];
+  testPapers: LearnerTestPaper[];
 };
 
 export default function CoursePage() {
-  const { course, lessons } = useLoaderData() as CoursePageLoaderData;
+  const { course, lessons, testPapers } = useLoaderData() as CoursePageLoaderData;
   const standardCount = lessons.filter(
     (lesson) => lesson.type === "standard",
   ).length;
@@ -69,7 +71,7 @@ export default function CoursePage() {
               0 / {lessons.length} completed
             </span>
           </div>
-          {lessons.map((lesson) => (
+            {lessons.map((lesson) => (
             <Link
               key={lesson._id}
               className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/60 hover:shadow-sm"
@@ -113,6 +115,22 @@ export default function CoursePage() {
               ) : null}
             </Link>
           ))}
+            {course.level === 3 || course.level === 4 ? (
+              <div className="mt-4 grid gap-3 border-t border-stone-200 pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xl font-black text-stone-900">Test Papers</h3>
+                  <span className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">New</span>
+                </div>
+                <p className="text-sm text-stone-600">Practice complete HSK {course.level} test papers with the same interactive question experience.</p>
+                {testPapers.map((paper) => (
+                  <Link key={paper._id} className="grid gap-1 rounded-md border border-amber-200 bg-amber-50/50 p-4 transition hover:border-amber-400 hover:bg-amber-50" to={`/course/${course.slug}/test-paper/${paper._id}`}>
+                    <strong className="text-sm font-bold text-stone-800">{paper.titleEn}</strong>
+                    <span className="text-sm text-stone-600">{paper.titleZh} · {paper.items.length} question sets</span>
+                  </Link>
+                ))}
+                {testPapers.length === 0 ? <p className="text-sm text-stone-500">Test papers are being prepared for this course.</p> : null}
+              </div>
+            ) : null}
         </div>
 
         <aside className="grid gap-4" data-motion-item>

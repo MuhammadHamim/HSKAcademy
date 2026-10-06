@@ -48,6 +48,21 @@ export default function HomePage() {
         />
       </div>
 
+      <section
+        className="rounded-md border border-amber-200 bg-amber-50/80 p-4 shadow-sm sm:p-5"
+        data-motion-item
+      >
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">
+          New practice material
+        </p>
+        <h2 className="mt-1 text-xl font-black text-stone-900">
+          HSK4 test papers are now available
+        </h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Open an HSK3 or HSK4 course to find test papers alongside its lessons. More papers and levels are in development.
+        </p>
+      </section>
+
       <section className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]">
         <div
           className="grid gap-4 rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"

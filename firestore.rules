@@ -109,6 +109,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /testPapers/{testPaperId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
     match /dictionaryEntries/{entryId} {
       allow read: if true;
       allow write: if isAdmin();

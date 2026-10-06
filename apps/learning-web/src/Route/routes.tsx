@@ -8,11 +8,13 @@ import {
 } from "@/components/loading/PageSkeleton";
 import { courseLoader } from "@/pages/CoursePage.loader";
 import { lessonLoader } from "@/pages/LessonPage.loader";
+import { testPaperLoader } from "@/pages/TestPaperPage.loader";
 import {
   HomePage,
   CoursesPage,
   CoursePage,
   LessonPage,
+  TestPaperPage,
   ProfilePage,
   FeedbackPage,
   LoginPage,
@@ -219,6 +221,20 @@ export const routes: RouteObject[] = [
           <ProtectedRoute>
             <SuspenseWrapper variant="lesson">
               <LessonPage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "course/:courseSlug/test-paper/:testPaperId",
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="lesson" />
+        ),
+        loader: testPaperLoader,
+        element: (
+          <ProtectedRoute>
+            <SuspenseWrapper variant="lesson">
+              <TestPaperPage />
             </SuspenseWrapper>
           </ProtectedRoute>
         ),

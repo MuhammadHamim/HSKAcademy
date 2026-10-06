@@ -83,6 +83,14 @@ const NAV_SECTIONS: NavSection[] = [
           { to: "/exercises?mode=manage", label: "Manage / Update" },
         ],
       },
+      {
+        to: "/test-papers",
+        label: "Test Papers",
+        children: [
+          { to: "/test-papers?mode=form", label: "Create" },
+          { to: "/test-papers?mode=manage", label: "Manage / Update" },
+        ],
+      },
     ],
   },
   {
@@ -103,6 +111,7 @@ const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
   { to: "/vocabulary", label: "Vocabulary" },
   { to: "/grammar", label: "Grammar" },
   { to: "/exercises", label: "Exercises" },
+  { to: "/test-papers", label: "Test Papers" },
   { to: "/users", label: "Users" },
   { to: "/feedback", label: "Feedback" },
 ];
@@ -117,6 +126,7 @@ const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
   "/vocabulary": () => import("@/pages/VocabularyPage"),
   "/grammar": () => import("@/pages/GrammarPage"),
   "/exercises": () => import("@/pages/ExercisesPage"),
+  "/test-papers": () => import("@/pages/TestPapersPage"),
   "/users": () => import("@/pages/UsersPage"),
   "/feedback": () => import("@/pages/FeedbackPage"),
 };
