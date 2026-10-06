@@ -250,6 +250,17 @@ function resolveExerciseQuestionCount(exercise: IExercise): number {
   };
 
   if (Array.isArray(payload.questions)) {
+    if (exercise.type === "choose-right-answers") {
+      return payload.questions.reduce((total, passage) => {
+        if (!passage || typeof passage !== "object") {
+          return total;
+        }
+
+        const nestedQuestions = (passage as { questions?: unknown }).questions;
+        return total + (Array.isArray(nestedQuestions) ? nestedQuestions.length : 0);
+      }, 0);
+    }
+
     let count = payload.questions.filter(Boolean).length;
 
     // Match Sentences can use the first payload question as the example when
