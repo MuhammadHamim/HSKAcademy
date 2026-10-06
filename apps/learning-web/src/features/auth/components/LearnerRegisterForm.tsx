@@ -10,7 +10,13 @@ import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import { AuthShell } from "./AuthShell";
 
-export function LearnerRegisterForm() {
+type LearnerRegisterFormProps = {
+  redirectPath?: string;
+};
+
+export function LearnerRegisterForm({
+  redirectPath = "/profile",
+}: LearnerRegisterFormProps) {
   const navigate = useNavigate();
   const setSession = useLearnerAuthStore((state) => state.setSession);
   const toastError = useLearnerToastStore((state) => state.error);
@@ -47,7 +53,7 @@ export function LearnerRegisterForm() {
       });
       setSession(result.accessToken, result.user);
       toastSuccess("Account ready", "Your learner profile is now active.");
-      navigate("/profile", { replace: true });
+      navigate(redirectPath, { replace: true });
     } catch (submitError) {
       const message =
         submitError instanceof Error
@@ -67,7 +73,7 @@ export function LearnerRegisterForm() {
       const result = await registerLearnerWithGoogleFirebase();
       setSession(result.accessToken, result.user);
       toastSuccess("Account ready", "Your learner profile is now active.");
-      navigate("/profile", { replace: true });
+      navigate(redirectPath, { replace: true });
     } catch (submitError) {
       const message =
         submitError instanceof Error
@@ -213,6 +219,7 @@ export function LearnerRegisterForm() {
           <Link
             className="font-semibold text-red-700 hover:text-red-800"
             to="/login"
+            state={{ from: redirectPath }}
           >
             Sign in
           </Link>

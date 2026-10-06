@@ -150,9 +150,11 @@ export const routes: RouteObject[] = [
           <PageSkeleton className="mt-4" variant="lesson" />
         ),
         element: (
-          <SuspenseWrapper variant="lesson">
-            <VocabularyListPage />
-          </SuspenseWrapper>
+          <ProtectedRoute>
+            <SuspenseWrapper variant="lesson">
+              <VocabularyListPage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
         ),
       },
       {
@@ -161,9 +163,11 @@ export const routes: RouteObject[] = [
           <PageSkeleton className="mt-4" variant="home" />
         ),
         element: (
-          <SuspenseWrapper variant="home">
-            <VocabGymPage />
-          </SuspenseWrapper>
+          <ProtectedRoute>
+            <SuspenseWrapper variant="home">
+              <VocabGymPage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
         ),
       },
       {
@@ -172,9 +176,11 @@ export const routes: RouteObject[] = [
           <PageSkeleton className="mt-4" variant="home" />
         ),
         element: (
-          <SuspenseWrapper variant="home">
-            <VocabGymPracticePage />
-          </SuspenseWrapper>
+          <ProtectedRoute>
+            <SuspenseWrapper variant="home">
+              <VocabGymPracticePage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
         ),
       },
       {
@@ -196,9 +202,11 @@ export const routes: RouteObject[] = [
         ),
         loader: lessonLoader,
         element: (
-          <SuspenseWrapper variant="lesson">
-            <LessonPage />
-          </SuspenseWrapper>
+          <ProtectedRoute>
+            <SuspenseWrapper variant="lesson">
+              <LessonPage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
         ),
       },
     ],

@@ -11,10 +11,25 @@ import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import { AuthShell } from "./AuthShell";
 
 type LocationState = {
-  from?: {
-    pathname?: string;
-  };
+  from?: string | { pathname?: string; search?: string; hash?: string };
 };
+
+function getRedirectPath(state: unknown): string {
+  if (!state || typeof state !== "object") {
+    return "/profile";
+  }
+
+  const from = (state as LocationState).from;
+  if (typeof from === "string" && from.startsWith("/")) {
+    return from;
+  }
+
+  if (from && typeof from === "object" && from.pathname?.startsWith("/")) {
+    return `${from.pathname}${from.search ?? ""}${from.hash ?? ""}`;
+  }
+
+  return "/profile";
+}
 
 export function LearnerLoginForm() {
   const navigate = useNavigate();
@@ -30,8 +45,7 @@ export function LearnerLoginForm() {
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
   const redirectPath = useMemo(() => {
-    const state = location.state as LocationState | undefined;
-    return state?.from?.pathname || "/profile";
+    return getRedirectPath(location.state);
   }, [location.state]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -179,6 +193,7 @@ export function LearnerLoginForm() {
           <Link
             className="font-semibold text-red-700 hover:text-red-800"
             to="/register"
+            state={{ from: redirectPath }}
           >
             Create account
           </Link>
