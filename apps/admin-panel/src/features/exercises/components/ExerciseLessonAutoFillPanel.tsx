@@ -6,6 +6,7 @@ import {
   parseJsonObject,
   stringifyPrettyJson,
 } from "@/features/content/shared/helpers";
+import { getExercisePayloadTemplate } from "@/features/content/shared/helpers";
 import { PasteFormatModal } from "@/features/content/shared/PasteFormatModal";
 import {
   getLessonExerciseAutoFillHint,
@@ -15,16 +16,19 @@ import {
 import {
   getDefaultExerciseSection,
   defaultExerciseType,
+  emptyExerciseItem,
   type CreateExercisesValues,
 } from "@/features/exercises/schemas";
 
 type ExerciseLessonAutoFillPanelProps = {
   disabled?: boolean;
+  autoExpandRows?: boolean;
   onStatus: (message: string) => void;
 };
 
 export function ExerciseLessonAutoFillPanel({
   disabled = false,
+  autoExpandRows = false,
   onStatus,
 }: ExerciseLessonAutoFillPanelProps) {
   const { getValues, setValue } = useFormContext<CreateExercisesValues>();
@@ -80,14 +84,28 @@ export function ExerciseLessonAutoFillPanel({
       );
 
       const currentRows = getValues("items") ?? [];
-      if (currentRows.length === 0) {
+      if (currentRows.length === 0 && !autoExpandRows) {
         throw new Error("Add exercise rows first.");
       }
 
-      const rowsToApply = Math.min(currentRows.length, sortedItems.length);
+      const rowsToApply = autoExpandRows
+        ? sortedItems.length
+        : Math.min(currentRows.length, sortedItems.length);
       let appliedRows = 0;
 
-      const nextRows = currentRows.map((row, index) => {
+      const rowsForAutoFill = autoExpandRows
+        ? sortedItems.map((item, index) =>
+            currentRows[index] ?? {
+              ...emptyExerciseItem,
+              type: item.type,
+              section: getDefaultExerciseSection(item.type),
+              order: item.order || index + 1,
+              payloadJson: getExercisePayloadTemplate(item.type),
+            },
+          )
+        : currentRows;
+
+      const nextRows = rowsForAutoFill.map((row, index) => {
         if (index >= rowsToApply) {
           return row;
         }
@@ -142,9 +160,9 @@ export function ExerciseLessonAutoFillPanel({
       });
 
       const missingRows =
-        currentRows.length > rowsToApply
+        rowsForAutoFill.length > rowsToApply
           ? Array.from(
-              { length: currentRows.length - rowsToApply },
+              { length: rowsForAutoFill.length - rowsToApply },
               (_, offset) => rowsToApply + offset + 1,
             )
           : [];
@@ -155,7 +173,7 @@ export function ExerciseLessonAutoFillPanel({
       }
 
       const statusParts = [
-        `Lesson auto-fill applied to ${appliedRows}/${currentRows.length} row(s).`,
+        `Lesson auto-fill applied to ${appliedRows}/${rowsForAutoFill.length} row(s).`,
       ];
 
       if (missingRows.length > 0) {

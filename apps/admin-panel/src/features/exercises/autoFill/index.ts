@@ -303,6 +303,49 @@ function normalizeExamplesPayload(payloadPatch: Record<string, unknown>) {
   return normalizedPayload;
 }
 
+function normalizeExercisePayloadAliases(
+  type: ExerciseType,
+  payloadPatch: Record<string, unknown>,
+) {
+  if (
+    type !== "listen-decide-true-false-sentence" &&
+    type !== "read-decide-true-false-sentence"
+  ) {
+    return payloadPatch;
+  }
+
+  const normalizeEntry = (value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return value;
+    }
+
+    const entry = { ...(value as Record<string, unknown>) };
+    if (
+      typeof entry.sentenceZh !== "string" ||
+      entry.sentenceZh.trim().length === 0
+    ) {
+      entry.sentenceZh = entry.zh;
+    }
+    if (
+      typeof entry.sentenceEn !== "string" ||
+      entry.sentenceEn.trim().length === 0
+    ) {
+      entry.sentenceEn = entry.en;
+    }
+    return entry;
+  };
+
+  return {
+    ...payloadPatch,
+    questions: Array.isArray(payloadPatch.questions)
+      ? payloadPatch.questions.map(normalizeEntry)
+      : payloadPatch.questions,
+    examples: Array.isArray(payloadPatch.examples)
+      ? payloadPatch.examples.map(normalizeEntry)
+      : payloadPatch.examples,
+  };
+}
+
 function toPayloadPatchTemplate(type: ExerciseType) {
   try {
     const payloadTemplate = parseJsonObject(getExercisePayloadTemplate(type));
@@ -433,7 +476,10 @@ export async function parseExerciseAutoFillText(
     `Exercise ${type} auto-fill`,
   );
 
-  const normalizedPayloadPatch = normalizeExamplesPayload(parsed.payloadPatch);
+  const normalizedPayloadPatch = normalizeExercisePayloadAliases(
+    type,
+    normalizeExamplesPayload(parsed.payloadPatch),
+  );
 
   validatePayloadPatch(type, normalizedPayloadPatch);
 
@@ -480,7 +526,10 @@ export async function parseLessonExerciseAutoFillText(
       throw new Error(`Auto-fill is not available for "${item.type}" yet.`);
     }
 
-    const normalizedPayloadPatch = normalizeExamplesPayload(item.payloadPatch);
+    const normalizedPayloadPatch = normalizeExercisePayloadAliases(
+      item.type,
+      normalizeExamplesPayload(item.payloadPatch),
+    );
     validatePayloadPatch(item.type, normalizedPayloadPatch);
 
     return {

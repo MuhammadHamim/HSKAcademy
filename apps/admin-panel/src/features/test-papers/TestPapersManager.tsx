@@ -39,6 +39,8 @@ const HSK4_ROWS: Array<{ type: ExerciseType; section: "Listening" | "Reading" | 
   { type: "listen-decide-true-false-sentence", section: "Listening" },
   { type: "listen-choose-options", section: "Listening" },
   { type: "listen-choose-options", section: "Listening" },
+  { type: "listen-choose-options", section: "Listening" },
+  { type: "listen-choose-options", section: "Listening" },
   { type: "fill-the-blanks", section: "Reading" },
   { type: "fill-the-blanks", section: "Reading" },
   { type: "rearrange-sentences", section: "Reading" },
@@ -172,7 +174,7 @@ export function TestPapersManager({ accessToken }: Props) {
             <div className="grid gap-4 md:grid-cols-2"><TextField name="titleZh" label="Title (Chinese)" /><TextField name="titleEn" label="Title (English)" /></div>
             <LessonListeningAudioPlaylistField name="audioUrls" label="Test Paper Listening Audio" accessToken={access} description="Upload up to five tracks. They appear in the Listening tab like lesson audio." />
             <CheckboxField name="isPublished" label="Publish to learners" />
-            {!editing ? <ExerciseLessonAutoFillPanel disabled={!selectedCourse || isSubmitting} onStatus={setStatus} /> : null}
+            {!editing ? <ExerciseLessonAutoFillPanel autoExpandRows disabled={!selectedCourse || isSubmitting} onStatus={setStatus} /> : null}
             <FieldArray<TestPaperFormValues> name="items">
               {(array) => <div className="space-y-4">
                 {!editing ? <div className="flex flex-wrap gap-2"><button type="button" className="admin-button" disabled={selectedCourse?.level !== 3} onClick={() => array.replace(rowsForLevel(3, 1))}>Add HSK3 Test Paper Set</button><button type="button" className="admin-button" disabled={selectedCourse?.level !== 4} onClick={() => array.replace(rowsForLevel(4, 1))}>Add HSK4 Test Paper Set</button><button type="button" className="admin-button" onClick={() => array.append(emptyExerciseItem as TestPaperFormValues["items"][number])}><Plus size={14} /> Add Question</button></div> : null}
