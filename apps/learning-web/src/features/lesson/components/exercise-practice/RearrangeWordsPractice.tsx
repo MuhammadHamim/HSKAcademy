@@ -186,6 +186,13 @@ function resolveTokenOrderLabel(token: RearrangeWordsToken): string {
   return toOrderLetters(token.order);
 }
 
+function buildDefaultBankOrder(tokens: RearrangeWordsToken[]): string[] {
+  return tokens
+    .slice()
+    .sort((left, right) => left.order - right.order)
+    .map((token) => token.id);
+}
+
 function renderTokenLocalizedTextStack(args: {
   token: RearrangeWordsToken;
   visibility: RearrangeWordsVisibility;
@@ -339,7 +346,7 @@ export function RearrangeWordsPractice({
     const nextBankOrder: Record<string, string[]> = {};
 
     sortedQuestions.forEach((question) => {
-      nextBankOrder[question.id] = question.tokens.map((token) => token.id);
+      nextBankOrder[question.id] = buildDefaultBankOrder(question.tokens);
     });
 
     setArrangedByQuestion({});
@@ -756,7 +763,7 @@ export function RearrangeWordsPractice({
                   setBankOrderByQuestion((current) => {
                     const existing =
                       current[question.id] ??
-                      question.tokens.map((token) => token.id);
+                      buildDefaultBankOrder(question.tokens);
 
                     return {
                       ...current,
