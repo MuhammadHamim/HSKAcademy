@@ -89,7 +89,7 @@ export default function CoursePage() {
                 type="button"
                 onClick={() => setActiveCurriculumTab("test-papers")}
                 className={[
-                  "rounded-md border px-3 py-2 text-sm font-bold transition-colors",
+                  "attention-glow rounded-md border px-3 py-2 text-sm font-bold transition-colors",
                   activeCurriculumTab === "test-papers"
                     ? "border-amber-300 bg-amber-50 text-amber-700 shadow-sm dark:border-amber-300/75 dark:bg-[#24180d] dark:text-amber-100 dark:ring-1 dark:ring-amber-300/35 dark:shadow-[0_0_20px_rgba(245,158,11,0.18)]"
                     : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:bg-slate-800",

@@ -49,7 +49,7 @@ export default function HomePage() {
       </div>
 
       <section
-        className="rounded-md border border-amber-200 bg-amber-50/80 p-4 shadow-sm sm:p-5 dark:border-amber-300/55 dark:bg-[#21170d] dark:shadow-[0_0_28px_rgba(245,158,11,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]"
+        className="attention-glow rounded-md border border-amber-200 bg-amber-50/80 p-4 shadow-sm sm:p-5 dark:border-amber-300/55 dark:bg-[#21170d] dark:shadow-[0_0_28px_rgba(245,158,11,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]"
         data-motion-item
       >
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">

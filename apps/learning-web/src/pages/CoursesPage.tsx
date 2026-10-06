@@ -51,6 +51,21 @@ export default function CoursesPage() {
           listening, grammar, and exercise workflows.
         </p>
       </article>
+      <article
+        className="attention-glow rounded-md border border-amber-200 bg-linear-to-br from-amber-50 via-orange-50 to-rose-50 p-4 shadow-sm sm:p-5 dark:border-amber-300/55 dark:from-[#21170d] dark:via-[#24150f] dark:to-[#27131b] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+        data-motion-item
+      >
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
+          New practice material
+        </p>
+        <h2 className="mt-1 text-xl font-black text-stone-900 dark:text-amber-50">
+          HSK4 test papers are now available
+        </h2>
+        <p className="mt-1 text-sm text-stone-600 dark:text-slate-300">
+          Open an HSK3 or HSK4 course to find test papers alongside its lessons.
+          More papers and levels are in development.
+        </p>
+      </article>
       {isError ? (
         <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           Could not load courses. Please refresh the page.

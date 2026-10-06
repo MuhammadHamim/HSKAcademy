@@ -178,6 +178,27 @@ button:not(:disabled):active,
   }
 }
 
+@keyframes attention-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0), 0 0 0 rgba(245, 158, 11, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12), 0 0 24px rgba(245, 158, 11, 0.2);
+  }
+}
+
+.attention-glow {
+  animation: attention-glow 3.8s ease-in-out infinite;
+  will-change: box-shadow;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attention-glow {
+    animation: none;
+  }
+}
+
 .skeleton-block {
   --skeleton-base: color-mix(in oklab, var(--card) 76%, var(--muted) 24%);
   --skeleton-highlight: color-mix(
