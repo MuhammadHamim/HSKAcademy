@@ -129,6 +129,20 @@ export function ListeningStickyAudioPlayer({
     return true;
   };
 
+  const selectTrack = (nextIndex: number) => {
+    if (
+      nextIndex < 0 ||
+      nextIndex >= playlist.length ||
+      nextIndex === trackIndexRef.current
+    ) {
+      return;
+    }
+
+    const audio = audioRef.current;
+    autoplayNextTrackRef.current = Boolean(audio && !audio.paused);
+    setTrackIndex(nextIndex);
+  };
+
   useEffect(() => {
     trackIndexRef.current = trackIndex;
   }, [trackIndex]);
@@ -549,6 +563,33 @@ export function ListeningStickyAudioPlayer({
               <SkipForward size={14} aria-hidden />
             </button>
           </div>
+
+          {playlist.length > 1 ? (
+            <div className="mx-auto grid w-full grid-cols-2 gap-2 sm:w-[30%] lg:w-[25%]">
+              <button
+                type="button"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                title="Previous audio track"
+                aria-label="Previous audio track"
+                disabled={trackIndex === 0}
+                onClick={() => selectTrack(trackIndex - 1)}
+              >
+                <SkipBack size={14} aria-hidden />
+                Previous
+              </button>
+              <button
+                type="button"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                title="Next audio track"
+                aria-label="Next audio track"
+                disabled={trackIndex === playlist.length - 1}
+                onClick={() => selectTrack(trackIndex + 1)}
+              >
+                Next
+                <SkipForward size={14} aria-hidden />
+              </button>
+            </div>
+          ) : null}
 
           <div className="mx-auto grid w-full grid-cols-[2.6rem_1fr_2.6rem] items-center gap-2 sm:w-[30%] lg:w-[25%]">
             <button
