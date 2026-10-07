@@ -8,12 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import type { LearnerActivityContext } from "@repo/types";
 import {
   endLearnerActivity,
   heartbeatLearnerActivity,
   startLearnerActivity,
-} from "@repo/queries";
-import type { LearnerActivityContext } from "@repo/types";
+} from "./activity.service";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
 
