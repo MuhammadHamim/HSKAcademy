@@ -109,7 +109,14 @@ export function LearnerLoginForm() {
       title="Learner Login"
       subtitle="Continue with Google to sync lesson completion, exercise attempts, and profile progress across devices."
     >
-      <div className="grid gap-4">
+      <div className="mx-auto grid w-full max-w-md gap-5">
+        <div className="grid gap-1">
+          <h2 className="text-lg font-bold text-foreground">Welcome back</h2>
+          <p className="text-sm text-muted-foreground">
+            Use your Google account to continue learning.
+          </p>
+        </div>
+
         {error ? (
           <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
             {error}
@@ -118,7 +125,7 @@ export function LearnerLoginForm() {
 
         <button
           type="button"
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-70"
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-md border border-red-700 bg-red-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-70"
           disabled={submitting || googleSubmitting}
           onClick={() => {
             void onGoogleSignIn();
@@ -128,9 +135,10 @@ export function LearnerLoginForm() {
           {googleSubmitting ? "Connecting to Google..." : "Continue with Google"}
         </button>
 
-        <div className="mt-2 text-xs text-stone-600">
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
+          <span>New to HSK Academy?</span>
           <Link
-            className="font-semibold text-red-700 hover:text-red-800"
+            className="font-bold text-red-700 hover:text-red-800"
             to="/register"
             state={{ from: redirectPath }}
           >

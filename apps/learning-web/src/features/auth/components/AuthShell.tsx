@@ -125,7 +125,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
 
         <section
           ref={panelRef}
-          className="rounded-md border border-border/80 bg-card p-4 shadow-sm sm:p-6"
+          className="flex min-h-[18rem] flex-col justify-center rounded-md border border-border/80 bg-card p-4 shadow-sm sm:p-8"
         >
           {children}
         </section>
