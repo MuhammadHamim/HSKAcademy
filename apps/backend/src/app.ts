@@ -11,6 +11,7 @@ import notFound from "@/lib/middlewares/notFound.js";
 import { globalLimiter } from "@/lib/middlewares/rateLimiter.js";
 import { registerControllers } from "@/lib/core/registerControllers.js";
 import { pingRedis } from "@/lib/redis/redis.client.js";
+import { connectDB } from "@/lib/db.js";
 
 // ─── Module imports ───────────────────────────────────────────
 import { PingController } from "@/app/modules/ping/ping.controller.js";
@@ -77,6 +78,27 @@ app.get("/api/health", async (_req: Request, res: Response) => {
       timestamp: new Date().toISOString(),
     },
   });
+});
+
+app.use(async (req: Request, _res: Response, next) => {
+  const path = req.path || "";
+  const isHealthPath =
+    path === "/" ||
+    path === "/api/health" ||
+    path === "/api/v1/ping/health" ||
+    path === "/api/v1/ping/health/";
+
+  if (isHealthPath) {
+    next();
+    return;
+  }
+
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    next(error);
+  }
 });
 
 // If required environment is invalid, return explicit 503 instead of crashing the function.
