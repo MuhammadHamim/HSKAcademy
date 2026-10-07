@@ -7,6 +7,7 @@ import {
   Layers3,
   LogOut,
   MessageSquare,
+  Activity,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAdminAuthStore } from "@/stores/auth-store";
@@ -99,6 +100,12 @@ const NAV_SECTIONS: NavSection[] = [
     icon: MessageSquare,
     items: [{ to: "/feedback", label: "Learner Feedback" }],
   },
+  {
+    id: "insights",
+    label: "Insights",
+    icon: Activity,
+    items: [{ to: "/activity", label: "Learner Activity" }],
+  },
 ];
 
 const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
@@ -114,6 +121,7 @@ const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
   { to: "/test-papers", label: "Test Papers" },
   { to: "/users", label: "Users" },
   { to: "/feedback", label: "Feedback" },
+  { to: "/activity", label: "Activity" },
 ];
 
 const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
@@ -129,6 +137,7 @@ const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
   "/test-papers": () => import("@/pages/TestPapersPage"),
   "/users": () => import("@/pages/UsersPage"),
   "/feedback": () => import("@/pages/FeedbackPage"),
+  "/activity": () => import("@/pages/ActivityPage"),
 };
 
 function preloadAdminRoute(to: string): void {

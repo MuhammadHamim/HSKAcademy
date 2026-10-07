@@ -16,6 +16,10 @@ import { pingRedis } from "@/lib/redis/redis.client.js";
 import { PingController } from "@/app/modules/ping/ping.controller.js";
 import { MediaController } from "@/app/modules/media/media.controller.js";
 import { FirebaseAdminAccountController } from "@/app/modules/admin/firebase-admin-account.controller.js";
+import {
+  ActivityController,
+  AdminActivityController,
+} from "@/app/modules/activity/activity.controller.js";
 
 const app: Application = express();
 
@@ -107,6 +111,8 @@ registerControllers(app, [
   PingController,
   MediaController,
   FirebaseAdminAccountController,
+  ActivityController,
+  AdminActivityController,
 ]);
 
 // 404 + global error handler

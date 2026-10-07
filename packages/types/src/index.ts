@@ -6,6 +6,8 @@ export interface ApiResponse<T> {
   meta?: PaginationMeta;
 }
 
+export * from "./activity";
+
 export interface PaginationMeta {
   total: number;
   page: number;

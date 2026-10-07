@@ -1,0 +1,58 @@
+import { Document } from "mongoose";
+
+export type ActivitySection =
+  | "vocabulary"
+  | "reading"
+  | "grammar"
+  | "characters"
+  | "flashcards"
+  | "exercises"
+  | "other";
+
+export interface ActivityContext {
+  routePath?: string;
+  courseId?: string;
+  courseSlug?: string;
+  lessonId?: string;
+  lessonOrder?: number;
+  lessonTitle?: string;
+  section?: ActivitySection;
+  sectionLabel?: string;
+}
+
+export interface ActivitySegment extends ActivityContext {
+  startedAt: Date;
+  endedAt?: Date;
+  durationSeconds: number;
+}
+
+export interface IActivitySession {
+  sessionId: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  startedAt: Date;
+  lastActivityAt: Date;
+  endedAt?: Date;
+  durationSeconds: number;
+  currentContext?: ActivityContext;
+  segments: ActivitySegment[];
+  expiresAt: Date;
+}
+
+export interface IActivitySessionDocument
+  extends Document,
+    IActivitySession {}
+
+export interface ActivityWriteInput {
+  sessionId: string;
+  context?: ActivityContext;
+}
+
+export interface ActivityListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  from?: string;
+  to?: string;
+}

@@ -28,6 +28,7 @@ const ExercisesPage = lazy(() => import("@/pages/ExercisesPage"));
 const TestPapersPage = lazy(() => import("@/pages/TestPapersPage"));
 const UsersPage = lazy(() => import("@/pages/UsersPage"));
 const FeedbackPage = lazy(() => import("@/pages/FeedbackPage"));
+const ActivityPage = lazy(() => import("@/pages/ActivityPage"));
 
 function RouteLoadingFallback() {
   return (
@@ -123,6 +124,10 @@ const router = createBrowserRouter([
           {
             path: "/feedback",
             element: withSuspense(<FeedbackPage />),
+          },
+          {
+            path: "/activity",
+            element: withSuspense(<ActivityPage />),
           },
         ],
       },

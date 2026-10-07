@@ -48,6 +48,7 @@ import { requestDictionaryModalOpen } from "@/features/dictionary/components/dic
 import { SelectionDictionaryAction } from "@/features/dictionary/components/SelectionDictionaryAction";
 import { preloadLearningRoute } from "@/Route/route-preload";
 import { LearnerFeedbackModal } from "@/features/feedback/components/LearnerFeedbackModal";
+import { ActivityTrackingProvider } from "@/features/activity/ActivityTrackingProvider";
 import {
   isLearnerFeedbackUnread,
   useLearnerFeedback,
@@ -1255,7 +1256,9 @@ export function RootLayout() {
               {isLoading ? (
                 <PageSkeleton variant={getSkeletonVariant(loadingTargetPath)} />
               ) : (
-                <Outlet />
+                <ActivityTrackingProvider routePath={location.pathname}>
+                  <Outlet />
+                </ActivityTrackingProvider>
               )}
             </div>
           </div>

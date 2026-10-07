@@ -45,6 +45,9 @@ import type {
   IDictionarySearchParams,
   IDictionarySearchResponse,
   ThemePreference,
+  AdminActivitySession,
+  AdminActivitySummary,
+  LearnerActivityContext,
 } from "@repo/types";
 import { createApiClient } from "@repo/utils";
 
@@ -1628,7 +1631,7 @@ export function useAdminListQuery<T>(
           headers: authHeaders(accessToken),
         },
       );
-      return unwrap(response);
+      return unwrapWithMeta(response);
     },
     enabled: Boolean(normalizedToken) && (options?.enabled ?? true),
     staleTime: options?.staleTime,
@@ -1765,6 +1768,84 @@ export async function fetchAuthMe(accessToken?: string) {
     headers: authHeaders(accessToken),
   });
   return unwrap(response);
+}
+
+export async function startLearnerActivity(
+  sessionId: string,
+  context: LearnerActivityContext,
+  accessToken?: string,
+) {
+  const response = await apiClient.post<ApiResponse<{ sessionId: string }>>(
+    "/activity/sessions",
+    { sessionId, context },
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
+async function updateLearnerActivity(
+  sessionId: string,
+  context: LearnerActivityContext,
+  accessToken: string | undefined,
+  action: "heartbeat" | "end",
+) {
+  const response = await apiClient.post<ApiResponse<{ sessionId: string }>>(
+    `/activity/sessions/${sessionId}/${action}`,
+    { sessionId, context },
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
+export function heartbeatLearnerActivity(
+  sessionId: string,
+  context: LearnerActivityContext,
+  accessToken?: string,
+) {
+  return updateLearnerActivity(sessionId, context, accessToken, "heartbeat");
+}
+
+export function endLearnerActivity(
+  sessionId: string,
+  context: LearnerActivityContext,
+  accessToken?: string,
+) {
+  return updateLearnerActivity(sessionId, context, accessToken, "end");
+}
+
+export async function fetchAdminActivity(
+  accessToken?: string,
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  const response = await apiClient.get<ApiResponse<AdminActivitySummary[]>>(
+    `/admin/activity?${toQueryParams(params).toString()}`,
+    { headers: authHeaders(accessToken) },
+  );
+  return { data: response.data.data, meta: response.data.meta };
+}
+
+export async function fetchAdminUserActivity(
+  userId: string,
+  accessToken?: string,
+) {
+  const response = await apiClient.get<ApiResponse<AdminActivitySession[]>>(
+    `/admin/activity/${encodeURIComponent(userId)}`,
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
+export function useAdminUserActivityQuery(
+  userId: string,
+  accessToken?: string,
+) {
+  const normalizedUserId = userId.trim();
+  return useQuery({
+    queryKey: ["admin", "activity", normalizedUserId],
+    queryFn: () => fetchAdminUserActivity(normalizedUserId, accessToken),
+    enabled: Boolean(normalizedUserId && accessToken),
+    staleTime: 15_000,
+  });
 }
 
 export async function fetchUserThemePreference(accessToken?: string) {

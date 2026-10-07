@@ -35,6 +35,7 @@ import {
 import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import { stopAllAudioPlayback } from "@/lib/audio";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
+import { useActivityTracking } from "@/features/activity/ActivityTrackingProvider";
 
 const LazyVocabularyTab = lazy(async () => {
   const module = await import("./VocabularyTab");
@@ -211,6 +212,7 @@ export function LessonPage() {
   );
   const [flashcardDirection, setFlashcardDirection] =
     useState<VocabGymFlashDirection>("zh-en");
+  const { updateContext } = useActivityTracking();
 
   const sortedLessons = useMemo(
     () => data.lessons.slice().sort((left, right) => left.order - right.order),
@@ -272,6 +274,21 @@ export function LessonPage() {
     activeStandardTab,
     exerciseCount: exercises.length,
   });
+
+  useEffect(() => {
+    updateContext({
+      routePath: window.location.pathname,
+      courseId: data.course._id,
+      courseSlug: data.course.slug,
+      lessonId: data.lesson._id,
+      lessonOrder: data.lesson.order,
+      lessonTitle: data.lesson.titleEn,
+      section: activeStandardTab,
+      sectionLabel:
+        STANDARD_TABS.find((tab) => tab.key === activeStandardTab)?.label ??
+        activeStandardTab,
+    });
+  }, [activeStandardTab, data.course, data.lesson, updateContext]);
 
   useEffect(() => {
     if (!nextStandardTabKey) {
