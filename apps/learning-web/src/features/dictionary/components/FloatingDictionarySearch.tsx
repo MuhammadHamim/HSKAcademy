@@ -1,6 +1,4 @@
 import {
-  Suspense,
-  lazy,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -36,11 +34,7 @@ import {
   DICTIONARY_MODAL_OPEN_EVENT,
   type DictionaryModalOpenRequest,
 } from "./dictionary-modal-events";
-
-const HanziStrokeOrderList = lazy(async () => {
-  const module = await import("./HanziStrokeOrderList");
-  return { default: module.HanziStrokeOrderList };
-});
+import { HanziStrokeOrderList } from "./HanziStrokeOrderList";
 
 const RESULT_LIMIT = 12;
 const DICTIONARY_CHINESE_CHAR_PATTERN = /[\u3400-\u9fff]/;
@@ -179,21 +173,10 @@ function DictionaryDetailPanel({
         </span>
       </div>
 
-      <Suspense
-        fallback={
-          <section className="grid gap-2 rounded-md border border-stone-200 bg-white p-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-stone-500">
-              Stroke Order
-            </p>
-            <div className="skeleton-block h-32 w-full rounded-md" />
-          </section>
-        }
-      >
-        <HanziStrokeOrderList
-          word={item.simplified}
-          pinyinNumbered={item.pinyinNumbered}
-        />
-      </Suspense>
+      <HanziStrokeOrderList
+        word={item.simplified}
+        pinyinNumbered={item.pinyinNumbered}
+      />
     </article>
   );
 }

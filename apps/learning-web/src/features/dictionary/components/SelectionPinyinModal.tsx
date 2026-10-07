@@ -1,14 +1,10 @@
-import { lazy, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { pinyin } from "pinyin-pro";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { extractHanziCharacters } from "./dictionary-utils";
-
-const HanziStrokeOrderList = lazy(async () => {
-  const module = await import("./HanziStrokeOrderList");
-  return { default: module.HanziStrokeOrderList };
-});
+import { HanziStrokeOrderList } from "./HanziStrokeOrderList";
 
 type SelectionPinyinModalProps = {
   text: string;
