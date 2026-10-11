@@ -14,10 +14,14 @@ export function ChineseFontSelect() {
           setChineseFont(event.target.value === "simsun" ? "simsun" : "default");
         }}
         aria-label="Chinese font"
-        className="h-full max-w-28 cursor-pointer appearance-none bg-transparent pr-1 text-xs font-semibold text-foreground outline-none"
+        className="chinese-font-select h-full max-w-28 cursor-pointer appearance-none bg-transparent pr-1 text-xs font-semibold text-foreground outline-none"
       >
-        <option value="default">Default</option>
-        <option value="simsun">SimSun</option>
+        <option className="chinese-font-select-option" value="default">
+          Default
+        </option>
+        <option className="chinese-font-select-option" value="simsun">
+          SimSun
+        </option>
       </select>
     </label>
   );

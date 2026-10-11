@@ -232,8 +232,23 @@
     letter-spacing: -0.1em !important;
   }
 
-  html[data-chinese-font="simsun"] .hsk-kai-available .hanzi-text {
-    letter-spacing: 0.02em !important;
+  html[data-chinese-font="simsun"] .hanzi-text,
+  html[data-chinese-font="simsun"] .hanzi,
+  html[data-chinese-font="simsun"] .hanzi-lg {
+    letter-spacing: 0.04em !important;
+  }
+
+  .chinese-font-select {
+    color-scheme: light;
+  }
+
+  .chinese-font-select-option {
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .dark .chinese-font-select {
+    color-scheme: dark;
   }
 
   .dark .hanzi-text {
