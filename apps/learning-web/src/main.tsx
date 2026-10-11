@@ -14,7 +14,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import { startWebVitalTracking } from "@/lib/webVitals";
 import "./index.css";
-import Resume from "@/Resume-Masters-EN";
+// import Resume from "@/Resume-Masters-EN";
 
 
 function updateKaiAvailabilityClass(): void {
