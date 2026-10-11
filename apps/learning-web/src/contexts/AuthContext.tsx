@@ -7,7 +7,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { IUser, ThemePreference, UserRole, UserStatus } from "@repo/types";
+import type {
+  ChineseFontPreference,
+  IUser,
+  ThemePreference,
+  UserRole,
+  UserStatus,
+} from "@repo/types";
 import {
   onAuthStateChanged,
   onIdTokenChanged,
@@ -30,6 +36,7 @@ type AuthContextValue = {
   updateUserProfile: (patch: {
     name?: string;
     themePreference?: ThemePreference;
+    chineseFontPreference?: ChineseFontPreference;
   }) => Promise<void>;
 };
 
@@ -38,6 +45,7 @@ type FirestoreErrorLike = {
 };
 
 const DEFAULT_THEME_PREFERENCE: ThemePreference = "system";
+const DEFAULT_CHINESE_FONT_PREFERENCE: ChineseFontPreference = "default";
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -115,6 +123,7 @@ function buildFallbackProfile(user: User): IUser {
     role: "learner",
     status: "active",
     themePreference: DEFAULT_THEME_PREFERENCE,
+    chineseFontPreference: DEFAULT_CHINESE_FONT_PREFERENCE,
   };
 }
 
@@ -129,6 +138,10 @@ function mapProfileDocument(user: User, value: unknown): IUser {
     role: normalizeRole(data.role),
     status: normalizeStatus(data.status),
     themePreference: normalizeThemePreference(data.themePreference),
+    chineseFontPreference:
+      data.chineseFontPreference === "simsun"
+        ? "simsun"
+        : DEFAULT_CHINESE_FONT_PREFERENCE,
     ...(normalizeString(data.createdAt)
       ? { createdAt: normalizeString(data.createdAt) }
       : {}),
@@ -251,6 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (patch: {
       name?: string;
       themePreference?: ThemePreference;
+      chineseFontPreference?: ChineseFontPreference;
     }): Promise<void> => {
       const activeUser = firebaseAuth.currentUser;
       if (!activeUser) {
@@ -275,6 +289,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextTheme = normalizeThemePreference(
         patch.themePreference ?? resolvedProfile.themePreference,
       );
+      const nextChineseFont =
+        patch.chineseFontPreference === "simsun"
+          ? "simsun"
+          : (patch.chineseFontPreference ??
+            resolvedProfile.chineseFontPreference ??
+            DEFAULT_CHINESE_FONT_PREFERENCE);
 
       const profileRef = doc(firestoreDb, "users", activeUser.uid);
 
@@ -286,6 +306,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: normalizeRole(resolvedProfile.role),
           status: normalizeStatus(resolvedProfile.status),
           themePreference: nextTheme,
+          chineseFontPreference: nextChineseFont,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         },

@@ -478,6 +478,7 @@ export type IExercise =
 export type UserRole = "admin" | "learner";
 export type UserStatus = "active" | "inactive";
 export type ThemePreference = "light" | "dark" | "system";
+export type ChineseFontPreference = "default" | "simsun";
 
 export interface IUser {
   _id: ID;
@@ -486,6 +487,7 @@ export interface IUser {
   role: UserRole;
   status: UserStatus;
   themePreference?: ThemePreference;
+  chineseFontPreference?: ChineseFontPreference;
   createdAt?: string;
   updatedAt?: string;
 }

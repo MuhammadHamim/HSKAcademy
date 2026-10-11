@@ -20,6 +20,17 @@
     U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
 }
 
+@font-face {
+  font-family: "HSK Chinese SimSun";
+  src: local("SimSun"), local("宋体"), local("NSimSun");
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range:
+    U+2E80-2EFF, U+2F00-2FDF, U+3000-303F, U+31C0-31EF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
@@ -201,6 +212,20 @@
     font-kerning: none;
     letter-spacing: 0;
     text-rendering: geometricPrecision;
+  }
+
+  html[data-chinese-font="simsun"] body {
+    font-family:
+      "HSK Chinese SimSun", "HSK Chinese Kai", "Noto Sans SC", "Inter",
+      ui-sans-serif, system-ui, sans-serif;
+  }
+
+  html[data-chinese-font="simsun"] .hanzi-text,
+  html[data-chinese-font="simsun"] .hanzi,
+  html[data-chinese-font="simsun"] .hanzi-lg {
+    font-family:
+      "HSK Chinese SimSun", "HSK Chinese Kai", "Noto Serif SC",
+      "Source Han Serif SC", "Songti SC", "STSong", serif;
   }
 
   .hsk-kai-available .hanzi-text {

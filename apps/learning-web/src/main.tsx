@@ -9,10 +9,13 @@ import { setupFirebaseAuth } from "@/lib/firebase/auth";
 import { initializeFirebaseServices } from "@/lib/firebase/client";
 import { AppRouter } from "@/Route/AppRouter";
 import { ThemeProvider } from "@/app/theme/ThemeProvider";
+import { ChineseFontProvider } from "@/app/font/ChineseFontProvider";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import { startWebVitalTracking } from "@/lib/webVitals";
 import "./index.css";
+import Resume from "@/Resume-Masters-EN";
+
 
 function updateKaiAvailabilityClass(): void {
   if (typeof document === "undefined") {
@@ -100,9 +103,13 @@ if (typeof window !== "undefined") {
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
     <ThemeProvider>
-      <AuthProvider>
-        <AppRouter />
-      </AuthProvider>
+      <ChineseFontProvider>
+        <AuthProvider>
+          <AppRouter />
+        </AuthProvider>
+      </ChineseFontProvider>
     </ThemeProvider>
+    {/* <Resume/> */}
+    {/* <Resume/> */}
   </StrictMode>,
 );

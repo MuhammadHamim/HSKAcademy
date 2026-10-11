@@ -37,7 +37,9 @@ service cloud.firestore {
         && data.role == "learner"
         && data.status == "active"
         && (!('themePreference' in data)
-          || data.themePreference in ['light', 'dark', 'system']);
+          || data.themePreference in ['light', 'dark', 'system'])
+        && (!('chineseFontPreference' in data)
+          || data.chineseFontPreference in ['default', 'simsun']);
     }
 
     function hasValidProgressShape(data, userId, courseId) {

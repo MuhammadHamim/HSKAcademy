@@ -1,4 +1,9 @@
-import type { IUser, ThemePreference, UserStatus } from "@repo/types";
+import type {
+  ChineseFontPreference,
+  IUser,
+  ThemePreference,
+  UserStatus,
+} from "@repo/types";
 import {
   type ActionCodeSettings,
   confirmPasswordReset,
@@ -28,6 +33,7 @@ const REGISTER_PASSWORD_MIN_LENGTH = 8;
 const RESET_PASSWORD_MIN_LENGTH = 8;
 const NAME_MIN_LENGTH = 2;
 const DEFAULT_THEME_PREFERENCE: ThemePreference = "system";
+const DEFAULT_CHINESE_FONT_PREFERENCE: ChineseFontPreference = "default";
 const PASSWORD_RESET_PATH = "/login/reset-password";
 
 type FirestoreUserProfile = {
@@ -36,6 +42,7 @@ type FirestoreUserProfile = {
   role?: unknown;
   status?: unknown;
   themePreference?: unknown;
+  chineseFontPreference?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 };
@@ -158,6 +165,60 @@ function normalizeThemePreference(value: unknown): ThemePreference {
   return DEFAULT_THEME_PREFERENCE;
 }
 
+function normalizeChineseFontPreference(
+  value: unknown,
+): ChineseFontPreference {
+  return value === "simsun" ? "simsun" : DEFAULT_CHINESE_FONT_PREFERENCE;
+}
+
+export async function fetchLearnerChineseFontPreferenceFromFirestore(
+  userId: string,
+): Promise<{ font: ChineseFontPreference }> {
+  const normalizedUserId = normalizeString(userId, "");
+  if (!normalizedUserId) {
+    return { font: DEFAULT_CHINESE_FONT_PREFERENCE };
+  }
+
+  const profileRef = doc(firestoreDb, USERS_COLLECTION, normalizedUserId);
+  const snapshot = await getDoc(profileRef);
+  if (!snapshot.exists()) {
+    return { font: DEFAULT_CHINESE_FONT_PREFERENCE };
+  }
+
+  const profile = snapshot.data() as FirestoreUserProfile;
+  return {
+    font: normalizeChineseFontPreference(profile.chineseFontPreference),
+  };
+}
+
+export async function updateLearnerChineseFontPreferenceInFirestore(
+  userId: string,
+  font: ChineseFontPreference,
+): Promise<{ font: ChineseFontPreference }> {
+  const normalizedUserId = normalizeString(userId, "");
+  if (!normalizedUserId) {
+    throw new Error("User is required.");
+  }
+
+  const profileRef = doc(firestoreDb, USERS_COLLECTION, normalizedUserId);
+  const snapshot = await getDoc(profileRef);
+  if (!snapshot.exists()) {
+    throw new Error("Learner profile not found.");
+  }
+
+  const normalizedFont = normalizeChineseFontPreference(font);
+  await setDoc(
+    profileRef,
+    {
+      chineseFontPreference: normalizedFont,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+
+  return { font: normalizedFont };
+}
+
 export async function fetchLearnerThemePreferenceFromFirestore(
   userId: string,
 ): Promise<{ theme: ThemePreference }> {
@@ -254,6 +315,9 @@ function mapLearnerProfile(options: {
     role: "learner",
     status: normalizeStatus(options.profile.status),
     themePreference: normalizeThemePreference(options.profile.themePreference),
+    chineseFontPreference: normalizeChineseFontPreference(
+      options.profile.chineseFontPreference,
+    ),
     createdAt: normalizeTimestamp(
       options.profile.createdAt,
       options.fallbackCreatedAt,
@@ -286,6 +350,7 @@ export async function ensureLearnerProfile(user: User): Promise<IUser> {
         role: "learner",
         status: "active",
         themePreference: DEFAULT_THEME_PREFERENCE,
+        chineseFontPreference: DEFAULT_CHINESE_FONT_PREFERENCE,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       },
@@ -316,6 +381,9 @@ export async function ensureLearnerProfile(user: User): Promise<IUser> {
   const nextName = resolveLearnerName(profile.name, fallbackName);
   const nextStatus = normalizeStatus(profile.status);
   const nextThemePreference = normalizeThemePreference(profile.themePreference);
+  const nextChineseFontPreference = normalizeChineseFontPreference(
+    profile.chineseFontPreference,
+  );
 
   const rawTheme = normalizeString(profile.themePreference, "").toLowerCase();
 
@@ -324,7 +392,11 @@ export async function ensureLearnerProfile(user: User): Promise<IUser> {
   const shouldBackfillCreatedAt = !hasValidTimestamp(profile.createdAt);
 
   const shouldPatch =
-    nextName !== existingName || shouldBackfillTheme || shouldBackfillCreatedAt;
+    nextName !== existingName ||
+    shouldBackfillTheme ||
+    shouldBackfillCreatedAt ||
+    (profile.chineseFontPreference !== undefined &&
+      profile.chineseFontPreference !== nextChineseFontPreference);
 
   if (shouldPatch) {
     await setDoc(
@@ -332,6 +404,7 @@ export async function ensureLearnerProfile(user: User): Promise<IUser> {
       {
         name: nextName,
         themePreference: nextThemePreference,
+        chineseFontPreference: nextChineseFontPreference,
         ...(shouldBackfillCreatedAt
           ? {
               createdAt: serverTimestamp(),
@@ -354,6 +427,7 @@ export async function ensureLearnerProfile(user: User): Promise<IUser> {
       role: "learner",
       status: nextStatus,
       themePreference: nextThemePreference,
+      chineseFontPreference: nextChineseFontPreference,
       createdAt: shouldBackfillCreatedAt ? nowIso : profile.createdAt,
       updatedAt: shouldPatch ? nowIso : profile.updatedAt,
     },

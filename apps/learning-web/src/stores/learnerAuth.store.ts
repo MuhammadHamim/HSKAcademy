@@ -158,6 +158,20 @@ function persistUser(user: IUser | null): void {
   window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
 }
 
+export function updateLearnerStoredUser(
+  patch: Partial<Pick<IUser, "themePreference" | "chineseFontPreference">>,
+): void {
+  const currentUser = useLearnerAuthStore.getState().user;
+  if (!currentUser) {
+    return;
+  }
+
+  useLearnerAuthStore.getState().setUser({
+    ...currentUser,
+    ...patch,
+  });
+}
+
 export const useLearnerAuthStore = create<LearnerAuthStore>((set) => ({
   accessToken: readInitialAccessToken(),
   user: readInitialUser(),

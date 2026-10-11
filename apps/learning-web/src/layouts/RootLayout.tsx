@@ -39,6 +39,7 @@ import {
 } from "../components/loading/PageSkeleton";
 import { prefersReducedMotion } from "@/lib/motion";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { ChineseFontSelect } from "@/components/ui/ChineseFontSelect";
 import { logoutLearnerWithFirebase } from "@/features/auth/services/firebase-auth.service";
 import {
   isAccessTokenActive,
@@ -186,7 +187,13 @@ function getSkeletonVariant(pathname: string): SkeletonVariant {
   return "home";
 }
 
-function RailLink({ item, unreadCount = 0 }: { item: RailItem; unreadCount?: number }) {
+function RailLink({
+  item,
+  unreadCount = 0,
+}: {
+  item: RailItem;
+  unreadCount?: number;
+}) {
   const Icon = item.icon;
 
   return (
@@ -232,7 +239,13 @@ function RailLink({ item, unreadCount = 0 }: { item: RailItem; unreadCount?: num
   );
 }
 
-function MobileRailLink({ item, unreadCount = 0 }: { item: RailItem; unreadCount?: number }) {
+function MobileRailLink({
+  item,
+  unreadCount = 0,
+}: {
+  item: RailItem;
+  unreadCount?: number;
+}) {
   const Icon = item.icon;
 
   return (
@@ -317,8 +330,12 @@ export function RootLayout() {
     ? learner?.email.trim() || "Signed in"
     : "";
   const accountInitials = getDisplayInitials(learnerName || "Learner");
-  const feedbackQuery = useLearnerFeedback(isAuthenticated ? learner?._id ?? "" : "");
-  const unreadFeedbackCount = feedbackQuery.data.filter(isLearnerFeedbackUnread).length;
+  const feedbackQuery = useLearnerFeedback(
+    isAuthenticated ? (learner?._id ?? "") : "",
+  );
+  const unreadFeedbackCount = feedbackQuery.data.filter(
+    isLearnerFeedbackUnread,
+  ).length;
 
   useEffect(() => {
     const rail = desktopRailRef.current;
@@ -944,7 +961,9 @@ export function RootLayout() {
                 <RailLink
                   key={item.to}
                   item={item}
-                  unreadCount={item.to === "/feedback" ? unreadFeedbackCount : 0}
+                  unreadCount={
+                    item.to === "/feedback" ? unreadFeedbackCount : 0
+                  }
                 />
               ))}
             </div>
@@ -1094,6 +1113,7 @@ export function RootLayout() {
 
             <div className="flex items-center justify-end gap-2">
               <ThemeToggle />
+              <ChineseFontSelect />
 
               <button
                 type="button"
