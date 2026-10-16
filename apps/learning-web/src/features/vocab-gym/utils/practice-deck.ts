@@ -21,6 +21,18 @@ function normalizeLessonCourseId(lesson: ILesson): ID {
   return typeof lesson.course === "string" ? lesson.course : lesson.course._id;
 }
 
+function resolveLessonCourseRank(lesson: ILesson): [number, number, string] {
+  if (typeof lesson.course === "string") {
+    return [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, lesson.course];
+  }
+
+  return [
+    lesson.course.level,
+    lesson.course.order,
+    lesson.course._id,
+  ];
+}
+
 function orderByPractice(
   items: IVocabulary[],
   practice: IVocabGymPracticeConfig,
@@ -74,6 +86,21 @@ export function resolvePracticeLessonIds(options: {
   });
 
   const orderedLessons = [...lessonsInPracticeCourses].sort((left, right) => {
+    const leftCourseRank = resolveLessonCourseRank(left);
+    const rightCourseRank = resolveLessonCourseRank(right);
+
+    if (leftCourseRank[0] !== rightCourseRank[0]) {
+      return leftCourseRank[0] - rightCourseRank[0];
+    }
+
+    if (leftCourseRank[1] !== rightCourseRank[1]) {
+      return leftCourseRank[1] - rightCourseRank[1];
+    }
+
+    if (leftCourseRank[2] !== rightCourseRank[2]) {
+      return leftCourseRank[2].localeCompare(rightCourseRank[2]);
+    }
+
     if (left.order !== right.order) {
       return left.order - right.order;
     }
@@ -95,7 +122,7 @@ export function resolvePracticeLessonIds(options: {
   return orderedLessons.slice(from, to + 1).map((lesson) => lesson._id);
 }
 
-export function buildPracticeDeck(options: {
+export function filterPracticeVocabulary(options: {
   practice: IVocabGymPracticeConfig;
   vocabularyPool: IVocabulary[];
   lessonsPool?: ILesson[];
@@ -117,6 +144,15 @@ export function buildPracticeDeck(options: {
     ? filteredByCourse.filter((item) => lessonSet.has(item.lesson))
     : filteredByCourse;
 
+  return filtered;
+}
+
+export function buildPracticeDeck(options: {
+  practice: IVocabGymPracticeConfig;
+  vocabularyPool: IVocabulary[];
+  lessonsPool?: ILesson[];
+}): IVocabulary[] {
+  const filtered = filterPracticeVocabulary(options);
   const ordered = orderByPractice(filtered, options.practice);
 
   const limit = Math.max(1, Math.trunc(options.practice.targetCount));

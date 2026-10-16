@@ -35,6 +35,7 @@ import {
   sortLessonsByCourseOrder,
   fetchVocabularyByCourseIds,
 } from "@/features/vocab-gym/services/vocab-gym-deck.service";
+import { filterPracticeVocabulary } from "@/features/vocab-gym/utils/practice-deck";
 import {
   buildPracticeAutoName,
   normalizeIdList,
@@ -477,6 +478,20 @@ export default function VocabGymPage() {
     }).length;
   }, [allCourseIds, vocabularyByCourseId]);
 
+  const isPracticeCatalogReady = useMemo(() => {
+    if (allCourseIds.length < 1) {
+      return false;
+    }
+
+    return allCourseIds.every((courseId) => {
+      const hasVocabulary = Boolean(vocabularyByCourseId[courseId]);
+      const hasLessons = lessonsPool.some((lesson) => {
+        return normalizeLessonCourseId(lesson) === courseId;
+      });
+      return hasVocabulary && hasLessons;
+    });
+  }, [allCourseIds, lessonsPool, vocabularyByCourseId]);
+
   const shouldShowCatalogLoading =
     coursesQuery.isPending ||
     isLessonsLoading ||
@@ -551,6 +566,43 @@ export default function VocabGymPage() {
   useEffect(() => {
     void loadPractices();
   }, [loadPractices]);
+
+  useEffect(() => {
+    if (!isPracticeModalOpen || !isAuthenticated || allCourseIds.length < 1) {
+      return;
+    }
+
+    void ensureVocabularyForCourseIds(allCourseIds, true);
+
+    const missingLessonCourseIds = allCourseIds.filter((courseId) => {
+      return !lessonsPool.some(
+        (lesson) => normalizeLessonCourseId(lesson) === courseId,
+      );
+    });
+
+    if (missingLessonCourseIds.length < 1) {
+      return;
+    }
+
+    let cancelled = false;
+    void fetchLessonsByCourseIds(missingLessonCourseIds).then((lessons) => {
+      if (cancelled || lessons.length < 1) {
+        return;
+      }
+
+      setLessonsPool((current) => mergeLessonsById(current, lessons));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    allCourseIds,
+    ensureVocabularyForCourseIds,
+    isAuthenticated,
+    isPracticeModalOpen,
+    lessonsPool,
+  ]);
 
   const persistPractices = useCallback(
     async (nextPractices: IVocabGymPracticeConfig[]) => {
@@ -641,7 +693,7 @@ export default function VocabGymPage() {
         });
 
       const now = new Date().toISOString();
-      const nextPractice: IVocabGymPracticeConfig = {
+      const practiceCandidate: IVocabGymPracticeConfig = {
         id: generatePracticeId(),
         name: resolvedPracticeName,
         targetCount: input.targetCount,
@@ -655,6 +707,28 @@ export default function VocabGymPage() {
         completedAt: null,
         createdAt: now,
         updatedAt: now,
+      };
+
+      const availableVocabulary = filterPracticeVocabulary({
+        practice: practiceCandidate,
+        vocabularyPool,
+        lessonsPool,
+      });
+
+      if (availableVocabulary.length < 1) {
+        toastError(
+          "Create failed",
+          "No vocabulary is available in the selected course and lesson scope.",
+        );
+        return;
+      }
+
+      const nextPractice: IVocabGymPracticeConfig = {
+        ...practiceCandidate,
+        targetCount: Math.min(
+          availableVocabulary.length,
+          Math.max(1, Math.trunc(input.targetCount)),
+        ),
       };
 
       try {
@@ -1071,6 +1145,9 @@ export default function VocabGymPage() {
         busy={isPracticeBusy}
         courseOptions={courseOptions}
         lessonOptions={lessonOptionsForModal}
+        lessons={lessonsPool}
+          vocabulary={vocabularyPool}
+          catalogReady={isPracticeCatalogReady}
         onClose={() => {
           setIsPracticeModalOpen(false);
         }}

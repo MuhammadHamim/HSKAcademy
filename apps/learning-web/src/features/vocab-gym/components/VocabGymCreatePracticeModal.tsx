@@ -3,9 +3,13 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type {
   ID,
+  ILesson,
+  IVocabGymPracticeConfig,
+  IVocabulary,
   VocabGymFlashDirection,
   VocabGymLessonSelectionMode,
 } from "@repo/types";
+import { filterPracticeVocabulary } from "@/features/vocab-gym/utils/practice-deck";
 import {
   buildPracticeAutoName,
   normalizeIdList,
@@ -33,8 +37,11 @@ export type CreateVocabGymPracticeInput = {
 type VocabGymCreatePracticeModalProps = {
   open: boolean;
   busy?: boolean;
+  catalogReady?: boolean;
   courseOptions: CourseOption[];
   lessonOptions: LessonOption[];
+  lessons: ILesson[];
+  vocabulary: IVocabulary[];
   onClose: () => void;
   onCreate: (input: CreateVocabGymPracticeInput) => Promise<void>;
 };
@@ -82,8 +89,11 @@ function compactLessonOptionLabel(label: string): string {
 export function VocabGymCreatePracticeModal({
   open,
   busy = false,
+  catalogReady = true,
   courseOptions,
   lessonOptions,
+  lessons,
+  vocabulary,
   onClose,
   onCreate,
 }: VocabGymCreatePracticeModalProps) {
@@ -146,12 +156,65 @@ export function VocabGymCreatePracticeModal({
     selectedCourses,
   ]);
 
-  const createDisabled = busy;
+  const scopedLessonIds = normalizeIdList(draft.lessonIds).filter((id) => {
+    return availableLessons.some((lesson) => lesson.id === id);
+  });
+
+  const availableVocabularyCount = useMemo(() => {
+    if (!catalogReady || selectedCourses.length < 1) {
+      return catalogReady ? 0 : null;
+    }
+
+    const previewPractice: IVocabGymPracticeConfig = {
+      id: "preview",
+      name: "Preview",
+      targetCount: 1,
+      courseIds: selectedCourses,
+      lessonSelectionMode: draft.lessonSelectionMode,
+      lessonIds: scopedLessonIds,
+      lessonRangeStartId: draft.lessonRangeStartId,
+      lessonRangeEndId: draft.lessonRangeEndId,
+      orderMode: "lesson",
+      direction: draft.direction,
+      createdAt: "",
+      updatedAt: "",
+    };
+
+    return filterPracticeVocabulary({
+      practice: previewPractice,
+      vocabularyPool: vocabulary,
+      lessonsPool: lessons,
+    }).length;
+  }, [
+    catalogReady,
+    draft.direction,
+    draft.lessonRangeEndId,
+    draft.lessonRangeStartId,
+    draft.lessonSelectionMode,
+    lessons,
+    lessonOptions,
+    scopedLessonIds,
+    selectedCourses,
+    vocabulary,
+  ]);
+
+  const maxTargetCount = Math.max(1, availableVocabularyCount ?? 1);
+  const createDisabled = busy || !catalogReady;
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (createDisabled) {
+      return;
+    }
+
+    if (availableVocabularyCount === null) {
+      setLocalError("The vocabulary catalog is still loading. Please wait.");
+      return;
+    }
+
+    if (availableVocabularyCount < 1) {
+      setLocalError("No vocabulary is available in the selected scope.");
       return;
     }
 
@@ -195,7 +258,10 @@ export function VocabGymCreatePracticeModal({
     await onCreate({
       ...draft,
       name: sanitizePracticeName(draft.name) || undefined,
-      targetCount: Math.min(120, Math.max(1, Math.trunc(draft.targetCount))),
+      targetCount: Math.min(
+        availableVocabularyCount,
+        Math.max(1, Math.trunc(draft.targetCount)),
+      ),
       courseIds: selectedCourses,
       lessonIds: lessonIdsForMode,
       lessonRangeStartId,
@@ -275,20 +341,25 @@ export function VocabGymCreatePracticeModal({
                 <input
                   type="number"
                   min={1}
-                  max={120}
+                  max={maxTargetCount}
                   value={draft.targetCount}
                   onChange={(event) => {
                     const parsed = Number.parseInt(event.target.value, 10);
                     setDraft((current) => ({
                       ...current,
                       targetCount: Number.isFinite(parsed)
-                        ? Math.min(120, Math.max(1, parsed))
+                        ? Math.min(maxTargetCount, Math.max(1, parsed))
                         : 20,
                     }));
                   }}
                   className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 pr-8 text-sm text-foreground outline-none ring-primary/30 transition focus:border-primary/50 focus:ring-2"
                   disabled={busy}
                 />
+                <span className="text-xs text-muted-foreground">
+                  {availableVocabularyCount === null
+                    ? "Loading available vocabulary..."
+                    : `${availableVocabularyCount} word${availableVocabularyCount === 1 ? "" : "s"} available in this scope`}
+                </span>
               </label>
 
               <label className="grid gap-1 text-sm text-foreground">

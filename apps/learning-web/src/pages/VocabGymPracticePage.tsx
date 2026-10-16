@@ -16,7 +16,10 @@ import {
   fetchLessonsByCourseIds,
   fetchVocabularyByCourseIds,
 } from "@/features/vocab-gym/services/vocab-gym-deck.service";
-import { buildPracticeDeck } from "@/features/vocab-gym/utils/practice-deck";
+import {
+  buildPracticeDeck,
+  filterPracticeVocabulary,
+} from "@/features/vocab-gym/utils/practice-deck";
 import {
   isAccessTokenActive,
   useLearnerAuthStore,
@@ -46,6 +49,7 @@ export default function VocabGymPracticePage() {
     IVocabGymPracticeConfig[]
   >([]);
   const [deck, setDeck] = useState<IVocabulary[]>([]);
+  const [availableCount, setAvailableCount] = useState(0);
   const [direction, setDirection] = useState<VocabGymFlashDirection>("zh-en");
   const [isLoading, setIsLoading] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -83,21 +87,11 @@ export default function VocabGymPracticePage() {
       }
 
       const requiresLessons = targetPractice.lessonSelectionMode === "range";
-      const maxFetchPerCourse = Math.min(
-        450,
-        Math.max(
-          120,
-          Math.ceil(
-            (targetPractice.targetCount * 5) /
-              Math.max(1, targetPractice.courseIds.length),
-          ),
-        ),
-      );
 
       const [vocabularyPool, lessonsPool] = await Promise.all([
         fetchVocabularyByCourseIds({
           courseIds: targetPractice.courseIds,
-          maxFetchPerCourse,
+          maxFetchPerCourse: null,
         }),
         requiresLessons
           ? fetchLessonsByCourseIds(targetPractice.courseIds)
@@ -109,9 +103,15 @@ export default function VocabGymPracticePage() {
         vocabularyPool,
         lessonsPool,
       });
+      const nextAvailableCount = filterPracticeVocabulary({
+        practice: targetPractice,
+        vocabularyPool,
+        lessonsPool,
+      }).length;
 
       setPractice(targetPractice);
       setDirection(targetPractice.direction);
+      setAvailableCount(nextAvailableCount);
       setDeck(nextDeck);
     } catch (caughtError) {
       setPractice(null);
@@ -244,7 +244,8 @@ export default function VocabGymPracticePage() {
             </h1>
             {practice ? (
               <p className="mt-2 text-sm text-muted-foreground">
-                {deck.length} cards
+                {deck.length} cards in this run · {availableCount} available in
+                the selected scope
               </p>
             ) : null}
           </div>
@@ -309,6 +310,13 @@ export default function VocabGymPracticePage() {
           </article>
         ) : (
           <article className="rounded-md border border-border bg-card p-4 shadow-sm sm:p-5">
+            {deck.length < practice.targetCount ? (
+              <p className="mb-3 rounded-md border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
+                This scope contains {availableCount} available words, so this
+                run contains {deck.length} cards instead of the requested{" "}
+                {practice.targetCount}.
+              </p>
+            ) : null}
             <FlashcardDirectionSelector
               value={direction}
               onChange={setDirection}

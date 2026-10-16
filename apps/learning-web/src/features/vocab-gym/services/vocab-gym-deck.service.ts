@@ -457,7 +457,7 @@ export async function fetchLessonsByCourseIds(
 
 export async function fetchVocabularyByCourseIds(options: {
   courseIds: ID[];
-  maxFetchPerCourse?: number;
+  maxFetchPerCourse?: number | null;
 }): Promise<IVocabulary[]> {
   const normalizedCourseIds = Array.from(
     new Set(
@@ -471,10 +471,15 @@ export async function fetchVocabularyByCourseIds(options: {
     return [];
   }
 
-  const maxFetchPerCourse = Math.max(
-    1,
-    Math.trunc(options.maxFetchPerCourse ?? DEFAULT_MAX_FETCH_PER_COURSE),
-  );
+  const maxFetchPerCourse =
+    options.maxFetchPerCourse === null
+      ? null
+      : Math.max(
+          1,
+          Math.trunc(
+            options.maxFetchPerCourse ?? DEFAULT_MAX_FETCH_PER_COURSE,
+          ),
+        );
 
   const entries = await Promise.allSettled(
     normalizedCourseIds.map((courseId) =>
@@ -488,7 +493,11 @@ export async function fetchVocabularyByCourseIds(options: {
   for (const entry of entries) {
     if (entry.status === "fulfilled") {
       const courseItems = entry.value;
-      flattened.push(...courseItems.slice(0, maxFetchPerCourse));
+      flattened.push(
+        ...(maxFetchPerCourse === null
+          ? courseItems
+          : courseItems.slice(0, maxFetchPerCourse)),
+      );
       continue;
     }
 
