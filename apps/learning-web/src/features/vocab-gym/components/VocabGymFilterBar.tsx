@@ -1,4 +1,4 @@
-import { Search, Shuffle } from "lucide-react";
+import { RotateCcw, Search, Shuffle } from "lucide-react";
 import type { ID, VocabGymOrderMode } from "@repo/types";
 
 function compactLessonLabel(order: number, titleEn: string): string {
@@ -27,6 +27,7 @@ type VocabGymFilterBarProps = {
   onLessonChange: (lessonId: ID | string) => void;
   onOrderChange: (mode: VocabGymOrderMode) => void;
   onShuffle: () => void;
+  onReset: () => void;
 };
 
 export function VocabGymFilterBar({
@@ -42,6 +43,7 @@ export function VocabGymFilterBar({
   onLessonChange,
   onOrderChange,
   onShuffle,
+  onReset,
 }: VocabGymFilterBarProps) {
   return (
     <div className="space-y-2.5 rounded-md border border-border bg-muted/50 p-3 sm:space-y-0 sm:flex sm:items-end sm:gap-2">
@@ -129,6 +131,16 @@ export function VocabGymFilterBar({
       >
         <Shuffle size={13} aria-hidden />
         <span>Shuffle</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onReset}
+        className="h-9 w-full px-3 rounded-md border border-border bg-card text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground sm:w-auto inline-flex items-center justify-center gap-1.5"
+        title="Clear vocabulary filters"
+      >
+        <RotateCcw size={13} aria-hidden />
+        <span>Reset</span>
       </button>
     </div>
   );

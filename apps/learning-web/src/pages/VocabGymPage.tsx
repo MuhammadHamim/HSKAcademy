@@ -7,8 +7,9 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate } from "react-router";
-import { Plus } from "lucide-react";
+import { ArrowRight, BookOpenText, ListChecks, Plus } from "lucide-react";
 import { gsap } from "gsap";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   ICourse,
   ID,
@@ -130,6 +131,8 @@ export default function VocabGymPage() {
   const [activePracticeId, setActivePracticeId] = useState<ID | null>(null);
   const [isPracticeBusy, setIsPracticeBusy] = useState(false);
   const [isPracticeModalOpen, setIsPracticeModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("vocabulary");
+  const [guideStep, setGuideStep] = useState(0);
 
   useEffect(() => {
     vocabularyByCourseIdRef.current = vocabularyByCourseId;
@@ -952,6 +955,15 @@ export default function VocabGymPage() {
     [browse],
   );
 
+  const resetVocabularyFilters = useCallback(() => {
+    browse.setFilters({
+      selectedCourseId: browse.allCoursesValue,
+      selectedLessonId: "",
+      orderMode: "lesson",
+      query: "",
+    });
+  }, [browse]);
+
   if (!isAuthenticated) {
     return (
       <section className="grid gap-4">
@@ -1025,7 +1037,120 @@ export default function VocabGymPage() {
         </div>
       </article>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[1.25fr,0.75fr]">
+      <article className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5" data-vocab-gym-animate>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+              Start here
+            </p>
+            <h2 className="mt-1 text-lg font-semibold text-foreground">
+              Create a practice in three steps
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              Browse words when you want to study the catalog. Use Practices to
+              choose a scope, set a card count, and start a saved flashcard run.
+            </p>
+          </div>
+          <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+            Step {guideStep + 1} of 3
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-2 md:grid-cols-3">
+          {[
+            {
+              title: "Browse vocabulary",
+              detail: "Filter by course, lesson, search, or order.",
+              icon: BookOpenText,
+            },
+            {
+              title: "Create a practice",
+              detail: "Choose lessons and the available card count.",
+              icon: Plus,
+            },
+            {
+              title: "Review and repeat",
+              detail: "Open saved practices and work through the deck.",
+              icon: ListChecks,
+            },
+          ].map((step, index) => {
+            const Icon = step.icon;
+            const selected = guideStep === index;
+
+            return (
+              <button
+                key={step.title}
+                type="button"
+                onClick={() => setGuideStep(index)}
+                aria-pressed={selected}
+                className={[
+                  "min-w-0 rounded-md border p-3 text-left transition",
+                  selected
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border bg-muted/20 text-muted-foreground hover:border-primary/40 hover:bg-primary/5",
+                ].join(" ")}
+              >
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-current/20 bg-background">
+                    <Icon size={14} aria-hidden />
+                  </span>
+                  <span className="min-w-0 truncate">{step.title}</span>
+                </span>
+                <span className="mt-2 block text-xs leading-relaxed text-muted-foreground">
+                  {step.detail}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 flex flex-col gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-foreground">
+            {guideStep === 0
+              ? "Start by finding the course or lesson vocabulary you want to understand."
+              : guideStep === 1
+                ? "When your scope is ready, create a practice. The available word count is calculated for your selection."
+                : "Your saved practice keeps its lesson scope and can be restarted whenever you need review."}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (guideStep === 1) {
+                setActiveTab("practices");
+                setIsPracticeModalOpen(true);
+                return;
+              }
+
+              setActiveTab(guideStep === 0 ? "vocabulary" : "practices");
+            }}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
+          >
+            {guideStep === 1 ? "Create practice" : guideStep === 0 ? "Browse words" : "Open practices"}
+            <ArrowRight size={13} aria-hidden />
+          </button>
+        </div>
+      </article>
+
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="min-w-0"
+      >
+        <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-md border-border bg-card p-1 sm:w-auto">
+          <TabsTrigger value="vocabulary" className="gap-2">
+            <BookOpenText size={15} aria-hidden />
+            Vocabulary
+          </TabsTrigger>
+          <TabsTrigger value="practices" className="gap-2">
+            <ListChecks size={15} aria-hidden />
+            Practices
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px]">
+              {savedPractices.length}
+            </span>
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="vocabulary" className="min-w-0">
         <article
           className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm [overflow-anchor:none] sm:p-5"
           data-vocab-gym-animate
@@ -1063,6 +1188,7 @@ export default function VocabGymPage() {
               }));
               browse.shuffle();
             }}
+            onReset={resetVocabularyFilters}
           />
 
           <div ref={vocabularyTopRef} />
@@ -1111,7 +1237,9 @@ export default function VocabGymPage() {
             )}
           </div>
         </article>
+        </TabsContent>
 
+        <TabsContent value="practices" className="min-w-0">
         <aside
           className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
           data-vocab-gym-animate
@@ -1138,7 +1266,8 @@ export default function VocabGymPage() {
             onDelete={deletePractice}
           />
         </aside>
-      </div>
+        </TabsContent>
+      </Tabs>
 
       <VocabGymCreatePracticeModal
         open={isPracticeModalOpen}
