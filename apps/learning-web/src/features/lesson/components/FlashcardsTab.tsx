@@ -586,11 +586,12 @@ export function FlashcardsTab({
           {onCreatePractice ? (
             <button
               type="button"
-              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border border-primary bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-primary-foreground transition-opacity hover:opacity-95"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground transition-opacity hover:opacity-95"
               onClick={onCreatePractice}
+              aria-label="Create practice"
+              title="Create practice"
             >
               <Plus size={12} aria-hidden />
-              Create practice
             </button>
           ) : null}
 

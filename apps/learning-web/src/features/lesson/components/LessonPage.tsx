@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import type {
   ID,
+  ILesson,
   IVocabGymPracticeConfig,
+  IVocabulary,
   VocabGymFlashDirection,
 } from "@repo/types";
 import {
@@ -40,6 +42,7 @@ import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import { stopAllAudioPlayback } from "@/lib/audio";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import { useActivityTracking } from "@/features/activity/ActivityTrackingProvider";
+import { usePublishedCoursesQuery } from "@/features/course/queries";
 import {
   type CreateVocabGymPracticeInput,
   VocabGymCreatePracticeModal,
@@ -49,11 +52,17 @@ import {
   preloadVocabGymCloudState,
 } from "@/features/vocab-gym/queries";
 import {
+  fetchLessonsByCourseIds,
+  fetchVocabularyByCourseIds,
+} from "@/features/vocab-gym/services/vocab-gym-deck.service";
+import {
   buildPracticeAutoName,
   normalizeIdList,
   sanitizePracticeName,
   validatePracticeLessonSelection,
 } from "@/features/vocab-gym/utils/create-practice";
+import { filterPracticeVocabulary } from "@/features/vocab-gym/utils/practice-deck";
+import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import {
   isAccessTokenActive,
   useLearnerAuthStore,
@@ -251,6 +260,17 @@ export function LessonPage() {
   const toastSuccess = useLearnerToastStore((state) => state.success);
   const isAuthenticated =
     isAccessTokenActive(accessToken) && Boolean(userId.trim());
+  const practiceCoursesQuery = usePublishedCoursesQuery({
+    enabled: isPracticeModalOpen && isAuthenticated,
+    limit: 100,
+    staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
+  });
+  const [practiceLessons, setPracticeLessons] = useState<ILesson[]>([]);
+  const [practiceVocabulary, setPracticeVocabulary] = useState<IVocabulary[]>(
+    [],
+  );
+  const [isPracticeCatalogLoading, setIsPracticeCatalogLoading] =
+    useState(false);
   const { updateContext } = useActivityTracking();
 
   const sortedLessons = useMemo(
@@ -307,29 +327,108 @@ export function LessonPage() {
   const characters = charactersQuery.data ?? data.characters ?? [];
   const exercises = exercisesQuery.data ?? data.exercises ?? [];
 
-  const practiceCourseOptions = useMemo(
-    () => [
-      {
-        id: data.course._id,
-        label: `HSK ${data.course.level}: ${data.course.titleEn}`,
-        level: data.course.level,
-        order: data.course.order,
-      },
-    ],
-    [data.course],
-  );
+  useEffect(() => {
+    if (!isPracticeModalOpen || !isAuthenticated) {
+      return;
+    }
+
+    const courseIds = (practiceCoursesQuery.data ?? []).map(
+      (course) => course._id,
+    );
+    if (courseIds.length < 1) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsPracticeCatalogLoading(true);
+
+    void Promise.all([
+      fetchLessonsByCourseIds(courseIds),
+      fetchVocabularyByCourseIds({
+        courseIds,
+        maxFetchPerCourse: 800,
+      }),
+    ])
+      .then(([lessons, vocabularyItems]) => {
+        if (cancelled) {
+          return;
+        }
+
+        const lessonsById = new Map(
+          [data.lesson, ...lessons].map((lesson) => [lesson._id, lesson]),
+        );
+        const vocabularyById = new Map(
+          [...vocabulary, ...vocabularyItems].map((item) => [item._id, item]),
+        );
+        setPracticeLessons(Array.from(lessonsById.values()));
+        setPracticeVocabulary(Array.from(vocabularyById.values()));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPracticeLessons([data.lesson]);
+          setPracticeVocabulary(vocabulary);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsPracticeCatalogLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    data.lesson,
+    isAuthenticated,
+    isPracticeModalOpen,
+    practiceCoursesQuery.data,
+    vocabulary,
+  ]);
+
+  const practiceCourseOptions = useMemo(() => {
+    const coursesById = new Map(
+      (practiceCoursesQuery.data ?? []).map((course) => [course._id, course]),
+    );
+    coursesById.set(data.course._id, data.course);
+
+    const courses = Array.from(coursesById.values());
+    return courses.map((course) => ({
+      id: course._id,
+      label: `HSK ${course.level}: ${course.titleEn}`,
+      level: course.level,
+      order: course.order,
+    }));
+  }, [data.course, practiceCoursesQuery.data]);
+  const practiceCourseMap = useMemo(() => {
+    const coursesById = new Map(
+      (practiceCoursesQuery.data ?? []).map((course) => [course._id, course]),
+    );
+    coursesById.set(data.course._id, data.course);
+    return coursesById;
+  }, [data.course, practiceCoursesQuery.data]);
   const practiceLessonOptions = useMemo(
-    () => [
-      {
-        id: data.lesson._id,
-        courseId: data.course._id,
-        label: `Lesson ${data.lesson.order}: ${data.lesson.titleEn}`,
-        order: data.lesson.order,
-        courseLevel: data.course.level,
-        courseOrder: data.course.order,
-      },
-    ],
-    [data.course, data.lesson],
+    () =>
+      practiceLessons.map((lesson) => {
+        const course =
+          typeof lesson.course === "string"
+            ? practiceCourseMap.get(lesson.course)
+            : lesson.course;
+        const courseId =
+          typeof lesson.course === "string" ? lesson.course : lesson.course._id;
+
+        return {
+          id: lesson._id,
+          courseId,
+          label: course
+            ? `HSK ${course.level} · Lesson ${lesson.order}: ${lesson.titleEn}`
+            : `Lesson ${lesson.order}: ${lesson.titleEn}`,
+          order: lesson.order,
+          courseLevel: course?.level,
+          courseOrder: course?.order,
+        };
+      }),
+    [practiceCourseMap, practiceLessons],
   );
   const practiceInitialDraft = useMemo(
     () => ({
@@ -379,7 +478,7 @@ export function LessonPage() {
           courseOptions: practiceCourseOptions,
           lessonOptions: practiceLessonOptions,
         }),
-      targetCount: Math.min(vocabulary.length, Math.max(1, Math.trunc(input.targetCount))),
+      targetCount: Math.max(1, Math.trunc(input.targetCount)),
       courseIds,
       lessonSelectionMode: input.lessonSelectionMode,
       lessonIds,
@@ -392,16 +491,46 @@ export function LessonPage() {
       updatedAt: now,
     };
 
+    const availableVocabulary = filterPracticeVocabulary({
+      practice,
+      vocabularyPool: practiceVocabulary,
+      lessonsPool: practiceLessons,
+    });
+
+    if (availableVocabulary.length < 1) {
+      toastError(
+        "Create failed",
+        "No vocabulary is available in the selected course and lesson scope.",
+      );
+      return;
+    }
+
+    const nextPractice: IVocabGymPracticeConfig = {
+      ...practice,
+      targetCount: Math.min(
+        availableVocabulary.length,
+        Math.max(1, Math.trunc(input.targetCount)),
+      ),
+    };
+
     setIsPracticeBusy(true);
     try {
       const currentState = await preloadVocabGymCloudState({ userId });
       await patchVocabGymCloudState({
         userId,
-        patch: { practices: [practice, ...(currentState?.practices ?? [])].slice(0, 30) },
+        patch: {
+          practices: [nextPractice, ...(currentState?.practices ?? [])].slice(
+            0,
+            30,
+          ),
+        },
       });
       setIsPracticeModalOpen(false);
-      toastSuccess("Practice created", `Saved ${practice.targetCount} words.`);
-      navigate(`/vocab-gym/practice/${practice.id}`);
+      toastSuccess(
+        "Practice created",
+        `Saved ${nextPractice.targetCount} words.`,
+      );
+      navigate(`/vocab-gym/practice/${nextPractice.id}`);
     } catch (caughtError) {
       toastError(
         "Practice save failed",
@@ -923,12 +1052,18 @@ export function LessonPage() {
       <VocabGymCreatePracticeModal
         open={isPracticeModalOpen}
         busy={isPracticeBusy}
-        catalogReady={isAuthenticated && vocabulary.length > 0}
+        catalogReady={
+          isAuthenticated &&
+          !practiceCoursesQuery.isPending &&
+          !isPracticeCatalogLoading &&
+          practiceLessons.length > 0 &&
+          practiceVocabulary.length > 0
+        }
         initialDraft={practiceInitialDraft}
         courseOptions={practiceCourseOptions}
         lessonOptions={practiceLessonOptions}
-        lessons={[data.lesson]}
-        vocabulary={vocabulary}
+        lessons={practiceLessons}
+        vocabulary={practiceVocabulary}
         onClose={() => setIsPracticeModalOpen(false)}
         onCreate={createPractice}
       />

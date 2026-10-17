@@ -59,10 +59,11 @@ export function VocabularyTab({ vocabulary, onCreatePractice }: VocabularyTabPro
         <button
           type="button"
           onClick={onCreatePractice}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground transition hover:opacity-95"
+          aria-label="Create practice"
+          title="Create practice"
         >
           <Plus size={14} aria-hidden />
-          Create practice
         </button>
       </div>
 
