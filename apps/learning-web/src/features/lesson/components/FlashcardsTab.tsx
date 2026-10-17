@@ -581,8 +581,8 @@ export function FlashcardsTab({
           </span>
         </div>
 
-        {/* Actions - stacked on mobile */}
-        <div className="grid w-full gap-2 grid-cols-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end">
+        {/* Keep the flashcard actions together across narrow viewports. */}
+        <div className="flex w-full min-w-0 flex-nowrap items-center justify-end gap-2 sm:w-auto">
           {onCreatePractice ? (
             <button
               type="button"
@@ -595,7 +595,7 @@ export function FlashcardsTab({
             </button>
           ) : null}
 
-          <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 transition-colors hover:border-sky-300 hover:bg-sky-50 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15">
+          <label className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 transition-colors hover:border-sky-300 hover:bg-sky-50 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 sm:flex-none">
             <input
               className="accent-sky-600"
               type="checkbox"
@@ -611,7 +611,7 @@ export function FlashcardsTab({
 
           <button
             type="button"
-            className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
             onClick={() => {
               setDeckSeed((seed) => seed + 1);
               moveToCard(() => 0);
