@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
-import { RotateCw, Sparkles, Volume2 } from "lucide-react";
+import { Plus, RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary, VocabGymFlashDirection } from "@repo/types";
 import { playAudioOrTts } from "@/lib/audio";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
@@ -19,6 +19,7 @@ type FlashcardsTabProps = {
   direction?: VocabGymFlashDirection;
   reviewFilter?: FlashcardRating | null;
   defaultDueOnly?: boolean;
+  onCreatePractice?: () => void;
 };
 
 type Difficulty = FlashcardRating;
@@ -164,6 +165,7 @@ export function FlashcardsTab({
   direction = "zh-en",
   reviewFilter = null,
   defaultDueOnly = true,
+  onCreatePractice,
 }: FlashcardsTabProps) {
   const [richMotionEnabled, setRichMotionEnabled] = useState(() => {
     if (typeof window === "undefined") {
@@ -581,6 +583,17 @@ export function FlashcardsTab({
 
         {/* Actions - stacked on mobile */}
         <div className="grid w-full gap-2 grid-cols-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end">
+          {onCreatePractice ? (
+            <button
+              type="button"
+              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border border-primary bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-primary-foreground transition-opacity hover:opacity-95"
+              onClick={onCreatePractice}
+            >
+              <Plus size={12} aria-hidden />
+              Create practice
+            </button>
+          ) : null}
+
           <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 transition-colors hover:border-sky-300 hover:bg-sky-50 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15">
             <input
               className="accent-sky-600"

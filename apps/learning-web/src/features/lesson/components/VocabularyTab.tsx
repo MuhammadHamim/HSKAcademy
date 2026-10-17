@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { Plus } from "lucide-react";
 import type { IVocabulary } from "@repo/types";
 import { Accordion } from "@repo/ui";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
@@ -8,9 +9,10 @@ import { VocabularyAccordionItem } from "./VocabularyAccordionItem";
 
 type VocabularyTabProps = {
   vocabulary: IVocabulary[];
+  onCreatePractice: () => void;
 };
 
-export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
+export function VocabularyTab({ vocabulary, onCreatePractice }: VocabularyTabProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [openItems, setOpenItems] = useState<string[]>([]);
   const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
@@ -40,7 +42,7 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
 
   return (
     <div className="grid gap-2 rounded-md border border-stone-200 bg-linear-to-br from-white to-amber-50/40 p-3 shadow-sm sm:p-4">
-      <div className="grid gap-2 lg:grid-cols-[minmax(0,24rem)_1fr] lg:items-center">
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,24rem)_1fr_auto] lg:items-center">
         <input
           className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-800 outline-none ring-red-200 transition focus:border-red-300 focus:ring-2"
           placeholder="Search by hanzi, pinyin, or English"
@@ -53,6 +55,15 @@ export function VocabularyTab({ vocabulary }: VocabularyTabProps) {
         />
 
         <ContentVisibilityToggles className="lg:justify-end" />
+
+        <button
+          type="button"
+          onClick={onCreatePractice}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
+        >
+          <Plus size={14} aria-hidden />
+          Create practice
+        </button>
       </div>
 
       <p className="text-xs text-stone-500">

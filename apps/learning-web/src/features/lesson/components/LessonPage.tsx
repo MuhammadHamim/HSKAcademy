@@ -10,7 +10,11 @@ import {
   PenSquare,
   type LucideIcon,
 } from "lucide-react";
-import type { VocabGymFlashDirection } from "@repo/types";
+import type {
+  ID,
+  IVocabGymPracticeConfig,
+  VocabGymFlashDirection,
+} from "@repo/types";
 import {
   useLessonPreferencesStore,
   type StandardTab,
@@ -36,6 +40,25 @@ import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
 import { stopAllAudioPlayback } from "@/lib/audio";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import { useActivityTracking } from "@/features/activity/ActivityTrackingProvider";
+import {
+  type CreateVocabGymPracticeInput,
+  VocabGymCreatePracticeModal,
+} from "@/features/vocab-gym/components/VocabGymCreatePracticeModal";
+import {
+  patchVocabGymCloudState,
+  preloadVocabGymCloudState,
+} from "@/features/vocab-gym/queries";
+import {
+  buildPracticeAutoName,
+  normalizeIdList,
+  sanitizePracticeName,
+  validatePracticeLessonSelection,
+} from "@/features/vocab-gym/utils/create-practice";
+import {
+  isAccessTokenActive,
+  useLearnerAuthStore,
+} from "@/stores/learnerAuth.store";
+import { useLearnerToastStore } from "@/stores/learner-toast-store";
 
 const LazyVocabularyTab = lazy(async () => {
   const module = await import("./VocabularyTab");
@@ -194,6 +217,14 @@ function TabLoadingFallback({ label }: { label: string }) {
   );
 }
 
+function generatePracticeId(): ID {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  return `practice-${Date.now()}-${Math.round(Math.random() * 1_000_000)}`;
+}
+
 export function LessonPage() {
   const data = useLoaderData() as LessonLoaderData;
   const navigate = useNavigate();
@@ -212,6 +243,14 @@ export function LessonPage() {
   );
   const [flashcardDirection, setFlashcardDirection] =
     useState<VocabGymFlashDirection>("zh-en");
+  const [isPracticeModalOpen, setIsPracticeModalOpen] = useState(false);
+  const [isPracticeBusy, setIsPracticeBusy] = useState(false);
+  const accessToken = useLearnerAuthStore((state) => state.accessToken.trim());
+  const userId = useLearnerAuthStore((state) => state.user?._id ?? "");
+  const toastError = useLearnerToastStore((state) => state.error);
+  const toastSuccess = useLearnerToastStore((state) => state.success);
+  const isAuthenticated =
+    isAccessTokenActive(accessToken) && Boolean(userId.trim());
   const { updateContext } = useActivityTracking();
 
   const sortedLessons = useMemo(
@@ -267,6 +306,111 @@ export function LessonPage() {
   const grammar = grammarQuery.data ?? data.grammar ?? [];
   const characters = charactersQuery.data ?? data.characters ?? [];
   const exercises = exercisesQuery.data ?? data.exercises ?? [];
+
+  const practiceCourseOptions = useMemo(
+    () => [
+      {
+        id: data.course._id,
+        label: `HSK ${data.course.level}: ${data.course.titleEn}`,
+        level: data.course.level,
+        order: data.course.order,
+      },
+    ],
+    [data.course],
+  );
+  const practiceLessonOptions = useMemo(
+    () => [
+      {
+        id: data.lesson._id,
+        courseId: data.course._id,
+        label: `Lesson ${data.lesson.order}: ${data.lesson.titleEn}`,
+        order: data.lesson.order,
+        courseLevel: data.course.level,
+        courseOrder: data.course.order,
+      },
+    ],
+    [data.course, data.lesson],
+  );
+  const practiceInitialDraft = useMemo(
+    () => ({
+      courseIds: [data.course._id],
+      lessonSelectionMode: "single" as const,
+      lessonIds: [data.lesson._id],
+      targetCount: Math.max(1, vocabulary.length),
+      direction: flashcardDirection,
+    }),
+    [data.course._id, data.lesson._id, flashcardDirection, vocabulary.length],
+  );
+
+  const createPractice = async (input: CreateVocabGymPracticeInput) => {
+    if (!isAuthenticated) {
+      toastError("Create failed", "Sign in is required to save practice.");
+      return;
+    }
+
+    const courseIds = normalizeIdList(input.courseIds);
+    const lessonIds = normalizeIdList(input.lessonIds);
+    const lessonValidation = validatePracticeLessonSelection({
+      selectedCourseIds: courseIds,
+      lessonSelectionMode: input.lessonSelectionMode,
+      lessonIds,
+      lessonRangeStartId: input.lessonRangeStartId,
+      lessonRangeEndId: input.lessonRangeEndId,
+      availableLessons: practiceLessonOptions,
+    });
+
+    if (!lessonValidation.valid) {
+      toastError("Create failed", lessonValidation.message);
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const practice: IVocabGymPracticeConfig = {
+      id: generatePracticeId(),
+      name:
+        sanitizePracticeName(input.name) ||
+        buildPracticeAutoName({
+          targetCount: input.targetCount,
+          selectedCourseIds: courseIds,
+          lessonSelectionMode: input.lessonSelectionMode,
+          lessonIds,
+          lessonRangeStartId: input.lessonRangeStartId,
+          lessonRangeEndId: input.lessonRangeEndId,
+          courseOptions: practiceCourseOptions,
+          lessonOptions: practiceLessonOptions,
+        }),
+      targetCount: Math.min(vocabulary.length, Math.max(1, Math.trunc(input.targetCount))),
+      courseIds,
+      lessonSelectionMode: input.lessonSelectionMode,
+      lessonIds,
+      lessonRangeStartId: input.lessonRangeStartId ?? null,
+      lessonRangeEndId: input.lessonRangeEndId ?? null,
+      orderMode: "random",
+      direction: input.direction,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    setIsPracticeBusy(true);
+    try {
+      const currentState = await preloadVocabGymCloudState({ userId });
+      await patchVocabGymCloudState({
+        userId,
+        patch: { practices: [practice, ...(currentState?.practices ?? [])].slice(0, 30) },
+      });
+      setIsPracticeModalOpen(false);
+      toastSuccess("Practice created", `Saved ${practice.targetCount} words.`);
+      navigate(`/vocab-gym/practice/${practice.id}`);
+    } catch (caughtError) {
+      toastError(
+        "Practice save failed",
+        caughtError instanceof Error ? caughtError.message : "Could not save practice.",
+      );
+    } finally {
+      setIsPracticeBusy(false);
+    }
+  };
 
   const progress = useLessonProgress({
     courseId: data.course._id,
@@ -657,7 +801,10 @@ export function LessonPage() {
               {vocabularyQuery.isFetching && vocabulary.length === 0 ? (
                 <TabLoadingFallback label="vocabulary" />
               ) : (
-                <LazyVocabularyTab vocabulary={vocabulary} />
+                <LazyVocabularyTab
+                  vocabulary={vocabulary}
+                  onCreatePractice={() => setIsPracticeModalOpen(true)}
+                />
               )}
             </Suspense>
           </div>
@@ -713,6 +860,7 @@ export function LessonPage() {
                 courseId={data.course._id}
                 lessonId={data.lesson._id}
                 direction={flashcardDirection}
+                onCreatePractice={() => setIsPracticeModalOpen(true)}
               />
             </Suspense>
           </div>
@@ -771,6 +919,19 @@ export function LessonPage() {
           </div>
         ) : null}
       </div>
+
+      <VocabGymCreatePracticeModal
+        open={isPracticeModalOpen}
+        busy={isPracticeBusy}
+        catalogReady={isAuthenticated && vocabulary.length > 0}
+        initialDraft={practiceInitialDraft}
+        courseOptions={practiceCourseOptions}
+        lessonOptions={practiceLessonOptions}
+        lessons={[data.lesson]}
+        vocabulary={vocabulary}
+        onClose={() => setIsPracticeModalOpen(false)}
+        onCreate={createPractice}
+      />
     </div>
   );
 }

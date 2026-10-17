@@ -38,6 +38,7 @@ type VocabGymCreatePracticeModalProps = {
   open: boolean;
   busy?: boolean;
   catalogReady?: boolean;
+  initialDraft?: Partial<CreateVocabGymPracticeInput>;
   courseOptions: CourseOption[];
   lessonOptions: LessonOption[];
   lessons: ILesson[];
@@ -90,6 +91,7 @@ export function VocabGymCreatePracticeModal({
   open,
   busy = false,
   catalogReady = true,
+  initialDraft,
   courseOptions,
   lessonOptions,
   lessons,
@@ -106,9 +108,9 @@ export function VocabGymCreatePracticeModal({
       return;
     }
 
-    setDraft(DEFAULT_DRAFT);
+    setDraft({ ...DEFAULT_DRAFT, ...initialDraft });
     setLocalError("");
-  }, [open]);
+  }, [initialDraft, open]);
 
   useEffect(() => {
     if (!open || typeof document === "undefined") {
