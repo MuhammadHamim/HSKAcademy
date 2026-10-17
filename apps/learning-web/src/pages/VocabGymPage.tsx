@@ -763,12 +763,14 @@ export default function VocabGymPage() {
     [
       courseOptions,
       lessonOptionsForModal,
+      lessonsPool,
       navigate,
       persistPractices,
       savedPractices,
       toastError,
       toastInfo,
       toastSuccess,
+      vocabularyPool,
     ],
   );
 
