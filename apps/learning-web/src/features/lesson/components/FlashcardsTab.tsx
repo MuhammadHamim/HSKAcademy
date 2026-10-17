@@ -23,6 +23,13 @@ type FlashcardsTabProps = {
 
 type Difficulty = FlashcardRating;
 
+type FlashcardViewState = {
+  index: number;
+  flipped: boolean;
+  deckSeed: number;
+  dueOnly: boolean;
+};
+
 function shuffle<T>(items: T[]): T[] {
   return [...items].sort(() => Math.random() - 0.5);
 }
@@ -171,6 +178,11 @@ export function FlashcardsTab({
   const [flipped, setFlipped] = useState(false);
   const [deckSeed, setDeckSeed] = useState(0);
   const [dueOnly, setDueOnly] = useState(defaultDueOnly);
+  const viewStateByFilterRef = useRef<Record<string, FlashcardViewState>>({});
+  const reviewFilterKey = reviewFilter ?? "all";
+  const previousReviewFilterKeyRef = useRef(reviewFilterKey);
+  const isReviewFilterChanging =
+    previousReviewFilterKeyRef.current !== reviewFilterKey;
   const cardButtonRef = useRef<HTMLButtonElement | null>(null);
   const cardFaceRef = useRef<HTMLDivElement | null>(null);
   const cardViewportRef = useRef<HTMLDivElement | null>(null);
@@ -211,9 +223,20 @@ export function FlashcardsTab({
 
   useEffect(() => {
     hydrateScope(courseId, lessonId);
+    viewStateByFilterRef.current = {};
+    previousReviewFilterKeyRef.current = reviewFilterKey;
     setIndex(0);
+    setFlipped(false);
+    setDeckSeed(0);
+    setDueOnly(defaultDueOnly);
     ensureFrontFace();
-  }, [courseId, ensureFrontFace, hydrateScope, lessonId]);
+  }, [
+    courseId,
+    defaultDueOnly,
+    ensureFrontFace,
+    hydrateScope,
+    lessonId,
+  ]);
 
   useEffect(() => {
     ensureFrontFace();
@@ -255,15 +278,48 @@ export function FlashcardsTab({
   }, [deckSeed, dueCardIds, dueOnly, reviewFilter, reviews, vocabulary]);
 
   useEffect(() => {
+    if (isReviewFilterChanging) {
+      return;
+    }
+
     if (index < deck.length) return;
     ensureFrontFace();
     setIndex(0);
-  }, [deck.length, ensureFrontFace, index]);
+  }, [deck.length, ensureFrontFace, index, isReviewFilterChanging]);
 
   const current = deck[index];
   const dueCount = dueCardIds.size;
   const deckProgressPercent =
     deck.length > 0 ? ((index + 1) / deck.length) * 100 : 0;
+
+  useEffect(() => {
+    if (!isReviewFilterChanging) {
+      return;
+    }
+
+    viewStateByFilterRef.current[previousReviewFilterKeyRef.current] = {
+      index,
+      flipped,
+      deckSeed,
+      dueOnly,
+    };
+
+    const nextState = viewStateByFilterRef.current[reviewFilterKey];
+    previousReviewFilterKeyRef.current = reviewFilterKey;
+
+    setIndex(nextState?.index ?? 0);
+    setFlipped(nextState?.flipped ?? false);
+    setDeckSeed(nextState?.deckSeed ?? 0);
+    setDueOnly(nextState?.dueOnly ?? defaultDueOnly);
+  }, [
+    deckSeed,
+    defaultDueOnly,
+    dueOnly,
+    flipped,
+    index,
+    isReviewFilterChanging,
+    reviewFilterKey,
+  ]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
