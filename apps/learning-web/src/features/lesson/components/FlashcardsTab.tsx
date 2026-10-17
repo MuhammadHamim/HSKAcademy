@@ -7,6 +7,7 @@ import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import {
   type FlashcardReview,
+  type FlashcardRating,
   getFlashcardReviewScopeKey,
   useFlashcardReviewStore,
 } from "@/stores/flashcardReview.store";
@@ -16,9 +17,11 @@ type FlashcardsTabProps = {
   courseId: string;
   lessonId: string;
   direction?: VocabGymFlashDirection;
+  reviewFilter?: FlashcardRating | null;
+  defaultDueOnly?: boolean;
 };
 
-type Difficulty = "again" | "hard" | "good" | "easy";
+type Difficulty = FlashcardRating;
 
 function shuffle<T>(items: T[]): T[] {
   return [...items].sort(() => Math.random() - 0.5);
@@ -152,6 +155,8 @@ export function FlashcardsTab({
   courseId,
   lessonId,
   direction = "zh-en",
+  reviewFilter = null,
+  defaultDueOnly = true,
 }: FlashcardsTabProps) {
   const [richMotionEnabled, setRichMotionEnabled] = useState(() => {
     if (typeof window === "undefined") {
@@ -165,7 +170,7 @@ export function FlashcardsTab({
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [deckSeed, setDeckSeed] = useState(0);
-  const [dueOnly, setDueOnly] = useState(true);
+  const [dueOnly, setDueOnly] = useState(defaultDueOnly);
   const cardButtonRef = useRef<HTMLButtonElement | null>(null);
   const cardFaceRef = useRef<HTMLDivElement | null>(null);
   const cardViewportRef = useRef<HTMLDivElement | null>(null);
@@ -237,11 +242,17 @@ export function FlashcardsTab({
   const deck = useMemo(() => {
     if (!vocabulary.length) return [];
     const source = deckSeed === 0 ? vocabulary : shuffle(vocabulary);
+    if (reviewFilter) {
+      return source.filter(
+        (item) => reviews[item._id]?.lastRating === reviewFilter,
+      );
+    }
+
     if (!dueOnly) return source;
 
     const filtered = source.filter((item) => dueCardIds.has(item._id));
     return filtered.length ? filtered : source;
-  }, [deckSeed, dueCardIds, dueOnly, vocabulary]);
+  }, [deckSeed, dueCardIds, dueOnly, reviewFilter, reviews, vocabulary]);
 
   useEffect(() => {
     if (index < deck.length) return;
@@ -426,10 +437,60 @@ export function FlashcardsTab({
     );
   };
 
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const handleKeyboard = (event: KeyboardEvent) => {
+      if (event.repeat) {
+        return;
+      }
+
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.tagName === "INPUT" ||
+          target.tagName === "SELECT" ||
+          target.tagName === "TEXTAREA")
+      ) {
+        return;
+      }
+
+      if (event.key === " ") {
+        event.preventDefault();
+        handleFlipCard();
+        return;
+      }
+
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        moveToCard((value) => (value + 1) % Math.max(deck.length, 1));
+        return;
+      }
+
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        moveToCard(
+          (value) => (value - 1 + Math.max(deck.length, 1)) % Math.max(deck.length, 1),
+        );
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyboard);
+    return () => {
+      window.removeEventListener("keydown", handleKeyboard);
+    };
+  }, [deck.length, handleFlipCard, moveToCard]);
+
   const applyReview = (difficulty: Difficulty) => {
     if (!current) return;
 
-    const nextReview = computeNextReview(reviews[current._id], difficulty);
+    const nextReview = {
+      ...computeNextReview(reviews[current._id], difficulty),
+      lastRating: difficulty,
+    } satisfies FlashcardReview;
     setReview(courseId, lessonId, current._id, nextReview);
 
     moveToCard((value) => (value + 1) % Math.max(deck.length, 1));
@@ -455,6 +516,10 @@ export function FlashcardsTab({
 
           <span className="inline-flex h-7 items-center rounded-md border border-stone-200 bg-white px-2 text-[11px] font-semibold text-stone-600 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-200">
             {resolveDirectionLabel(direction)}
+          </span>
+
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+            ←/→ move · Space flip
           </span>
         </div>
 

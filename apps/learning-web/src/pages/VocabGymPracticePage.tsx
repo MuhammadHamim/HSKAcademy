@@ -21,10 +21,18 @@ import {
   filterPracticeVocabulary,
 } from "@/features/vocab-gym/utils/practice-deck";
 import {
+  type FlashcardReview,
+  type FlashcardRating,
+  getFlashcardReviewScopeKey,
+  useFlashcardReviewStore,
+} from "@/stores/flashcardReview.store";
+import {
   isAccessTokenActive,
   useLearnerAuthStore,
 } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
+
+const EMPTY_REVIEWS: Record<string, FlashcardReview> = {};
 
 export default function VocabGymPracticePage() {
   const navigate = useNavigate();
@@ -54,6 +62,16 @@ export default function VocabGymPracticePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [reviewFilter, setReviewFilter] = useState<FlashcardRating | null>(
+    null,
+  );
+
+  const reviewScopeKey = practice
+    ? getFlashcardReviewScopeKey("vocab-gym", practice.id)
+    : "";
+  const reviews = useFlashcardReviewStore(
+    (state) => state.reviewsByScope[reviewScopeKey] ?? EMPTY_REVIEWS,
+  );
 
   const loadPractice = useCallback(async () => {
     if (!isAuthenticated || !practiceId) {
@@ -111,6 +129,7 @@ export default function VocabGymPracticePage() {
 
       setPractice(targetPractice);
       setDirection(targetPractice.direction);
+      setReviewFilter(null);
       setAvailableCount(nextAvailableCount);
       setDeck(nextDeck);
     } catch (caughtError) {
@@ -130,6 +149,24 @@ export default function VocabGymPracticePage() {
   useEffect(() => {
     void loadPractice();
   }, [loadPractice]);
+
+  const ratingCounts = useMemo(() => {
+    const counts: Record<FlashcardRating, number> = {
+      again: 0,
+      hard: 0,
+      good: 0,
+      easy: 0,
+    };
+    const deckIds = new Set(deck.map((item) => item._id));
+
+    for (const [vocabularyId, review] of Object.entries(reviews)) {
+      if (deckIds.has(vocabularyId) && review.lastRating) {
+        counts[review.lastRating] += 1;
+      }
+    }
+
+    return counts;
+  }, [deck, reviews]);
 
   const completePractice = useCallback(async () => {
     if (!practice || !isAuthenticated) {
@@ -323,11 +360,56 @@ export default function VocabGymPracticePage() {
               className="mb-3"
             />
 
+            <div className="mb-3 grid gap-2 rounded-md border border-border bg-muted/20 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Practice queues
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Rate cards while studying, then return to a queue for focused review.
+                  </p>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {Object.values(ratingCounts).reduce((total, count) => total + count, 0)} rated
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {([
+                  [null, "All cards", deck.length],
+                  ["again", "Again", ratingCounts.again],
+                  ["hard", "Hard", ratingCounts.hard],
+                  ["good", "Good", ratingCounts.good],
+                  ["easy", "Easy", ratingCounts.easy],
+                ] as const).map(([value, label, count]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      setReviewFilter(value);
+                    }}
+                    className={[
+                      "inline-flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs font-semibold transition",
+                      reviewFilter === value
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5",
+                    ].join(" ")}
+                  >
+                    <span className="truncate">{label}</span>
+                    <span className="shrink-0 opacity-75">{count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <FlashcardsTab
               vocabulary={deck}
               courseId="vocab-gym"
               lessonId={practice.id}
               direction={direction}
+              reviewFilter={reviewFilter}
+              defaultDueOnly={false}
             />
           </article>
         )

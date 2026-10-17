@@ -6,7 +6,10 @@ export type FlashcardReview = {
   easeFactor: number;
   dueAt: string;
   lastReviewedAt: string;
+  lastRating?: FlashcardRating;
 };
+
+export type FlashcardRating = "again" | "hard" | "good" | "easy";
 
 type FlashcardReviewMap = Record<string, FlashcardReview>;
 
@@ -39,7 +42,12 @@ function isValidReview(value: unknown): value is FlashcardReview {
     typeof review.intervalDays === "number" &&
     typeof review.easeFactor === "number" &&
     typeof review.dueAt === "string" &&
-    typeof review.lastReviewedAt === "string"
+    typeof review.lastReviewedAt === "string" &&
+    (review.lastRating === undefined ||
+      review.lastRating === "again" ||
+      review.lastRating === "hard" ||
+      review.lastRating === "good" ||
+      review.lastRating === "easy")
   );
 }
 
