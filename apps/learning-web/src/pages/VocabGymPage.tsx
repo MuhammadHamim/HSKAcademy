@@ -39,6 +39,7 @@ import {
 import { filterPracticeVocabulary } from "@/features/vocab-gym/utils/practice-deck";
 import {
   buildPracticeAutoName,
+  buildPracticeRouteSegment,
   normalizeIdList,
   sanitizePracticeName,
   validatePracticeLessonSelection,
@@ -739,7 +740,9 @@ export default function VocabGymPage() {
         const persistedPractices = await persistPractices(nextPractices);
         setActivePracticeId(nextPractice.id);
         setIsPracticeModalOpen(false);
-        navigate(`/vocab-gym/practice/${nextPractice.id}`);
+        navigate(
+          `/vocab-gym/practice/${buildPracticeRouteSegment(nextPractice.name, nextPractice.id)}`,
+        );
         toastSuccess(
           "Practice created",
           `Saved ${nextPractice.targetCount} words.`,
@@ -839,7 +842,9 @@ export default function VocabGymPage() {
       }
 
       setActivePracticeId(practiceId);
-      navigate(`/vocab-gym/practice/${practiceId}`);
+      navigate(
+        `/vocab-gym/practice/${buildPracticeRouteSegment(targetPractice.name, targetPractice.id)}`,
+      );
     },
     [navigate, persistPractices, savedPractices, toastError],
   );

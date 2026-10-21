@@ -36,7 +36,22 @@ function resolveLessonCourseRank(lesson: ILesson): [number, number, string] {
 function orderByPractice(
   items: IVocabulary[],
   practice: IVocabGymPracticeConfig,
-) {
+): IVocabulary[] {
+  const vocabularyById = new Map(items.map((item) => [item._id, item]));
+  const savedOrder = practice.vocabularyOrder ?? [];
+  if (savedOrder.length > 0) {
+    const ordered = savedOrder
+      .map((vocabularyId) => vocabularyById.get(vocabularyId))
+      .filter((item): item is IVocabulary => Boolean(item));
+    const savedIds = new Set(savedOrder);
+    const remaining = items.filter((item) => !savedIds.has(item._id));
+
+    return [...ordered, ...orderByPractice(remaining, {
+      ...practice,
+      vocabularyOrder: undefined,
+    })];
+  }
+
   if (practice.orderMode !== "random") {
     return sortVocabularyByOrderMode(items, practice.orderMode);
   }

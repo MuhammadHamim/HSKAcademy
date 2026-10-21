@@ -95,7 +95,9 @@ export default function VocabGymPracticePage() {
       const practices = cloudState?.practices ?? [];
       setPracticeSnapshot(practices);
       const targetPractice =
-        practices.find((entry) => entry.id === practiceId) ?? null;
+        practices.find((entry) => {
+          return entry.id === practiceId || practiceId.endsWith(`-${entry.id}`);
+        }) ?? null;
 
       if (!targetPractice) {
         setPractice(null);
@@ -230,6 +232,64 @@ export default function VocabGymPracticePage() {
     toastSuccess,
     userId,
   ]);
+
+  const persistDeckOrder = useCallback(
+    async (orderedVocabulary: IVocabulary[]) => {
+      if (!practice || !isAuthenticated) {
+        return;
+      }
+
+      try {
+        const currentPractices =
+          practiceSnapshot.length > 0
+            ? practiceSnapshot
+            : ((
+                await preloadVocabGymCloudState({
+                  userId,
+                  force: true,
+                })
+              )?.practices ?? []);
+        const nowIso = new Date().toISOString();
+        const vocabularyOrder = orderedVocabulary.map((item) => item._id);
+        const nextPractices = currentPractices.map((entry) => {
+          if (entry.id !== practice.id) {
+            return entry;
+          }
+
+          return {
+            ...entry,
+            vocabularyOrder,
+            updatedAt: nowIso,
+          };
+        });
+
+        await patchVocabGymCloudState({
+          userId,
+          patch: { practices: nextPractices },
+        });
+        setPracticeSnapshot(nextPractices);
+        setPractice((current) => {
+          if (!current || current.id !== practice.id) {
+            return current;
+          }
+
+          return {
+            ...current,
+            vocabularyOrder,
+            updatedAt: nowIso,
+          };
+        });
+      } catch (caughtError) {
+        toastError(
+          "Order save failed",
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Could not save the shuffled vocabulary order.",
+        );
+      }
+    },
+    [isAuthenticated, practice, practiceSnapshot, toastError, userId],
+  );
 
   if (!isAuthenticated) {
     return (
@@ -410,6 +470,7 @@ export default function VocabGymPracticePage() {
               direction={direction}
               reviewFilter={reviewFilter}
               defaultDueOnly={false}
+              onDeckOrderChange={persistDeckOrder}
             />
           </article>
         )

@@ -618,6 +618,7 @@ export interface IVocabGymPracticeConfig {
   lessonRangeStartId?: ID | null;
   lessonRangeEndId?: ID | null;
   orderMode: VocabGymOrderMode;
+  vocabularyOrder?: ID[];
   direction: VocabGymFlashDirection;
   completedAt?: string | null;
   createdAt: string;

@@ -47,6 +47,21 @@ type BuildPracticeAutoNameInput = {
 
 const PRACTICE_NAME_MAX_LENGTH = 96;
 
+function slugifyPracticeName(value: string): string {
+  const normalized = value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return normalized || "practice";
+}
+
+export function buildPracticeRouteSegment(name: string, id: ID): string {
+  return `${slugifyPracticeName(name)}-${id}`;
+}
+
 function normalizeWhitespace(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }

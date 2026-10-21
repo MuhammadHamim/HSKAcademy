@@ -515,6 +515,7 @@ function normalizePracticeItem(value: unknown): IVocabGymPracticeConfig | null {
 
   const lessonRangeStartId = normalizeOptionalString(value.lessonRangeStartId);
   const lessonRangeEndId = normalizeOptionalString(value.lessonRangeEndId);
+  const vocabularyOrder = normalizeStringArray(value.vocabularyOrder, 10_000);
   const orderMode =
     value.orderMode === "random" ||
     value.orderMode === "alpha-asc" ||
@@ -541,6 +542,7 @@ function normalizePracticeItem(value: unknown): IVocabGymPracticeConfig | null {
     lessonRangeStartId: lessonRangeStartId ?? null,
     lessonRangeEndId: lessonRangeEndId ?? null,
     orderMode,
+    ...(vocabularyOrder.length > 0 ? { vocabularyOrder } : {}),
     direction,
     completedAt,
     createdAt,
