@@ -172,7 +172,7 @@ export default function CoursePage() {
                 <Link
                   key={paper._id}
                   className="group grid gap-2 rounded-md border border-amber-200 bg-amber-50/50 p-4 transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-50 hover:shadow-sm dark:border-cyan-400/60 dark:bg-[#101827] dark:shadow-[inset_0_1px_0_rgba(103,232,249,0.16),0_8px_24px_rgba(2,8,23,0.28)] dark:hover:border-amber-300 dark:hover:bg-[#16263c] dark:hover:shadow-[inset_0_1px_0_rgba(251,191,36,0.22),0_12px_30px_rgba(8,47,73,0.38)]"
-                  to={`/course/${course.slug}/test-paper/${paper._id}`}
+                  to={`/course/${course.slug}/test-paper/${paper.slug}`}
                 >
                   <strong className="text-sm font-bold text-stone-800 dark:text-cyan-50 dark:group-hover:text-amber-100">
                     {paper.titleEn}

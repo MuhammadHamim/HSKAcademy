@@ -32,6 +32,7 @@ import {
   fetchAdminTestPaperData,
   type IAdminTestPaper,
   updateAdminTestPaperData,
+  updateAdminTestPaperPublication,
 } from "./services/admin-test-paper-data.service";
 
 const HSK3_ROWS: Array<{
@@ -145,6 +146,7 @@ export function TestPapersManager({ accessToken }: Props) {
   const [formSeed, setFormSeed] = useState(0);
   const [status, setStatus] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [togglingPublicationId, setTogglingPublicationId] = useState("");
   const coursesQuery = useAdminCoursesFirestoreQuery();
   const courses = coursesQuery.data ?? [];
   const selectedCourse = courses.find((course) => course._id === courseId);
@@ -458,8 +460,37 @@ export function TestPapersManager({ accessToken }: Props) {
                   setView("form");
                 }}
               >
-                Edit
+                  Edit
               </button>
+                <button
+                  type="button"
+                  className="admin-button"
+                  disabled={togglingPublicationId === paper._id}
+                  onClick={async () => {
+                    try {
+                      setTogglingPublicationId(paper._id);
+                      await updateAdminTestPaperPublication(
+                        paper._id,
+                        !paper.isPublished,
+                      );
+                      await refresh();
+                      await queryClient.invalidateQueries({
+                        queryKey: ["admin", "test-papers"],
+                      });
+                      toast.success(
+                        paper.isPublished
+                          ? "Test paper moved to draft"
+                          : "Test paper published",
+                      );
+                    } catch (error) {
+                      toast.error(toErrorMessage(error));
+                    } finally {
+                      setTogglingPublicationId("");
+                    }
+                  }}
+                >
+                  {paper.isPublished ? "Draft" : "Publish"}
+                </button>
               <button
                 type="button"
                 className="admin-button"

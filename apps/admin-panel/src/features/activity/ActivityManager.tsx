@@ -188,7 +188,7 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
                       {summary.sessionCount === 1 ? "" : "s"}
                     </span>
                     <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      {formatDate(summary.lastActivityAt)}
+                      <span>Last visit: {formatDate(summary.lastActivityAt)}</span>
                       <ChevronDown
                         size={16}
                         className={isSelected ? "rotate-180" : ""}

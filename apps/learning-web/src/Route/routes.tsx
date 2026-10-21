@@ -226,7 +226,7 @@ export const routes: RouteObject[] = [
         ),
       },
       {
-        path: "course/:courseSlug/test-paper/:testPaperId",
+        path: "course/:courseSlug/test-paper/:testPaperKey",
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="lesson" />
         ),
