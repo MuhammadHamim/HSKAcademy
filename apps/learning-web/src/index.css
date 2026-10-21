@@ -181,10 +181,14 @@ button:not(:disabled):active,
 @keyframes attention-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0), 0 0 0 rgba(245, 158, 11, 0);
+    box-shadow:
+      0 0 0 0 rgba(245, 158, 11, 0),
+      0 0 0 rgba(245, 158, 11, 0);
   }
   50% {
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12), 0 0 24px rgba(245, 158, 11, 0.2);
+    box-shadow:
+      0 0 0 3px rgba(245, 158, 11, 0.12),
+      0 0 24px rgba(245, 158, 11, 0.2);
   }
 }
 
@@ -193,8 +197,25 @@ button:not(:disabled):active,
   will-change: box-shadow;
 }
 
+@keyframes test-paper-tab-pulse {
+  0%,
+  100% {
+    filter: saturate(1);
+  }
+  50% {
+    filter: saturate(1.3) brightness(1.04);
+  }
+}
+
+.test-paper-tab {
+  animation:
+    attention-glow 3.8s ease-in-out infinite,
+    test-paper-tab-pulse 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .attention-glow {
+  .attention-glow,
+  .test-paper-tab {
     animation: none;
   }
 }
