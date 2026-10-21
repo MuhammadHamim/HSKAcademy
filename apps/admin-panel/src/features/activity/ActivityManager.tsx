@@ -3,7 +3,13 @@ import { ChevronDown, Circle, Clock3, RefreshCw } from "lucide-react";
 import { useAdminListQuery, useAdminUserActivityQuery } from "@repo/queries";
 import type { AdminActivitySummary, AdminActivitySession } from "@repo/types";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
-import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import {
+  collection,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+} from "firebase/firestore";
 import { firestoreDb } from "@/lib/firebase/client";
 
 type ManagerActivity = {
@@ -279,13 +285,19 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
           </p>
         </div>
         {managerActivity.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No manager changes recorded.</p>
+          <p className="text-sm text-muted-foreground">
+            No manager changes recorded.
+          </p>
         ) : (
           <div className="divide-y divide-border">
             {managerActivity.map((item) => (
-              <div key={item.id} className="grid gap-1 py-3 text-sm sm:grid-cols-[1fr_auto]">
+              <div
+                key={item.id}
+                className="grid gap-1 py-3 text-sm sm:grid-cols-[1fr_auto]"
+              >
                 <div>
-                  <strong>{item.actorName}</strong> ({item.actorEmail}) {item.action}d {item.resource}
+                  <strong>{item.actorName}</strong> ({item.actorEmail}){" "}
+                  {item.action}d {item.resource}
                   {item.resourceId ? ` ${item.resourceId}` : ""}
                 </div>
                 <span className="text-xs text-muted-foreground">

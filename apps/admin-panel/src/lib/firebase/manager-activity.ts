@@ -1,4 +1,10 @@
-import { addDoc, collection, doc, getDoc, serverTimestamp } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  serverTimestamp,
+} from "firebase/firestore";
 import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
 
 type ManagerActivityInput = {

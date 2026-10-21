@@ -427,7 +427,11 @@ export async function createAdminVocabularyData(
   _accessToken?: string,
 ): Promise<IVocabulary> {
   const result = await createVocabularyInFirestore(payload);
-  await recordManagerActivity({ action: "create", resource: "vocabulary", resourceId: result._id });
+  await recordManagerActivity({
+    action: "create",
+    resource: "vocabulary",
+    resourceId: result._id,
+  });
   return result;
 }
 
@@ -437,7 +441,11 @@ export async function updateAdminVocabularyData(
   _accessToken?: string,
 ): Promise<IVocabulary> {
   const result = await updateVocabularyInFirestore(id, payload);
-  await recordManagerActivity({ action: "update", resource: "vocabulary", resourceId: id });
+  await recordManagerActivity({
+    action: "update",
+    resource: "vocabulary",
+    resourceId: id,
+  });
   return result;
 }
 
@@ -446,6 +454,10 @@ export async function deleteAdminVocabularyData(
   _accessToken?: string,
 ): Promise<null> {
   const result = await deleteVocabularyInFirestore(id);
-  await recordManagerActivity({ action: "delete", resource: "vocabulary", resourceId: id });
+  await recordManagerActivity({
+    action: "delete",
+    resource: "vocabulary",
+    resourceId: id,
+  });
   return result;
 }

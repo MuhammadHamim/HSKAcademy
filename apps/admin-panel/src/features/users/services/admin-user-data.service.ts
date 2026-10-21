@@ -148,13 +148,25 @@ function mapLearnerDoc(docId: string, raw: FirestoreUser): IUser | null {
     status: normalizeStatus(raw.status),
     managerStatus,
     ...(managerStatus === "pending" && raw.managerAccessRequestedAt
-      ? { managerAccessRequestedAt: normalizeTimestamp(raw.managerAccessRequestedAt, nowIso) }
+      ? {
+          managerAccessRequestedAt: normalizeTimestamp(
+            raw.managerAccessRequestedAt,
+            nowIso,
+          ),
+        }
       : {}),
     ...(managerStatus === "approved" && raw.managerAccessApprovedAt
-      ? { managerAccessApprovedAt: normalizeTimestamp(raw.managerAccessApprovedAt, nowIso) }
+      ? {
+          managerAccessApprovedAt: normalizeTimestamp(
+            raw.managerAccessApprovedAt,
+            nowIso,
+          ),
+        }
       : {}),
     ...(normalizeString(raw.managerAccessApprovedBy)
-      ? { managerAccessApprovedBy: normalizeString(raw.managerAccessApprovedBy) }
+      ? {
+          managerAccessApprovedBy: normalizeString(raw.managerAccessApprovedBy),
+        }
       : {}),
     ...(normalizeThemePreference(raw.themePreference)
       ? { themePreference: normalizeThemePreference(raw.themePreference) }

@@ -292,7 +292,9 @@ async function fetchAdminGrammarFromFirestore(
     );
   } catch (error) {
     if (constraints.length > 0 && isMissingIndexFirestoreError(error)) {
-      snapshot = await getDocs(query(collection(firestoreDb, GRAMMAR_COLLECTION)));
+      snapshot = await getDocs(
+        query(collection(firestoreDb, GRAMMAR_COLLECTION)),
+      );
     } else {
       throw error;
     }
@@ -459,7 +461,11 @@ export async function createAdminGrammarData(
   _accessToken?: string,
 ): Promise<IGrammar> {
   const result = await createGrammarInFirestore(payload);
-  await recordManagerActivity({ action: "create", resource: "grammar", resourceId: result._id });
+  await recordManagerActivity({
+    action: "create",
+    resource: "grammar",
+    resourceId: result._id,
+  });
   return result;
 }
 
@@ -469,7 +475,11 @@ export async function updateAdminGrammarData(
   _accessToken?: string,
 ): Promise<IGrammar> {
   const result = await updateGrammarInFirestore(id, payload);
-  await recordManagerActivity({ action: "update", resource: "grammar", resourceId: id });
+  await recordManagerActivity({
+    action: "update",
+    resource: "grammar",
+    resourceId: id,
+  });
   return result;
 }
 
@@ -478,6 +488,10 @@ export async function deleteAdminGrammarData(
   _accessToken?: string,
 ): Promise<null> {
   const result = await deleteGrammarInFirestore(id);
-  await recordManagerActivity({ action: "delete", resource: "grammar", resourceId: id });
+  await recordManagerActivity({
+    action: "delete",
+    resource: "grammar",
+    resourceId: id,
+  });
   return result;
 }

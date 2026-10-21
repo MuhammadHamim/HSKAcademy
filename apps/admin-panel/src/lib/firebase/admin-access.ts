@@ -30,7 +30,10 @@ function primeAdminAccessCache(uid: string, tokenExpirationMs?: number | null) {
     typeof tokenExpirationMs === "number" && Number.isFinite(tokenExpirationMs)
       ? tokenExpirationMs - 5_000
       : maxWindowExpiry;
-  const expiresAtMs = Math.max(now + 1_000, Math.min(maxWindowExpiry, tokenSafeExpiry));
+  const expiresAtMs = Math.max(
+    now + 1_000,
+    Math.min(maxWindowExpiry, tokenSafeExpiry),
+  );
 
   adminAccessCache = {
     uid,
@@ -68,7 +71,9 @@ export async function ensureFirebaseAdminAccess(): Promise<void> {
     return;
   }
 
-  const adminProfileSnapshot = await getDoc(doc(firestoreDb, "admins", user.uid));
+  const adminProfileSnapshot = await getDoc(
+    doc(firestoreDb, "admins", user.uid),
+  );
   if (adminProfileSnapshot.exists()) {
     primeAdminAccessCache(user.uid);
     return;

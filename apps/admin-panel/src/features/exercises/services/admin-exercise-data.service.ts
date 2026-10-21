@@ -441,7 +441,11 @@ export async function createAdminExerciseData(
   _accessToken?: string,
 ): Promise<IAdminExercise> {
   const result = await createExerciseInFirestore(payload);
-  await recordManagerActivity({ action: "create", resource: "exercise", resourceId: result._id });
+  await recordManagerActivity({
+    action: "create",
+    resource: "exercise",
+    resourceId: result._id,
+  });
   return result;
 }
 
@@ -451,7 +455,11 @@ export async function updateAdminExerciseData(
   _accessToken?: string,
 ): Promise<IAdminExercise> {
   const result = await updateExerciseInFirestore(id, payload);
-  await recordManagerActivity({ action: "update", resource: "exercise", resourceId: id });
+  await recordManagerActivity({
+    action: "update",
+    resource: "exercise",
+    resourceId: id,
+  });
   return result;
 }
 
@@ -460,6 +468,10 @@ export async function deleteAdminExerciseData(
   _accessToken?: string,
 ): Promise<null> {
   const result = await deleteExerciseInFirestore(id);
-  await recordManagerActivity({ action: "delete", resource: "exercise", resourceId: id });
+  await recordManagerActivity({
+    action: "delete",
+    resource: "exercise",
+    resourceId: id,
+  });
   return result;
 }

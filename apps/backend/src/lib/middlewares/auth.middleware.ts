@@ -1,7 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
 import AppError from "@/lib/errors/AppError.js";
 import { TAuthRole } from "@/app/modules/auth/auth.interface.js";
-import { getFirebaseAdminAuth, getFirebaseAdminFirestore } from "@/lib/firebase/firebase-admin.js";
+import {
+  getFirebaseAdminAuth,
+  getFirebaseAdminFirestore,
+} from "@/lib/firebase/firebase-admin.js";
 
 export interface AuthRequest extends Request {
   user?: {

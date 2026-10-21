@@ -333,7 +333,11 @@ export async function createAdminCourseData(
   _accessToken?: string,
 ): Promise<ICourse> {
   const result = await createCourseInFirestore(payload);
-  await recordManagerActivity({ action: "create", resource: "course", resourceId: result._id });
+  await recordManagerActivity({
+    action: "create",
+    resource: "course",
+    resourceId: result._id,
+  });
   return result;
 }
 
@@ -343,7 +347,11 @@ export async function updateAdminCourseData(
   _accessToken?: string,
 ): Promise<ICourse> {
   const result = await updateCourseInFirestore(id, payload);
-  await recordManagerActivity({ action: "update", resource: "course", resourceId: id });
+  await recordManagerActivity({
+    action: "update",
+    resource: "course",
+    resourceId: id,
+  });
   return result;
 }
 
@@ -352,7 +360,11 @@ export async function toggleAdminCoursePublishData(
   _accessToken?: string,
 ): Promise<ICourse> {
   const result = await toggleCoursePublishInFirestore(id);
-  await recordManagerActivity({ action: "publish", resource: "course", resourceId: id });
+  await recordManagerActivity({
+    action: "publish",
+    resource: "course",
+    resourceId: id,
+  });
   return result;
 }
 
@@ -361,6 +373,10 @@ export async function deleteAdminCourseData(
   _accessToken?: string,
 ): Promise<null> {
   const result = await deleteCourseInFirestore(id);
-  await recordManagerActivity({ action: "delete", resource: "course", resourceId: id });
+  await recordManagerActivity({
+    action: "delete",
+    resource: "course",
+    resourceId: id,
+  });
   return result;
 }

@@ -54,7 +54,9 @@ export async function requestManagerApproval(): Promise<void> {
       ? Number(data.managerAccessRequestCount ?? 0)
       : 0;
     if (previousCount >= 2) {
-      throw new Error("You can request manager approval at most twice per day.");
+      throw new Error(
+        "You can request manager approval at most twice per day.",
+      );
     }
 
     transaction.update(profileRef, {
@@ -115,7 +117,8 @@ export async function resolveAdminPanelAccess(): Promise<{
 
     await setDoc(doc(firestoreDb, USERS_COLLECTION, user.uid), {
       email,
-      name: normalizeString(user.displayName) || email.split("@")[0] || "Learner",
+      name:
+        normalizeString(user.displayName) || email.split("@")[0] || "Learner",
       role: "learner",
       status: "active",
       managerStatus: "none",

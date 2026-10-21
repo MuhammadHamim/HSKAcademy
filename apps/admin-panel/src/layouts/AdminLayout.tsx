@@ -223,7 +223,8 @@ export function AdminLayout() {
         <div className="w-full max-w-lg rounded-md border border-border bg-card p-6 shadow-sm">
           <h1 className="text-2xl font-bold">Admin-only area</h1>
           <p className="mt-3 text-sm text-muted-foreground">
-            Your approved manager account can manage lesson content, but this area is reserved for the administrator.
+            Your approved manager account can manage lesson content, but this
+            area is reserved for the administrator.
           </p>
         </div>
       </div>
@@ -232,29 +233,39 @@ export function AdminLayout() {
   const visibleNavSections =
     accessLevel === "manager"
       ? NAV_SECTIONS.filter((section) =>
-          section.items.some((item) => !["/users", "/test-papers", "/feedback", "/activity"].includes(item.to)),
+          section.items.some(
+            (item) =>
+              !["/users", "/test-papers", "/feedback", "/activity"].includes(
+                item.to,
+              ),
+          ),
         ).map((section) => ({
           ...section,
           items: section.items.filter(
-            (item) => !["/users", "/test-papers", "/feedback", "/activity"].includes(item.to),
+            (item) =>
+              !["/users", "/test-papers", "/feedback", "/activity"].includes(
+                item.to,
+              ),
           ),
         }))
       : NAV_SECTIONS;
   const activeSectionIds = useMemo(
     () =>
-      visibleNavSections.filter((section) =>
-        section.items.some((item) => {
-          if (isNavRouteActive(location.pathname, location.search, item.to)) {
-            return true;
-          }
+      visibleNavSections
+        .filter((section) =>
+          section.items.some((item) => {
+            if (isNavRouteActive(location.pathname, location.search, item.to)) {
+              return true;
+            }
 
-          return (
-            item.children?.some((child) =>
-              isNavRouteActive(location.pathname, location.search, child.to),
-            ) ?? false
-          );
-        }),
-      ).map((section) => section.id),
+            return (
+              item.children?.some((child) =>
+                isNavRouteActive(location.pathname, location.search, child.to),
+              ) ?? false
+            );
+          }),
+        )
+        .map((section) => section.id),
     [location.pathname, location.search, visibleNavSections],
   );
 

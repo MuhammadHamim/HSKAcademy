@@ -92,7 +92,9 @@ export function LoginPanel() {
                 setAccessToken(result.accessToken);
                 setAccessLevel(result.accessLevel);
               } catch (err) {
-                setError(err instanceof Error ? err.message : "Google sign in failed");
+                setError(
+                  err instanceof Error ? err.message : "Google sign in failed",
+                );
               } finally {
                 setLoading(false);
               }

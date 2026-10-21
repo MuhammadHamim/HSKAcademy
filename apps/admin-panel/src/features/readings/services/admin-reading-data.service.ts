@@ -291,7 +291,9 @@ async function fetchAdminReadingsFromFirestore(
     );
   } catch (error) {
     if (constraints.length > 0 && isMissingIndexFirestoreError(error)) {
-      snapshot = await getDocs(query(collection(firestoreDb, READING_COLLECTION)));
+      snapshot = await getDocs(
+        query(collection(firestoreDb, READING_COLLECTION)),
+      );
     } else {
       throw error;
     }
@@ -448,7 +450,11 @@ export async function createAdminReadingData(
   _accessToken?: string,
 ): Promise<IReading> {
   const result = await createReadingInFirestore(payload);
-  await recordManagerActivity({ action: "create", resource: "reading", resourceId: result._id });
+  await recordManagerActivity({
+    action: "create",
+    resource: "reading",
+    resourceId: result._id,
+  });
   return result;
 }
 
@@ -458,7 +464,11 @@ export async function updateAdminReadingData(
   _accessToken?: string,
 ): Promise<IReading> {
   const result = await updateReadingInFirestore(id, payload);
-  await recordManagerActivity({ action: "update", resource: "reading", resourceId: id });
+  await recordManagerActivity({
+    action: "update",
+    resource: "reading",
+    resourceId: id,
+  });
   return result;
 }
 
@@ -467,6 +477,10 @@ export async function deleteAdminReadingData(
   _accessToken?: string,
 ): Promise<null> {
   const result = await deleteReadingInFirestore(id);
-  await recordManagerActivity({ action: "delete", resource: "reading", resourceId: id });
+  await recordManagerActivity({
+    action: "delete",
+    resource: "reading",
+    resourceId: id,
+  });
   return result;
 }

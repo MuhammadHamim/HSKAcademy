@@ -464,7 +464,11 @@ export async function createAdminLessonData(
   _accessToken?: string,
 ): Promise<ILesson> {
   const result = await createLessonInFirestore(payload);
-  await recordManagerActivity({ action: "create", resource: "lesson", resourceId: result._id });
+  await recordManagerActivity({
+    action: "create",
+    resource: "lesson",
+    resourceId: result._id,
+  });
   return result;
 }
 
@@ -474,7 +478,11 @@ export async function updateAdminLessonData(
   _accessToken?: string,
 ): Promise<ILesson> {
   const result = await updateLessonInFirestore(id, payload);
-  await recordManagerActivity({ action: "update", resource: "lesson", resourceId: id });
+  await recordManagerActivity({
+    action: "update",
+    resource: "lesson",
+    resourceId: id,
+  });
   return result;
 }
 
@@ -490,7 +498,11 @@ export async function deleteAdminLessonData(
   _accessToken?: string,
 ): Promise<null> {
   const result = await deleteLessonInFirestore(id);
-  await recordManagerActivity({ action: "delete", resource: "lesson", resourceId: id });
+  await recordManagerActivity({
+    action: "delete",
+    resource: "lesson",
+    resourceId: id,
+  });
   return result;
 }
 

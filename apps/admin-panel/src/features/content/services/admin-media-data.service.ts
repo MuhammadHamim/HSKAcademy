@@ -134,7 +134,11 @@ export async function uploadAdminMediaData(
   const result = await withFirebaseTokenRetry(accessToken, (token) =>
     uploadMedia(file, token, options),
   );
-  await recordManagerActivity({ action: "upload", resource: "media", resourceId: result.publicId });
+  await recordManagerActivity({
+    action: "upload",
+    resource: "media",
+    resourceId: result.publicId,
+  });
   return result;
 }
 
@@ -151,7 +155,11 @@ export async function uploadAdminLargeListeningAudioData(
     );
     return uploadMediaDirect(file, signature);
   });
-  await recordManagerActivity({ action: "upload", resource: "media", resourceId: result.publicId });
+  await recordManagerActivity({
+    action: "upload",
+    resource: "media",
+    resourceId: result.publicId,
+  });
   return result;
 }
 
@@ -162,7 +170,11 @@ export async function synthesizeAdminAudioData(
   const result = await withFirebaseTokenRetry(accessToken, (token) =>
     synthesizeAudio(options, token),
   );
-  await recordManagerActivity({ action: "upload", resource: "audio", resourceId: result.publicId });
+  await recordManagerActivity({
+    action: "upload",
+    resource: "audio",
+    resourceId: result.publicId,
+  });
   return result;
 }
 

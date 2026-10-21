@@ -146,15 +146,28 @@ function ManagerApprovalBlockedPage() {
       <div className="w-full max-w-lg rounded-md border border-border bg-card p-6 shadow-sm">
         <h1 className="text-2xl font-bold">Manager access is pending</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          This learner account does not have approved content-manager access yet.
-          An administrator must approve it before the admin workspace becomes available.
+          This learner account does not have approved content-manager access
+          yet. An administrator must approve it before the admin workspace
+          becomes available.
         </p>
         {message ? <p className="mt-4 text-sm">{message}</p> : null}
         <div className="mt-6 flex gap-3">
-          <button className="admin-button admin-button-primary" type="button" disabled={requesting} onClick={() => void submitRequest()}>
+          <button
+            className="admin-button admin-button-primary"
+            type="button"
+            disabled={requesting}
+            onClick={() => void submitRequest()}
+          >
             {requesting ? "Sending..." : "Ask for approval"}
           </button>
-          <button className="admin-button" type="button" onClick={() => { clear(); void clearAdminFirebaseSession(); }}>
+          <button
+            className="admin-button"
+            type="button"
+            onClick={() => {
+              clear();
+              void clearAdminFirebaseSession();
+            }}
+          >
             Sign out
           </button>
         </div>

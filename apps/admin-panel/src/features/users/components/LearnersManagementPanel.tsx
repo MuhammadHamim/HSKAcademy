@@ -228,16 +228,25 @@ export function LearnersManagementPanel({
     }
   }
 
-  async function onSetManagerStatus(user: IUser, status: "approved" | "revoked") {
+  async function onSetManagerStatus(
+    user: IUser,
+    status: "approved" | "revoked",
+  ) {
     try {
       await setLearnerManagerStatusData(user._id, status);
-      toast.success(status === "approved" ? "Manager approved" : "Manager access revoked", {
-        description: `${user.name} can ${status === "approved" ? "now" : "no longer"} access content management.`,
-      });
+      toast.success(
+        status === "approved" ? "Manager approved" : "Manager access revoked",
+        {
+          description: `${user.name} can ${status === "approved" ? "now" : "no longer"} access content management.`,
+        },
+      );
       await refresh();
     } catch (error) {
       toast.error("Manager access update failed", {
-        description: error instanceof Error ? error.message : "Unable to update manager access.",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Unable to update manager access.",
       });
     }
   }
@@ -438,7 +447,9 @@ export function LearnersManagementPanel({
                             <button
                               className="admin-button w-full justify-center sm:w-auto"
                               type="button"
-                              onClick={() => void onSetManagerStatus(user, "revoked")}
+                              onClick={() =>
+                                void onSetManagerStatus(user, "revoked")
+                              }
                             >
                               Revoke manager
                             </button>
@@ -446,9 +457,13 @@ export function LearnersManagementPanel({
                             <button
                               className="admin-button admin-button-primary w-full justify-center sm:w-auto"
                               type="button"
-                              onClick={() => void onSetManagerStatus(user, "approved")}
+                              onClick={() =>
+                                void onSetManagerStatus(user, "approved")
+                              }
                             >
-                              {user.managerStatus === "pending" ? "Approve manager" : "Upgrade to manager"}
+                              {user.managerStatus === "pending"
+                                ? "Approve manager"
+                                : "Upgrade to manager"}
                             </button>
                           )}
                           <button
