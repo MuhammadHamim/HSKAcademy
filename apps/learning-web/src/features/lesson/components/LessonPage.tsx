@@ -1,6 +1,6 @@
 ﻿import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
-import { Link, useLoaderData, useNavigate } from "react-router";
+import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 import {
   BookOpenText,
   Brain,
@@ -237,6 +237,7 @@ function generatePracticeId(): ID {
 export function LessonPage() {
   const data = useLoaderData() as LessonLoaderData;
   const navigate = useNavigate();
+  const params = useParams<{ lessonTab?: string }>();
   const lessonContentTopRef = useRef<HTMLDivElement | null>(null);
   const tabContentRef = useRef<HTMLDivElement | null>(null);
   const activeTabStatusRef = useRef<HTMLSpanElement | null>(null);
@@ -244,6 +245,7 @@ export function LessonPage() {
     Partial<Record<StandardTab, HTMLButtonElement | null>>
   >({});
   const previousCompletedTabsRef = useRef<Set<StandardTab>>(new Set());
+  const routeTabLessonRef = useRef("");
   const activeStandardTab = useLessonPreferencesStore(
     (state) => state.activeStandardTab,
   );
@@ -272,6 +274,25 @@ export function LessonPage() {
   const [isPracticeCatalogLoading, setIsPracticeCatalogLoading] =
     useState(false);
   const { updateContext } = useActivityTracking();
+
+  useEffect(() => {
+    const lessonRouteKey = `${data.course.slug}/${data.lesson.order}`;
+    if (routeTabLessonRef.current === lessonRouteKey) {
+      return;
+    }
+
+    routeTabLessonRef.current = lessonRouteKey;
+    const routeTab = params.lessonTab as StandardTab | undefined;
+    const validTab = STANDARD_TABS.find((tab) => tab.key === routeTab)?.key;
+    setActiveStandardTab(validTab ?? "vocabulary");
+  }, [data.course.slug, data.lesson.order, params.lessonTab, setActiveStandardTab]);
+
+  useEffect(() => {
+    const nextPath = `/course/${data.course.slug}/lesson/${data.lesson.order}/${activeStandardTab}`;
+    if (window.location.pathname !== nextPath) {
+      window.history.replaceState(window.history.state, "", nextPath);
+    }
+  }, [activeStandardTab, data.course.slug, data.lesson.order]);
 
   const sortedLessons = useMemo(
     () => data.lessons.slice().sort((left, right) => left.order - right.order),
@@ -549,9 +570,8 @@ export function LessonPage() {
   });
 
   useEffect(() => {
-    const tabRoute = `/course/${data.course.slug}/lesson/${data.lesson.order}/${activeStandardTab}`;
     updateContext({
-      routePath: tabRoute,
+      routePath: window.location.pathname,
       courseId: data.course._id,
       courseSlug: data.course.slug,
       lessonId: data.lesson._id,

@@ -18,11 +18,16 @@ export default function CoursePage() {
     useLoaderData() as CoursePageLoaderData;
   const [activeCurriculumTab, setActiveCurriculumTab] = useState<
     "lessons" | "test-papers"
-  >("lessons");
+  >(() =>
+    typeof window !== "undefined" && window.location.pathname.endsWith("/test-papers")
+      ? "test-papers"
+      : "lessons",
+  );
   const { updateContext } = useActivityTracking();
 
   useEffect(() => {
-    const tabLabel = activeCurriculumTab === "lessons" ? "Lessons" : "Test Papers";
+    const tabLabel =
+      activeCurriculumTab === "lessons" ? "Lessons" : "Test Papers";
     updateContext({
       routePath: `/course/${course.slug}/${activeCurriculumTab}`,
       courseId: course._id,
@@ -31,6 +36,13 @@ export default function CoursePage() {
       sectionLabel: tabLabel,
     });
   }, [activeCurriculumTab, course, updateContext]);
+
+  useEffect(() => {
+    const nextPath = `/course/${course.slug}/${activeCurriculumTab}`;
+    if (window.location.pathname !== nextPath) {
+      window.history.replaceState(window.history.state, "", nextPath);
+    }
+  }, [activeCurriculumTab, course.slug]);
   const standardCount = lessons.filter(
     (lesson) => lesson.type === "standard",
   ).length;
@@ -81,16 +93,16 @@ export default function CoursePage() {
           className="grid gap-3 rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
           data-motion-item
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid gap-3">
             <h2 className="text-2xl font-black tracking-tight text-stone-900 dark:text-slate-100">
               Course Curriculum
             </h2>
-            <div className="grid w-full grid-cols-2 gap-2 sm:w-auto">
+            <div className="grid w-full grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setActiveCurriculumTab("lessons")}
                 className={[
-                  "rounded-md border px-3 py-2 text-sm font-bold transition-colors",
+                  "min-h-12 rounded-md border px-3 py-2 text-sm font-bold transition-colors sm:text-base",
                   activeCurriculumTab === "lessons"
                     ? "border-red-300 bg-red-50 text-red-700 dark:border-red-400/60 dark:bg-red-500/15 dark:text-red-200"
                     : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:bg-slate-800",
@@ -102,10 +114,10 @@ export default function CoursePage() {
                 type="button"
                 onClick={() => setActiveCurriculumTab("test-papers")}
                 className={[
-                  "attention-glow rounded-md border px-3 py-2 text-sm font-bold transition-colors",
+                  "attention-glow test-paper-tab min-h-12 rounded-md border px-3 py-2 text-sm font-bold transition-colors sm:text-base",
                   activeCurriculumTab === "test-papers"
-                    ? "border-amber-300 bg-amber-50 text-amber-700 shadow-sm dark:border-amber-300/75 dark:bg-[#24180d] dark:text-amber-100 dark:ring-1 dark:ring-amber-300/35 dark:shadow-[0_0_20px_rgba(245,158,11,0.18)]"
-                    : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:bg-slate-800",
+                    ? "border-amber-400 bg-amber-100 text-amber-800 shadow-sm ring-2 ring-amber-300/45 dark:border-amber-300/75 dark:bg-[#3a2410] dark:text-amber-100 dark:ring-2 dark:ring-amber-300/45 dark:shadow-[0_0_24px_rgba(245,158,11,0.24)]"
+                    : "border-amber-300 bg-amber-50 text-amber-700 hover:border-amber-400 hover:bg-amber-100 dark:border-amber-400/55 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-500/20",
                 ].join(" ")}
               >
                 Test Papers ({testPapers.length})

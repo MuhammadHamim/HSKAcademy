@@ -105,7 +105,9 @@ function parseLearningPath(path: string): ParsedLearningPath | null {
     return { kind: "catalog" };
   }
 
-  const lessonMatch = path.match(/^\/course\/([^/]+)\/lesson\/(\d+)$/i);
+  const lessonMatch = path.match(
+    /^\/course\/([^/]+)\/lesson\/(\d+)(?:\/([^/]+))?$/i,
+  );
   if (lessonMatch) {
     const lessonOrder = Number(lessonMatch[2]);
     if (Number.isFinite(lessonOrder) && lessonOrder > 0) {
@@ -118,7 +120,7 @@ function parseLearningPath(path: string): ParsedLearningPath | null {
     return null;
   }
 
-  const courseMatch = path.match(/^\/course\/([^/]+)$/i);
+  const courseMatch = path.match(/^\/course\/([^/]+)(?:\/[^/]+)?$/i);
   if (courseMatch) {
     return {
       kind: "course",

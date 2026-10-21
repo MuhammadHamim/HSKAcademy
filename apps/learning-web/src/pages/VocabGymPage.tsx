@@ -133,7 +133,11 @@ export default function VocabGymPage() {
   const [activePracticeId, setActivePracticeId] = useState<ID | null>(null);
   const [isPracticeBusy, setIsPracticeBusy] = useState(false);
   const [isPracticeModalOpen, setIsPracticeModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("vocabulary");
+  const [activeTab, setActiveTab] = useState(() =>
+    typeof window !== "undefined" && window.location.pathname.endsWith("/practices")
+      ? "practices"
+      : "vocabulary",
+  );
   const [guideStep, setGuideStep] = useState(0);
   const { updateContext } = useActivityTracking();
 
@@ -145,6 +149,13 @@ export default function VocabGymPage() {
       sectionLabel: tabLabel,
     });
   }, [activeTab, updateContext]);
+
+  useEffect(() => {
+    const nextPath = `/vocab-gym/${activeTab}`;
+    if (window.location.pathname !== nextPath) {
+      window.history.replaceState(window.history.state, "", nextPath);
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     vocabularyByCourseIdRef.current = vocabularyByCourseId;
@@ -1055,7 +1066,10 @@ export default function VocabGymPage() {
         </div>
       </article>
 
-      <article className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5" data-vocab-gym-animate>
+      <article
+        className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
+        data-vocab-gym-animate
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">
@@ -1143,17 +1157,17 @@ export default function VocabGymPage() {
             }}
             className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95"
           >
-            {guideStep === 1 ? "Create practice" : guideStep === 0 ? "Browse words" : "Open practices"}
+            {guideStep === 1
+              ? "Create practice"
+              : guideStep === 0
+                ? "Browse words"
+                : "Open practices"}
             <ArrowRight size={13} aria-hidden />
           </button>
         </div>
       </article>
 
-      <Tabs
-        value={activeTab}
-        onValueChange={setActiveTab}
-        className="min-w-0"
-      >
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0">
         <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-md border-border bg-card p-1 sm:w-auto">
           <TabsTrigger value="vocabulary" className="gap-2">
             <BookOpenText size={15} aria-hidden />
@@ -1169,121 +1183,124 @@ export default function VocabGymPage() {
         </TabsList>
 
         <TabsContent value="vocabulary" className="min-w-0">
-        <article
-          className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm [overflow-anchor:none] sm:p-5"
-          data-vocab-gym-animate
-        >
-          <VocabGymFilterBar
-            query={browse.filters.query}
-            allCoursesValue={browse.allCoursesValue}
-            selectedCourseId={browse.filters.selectedCourseId}
-            selectedLessonId={browse.filters.selectedLessonId}
-            orderMode={browse.filters.orderMode}
-            courseOptions={courseOptions}
-            lessonOptions={browse.lessonsForCourse}
-            onQueryChange={(query) => {
-              browse.setFilters((current) => ({ ...current, query }));
-            }}
-            onCourseChange={(courseId) => {
-              browse.setFilters((current) => ({
-                ...current,
-                selectedCourseId: courseId,
-              }));
-            }}
-            onLessonChange={(lessonId) => {
-              browse.setFilters((current) => ({
-                ...current,
-                selectedLessonId: lessonId as ID | "",
-              }));
-            }}
-            onOrderChange={(mode) => {
-              browse.setFilters((current) => ({ ...current, orderMode: mode }));
-            }}
-            onShuffle={() => {
-              browse.setFilters((current) => ({
-                ...current,
-                orderMode: "random",
-              }));
-              browse.shuffle();
-            }}
-            onReset={resetVocabularyFilters}
-          />
+          <article
+            className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm [overflow-anchor:none] sm:p-5"
+            data-vocab-gym-animate
+          >
+            <VocabGymFilterBar
+              query={browse.filters.query}
+              allCoursesValue={browse.allCoursesValue}
+              selectedCourseId={browse.filters.selectedCourseId}
+              selectedLessonId={browse.filters.selectedLessonId}
+              orderMode={browse.filters.orderMode}
+              courseOptions={courseOptions}
+              lessonOptions={browse.lessonsForCourse}
+              onQueryChange={(query) => {
+                browse.setFilters((current) => ({ ...current, query }));
+              }}
+              onCourseChange={(courseId) => {
+                browse.setFilters((current) => ({
+                  ...current,
+                  selectedCourseId: courseId,
+                }));
+              }}
+              onLessonChange={(lessonId) => {
+                browse.setFilters((current) => ({
+                  ...current,
+                  selectedLessonId: lessonId as ID | "",
+                }));
+              }}
+              onOrderChange={(mode) => {
+                browse.setFilters((current) => ({
+                  ...current,
+                  orderMode: mode,
+                }));
+              }}
+              onShuffle={() => {
+                browse.setFilters((current) => ({
+                  ...current,
+                  orderMode: "random",
+                }));
+                browse.shuffle();
+              }}
+              onReset={resetVocabularyFilters}
+            />
 
-          <div ref={vocabularyTopRef} />
+            <div ref={vocabularyTopRef} />
 
-          <div className="mt-3 text-xs text-muted-foreground">
-            {browse.filteredCount} total matches
-          </div>
+            <div className="mt-3 text-xs text-muted-foreground">
+              {browse.filteredCount} total matches
+            </div>
 
-          {browse.isFilteringPending ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Updating matches...
-            </p>
-          ) : null}
-
-          {isAllCoursesSelected && loadedCourseCount < allCourseIds.length ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Loading course vocabulary: {loadedCourseCount}/
-              {allCourseIds.length}
-            </p>
-          ) : null}
-
-          <div className="mt-3">
-            {catalogError ? (
-              <article className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                {catalogError.message}
-              </article>
+            {browse.isFilteringPending ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Updating matches...
+              </p>
             ) : null}
 
-            {shouldShowCatalogLoading ? (
-              <article className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground shadow-sm">
-                Loading vocabulary catalog...
-              </article>
-            ) : (
-              <VocabGymVocabularyList
-                items={browse.pageItems}
-                totalCount={browse.filteredCount}
-                page={browse.page}
-                totalPages={browse.totalPages}
-                pageStart={browse.pageStart}
-                pageEnd={browse.pageEnd}
-                pageSize={browse.pageSize}
-                pageSizeOptions={browse.pageSizeOptions}
-                onPageChange={handleVocabularyPageChange}
-                onPageSizeChange={handleVocabularyPageSizeChange}
-              />
-            )}
-          </div>
-        </article>
+            {isAllCoursesSelected && loadedCourseCount < allCourseIds.length ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Loading course vocabulary: {loadedCourseCount}/
+                {allCourseIds.length}
+              </p>
+            ) : null}
+
+            <div className="mt-3">
+              {catalogError ? (
+                <article className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                  {catalogError.message}
+                </article>
+              ) : null}
+
+              {shouldShowCatalogLoading ? (
+                <article className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground shadow-sm">
+                  Loading vocabulary catalog...
+                </article>
+              ) : (
+                <VocabGymVocabularyList
+                  items={browse.pageItems}
+                  totalCount={browse.filteredCount}
+                  page={browse.page}
+                  totalPages={browse.totalPages}
+                  pageStart={browse.pageStart}
+                  pageEnd={browse.pageEnd}
+                  pageSize={browse.pageSize}
+                  pageSizeOptions={browse.pageSizeOptions}
+                  onPageChange={handleVocabularyPageChange}
+                  onPageSizeChange={handleVocabularyPageSizeChange}
+                />
+              )}
+            </div>
+          </article>
         </TabsContent>
 
         <TabsContent value="practices" className="min-w-0">
-        <aside
-          className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
-          data-vocab-gym-animate
-        >
-          <header className="mb-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Saved practice
-            </p>
-            <h2 className="text-lg font-semibold text-foreground">
-              Run a practice deck
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Choose a saved setup to open the dedicated practice page.
-            </p>
-          </header>
+          <aside
+            className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
+            data-vocab-gym-animate
+          >
+            <header className="mb-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Saved practice
+              </p>
+              <h2 className="text-lg font-semibold text-foreground">
+                Run a practice deck
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Choose a saved setup to open the dedicated practice page.
+              </p>
+            </header>
 
-          <VocabGymPracticeList
-            practices={savedPractices}
-            activePracticeId={activePracticeId}
-            busy={isPracticeBusy}
-            onStart={(practiceId) => {
-              void startPractice(practiceId);
-            }}
-            onDelete={deletePractice}
-          />
-        </aside>
+            <VocabGymPracticeList
+              practices={savedPractices}
+              activePracticeId={activePracticeId}
+              busy={isPracticeBusy}
+              onStart={(practiceId) => {
+                void startPractice(practiceId);
+              }}
+              onDelete={deletePractice}
+            />
+          </aside>
         </TabsContent>
       </Tabs>
 
@@ -1293,8 +1310,8 @@ export default function VocabGymPage() {
         courseOptions={courseOptions}
         lessonOptions={lessonOptionsForModal}
         lessons={lessonsPool}
-          vocabulary={vocabularyPool}
-          catalogReady={isPracticeCatalogReady}
+        vocabulary={vocabularyPool}
+        catalogReady={isPracticeCatalogReady}
         onClose={() => {
           setIsPracticeModalOpen(false);
         }}

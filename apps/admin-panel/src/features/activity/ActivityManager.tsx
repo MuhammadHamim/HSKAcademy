@@ -46,7 +46,9 @@ function currentContextLabel(
     context.lessonOrder && `Lesson ${context.lessonOrder}`,
     context.sectionLabel || context.section,
   ].filter(Boolean);
-  return parts.length > 0 ? parts.join(" / ") : context.routePath || "General visit";
+  return parts.length > 0
+    ? parts.join(" / ")
+    : context.routePath || "General visit";
 }
 
 export function ActivityManager({ accessToken }: ActivityManagerProps) {
@@ -167,8 +169,14 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
                         <Circle
                           size={10}
                           fill="currentColor"
-                          className={summary.isActive ? "text-green-500" : "text-muted-foreground/40"}
-                          aria-label={summary.isActive ? "Active now" : "Not active"}
+                          className={
+                            summary.isActive
+                              ? "text-green-500"
+                              : "text-muted-foreground/40"
+                          }
+                          aria-label={
+                            summary.isActive ? "Active now" : "Not active"
+                          }
                         />
                         {summary.userName}
                       </strong>
@@ -188,7 +196,9 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
                       {summary.sessionCount === 1 ? "" : "s"}
                     </span>
                     <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>Last visit: {formatDate(summary.lastActivityAt)}</span>
+                      <span>
+                        Last visit: {formatDate(summary.lastActivityAt)}
+                      </span>
                       <ChevronDown
                         size={16}
                         className={isSelected ? "rotate-180" : ""}
