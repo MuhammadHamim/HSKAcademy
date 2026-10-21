@@ -114,10 +114,10 @@ export default function CoursePage() {
                 type="button"
                 onClick={() => setActiveCurriculumTab("test-papers")}
                 className={[
-                  "attention-glow test-paper-tab min-h-12 rounded-md border px-3 py-2 text-sm font-bold transition-colors sm:text-base",
+                  "test-paper-tab min-h-12 rounded-md border px-3 py-2 text-sm font-bold transition-colors sm:text-base",
                   activeCurriculumTab === "test-papers"
-                    ? "border-amber-400 bg-amber-100 text-amber-800 shadow-sm ring-2 ring-amber-300/45 dark:border-amber-300/75 dark:bg-[#3a2410] dark:text-amber-100 dark:ring-2 dark:ring-amber-300/45 dark:shadow-[0_0_24px_rgba(245,158,11,0.24)]"
-                    : "border-amber-300 bg-amber-50 text-amber-700 hover:border-amber-400 hover:bg-amber-100 dark:border-amber-400/55 dark:bg-amber-500/10 dark:text-amber-200 dark:hover:bg-amber-500/20",
+                    ? "border-cyan-500 bg-cyan-100 text-cyan-900 shadow-sm ring-2 ring-cyan-300/60 dark:border-cyan-300 dark:bg-cyan-400/25 dark:text-cyan-50 dark:ring-cyan-200/55"
+                    : "border-cyan-300 bg-cyan-50 text-cyan-800 hover:border-cyan-400 hover:bg-cyan-100 dark:border-cyan-400/70 dark:bg-cyan-500/10 dark:text-cyan-100 dark:hover:bg-cyan-400/20",
                 ].join(" ")}
               >
                 Test Papers ({testPapers.length})
