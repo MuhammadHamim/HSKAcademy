@@ -202,14 +202,14 @@ button:not(:disabled):active,
   100% {
     background-position: 0% 50%;
     box-shadow:
-      0 0 0 0 rgba(6, 182, 212, 0),
-      0 8px 18px rgba(14, 165, 233, 0.08);
+      0 0 0 0 rgba(236, 72, 153, 0),
+      0 8px 18px rgba(219, 39, 119, 0.1);
   }
   50% {
     background-position: 100% 50%;
     box-shadow:
-      0 0 0 4px rgba(6, 182, 212, 0.18),
-      0 12px 30px rgba(14, 165, 233, 0.22);
+      0 0 0 4px rgba(236, 72, 153, 0.2),
+      0 12px 30px rgba(219, 39, 119, 0.24);
   }
 }
 
@@ -217,21 +217,27 @@ button:not(:disabled):active,
   animation: test-paper-tab-pulse 2.8s ease-in-out infinite;
   background-image: linear-gradient(
     120deg,
-    rgba(6, 182, 212, 0.08),
-    rgba(14, 165, 233, 0.2),
-    rgba(20, 184, 166, 0.1)
+    rgba(244, 63, 94, 0.08),
+    rgba(236, 72, 153, 0.2),
+    rgba(217, 70, 239, 0.1)
   );
   background-size: 200% 200%;
+  border-color: #f472b6 !important;
+  color: #9d174d !important;
+  background-color: rgb(253 242 248 / 0.96) !important;
   will-change: background-position, box-shadow;
 }
 
 .dark .test-paper-tab {
   background-image: linear-gradient(
     120deg,
-    rgba(8, 145, 178, 0.18),
-    rgba(14, 116, 144, 0.34),
-    rgba(13, 148, 136, 0.2)
+    rgba(190, 24, 93, 0.2),
+    rgba(236, 72, 153, 0.34),
+    rgba(162, 28, 175, 0.22)
   );
+  border-color: #f472b6 !important;
+  color: #fbcfe8 !important;
+  background-color: rgb(59 18 40 / 0.96) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
