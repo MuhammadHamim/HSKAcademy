@@ -52,13 +52,13 @@ export default function CoursesPage() {
         </p>
       </article>
       <article
-        className="attention-glow rounded-md border border-amber-200 bg-linear-to-br from-amber-50 via-orange-50 to-rose-50 p-4 shadow-sm sm:p-5 dark:border-amber-300/55 dark:from-[#21170d] dark:via-[#24150f] dark:to-[#27131b] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+        className="test-paper-feature rounded-md border p-4 shadow-sm sm:p-5"
         data-motion-item
       >
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-lime-700 dark:text-lime-300">
           New practice material
         </p>
-        <h2 className="mt-1 text-xl font-black text-stone-900 dark:text-amber-50">
+        <h2 className="mt-1 text-xl font-black text-stone-900 dark:text-lime-50">
           HSK4 test papers are now available
         </h2>
         <p className="mt-1 text-sm text-stone-600 dark:text-slate-300">

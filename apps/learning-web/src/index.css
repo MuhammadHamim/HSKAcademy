@@ -213,7 +213,8 @@ button:not(:disabled):active,
   }
 }
 
-.test-paper-tab {
+.test-paper-tab,
+.test-paper-feature {
   animation: test-paper-tab-pulse 2.8s ease-in-out infinite;
   background-image: linear-gradient(
     120deg,
@@ -228,7 +229,8 @@ button:not(:disabled):active,
   will-change: background-position, box-shadow;
 }
 
-.dark .test-paper-tab {
+.dark .test-paper-tab,
+.dark .test-paper-feature {
   background-image: linear-gradient(
     120deg,
     rgba(77, 124, 15, 0.24),
@@ -242,7 +244,8 @@ button:not(:disabled):active,
 
 @media (prefers-reduced-motion: reduce) {
   .attention-glow,
-  .test-paper-tab {
+  .test-paper-tab,
+  .test-paper-feature {
     animation: none;
     background-position: 50% 50%;
   }
