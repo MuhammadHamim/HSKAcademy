@@ -2363,6 +2363,20 @@ export type UploadMediaResponse = {
   bytes: number;
 };
 
+export type DirectMediaUploadSignature = {
+  apiKey: string;
+  cloudName: string;
+  resourceType: "video";
+  folder: string;
+  public_id: string;
+  tags: string;
+  timestamp: number;
+  signature: string;
+  format: string;
+  audioCodec: string;
+  bitRate: string;
+};
+
 export type SynthesizeAudioOptions = {
   text: string;
   source?: string;
@@ -2413,6 +2427,68 @@ export async function uploadMedia(
   );
 
   return unwrap(response);
+}
+
+export async function createDirectMediaUploadSignature(
+  fileName: string,
+  accessToken?: string,
+  options?: UploadMediaOptions,
+): Promise<DirectMediaUploadSignature> {
+  const response = await apiClient.post<
+    ApiResponse<DirectMediaUploadSignature>
+  >(
+    "/media/upload-signature",
+    {
+      originalFileName: fileName,
+      source: options?.source,
+      purpose: options?.purpose,
+      scopeKey: options?.scopeKey,
+    },
+    { headers: authHeaders(accessToken) },
+  );
+
+  return unwrap(response);
+}
+
+export async function uploadMediaDirect(
+  file: File,
+  signature: DirectMediaUploadSignature,
+): Promise<UploadMediaResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("api_key", signature.apiKey);
+  formData.append("folder", signature.folder);
+  formData.append("public_id", signature.public_id);
+  formData.append("tags", signature.tags);
+  formData.append("timestamp", String(signature.timestamp));
+  formData.append("signature", signature.signature);
+  formData.append("format", signature.format);
+  formData.append("audio_codec", signature.audioCodec);
+  formData.append("bit_rate", signature.bitRate);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${signature.cloudName}/${signature.resourceType}/upload`,
+    { method: "POST", body: formData },
+  );
+  const payload = (await response.json()) as {
+    secure_url?: string;
+    public_id?: string;
+    bytes?: number;
+    format?: string;
+    error?: { message?: string };
+  };
+  if (!response.ok || !payload.secure_url || !payload.public_id) {
+    throw new Error(payload.error?.message ?? "Cloudinary upload failed");
+  }
+
+  return {
+    publicId: payload.public_id,
+    url: payload.secure_url,
+    mediaType: "audio",
+    folder: signature.folder,
+    format: payload.format,
+    bytes: payload.bytes ?? file.size,
+  };
 }
 
 export async function findUploadedAudio(

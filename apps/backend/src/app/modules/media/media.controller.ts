@@ -165,6 +165,50 @@ function buildPublicId(params: {
     .join("_");
 }
 
+function buildAudioUploadSignature(params: {
+  originalFileName: string;
+  source?: string;
+  purpose?: string;
+  scopeKey?: string;
+}) {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = AUDIO_FOLDER;
+  const publicId = buildPublicId({
+    mediaType: "audio",
+    originalFileName: params.originalFileName,
+    source: params.source,
+    purpose: params.purpose,
+    scopeKey: params.scopeKey,
+  });
+  const tags = [
+    "HSKAcademy",
+    "audio",
+    sanitizeNamePart(params.source ?? ""),
+    sanitizeNamePart(params.purpose ?? ""),
+    params.scopeKey ? `scope-${sanitizeNamePart(params.scopeKey)}` : "",
+  ].filter(Boolean);
+  const signatureParams = {
+    folder,
+    public_id: publicId,
+    tags: tags.join(","),
+    timestamp,
+  };
+
+  return {
+    ...signatureParams,
+    signature: cloudinary.utils.api_sign_request(
+      signatureParams,
+      config.cloudinary.apiSecret ?? "",
+    ),
+    apiKey: config.cloudinary.apiKey,
+    cloudName: config.cloudinary.cloudName,
+    resourceType: "video" as const,
+    format: "mp3",
+    audioCodec: "mp3",
+    bitRate: AUDIO_TARGET_BIT_RATE,
+  };
+}
+
 function getUploadOptions(params: {
   mediaType: UploadMediaType;
   folder: string;
@@ -369,6 +413,36 @@ export class MediaController {
       statusCode: 200,
       message: "File uploaded successfully",
       data: responsePayload,
+    });
+  }
+
+  @Post("/upload-signature", [requireAuth, requireAdmin])
+  async createUploadSignature(req: Request, res: Response) {
+    const originalFileName =
+      typeof req.body?.originalFileName === "string"
+        ? req.body.originalFileName.trim()
+        : "";
+    if (!originalFileName) {
+      throw new AppError(400, "originalFileName is required");
+    }
+
+    const purpose =
+      typeof req.body?.purpose === "string" ? req.body.purpose.trim() : "";
+    if (purpose !== LESSON_LISTENING_UPLOAD_PURPOSE) {
+      throw new AppError(400, "Unsupported direct upload purpose");
+    }
+
+    configureCloudinary();
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Upload signature created",
+      data: buildAudioUploadSignature({
+        originalFileName,
+        source: typeof req.body?.source === "string" ? req.body.source : "",
+        purpose,
+        scopeKey:
+          typeof req.body?.scopeKey === "string" ? req.body.scopeKey : "",
+      }),
     });
   }
 

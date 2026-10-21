@@ -14,7 +14,7 @@ import {
   formatFileSize,
   toErrorMessage,
 } from "@/features/content/shared/helpers";
-import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
+import { uploadAdminLargeListeningAudioData } from "@/features/content/services/admin-media-data.service";
 
 const DEFAULT_MAX_ITEMS = 5;
 const LESSON_LISTENING_UPLOAD_PURPOSE = "lessons-bulk-listening-audio";
@@ -190,7 +190,7 @@ export function LessonListeningAudioPlaylistField<TValues extends FieldValues>({
 
     for (const file of filesToUpload) {
       try {
-        const response = await uploadAdminMediaData(file, accessToken, {
+        const response = await uploadAdminLargeListeningAudioData(file, accessToken, {
           mediaType: "audio",
           source: "admin-panel",
           purpose: LESSON_LISTENING_UPLOAD_PURPOSE,

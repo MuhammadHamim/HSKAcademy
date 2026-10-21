@@ -1,7 +1,9 @@
 import {
+  createDirectMediaUploadSignature,
   findUploadedAudio,
   synthesizeAudio,
   uploadMedia,
+  uploadMediaDirect,
   type FindUploadedAudioParams,
   type SynthesizeAudioOptions,
   type UploadMediaOptions,
@@ -131,6 +133,21 @@ export async function uploadAdminMediaData(
   return withFirebaseTokenRetry(accessToken, (token) =>
     uploadMedia(file, token, options),
   );
+}
+
+export async function uploadAdminLargeListeningAudioData(
+  file: File,
+  accessToken?: string,
+  options?: UploadMediaOptions,
+): Promise<UploadMediaResponse> {
+  return withFirebaseTokenRetry(accessToken, async (token) => {
+    const signature = await createDirectMediaUploadSignature(
+      file.name,
+      token,
+      options,
+    );
+    return uploadMediaDirect(file, signature);
+  });
 }
 
 export async function synthesizeAdminAudioData(
