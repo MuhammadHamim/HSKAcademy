@@ -5,7 +5,7 @@ import { Controller } from "@/lib/decorator/controller.decorator.js";
 import { Get, Post } from "@/lib/decorator/router.decorator.js";
 import {
   requireAuth,
-  requireAdmin,
+  requireContentManager,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import AppError from "@/lib/errors/AppError.js";
@@ -82,7 +82,7 @@ const ExportQuerySchema = z.object({
 @singleton()
 @Controller("/api/v1/admin/import")
 export class ImportController {
-  @Post("/:contentType", [requireAuth, requireAdmin])
+  @Post("/:contentType", [requireAuth, requireContentManager])
   async importContent(req: Request, res: Response) {
     const contentTypeResult = ImportContentTypeSchema.safeParse(
       req.params.contentType,
@@ -229,7 +229,7 @@ export class ImportController {
     });
   }
 
-  @Get("/:contentType", [requireAuth, requireAdmin])
+  @Get("/:contentType", [requireAuth, requireContentManager])
   async exportContent(req: Request, res: Response) {
     const contentTypeResult = ImportContentTypeSchema.safeParse(
       req.params.contentType,

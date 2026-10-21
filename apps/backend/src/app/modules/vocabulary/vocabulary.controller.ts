@@ -5,7 +5,7 @@ import { Get, Post, Patch, Delete } from "@/lib/decorator/router.decorator.js";
 import validateRequest from "@/lib/middlewares/validateRequest.js";
 import {
   requireAuth,
-  requireAdmin,
+  requireContentManager,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { invalidatePublicContentCache } from "@/lib/publicContentCache.js";
@@ -25,7 +25,7 @@ export class VocabularyController {
     private readonly vocabularyService: VocabularyService,
   ) {}
 
-  @Get("/", [requireAuth, requireAdmin])
+  @Get("/", [requireAuth, requireContentManager])
   async list(req: Request, res: Response) {
     const result = await this.vocabularyService.listByQuery(
       req.query as Record<string, unknown>,
@@ -39,7 +39,7 @@ export class VocabularyController {
 
   @Post("/generate-audio", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(GenerateVocabularyLessonAudioSchema),
   ])
   async generateLessonAudio(req: Request, res: Response) {
@@ -55,7 +55,7 @@ export class VocabularyController {
 
   @Post("/generate-audio/job", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(GenerateVocabularyLessonAudioSchema),
   ])
   async startGenerateLessonAudioJob(req: Request, res: Response) {
@@ -69,7 +69,7 @@ export class VocabularyController {
 
   @Get("/generate-audio/job/:jobId", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(VocabularyLessonAudioJobParamsSchema),
   ])
   async getGenerateLessonAudioJob(req: Request, res: Response) {
@@ -84,7 +84,7 @@ export class VocabularyController {
 
   @Post("/generate-audio/job/:jobId/retry-failed", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(VocabularyLessonAudioJobParamsSchema),
   ])
   async retryFailedGenerateLessonAudioJob(req: Request, res: Response) {
@@ -100,7 +100,7 @@ export class VocabularyController {
 
   @Post("/", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(CreateVocabularySchema),
   ])
   async create(req: Request, res: Response) {
@@ -112,7 +112,7 @@ export class VocabularyController {
 
   @Patch("/:id", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(UpdateVocabularySchema),
   ])
   async update(req: Request, res: Response) {
@@ -125,7 +125,7 @@ export class VocabularyController {
     sendResponse(res, { statusCode: 200, data: item });
   }
 
-  @Delete("/:id", [requireAuth, requireAdmin])
+  @Delete("/:id", [requireAuth, requireContentManager])
   async remove(req: Request, res: Response) {
     await this.vocabularyService.delete(String(req.params.id));
     void invalidatePublicContentCache();

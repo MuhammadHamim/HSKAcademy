@@ -7,7 +7,9 @@ function normalizeToken(token: string): string {
 
 type AdminAuthState = {
   accessToken: string;
+  accessLevel: "admin" | "manager" | "learner" | null;
   setAccessToken: (token: string) => void;
+  setAccessLevel: (accessLevel: "admin" | "manager" | "learner" | null) => void;
   clear: () => void;
 };
 
@@ -18,6 +20,7 @@ const initialToken =
 
 export const useAdminAuthStore = create<AdminAuthState>((set) => ({
   accessToken: initialToken,
+  accessLevel: null,
   setAccessToken: (token) => {
     const normalizedToken = normalizeToken(token);
 
@@ -30,10 +33,11 @@ export const useAdminAuthStore = create<AdminAuthState>((set) => ({
     }
     set({ accessToken: normalizedToken });
   },
+  setAccessLevel: (accessLevel) => set({ accessLevel }),
   clear: () => {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("hsk-admin-token");
     }
-    set({ accessToken: "" });
+    set({ accessToken: "", accessLevel: null });
   },
 }));

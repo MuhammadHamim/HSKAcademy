@@ -192,6 +192,7 @@ function isNavRouteActive(pathname: string, search: string, to: string) {
 
 export function AdminLayout() {
   const location = useLocation();
+  const accessLevel = useAdminAuthStore((state) => state.accessLevel);
   const clear = useAdminAuthStore((state) => state.clear);
   const expandedSections = useAdminNavigationStore(
     (state) => state.expandedSections,
@@ -210,9 +211,38 @@ export function AdminLayout() {
     clear();
     void clearAdminFirebaseSession();
   };
+  const managerRestricted =
+    accessLevel === "manager" &&
+    ["/users", "/feedback", "/activity", "/test-papers"].some((path) =>
+      location.pathname.startsWith(path),
+    );
+
+  if (managerRestricted) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="w-full max-w-lg rounded-md border border-border bg-card p-6 shadow-sm">
+          <h1 className="text-2xl font-bold">Admin-only area</h1>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Your approved manager account can manage lesson content, but this area is reserved for the administrator.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  const visibleNavSections =
+    accessLevel === "manager"
+      ? NAV_SECTIONS.filter((section) =>
+          section.items.some((item) => !["/users", "/test-papers", "/feedback", "/activity"].includes(item.to)),
+        ).map((section) => ({
+          ...section,
+          items: section.items.filter(
+            (item) => !["/users", "/test-papers", "/feedback", "/activity"].includes(item.to),
+          ),
+        }))
+      : NAV_SECTIONS;
   const activeSectionIds = useMemo(
     () =>
-      NAV_SECTIONS.filter((section) =>
+      visibleNavSections.filter((section) =>
         section.items.some((item) => {
           if (isNavRouteActive(location.pathname, location.search, item.to)) {
             return true;
@@ -225,12 +255,12 @@ export function AdminLayout() {
           );
         }),
       ).map((section) => section.id),
-    [location.pathname, location.search],
+    [location.pathname, location.search, visibleNavSections],
   );
 
   const activeItemKeys = useMemo(
     () =>
-      NAV_SECTIONS.flatMap((section) =>
+      visibleNavSections.flatMap((section) =>
         section.items
           .filter((item) => {
             if (isNavRouteActive(location.pathname, location.search, item.to)) {
@@ -245,16 +275,16 @@ export function AdminLayout() {
           })
           .map((item) => `${section.id}:${item.to}`),
       ),
-    [location.pathname, location.search],
+    [location.pathname, location.search, visibleNavSections],
   );
 
   const defaultExpandedSections = useMemo(() => {
     const initial: Record<string, boolean> = {};
-    for (const section of NAV_SECTIONS) {
+    for (const section of visibleNavSections) {
       initial[section.id] = section.id === "curriculum";
     }
     return initial;
-  }, []);
+  }, [visibleNavSections]);
 
   const defaultExpandedItems = useMemo(() => {
     const initial: Record<string, boolean> = {};

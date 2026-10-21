@@ -6,7 +6,7 @@ import { Controller } from "@/lib/decorator/controller.decorator.js";
 import { Get, Post } from "@/lib/decorator/router.decorator.js";
 import {
   requireAuth,
-  requireAdmin,
+  requireContentManager,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import AppError from "@/lib/errors/AppError.js";
@@ -302,7 +302,7 @@ export class MediaController {
     private readonly ttsAudioService: TtsAudioService,
   ) {}
 
-  @Get("/find-uploaded-audio", [requireAuth, requireAdmin])
+  @Get("/find-uploaded-audio", [requireAuth, requireContentManager])
   async findUploadedAudio(req: Request, res: Response) {
     const fileName =
       typeof req.query?.fileName === "string" ? req.query.fileName : "";
@@ -333,7 +333,7 @@ export class MediaController {
     });
   }
 
-  @Post("/upload", [requireAuth, requireAdmin, uploadWithPurposeLimit])
+  @Post("/upload", [requireAuth, requireContentManager, uploadWithPurposeLimit])
   async uploadFile(req: Request, res: Response) {
     if (!req.file) throw new AppError(400, "No file uploaded");
     const file = req.file;
@@ -414,7 +414,7 @@ export class MediaController {
     });
   }
 
-  @Post("/upload-signature", [requireAuth, requireAdmin])
+  @Post("/upload-signature", [requireAuth, requireContentManager])
   async createUploadSignature(req: Request, res: Response) {
     const originalFileName =
       typeof req.body?.originalFileName === "string"
@@ -444,7 +444,7 @@ export class MediaController {
     });
   }
 
-  @Post("/synthesize", [requireAuth, requireAdmin])
+  @Post("/synthesize", [requireAuth, requireContentManager])
   async synthesize(req: Request, res: Response) {
     const payload = (req.body ?? {}) as Partial<ISynthesizeAudioRequest>;
     const responsePayload = await this.ttsAudioService.synthesizeToCloudinary({

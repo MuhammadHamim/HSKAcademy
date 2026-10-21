@@ -29,6 +29,42 @@ service cloud.firestore {
         );
     }
 
+    function isApprovedManager() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "learner"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == "active"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.managerStatus == "approved";
+    }
+
+    function isContentManager() {
+      return isAdmin() || isApprovedManager();
+    }
+
+    function isValidManagerRequest() {
+      return isOwner(request.auth.uid)
+        && ('managerStatus' in resource.data)
+        && ('managerStatus' in request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'managerStatus', 'managerAccessRequestedAt',
+          'managerAccessRequestCount', 'updatedAt'
+        ])
+        && request.resource.data.managerStatus == 'pending'
+        && (!('managerStatus' in resource.data)
+          || resource.data.managerStatus in ['none', 'pending', 'revoked'])
+        && request.resource.data.managerAccessRequestedAt == request.time
+        && request.resource.data.managerAccessRequestCount is number
+        && request.resource.data.managerAccessRequestCount >= 1
+        && request.resource.data.managerAccessRequestCount <= 2
+        && (
+          !('managerAccessRequestedAt' in resource.data)
+          || resource.data.managerAccessRequestedAt.year() != request.time.year()
+          || resource.data.managerAccessRequestedAt.month() != request.time.month()
+          || resource.data.managerAccessRequestedAt.date() != request.time.date()
+          || request.resource.data.managerAccessRequestCount == resource.data.managerAccessRequestCount + 1
+        );
+    }
+
     function hasValidLearnerUserShape(data) {
       return data.email is string
         && data.name is string
@@ -82,33 +118,33 @@ service cloud.firestore {
     }
 
     match /courses/{courseId} {
-      allow read: if resource.data.isPublished == true || isAdmin();
-      allow write: if isAdmin();
+      allow read: if resource.data.isPublished == true || isContentManager();
+      allow write: if isContentManager();
     }
 
     match /lessons/{lessonId} {
-      allow read: if resource.data.isPublished == true || isAdmin();
-      allow write: if isAdmin();
+      allow read: if resource.data.isPublished == true || isContentManager();
+      allow write: if isContentManager();
     }
 
     match /vocabularies/{vocabularyId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isContentManager();
     }
 
     match /readings/{readingId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isContentManager();
     }
 
     match /grammar/{grammarId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isContentManager();
     }
 
     match /exercises/{exerciseId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isContentManager();
     }
 
     match /testPapers/{testPaperId} {
@@ -139,6 +175,12 @@ service cloud.firestore {
         && request.resource.data.role == resource.data.role
         && request.resource.data.status == resource.data.status
         && request.resource.data.email == resource.data.email
+        && (
+          isValidManagerRequest()
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'themePreference', 'chineseFontPreference', 'updatedAt'
+          ])
+        )
       );
       allow delete: if isAdmin();
 
@@ -258,6 +300,16 @@ service cloud.firestore {
         )
       );
       allow delete: if isAdmin();
+    }
+
+    match /managerActivity/{activityId} {
+      allow create: if isApprovedManager()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.action is string
+        && request.resource.data.resource is string
+        && request.resource.data.createdAt is timestamp;
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
     }
 
     match /{document=**} {

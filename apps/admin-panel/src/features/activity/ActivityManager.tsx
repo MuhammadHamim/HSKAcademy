@@ -1,8 +1,20 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Circle, Clock3, RefreshCw } from "lucide-react";
 import { useAdminListQuery, useAdminUserActivityQuery } from "@repo/queries";
 import type { AdminActivitySummary, AdminActivitySession } from "@repo/types";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { firestoreDb } from "@/lib/firebase/client";
+
+type ManagerActivity = {
+  id: string;
+  actorName: string;
+  actorEmail: string;
+  action: string;
+  resource: string;
+  resourceId?: string;
+  createdAt?: { toDate?: () => Date };
+};
 
 type ActivityManagerProps = { accessToken: string };
 
@@ -57,6 +69,22 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
   const [selectedUserId, setSelectedUserId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [managerActivity, setManagerActivity] = useState<ManagerActivity[]>([]);
+  useEffect(() => {
+    const activityQuery = query(
+      collection(firestoreDb, "managerActivity"),
+      orderBy("createdAt", "desc"),
+      limit(100),
+    );
+    return onSnapshot(activityQuery, (snapshot) => {
+      setManagerActivity(
+        snapshot.docs.map((item) => ({
+          id: item.id,
+          ...(item.data() as Omit<ManagerActivity, "id">),
+        })),
+      );
+    });
+  }, []);
   const params = useMemo(
     () => ({
       page,
@@ -241,6 +269,32 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
             </div>
           </div>
         ) : null}
+      </AdminCard>
+
+      <AdminCard className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Manager activity</h2>
+          <p className="text-sm text-muted-foreground">
+            Content changes made by approved managers.
+          </p>
+        </div>
+        {managerActivity.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No manager changes recorded.</p>
+        ) : (
+          <div className="divide-y divide-border">
+            {managerActivity.map((item) => (
+              <div key={item.id} className="grid gap-1 py-3 text-sm sm:grid-cols-[1fr_auto]">
+                <div>
+                  <strong>{item.actorName}</strong> ({item.actorEmail}) {item.action}d {item.resource}
+                  {item.resourceId ? ` ${item.resourceId}` : ""}
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {item.createdAt?.toDate?.().toLocaleString() ?? "Pending"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </AdminCard>
     </PageScaffold>
   );

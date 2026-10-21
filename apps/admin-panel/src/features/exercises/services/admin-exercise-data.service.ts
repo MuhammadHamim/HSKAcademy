@@ -19,6 +19,7 @@ import {
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
+import { recordManagerActivity } from "@/lib/firebase/manager-activity";
 
 const EXERCISE_COLLECTION = "exercises";
 const DEFAULT_LIMIT = 500;
@@ -439,7 +440,9 @@ export async function createAdminExerciseData(
   payload: Record<string, unknown>,
   _accessToken?: string,
 ): Promise<IAdminExercise> {
-  return createExerciseInFirestore(payload);
+  const result = await createExerciseInFirestore(payload);
+  await recordManagerActivity({ action: "create", resource: "exercise", resourceId: result._id });
+  return result;
 }
 
 export async function updateAdminExerciseData(
@@ -447,12 +450,16 @@ export async function updateAdminExerciseData(
   payload: Record<string, unknown>,
   _accessToken?: string,
 ): Promise<IAdminExercise> {
-  return updateExerciseInFirestore(id, payload);
+  const result = await updateExerciseInFirestore(id, payload);
+  await recordManagerActivity({ action: "update", resource: "exercise", resourceId: id });
+  return result;
 }
 
 export async function deleteAdminExerciseData(
   id: string,
   _accessToken?: string,
 ): Promise<null> {
-  return deleteExerciseInFirestore(id);
+  const result = await deleteExerciseInFirestore(id);
+  await recordManagerActivity({ action: "delete", resource: "exercise", resourceId: id });
+  return result;
 }

@@ -6,7 +6,7 @@ import validateRequest from "@/lib/middlewares/validateRequest.js";
 import AppError from "@/lib/errors/AppError.js";
 import {
   requireAuth,
-  requireAdmin,
+  requireContentManager,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { sendEtagResponse } from "@/lib/utils/sendEtagResponse.js";
@@ -76,7 +76,7 @@ export class LessonController {
     });
   }
 
-  @Get("/admin/lessons", [requireAuth, requireAdmin])
+  @Get("/admin/lessons", [requireAuth, requireContentManager])
   async listLessons(req: Request, res: Response) {
     const result = await this.lessonService.listByQuery(
       req.query as Record<string, unknown>,
@@ -321,7 +321,7 @@ export class LessonController {
 
   @Post("/admin/lessons", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(CreateLessonSchema),
   ])
   async createLesson(req: Request, res: Response) {
@@ -337,7 +337,7 @@ export class LessonController {
 
   @Patch("/admin/lessons/:id", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(UpdateLessonSchema),
   ])
   async updateLesson(req: Request, res: Response) {
@@ -354,7 +354,7 @@ export class LessonController {
     });
   }
 
-  @Patch("/admin/lessons/:id/publish", [requireAuth, requireAdmin])
+  @Patch("/admin/lessons/:id/publish", [requireAuth, requireContentManager])
   async togglePublish(req: Request, res: Response) {
     const lesson = await this.lessonService.togglePublish(
       String(req.params.id),
@@ -368,7 +368,7 @@ export class LessonController {
     });
   }
 
-  @Delete("/admin/lessons/:id", [requireAuth, requireAdmin])
+  @Delete("/admin/lessons/:id", [requireAuth, requireContentManager])
   async deleteLesson(req: Request, res: Response) {
     await this.lessonService.delete(String(req.params.id));
     void invalidatePublicContentCache();

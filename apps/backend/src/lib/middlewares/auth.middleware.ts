@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import AppError from "@/lib/errors/AppError.js";
 import { TAuthRole } from "@/app/modules/auth/auth.interface.js";
-import { getFirebaseAdminAuth } from "@/lib/firebase/firebase-admin.js";
+import { getFirebaseAdminAuth, getFirebaseAdminFirestore } from "@/lib/firebase/firebase-admin.js";
 
 export interface AuthRequest extends Request {
   user?: {
@@ -46,6 +46,31 @@ function normalizeRoleFromClaims(claims: Record<string, unknown>): TAuthRole {
     typeof claims.role === "string" ? claims.role.trim().toLowerCase() : "";
   if (role === "admin") {
     return "admin";
+  }
+
+  return "learner";
+}
+
+async function resolveAccessRole(
+  uid: string,
+  claims: Record<string, unknown>,
+): Promise<TAuthRole> {
+  const claimRole = normalizeRoleFromClaims(claims);
+  if (claimRole === "admin") {
+    return "admin";
+  }
+
+  const snapshot = await getFirebaseAdminFirestore()
+    .collection("users")
+    .doc(uid)
+    .get();
+  const data = snapshot.data();
+  if (
+    data?.role === "learner" &&
+    data.status === "active" &&
+    data.managerStatus === "approved"
+  ) {
+    return "manager";
   }
 
   return "learner";
@@ -103,7 +128,7 @@ export const requireAuth = async (
     const decoded = await auth.verifyIdToken(token, true);
     const claims = decoded as unknown as Record<string, unknown>;
 
-    const role = normalizeRoleFromClaims(claims);
+    const role = await resolveAccessRole(decoded.uid, claims);
     const email = typeof decoded.email === "string" ? decoded.email : "";
     const name =
       typeof claims.name === "string" && claims.name.trim().length > 0
@@ -150,6 +175,18 @@ export const requireAdmin = (
 ): void => {
   if (req.user?.role !== "admin") {
     next(new AppError(403, "Admin access required"));
+    return;
+  }
+  next();
+};
+
+export const requireContentManager = (
+  req: AuthRequest,
+  _res: Response,
+  next: NextFunction,
+): void => {
+  if (req.user?.role !== "admin" && req.user?.role !== "manager") {
+    next(new AppError(403, "Approved manager access required"));
     return;
   }
   next();

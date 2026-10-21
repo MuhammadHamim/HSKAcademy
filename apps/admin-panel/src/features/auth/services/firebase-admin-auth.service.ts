@@ -1,17 +1,77 @@
 import {
   type User,
+  GoogleAuthProvider,
+  signInWithPopup,
   signInWithEmailAndPassword,
   signOut,
   type IdTokenResult,
 } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+} from "firebase/firestore";
 import { setupFirebaseAuth } from "@/lib/firebase/auth";
 import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
 
 const ADMINS_COLLECTION = "admins";
+const USERS_COLLECTION = "users";
+
+export type AdminPanelAccessLevel = "admin" | "manager" | "learner";
+
+export async function requestManagerApproval(): Promise<void> {
+  const user = firebaseAuth.currentUser;
+  if (!user) {
+    throw new Error("Firebase session is missing.");
+  }
+
+  const profileRef = doc(firestoreDb, USERS_COLLECTION, user.uid);
+  await runTransaction(firestoreDb, async (transaction) => {
+    const snapshot = await transaction.get(profileRef);
+    if (!snapshot.exists()) {
+      throw new Error("Learner profile not found.");
+    }
+
+    const data = snapshot.data();
+    if (data.managerStatus === "approved") {
+      throw new Error("Manager access is already approved.");
+    }
+
+    const previousRequest = data.managerAccessRequestedAt;
+    const now = new Date();
+    const previousDate =
+      previousRequest && typeof previousRequest.toDate === "function"
+        ? previousRequest.toDate()
+        : null;
+    const sameDay =
+      previousDate instanceof Date &&
+      previousDate.getUTCFullYear() === now.getUTCFullYear() &&
+      previousDate.getUTCMonth() === now.getUTCMonth() &&
+      previousDate.getUTCDate() === now.getUTCDate();
+    const previousCount = sameDay
+      ? Number(data.managerAccessRequestCount ?? 0)
+      : 0;
+    if (previousCount >= 2) {
+      throw new Error("You can request manager approval at most twice per day.");
+    }
+
+    transaction.update(profileRef, {
+      managerStatus: "pending",
+      managerAccessRequestedAt: serverTimestamp(),
+      managerAccessRequestCount: previousCount + 1,
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
 
 function normalizeAdminRoleClaim(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+function normalizeString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 function normalizeEmail(value: unknown): string {
@@ -29,6 +89,53 @@ function isAdminClaimPresent(token: IdTokenResult): boolean {
   const adminBooleanClaim = token.claims.admin;
 
   return roleClaim === "admin" || adminBooleanClaim === true;
+}
+
+export async function resolveAdminPanelAccess(): Promise<{
+  accessLevel: AdminPanelAccessLevel;
+  user: User;
+}> {
+  const user = firebaseAuth.currentUser;
+  if (!user) {
+    throw new Error("Firebase session is missing.");
+  }
+
+  const token = await user.getIdTokenResult(true);
+  if (isAdminClaimPresent(token)) {
+    await ensureAdminProfileExists(user, normalizeEmail(user.email));
+    return { accessLevel: "admin", user };
+  }
+
+  const profile = await getDoc(doc(firestoreDb, USERS_COLLECTION, user.uid));
+  if (!profile.exists()) {
+    const email = normalizeEmail(user.email);
+    if (!email) {
+      throw new Error("A Google account email is required.");
+    }
+
+    await setDoc(doc(firestoreDb, USERS_COLLECTION, user.uid), {
+      email,
+      name: normalizeString(user.displayName) || email.split("@")[0] || "Learner",
+      role: "learner",
+      status: "active",
+      managerStatus: "none",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return { accessLevel: "learner", user };
+  }
+
+  const data = profile.data();
+  const status = normalizeString(data.status).toLowerCase();
+  const managerStatus = normalizeString(data.managerStatus).toLowerCase();
+  if (status !== "active") {
+    throw new Error("This learner account is inactive.");
+  }
+
+  return {
+    accessLevel: managerStatus === "approved" ? "manager" : "learner",
+    user,
+  };
 }
 
 function isFirestorePermissionError(error: unknown): boolean {
@@ -169,6 +276,49 @@ export async function signInAdminWithFirebase(payload: {
     await signOut(firebaseAuth).catch(() => {
       // Best effort cleanup when admin profile verification fails.
     });
+    throw error;
+  }
+}
+
+export async function signInAdminPanelWithGoogle(): Promise<{
+  accessToken: string;
+  accessLevel: AdminPanelAccessLevel;
+}> {
+  await setupFirebaseAuth();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  await signInWithPopup(firebaseAuth, provider);
+
+  try {
+    const access = await resolveAdminPanelAccess();
+    const accessToken = await access.user.getIdToken();
+    return { accessToken, accessLevel: access.accessLevel };
+  } catch (error) {
+    await signOut(firebaseAuth).catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function signInAdminPanelWithFirebase(payload: {
+  email: string;
+  password: string;
+}): Promise<{
+  accessToken: string;
+  accessLevel: AdminPanelAccessLevel;
+}> {
+  await setupFirebaseAuth();
+  await signInWithEmailAndPassword(
+    firebaseAuth,
+    normalizeEmail(payload.email),
+    payload.password,
+  );
+
+  try {
+    const access = await resolveAdminPanelAccess();
+    const accessToken = await access.user.getIdToken();
+    return { accessToken, accessLevel: access.accessLevel };
+  } catch (error) {
+    await signOut(firebaseAuth).catch(() => undefined);
     throw error;
   }
 }

@@ -2,6 +2,7 @@ import type {
   ICreateLearnerPayload,
   IUpdateLearnerPayload,
   IUser,
+  ManagerStatus,
   PaginationMeta,
   ThemePreference,
   UserStatus,
@@ -19,7 +20,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
-import { firestoreDb } from "@/lib/firebase/client";
+import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
 
 const USERS_COLLECTION = "users";
 const DEFAULT_LIMIT = 100;
@@ -43,6 +44,10 @@ type FirestoreUser = {
   themePreference?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
+  managerStatus?: unknown;
+  managerAccessRequestedAt?: unknown;
+  managerAccessApprovedAt?: unknown;
+  managerAccessApprovedBy?: unknown;
 };
 
 function normalizeString(value: unknown): string {
@@ -105,6 +110,12 @@ function normalizeStatus(value: unknown): UserStatus {
   return value === "inactive" ? "inactive" : "active";
 }
 
+function normalizeManagerStatus(value: unknown): ManagerStatus {
+  return value === "pending" || value === "approved" || value === "revoked"
+    ? value
+    : "none";
+}
+
 function normalizeThemePreference(value: unknown): ThemePreference | undefined {
   if (value === "light" || value === "dark" || value === "system") {
     return value;
@@ -128,12 +139,23 @@ function mapLearnerDoc(docId: string, raw: FirestoreUser): IUser | null {
     return null;
   }
 
+  const managerStatus = normalizeManagerStatus(raw.managerStatus);
   return {
     _id: docId,
     email,
     name,
     role: "learner",
     status: normalizeStatus(raw.status),
+    managerStatus,
+    ...(managerStatus === "pending" && raw.managerAccessRequestedAt
+      ? { managerAccessRequestedAt: normalizeTimestamp(raw.managerAccessRequestedAt, nowIso) }
+      : {}),
+    ...(managerStatus === "approved" && raw.managerAccessApprovedAt
+      ? { managerAccessApprovedAt: normalizeTimestamp(raw.managerAccessApprovedAt, nowIso) }
+      : {}),
+    ...(normalizeString(raw.managerAccessApprovedBy)
+      ? { managerAccessApprovedBy: normalizeString(raw.managerAccessApprovedBy) }
+      : {}),
     ...(normalizeThemePreference(raw.themePreference)
       ? { themePreference: normalizeThemePreference(raw.themePreference) }
       : {}),
@@ -355,4 +377,36 @@ export async function deleteAdminLearnerData(
 
   await deleteDoc(doc(firestoreDb, USERS_COLLECTION, normalizedLearnerId));
   return null;
+}
+
+export async function setLearnerManagerStatusData(
+  learnerId: string,
+  status: "approved" | "revoked",
+): Promise<IUser> {
+  await ensureFirebaseAdminAccess();
+  const normalizedLearnerId = normalizeString(learnerId);
+  if (!normalizedLearnerId) {
+    throw new Error("Learner id is required.");
+  }
+
+  const profileRef = doc(firestoreDb, USERS_COLLECTION, normalizedLearnerId);
+  await updateDoc(profileRef, {
+    managerStatus: status,
+    ...(status === "approved"
+      ? {
+          managerAccessApprovedAt: serverTimestamp(),
+          managerAccessApprovedBy: firebaseAuth.currentUser?.uid ?? "",
+        }
+      : {}),
+    updatedAt: serverTimestamp(),
+  });
+
+  const snapshot = await getDoc(profileRef);
+  const mapped = snapshot.exists()
+    ? mapLearnerDoc(snapshot.id, snapshot.data() as FirestoreUser)
+    : null;
+  if (!mapped) {
+    throw new Error("Updated learner payload is invalid.");
+  }
+  return mapped;
 }

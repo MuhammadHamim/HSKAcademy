@@ -477,6 +477,7 @@ export type IExercise =
 // ─── User ─────────────────────────────────────────────────────
 export type UserRole = "admin" | "learner";
 export type UserStatus = "active" | "inactive";
+export type ManagerStatus = "none" | "pending" | "approved" | "revoked";
 export type ThemePreference = "light" | "dark" | "system";
 export type ChineseFontPreference = "default" | "simsun";
 
@@ -486,6 +487,10 @@ export interface IUser {
   name: string;
   role: UserRole;
   status: UserStatus;
+  managerStatus?: ManagerStatus;
+  managerAccessRequestedAt?: string;
+  managerAccessApprovedAt?: string;
+  managerAccessApprovedBy?: string;
   themePreference?: ThemePreference;
   chineseFontPreference?: ChineseFontPreference;
   createdAt?: string;

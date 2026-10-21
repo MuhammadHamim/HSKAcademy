@@ -5,7 +5,7 @@ import { Get, Post, Patch, Delete } from "@/lib/decorator/router.decorator.js";
 import validateRequest from "@/lib/middlewares/validateRequest.js";
 import {
   requireAuth,
-  requireAdmin,
+  requireContentManager,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { sendEtagResponse } from "@/lib/utils/sendEtagResponse.js";
@@ -199,7 +199,7 @@ export class CourseController {
 
   @Post("/admin/courses", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(CreateCourseSchema),
   ])
   async createCourse(req: Request, res: Response) {
@@ -215,7 +215,7 @@ export class CourseController {
 
   @Patch("/admin/courses/:id", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(UpdateCourseSchema),
   ])
   async updateCourse(req: Request, res: Response) {
@@ -232,7 +232,7 @@ export class CourseController {
     });
   }
 
-  @Patch("/admin/courses/:id/publish", [requireAuth, requireAdmin])
+  @Patch("/admin/courses/:id/publish", [requireAuth, requireContentManager])
   async togglePublish(req: Request, res: Response) {
     const course = await this.courseService.togglePublish(
       String(req.params.id),
@@ -246,7 +246,7 @@ export class CourseController {
     });
   }
 
-  @Delete("/admin/courses/:id", [requireAuth, requireAdmin])
+  @Delete("/admin/courses/:id", [requireAuth, requireContentManager])
   async deleteCourse(req: Request, res: Response) {
     await this.courseService.delete(String(req.params.id));
     void invalidatePublicContentCache();

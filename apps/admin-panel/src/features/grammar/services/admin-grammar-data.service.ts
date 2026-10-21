@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
+import { recordManagerActivity } from "@/lib/firebase/manager-activity";
 
 const GRAMMAR_COLLECTION = "grammar";
 const DEFAULT_LIMIT = 500;
@@ -457,7 +458,9 @@ export async function createAdminGrammarData(
   payload: Partial<IGrammar>,
   _accessToken?: string,
 ): Promise<IGrammar> {
-  return createGrammarInFirestore(payload);
+  const result = await createGrammarInFirestore(payload);
+  await recordManagerActivity({ action: "create", resource: "grammar", resourceId: result._id });
+  return result;
 }
 
 export async function updateAdminGrammarData(
@@ -465,12 +468,16 @@ export async function updateAdminGrammarData(
   payload: Partial<IGrammar>,
   _accessToken?: string,
 ): Promise<IGrammar> {
-  return updateGrammarInFirestore(id, payload);
+  const result = await updateGrammarInFirestore(id, payload);
+  await recordManagerActivity({ action: "update", resource: "grammar", resourceId: id });
+  return result;
 }
 
 export async function deleteAdminGrammarData(
   id: string,
   _accessToken?: string,
 ): Promise<null> {
-  return deleteGrammarInFirestore(id);
+  const result = await deleteGrammarInFirestore(id);
+  await recordManagerActivity({ action: "delete", resource: "grammar", resourceId: id });
+  return result;
 }

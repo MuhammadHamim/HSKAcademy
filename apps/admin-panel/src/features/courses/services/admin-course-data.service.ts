@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
+import { recordManagerActivity } from "@/lib/firebase/manager-activity";
 
 const COURSE_COLLECTION = "courses";
 
@@ -331,7 +332,9 @@ export async function createAdminCourseData(
   payload: Partial<ICourse>,
   _accessToken?: string,
 ): Promise<ICourse> {
-  return createCourseInFirestore(payload);
+  const result = await createCourseInFirestore(payload);
+  await recordManagerActivity({ action: "create", resource: "course", resourceId: result._id });
+  return result;
 }
 
 export async function updateAdminCourseData(
@@ -339,19 +342,25 @@ export async function updateAdminCourseData(
   payload: Partial<ICourse>,
   _accessToken?: string,
 ): Promise<ICourse> {
-  return updateCourseInFirestore(id, payload);
+  const result = await updateCourseInFirestore(id, payload);
+  await recordManagerActivity({ action: "update", resource: "course", resourceId: id });
+  return result;
 }
 
 export async function toggleAdminCoursePublishData(
   id: string,
   _accessToken?: string,
 ): Promise<ICourse> {
-  return toggleCoursePublishInFirestore(id);
+  const result = await toggleCoursePublishInFirestore(id);
+  await recordManagerActivity({ action: "publish", resource: "course", resourceId: id });
+  return result;
 }
 
 export async function deleteAdminCourseData(
   id: string,
   _accessToken?: string,
 ): Promise<null> {
-  return deleteCourseInFirestore(id);
+  const result = await deleteCourseInFirestore(id);
+  await recordManagerActivity({ action: "delete", resource: "course", resourceId: id });
+  return result;
 }

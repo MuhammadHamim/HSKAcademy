@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
+import { recordManagerActivity } from "@/lib/firebase/manager-activity";
 
 const VOCABULARY_COLLECTION = "vocabularies";
 const DEFAULT_LIMIT = 500;
@@ -425,7 +426,9 @@ export async function createAdminVocabularyData(
   payload: Partial<IVocabulary>,
   _accessToken?: string,
 ): Promise<IVocabulary> {
-  return createVocabularyInFirestore(payload);
+  const result = await createVocabularyInFirestore(payload);
+  await recordManagerActivity({ action: "create", resource: "vocabulary", resourceId: result._id });
+  return result;
 }
 
 export async function updateAdminVocabularyData(
@@ -433,12 +436,16 @@ export async function updateAdminVocabularyData(
   payload: Partial<IVocabulary>,
   _accessToken?: string,
 ): Promise<IVocabulary> {
-  return updateVocabularyInFirestore(id, payload);
+  const result = await updateVocabularyInFirestore(id, payload);
+  await recordManagerActivity({ action: "update", resource: "vocabulary", resourceId: id });
+  return result;
 }
 
 export async function deleteAdminVocabularyData(
   id: string,
   _accessToken?: string,
 ): Promise<null> {
-  return deleteVocabularyInFirestore(id);
+  const result = await deleteVocabularyInFirestore(id);
+  await recordManagerActivity({ action: "delete", resource: "vocabulary", resourceId: id });
+  return result;
 }

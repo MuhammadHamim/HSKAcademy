@@ -5,7 +5,7 @@ import { Get, Post, Patch, Delete } from "@/lib/decorator/router.decorator.js";
 import validateRequest from "@/lib/middlewares/validateRequest.js";
 import {
   requireAuth,
-  requireAdmin,
+  requireContentManager,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { invalidatePublicContentCache } from "@/lib/publicContentCache.js";
@@ -23,7 +23,7 @@ export class ExerciseController {
     @inject(ExerciseService) private readonly exerciseService: ExerciseService,
   ) {}
 
-  @Get("/", [requireAuth, requireAdmin])
+  @Get("/", [requireAuth, requireContentManager])
   async list(req: Request, res: Response) {
     const result = await this.exerciseService.listByQuery(
       req.query as Record<string, unknown>,
@@ -35,7 +35,7 @@ export class ExerciseController {
     });
   }
 
-  @Get("/types", [requireAuth, requireAdmin])
+  @Get("/types", [requireAuth, requireContentManager])
   async listTypes(_req: Request, res: Response) {
     sendResponse(res, {
       statusCode: 200,
@@ -45,7 +45,7 @@ export class ExerciseController {
 
   @Post("/rearrange-words/auto-fill", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(ParseRearrangeWordsAutoFillSchema),
   ])
   async parseRearrangeWordsAutoFill(req: Request, res: Response) {
@@ -58,7 +58,7 @@ export class ExerciseController {
     });
   }
 
-  @Post("/", [requireAuth, requireAdmin, validateRequest(CreateExerciseSchema)])
+  @Post("/", [requireAuth, requireContentManager, validateRequest(CreateExerciseSchema)])
   async create(req: Request, res: Response) {
     const item = await this.exerciseService.create(req.body);
     void invalidatePublicContentCache();
@@ -68,7 +68,7 @@ export class ExerciseController {
 
   @Patch("/:id", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(UpdateExerciseSchema),
   ])
   async update(req: Request, res: Response) {
@@ -81,7 +81,7 @@ export class ExerciseController {
     sendResponse(res, { statusCode: 200, data: item });
   }
 
-  @Delete("/:id", [requireAuth, requireAdmin])
+  @Delete("/:id", [requireAuth, requireContentManager])
   async remove(req: Request, res: Response) {
     await this.exerciseService.delete(String(req.params.id));
     void invalidatePublicContentCache();

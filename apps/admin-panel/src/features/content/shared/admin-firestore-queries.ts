@@ -695,6 +695,12 @@ function mapLearnerSnapshot(
     name,
     role: "learner",
     status: normalizeStatus(data.status),
+    managerStatus:
+      data.managerStatus === "pending" ||
+      data.managerStatus === "approved" ||
+      data.managerStatus === "revoked"
+        ? data.managerStatus
+        : "none",
     ...(normalizeOptionalString(data.themePreference)
       ? {
           themePreference: normalizeString(
@@ -762,13 +768,15 @@ function mapFeedbackSnapshot(
           return [];
         }
 
-        return [{
-          id: normalizeString(candidate.id),
-          author: candidate.author === "admin" ? "admin" : "learner",
-          authorName: normalizeString(candidate.authorName) || "Learner",
-          body,
-          createdAt: toIsoString(candidate.createdAt, nowIso),
-        }];
+        return [
+          {
+            id: normalizeString(candidate.id),
+            author: candidate.author === "admin" ? "admin" : "learner",
+            authorName: normalizeString(candidate.authorName) || "Learner",
+            body,
+            createdAt: toIsoString(candidate.createdAt, nowIso),
+          },
+        ];
       })
     : [];
 
@@ -794,7 +802,12 @@ function mapFeedbackSnapshot(
       ? { deletedBy: data.deletedBy }
       : {}),
     ...(toIsoString(data.lastLearnerActivityAt, "")
-      ? { lastLearnerActivityAt: toIsoString(data.lastLearnerActivityAt, nowIso) }
+      ? {
+          lastLearnerActivityAt: toIsoString(
+            data.lastLearnerActivityAt,
+            nowIso,
+          ),
+        }
       : {}),
     ...(toIsoString(data.lastAdminActivityAt, "")
       ? { lastAdminActivityAt: toIsoString(data.lastAdminActivityAt, nowIso) }

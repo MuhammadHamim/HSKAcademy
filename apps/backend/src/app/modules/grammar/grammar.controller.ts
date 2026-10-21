@@ -5,7 +5,7 @@ import { Get, Post, Patch, Delete } from "@/lib/decorator/router.decorator.js";
 import validateRequest from "@/lib/middlewares/validateRequest.js";
 import {
   requireAuth,
-  requireAdmin,
+  requireContentManager,
 } from "@/lib/middlewares/auth.middleware.js";
 import sendResponse from "@/lib/utils/sendResponse.js";
 import { invalidatePublicContentCache } from "@/lib/publicContentCache.js";
@@ -24,7 +24,7 @@ export class GrammarController {
     @inject(GrammarService) private readonly grammarService: GrammarService,
   ) {}
 
-  @Get("/", [requireAuth, requireAdmin])
+  @Get("/", [requireAuth, requireContentManager])
   async list(req: Request, res: Response) {
     const result = await this.grammarService.listByQuery(
       req.query as Record<string, unknown>,
@@ -38,7 +38,7 @@ export class GrammarController {
 
   @Post("/generate-audio", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(GenerateGrammarLessonAudioSchema),
   ])
   async generateLessonExampleAudio(req: Request, res: Response) {
@@ -56,7 +56,7 @@ export class GrammarController {
 
   @Post("/generate-audio/job", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(GenerateGrammarLessonAudioSchema),
   ])
   async startGenerateLessonExampleAudioJob(req: Request, res: Response) {
@@ -70,7 +70,7 @@ export class GrammarController {
 
   @Get("/generate-audio/job/:jobId", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(GrammarLessonAudioJobParamsSchema),
   ])
   async getGenerateLessonExampleAudioJob(req: Request, res: Response) {
@@ -83,7 +83,7 @@ export class GrammarController {
 
   @Post("/generate-audio/job/:jobId/retry-failed", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(GrammarLessonAudioJobParamsSchema),
   ])
   async retryFailedGenerateLessonExampleAudioJob(req: Request, res: Response) {
@@ -97,7 +97,7 @@ export class GrammarController {
     });
   }
 
-  @Post("/", [requireAuth, requireAdmin, validateRequest(CreateGrammarSchema)])
+  @Post("/", [requireAuth, requireContentManager, validateRequest(CreateGrammarSchema)])
   async create(req: Request, res: Response) {
     const item = await this.grammarService.create(req.body);
     void invalidatePublicContentCache();
@@ -107,7 +107,7 @@ export class GrammarController {
 
   @Patch("/:id", [
     requireAuth,
-    requireAdmin,
+    requireContentManager,
     validateRequest(UpdateGrammarSchema),
   ])
   async update(req: Request, res: Response) {
@@ -120,7 +120,7 @@ export class GrammarController {
     sendResponse(res, { statusCode: 200, data: item });
   }
 
-  @Delete("/:id", [requireAuth, requireAdmin])
+  @Delete("/:id", [requireAuth, requireContentManager])
   async remove(req: Request, res: Response) {
     await this.grammarService.delete(String(req.params.id));
     void invalidatePublicContentCache();

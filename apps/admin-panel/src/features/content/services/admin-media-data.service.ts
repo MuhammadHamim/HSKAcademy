@@ -10,6 +10,7 @@ import {
   type UploadMediaResponse,
 } from "@repo/queries";
 import { getAdminFirebaseAccessToken } from "@/features/auth/services/firebase-admin-auth.service";
+import { recordManagerActivity } from "@/lib/firebase/manager-activity";
 
 function normalizeString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -130,9 +131,11 @@ export async function uploadAdminMediaData(
   accessToken?: string,
   options?: UploadMediaOptions,
 ): Promise<UploadMediaResponse> {
-  return withFirebaseTokenRetry(accessToken, (token) =>
+  const result = await withFirebaseTokenRetry(accessToken, (token) =>
     uploadMedia(file, token, options),
   );
+  await recordManagerActivity({ action: "upload", resource: "media", resourceId: result.publicId });
+  return result;
 }
 
 export async function uploadAdminLargeListeningAudioData(
@@ -140,7 +143,7 @@ export async function uploadAdminLargeListeningAudioData(
   accessToken?: string,
   options?: UploadMediaOptions,
 ): Promise<UploadMediaResponse> {
-  return withFirebaseTokenRetry(accessToken, async (token) => {
+  const result = await withFirebaseTokenRetry(accessToken, async (token) => {
     const signature = await createDirectMediaUploadSignature(
       file.name,
       token,
@@ -148,15 +151,19 @@ export async function uploadAdminLargeListeningAudioData(
     );
     return uploadMediaDirect(file, signature);
   });
+  await recordManagerActivity({ action: "upload", resource: "media", resourceId: result.publicId });
+  return result;
 }
 
 export async function synthesizeAdminAudioData(
   options: SynthesizeAudioOptions,
   accessToken?: string,
 ): Promise<UploadMediaResponse> {
-  return withFirebaseTokenRetry(accessToken, (token) =>
+  const result = await withFirebaseTokenRetry(accessToken, (token) =>
     synthesizeAudio(options, token),
   );
+  await recordManagerActivity({ action: "upload", resource: "audio", resourceId: result.publicId });
+  return result;
 }
 
 export async function findUploadedAdminAudioData(

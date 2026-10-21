@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
+import { recordManagerActivity } from "@/lib/firebase/manager-activity";
 
 const LESSON_COLLECTION = "lessons";
 const DEFAULT_LIMIT = 300;
@@ -462,7 +463,9 @@ export async function createAdminLessonData(
   payload: Partial<ILesson>,
   _accessToken?: string,
 ): Promise<ILesson> {
-  return createLessonInFirestore(payload);
+  const result = await createLessonInFirestore(payload);
+  await recordManagerActivity({ action: "create", resource: "lesson", resourceId: result._id });
+  return result;
 }
 
 export async function updateAdminLessonData(
@@ -470,7 +473,9 @@ export async function updateAdminLessonData(
   payload: Partial<ILesson>,
   _accessToken?: string,
 ): Promise<ILesson> {
-  return updateLessonInFirestore(id, payload);
+  const result = await updateLessonInFirestore(id, payload);
+  await recordManagerActivity({ action: "update", resource: "lesson", resourceId: id });
+  return result;
 }
 
 export async function toggleAdminLessonPublishData(
@@ -484,7 +489,9 @@ export async function deleteAdminLessonData(
   id: string,
   _accessToken?: string,
 ): Promise<null> {
-  return deleteLessonInFirestore(id);
+  const result = await deleteLessonInFirestore(id);
+  await recordManagerActivity({ action: "delete", resource: "lesson", resourceId: id });
+  return result;
 }
 
 export async function fetchAdminLessonsData(

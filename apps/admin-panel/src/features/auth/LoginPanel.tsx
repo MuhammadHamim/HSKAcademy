@@ -2,7 +2,10 @@ import { useState } from "react";
 import { GenericForm, TextField } from "@repo/forms";
 import { Link } from "react-router";
 import { useAdminAuthStore } from "@/stores/auth-store";
-import { signInAdminWithFirebase } from "@/features/auth/services/firebase-admin-auth.service";
+import {
+  signInAdminPanelWithFirebase,
+  signInAdminPanelWithGoogle,
+} from "@/features/auth/services/firebase-admin-auth.service";
 import { AdminAuthShell } from "@/features/auth/components/AdminAuthShell";
 import { z } from "zod";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
@@ -18,6 +21,7 @@ export function LoginPanel() {
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const setAccessToken = useAdminAuthStore((state) => state.setAccessToken);
+  const setAccessLevel = useAdminAuthStore((state) => state.setAccessLevel);
 
   return (
     <AdminAuthShell
@@ -35,12 +39,13 @@ export function LoginPanel() {
           try {
             setLoading(true);
             setError("");
-            const result = await signInAdminWithFirebase({
+            const result = await signInAdminPanelWithFirebase({
               email: values.email,
               password: values.password,
             });
 
             setAccessToken(result.accessToken);
+            setAccessLevel(result.accessLevel);
           } catch (err) {
             setError(err instanceof Error ? err.message : "Login failed");
           } finally {
@@ -74,6 +79,26 @@ export function LoginPanel() {
             disabled={loading}
           >
             {loading ? "Signing in..." : "Sign In"}
+          </button>
+          <button
+            type="button"
+            className="admin-button h-10 w-full"
+            disabled={loading}
+            onClick={async () => {
+              try {
+                setLoading(true);
+                setError("");
+                const result = await signInAdminPanelWithGoogle();
+                setAccessToken(result.accessToken);
+                setAccessLevel(result.accessLevel);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Google sign in failed");
+              } finally {
+                setLoading(false);
+              }
+            }}
+          >
+            Continue with Google
           </button>
           <div className="flex items-center justify-end">
             <Link

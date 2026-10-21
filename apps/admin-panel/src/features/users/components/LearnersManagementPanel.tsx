@@ -8,6 +8,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   createAdminLearnerData,
   deleteAdminLearnerData,
+  setLearnerManagerStatusData,
   updateAdminLearnerData,
 } from "@/features/users/services/admin-user-data.service";
 
@@ -227,6 +228,20 @@ export function LearnersManagementPanel({
     }
   }
 
+  async function onSetManagerStatus(user: IUser, status: "approved" | "revoked") {
+    try {
+      await setLearnerManagerStatusData(user._id, status);
+      toast.success(status === "approved" ? "Manager approved" : "Manager access revoked", {
+        description: `${user.name} can ${status === "approved" ? "now" : "no longer"} access content management.`,
+      });
+      await refresh();
+    } catch (error) {
+      toast.error("Manager access update failed", {
+        description: error instanceof Error ? error.message : "Unable to update manager access.",
+      });
+    }
+  }
+
   return (
     <div className="space-y-6">
       <AdminCard className="space-y-4">
@@ -368,6 +383,9 @@ export function LearnersManagementPanel({
                               Created: {formatDateLabel(user.createdAt)} |
                               Updated: {formatDateLabel(user.updatedAt)}
                             </p>
+                            <p className="text-xs font-semibold text-muted-foreground">
+                              Manager access: {user.managerStatus ?? "none"}
+                            </p>
                           </div>
                           <span className="admin-pill self-start sm:self-auto">
                             {user.status}
@@ -416,6 +434,23 @@ export function LearnersManagementPanel({
                               ? "Deactivate"
                               : "Activate"}
                           </button>
+                          {user.managerStatus === "approved" ? (
+                            <button
+                              className="admin-button w-full justify-center sm:w-auto"
+                              type="button"
+                              onClick={() => void onSetManagerStatus(user, "revoked")}
+                            >
+                              Revoke manager
+                            </button>
+                          ) : (
+                            <button
+                              className="admin-button admin-button-primary w-full justify-center sm:w-auto"
+                              type="button"
+                              onClick={() => void onSetManagerStatus(user, "approved")}
+                            >
+                              {user.managerStatus === "pending" ? "Approve manager" : "Upgrade to manager"}
+                            </button>
+                          )}
                           <button
                             className="admin-button w-full justify-center border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
                             type="button"

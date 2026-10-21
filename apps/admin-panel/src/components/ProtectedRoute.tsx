@@ -3,10 +3,17 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { onIdTokenChanged } from "firebase/auth";
 import { firebaseAuth } from "@/lib/firebase/client";
 import { useAdminAuthStore } from "@/stores/auth-store";
+import {
+  requestManagerApproval,
+  resolveAdminPanelAccess,
+} from "@/features/auth/services/firebase-admin-auth.service";
+import { clearAdminFirebaseSession } from "@/features/auth/services/firebase-admin-auth.service";
 
 export function ProtectedRoute() {
   const accessToken = useAdminAuthStore((state) => state.accessToken);
   const setAccessToken = useAdminAuthStore((state) => state.setAccessToken);
+  const accessLevel = useAdminAuthStore((state) => state.accessLevel);
+  const setAccessLevel = useAdminAuthStore((state) => state.setAccessLevel);
   const clearAuth = useAdminAuthStore((state) => state.clear);
   const location = useLocation();
   const [isFirebaseSessionResolved, setIsFirebaseSessionResolved] =
@@ -29,8 +36,11 @@ export function ProtectedRoute() {
         if (refreshedAccessToken.trim().length > 0) {
           setAccessToken(refreshedAccessToken);
         }
+        const access = await resolveAdminPanelAccess();
+        setAccessLevel(access.accessLevel);
       } catch {
         // Keep route state listeners as fallback for transient token refresh failures.
+        setAccessLevel("learner");
       }
 
       setHasFirebaseSession(true);
@@ -40,7 +50,7 @@ export function ProtectedRoute() {
     return () => {
       unsubscribe();
     };
-  }, [clearAuth, setAccessToken]);
+  }, [clearAuth, setAccessLevel, setAccessToken]);
 
   useEffect(() => {
     const onExpired = () => {
@@ -93,5 +103,62 @@ export function ProtectedRoute() {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
+  if (!accessLevel) {
+    return <RouteLoadingFallback />;
+  }
+
+  if (accessLevel === "learner") {
+    return <ManagerApprovalBlockedPage />;
+  }
+
   return <Outlet />;
+}
+
+function RouteLoadingFallback() {
+  return (
+    <div className="p-6">
+      <div className="rounded-md border border-border/60 bg-card/80 p-4 text-sm font-medium text-muted-foreground shadow-sm">
+        Checking workspace access...
+      </div>
+    </div>
+  );
+}
+
+function ManagerApprovalBlockedPage() {
+  const clear = useAdminAuthStore((state) => state.clear);
+  const [message, setMessage] = useState("");
+  const [requesting, setRequesting] = useState(false);
+
+  async function submitRequest() {
+    try {
+      setRequesting(true);
+      await requestManagerApproval();
+      setMessage("Your approval request was submitted.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Request failed.");
+    } finally {
+      setRequesting(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
+      <div className="w-full max-w-lg rounded-md border border-border bg-card p-6 shadow-sm">
+        <h1 className="text-2xl font-bold">Manager access is pending</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          This learner account does not have approved content-manager access yet.
+          An administrator must approve it before the admin workspace becomes available.
+        </p>
+        {message ? <p className="mt-4 text-sm">{message}</p> : null}
+        <div className="mt-6 flex gap-3">
+          <button className="admin-button admin-button-primary" type="button" disabled={requesting} onClick={() => void submitRequest()}>
+            {requesting ? "Sending..." : "Ask for approval"}
+          </button>
+          <button className="admin-button" type="button" onClick={() => { clear(); void clearAdminFirebaseSession(); }}>
+            Sign out
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
+import { recordManagerActivity } from "@/lib/firebase/manager-activity";
 
 const READING_COLLECTION = "readings";
 const DEFAULT_LIMIT = 500;
@@ -446,7 +447,9 @@ export async function createAdminReadingData(
   payload: Partial<IReading>,
   _accessToken?: string,
 ): Promise<IReading> {
-  return createReadingInFirestore(payload);
+  const result = await createReadingInFirestore(payload);
+  await recordManagerActivity({ action: "create", resource: "reading", resourceId: result._id });
+  return result;
 }
 
 export async function updateAdminReadingData(
@@ -454,12 +457,16 @@ export async function updateAdminReadingData(
   payload: Partial<IReading>,
   _accessToken?: string,
 ): Promise<IReading> {
-  return updateReadingInFirestore(id, payload);
+  const result = await updateReadingInFirestore(id, payload);
+  await recordManagerActivity({ action: "update", resource: "reading", resourceId: id });
+  return result;
 }
 
 export async function deleteAdminReadingData(
   id: string,
   _accessToken?: string,
 ): Promise<null> {
-  return deleteReadingInFirestore(id);
+  const result = await deleteReadingInFirestore(id);
+  await recordManagerActivity({ action: "delete", resource: "reading", resourceId: id });
+  return result;
 }

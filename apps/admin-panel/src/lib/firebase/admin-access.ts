@@ -68,10 +68,20 @@ export async function ensureFirebaseAdminAccess(): Promise<void> {
     return;
   }
 
-  const adminProfileSnapshot = await getDoc(
-    doc(firestoreDb, "admins", user.uid),
-  );
+  const adminProfileSnapshot = await getDoc(doc(firestoreDb, "admins", user.uid));
   if (adminProfileSnapshot.exists()) {
+    primeAdminAccessCache(user.uid);
+    return;
+  }
+
+  const learnerProfileSnapshot = await getDoc(
+    doc(firestoreDb, "users", user.uid),
+  );
+  if (
+    learnerProfileSnapshot.exists() &&
+    learnerProfileSnapshot.data().managerStatus === "approved" &&
+    learnerProfileSnapshot.data().status === "active"
+  ) {
     primeAdminAccessCache(user.uid);
     return;
   }
