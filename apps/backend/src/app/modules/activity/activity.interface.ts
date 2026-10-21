@@ -40,13 +40,25 @@ export interface IActivitySession {
   expiresAt: Date;
 }
 
-export interface IActivitySessionDocument
-  extends Document,
-    IActivitySession {}
+export interface IActivitySessionDocument extends Document, IActivitySession {}
+
+export interface IActivityUser {
+  userId: string;
+  userName: string;
+  userEmail: string;
+  totalSeconds: number;
+  sessionCount: number;
+  isActive: boolean;
+  lastActivityAt: Date;
+  currentContext?: ActivityContext;
+}
+
+export interface IActivityUserDocument extends Document, IActivityUser {}
 
 export interface ActivityWriteInput {
   sessionId: string;
   context?: ActivityContext;
+  resume?: boolean;
 }
 
 export interface ActivityListQuery {

@@ -2,6 +2,7 @@ import { injectable } from "tsyringe";
 import { randomUUID } from "node:crypto";
 import type { AuthRequest } from "@/lib/middlewares/auth.middleware.js";
 import { ActivitySessionModel } from "./activity.model.js";
+import { ActivityUserModel } from "./activity-user.model.js";
 import type {
   ActivityContext,
   ActivityListQuery,
@@ -9,8 +10,9 @@ import type {
   IActivitySessionDocument,
 } from "./activity.interface.js";
 
-const RETENTION_MS = 3 * 24 * 60 * 60 * 1000;
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const HEARTBEAT_MAX_INTERVAL_SECONDS = 60;
+const ACTIVE_WINDOW_MS = 45 * 1000;
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_SEGMENTS_PER_SESSION = 2000;
 
@@ -26,10 +28,7 @@ function cleanContext(context?: ActivityContext): ActivityContext | undefined {
     : undefined;
 }
 
-function sameContext(
-  left?: ActivityContext,
-  right?: ActivityContext,
-): boolean {
+function sameContext(left?: ActivityContext, right?: ActivityContext): boolean {
   return JSON.stringify(left ?? {}) === JSON.stringify(right ?? {});
 }
 
@@ -52,12 +51,15 @@ function applyActivityDelta(
   context: ActivityContext | undefined,
   now: Date,
   end: boolean,
-): void {
+  resume: boolean,
+): number {
   const previous = session.lastActivityAt.getTime();
-  const elapsed = Math.min(
-    HEARTBEAT_MAX_INTERVAL_SECONDS,
-    Math.max(0, Math.floor((now.getTime() - previous) / 1000)),
-  );
+  const elapsed = resume
+    ? 0
+    : Math.min(
+        HEARTBEAT_MAX_INTERVAL_SECONDS,
+        Math.max(0, Math.floor((now.getTime() - previous) / 1000)),
+      );
   const nextContext = cleanContext(context);
   const currentSegment = session.segments.at(-1);
 
@@ -85,6 +87,8 @@ function applyActivityDelta(
   session.segments = session.segments
     .filter((segment) => segment.startedAt >= cutoff)
     .slice(-MAX_SEGMENTS_PER_SESSION);
+
+  return elapsed;
 }
 
 function toSafeSession(session: IActivitySessionDocument) {
@@ -109,7 +113,10 @@ function toSafeSession(session: IActivitySessionDocument) {
 
 @injectable()
 export class ActivityService {
-  async start(user: NonNullable<AuthRequest["user"]>, input: ActivityWriteInput) {
+  async start(
+    user: NonNullable<AuthRequest["user"]>,
+    input: ActivityWriteInput,
+  ) {
     const now = new Date();
     const existing = await ActivitySessionModel.findOne({
       sessionId: input.sessionId,
@@ -126,30 +133,65 @@ export class ActivityService {
       lastActivityAt: now,
       durationSeconds: 0,
       currentContext: cleanContext(input.context),
-      segments: [{
-        ...(cleanContext(input.context) ?? {}),
-        startedAt: now,
-        durationSeconds: 0,
-      }],
+      segments: [
+        {
+          ...(cleanContext(input.context) ?? {}),
+          startedAt: now,
+          durationSeconds: 0,
+        },
+      ],
       expiresAt: new Date(now.getTime() + RETENTION_MS),
     });
+
+    await ActivityUserModel.findOneAndUpdate(
+      { userId: user._id },
+      {
+        $setOnInsert: { totalSeconds: 0, sessionCount: 0, isActive: true },
+        $set: {
+          userName: user.name,
+          userEmail: user.email,
+          lastActivityAt: now,
+          isActive: true,
+          currentContext: cleanContext(input.context),
+        },
+        $inc: { sessionCount: 1 },
+      },
+      { upsert: true },
+    ).exec();
 
     return toSafeSession(session);
   }
 
-  async update(
-    userId: string,
-    input: ActivityWriteInput,
-    end = false,
-  ) {
+  async update(userId: string, input: ActivityWriteInput, end = false) {
     const session = await ActivitySessionModel.findOne({
       sessionId: input.sessionId,
       userId,
     }).exec();
     if (!session) return null;
 
-    applyActivityDelta(session, input.context, new Date(), end);
+    const now = new Date();
+    const elapsed = applyActivityDelta(
+      session,
+      input.context,
+      now,
+      end,
+      input.resume === true,
+    );
     await session.save();
+    await ActivityUserModel.findOneAndUpdate(
+      { userId },
+      {
+        $inc: { totalSeconds: elapsed },
+        $set: {
+          userName: session.userName,
+          userEmail: session.userEmail,
+          lastActivityAt: now,
+          isActive: !end,
+          currentContext: cleanContext(input.context),
+        },
+      },
+      { upsert: true },
+    ).exec();
     return toSafeSession(session);
   }
 
@@ -167,39 +209,61 @@ export class ActivityService {
       ];
     }
 
-    const [rows, totals] = await Promise.all([
-      ActivitySessionModel.aggregate([
-        { $match: match },
-        {
-          $group: {
-            _id: "$userId",
-            userName: { $last: "$userName" },
-            userEmail: { $last: "$userEmail" },
-            totalSeconds: { $sum: "$durationSeconds" },
-            sessionCount: { $sum: 1 },
-            lastActivityAt: { $max: "$lastActivityAt" },
-          },
+    const legacyRows = await ActivitySessionModel.aggregate([
+      {
+        $group: {
+          _id: "$userId",
+          userName: { $last: "$userName" },
+          userEmail: { $last: "$userEmail" },
+          totalSeconds: { $sum: "$durationSeconds" },
+          sessionCount: { $sum: 1 },
+          lastActivityAt: { $max: "$lastActivityAt" },
         },
-        { $sort: { lastActivityAt: -1 } },
-        { $skip: (page - 1) * limit },
-        { $limit: limit },
-      ]).exec(),
-      ActivitySessionModel.aggregate([
-        { $match: match },
-        { $group: { _id: "$userId" } },
-        { $count: "total" },
-      ]).exec(),
-    ]);
+      },
+    ]).exec();
+    if (legacyRows.length > 0) {
+      await ActivityUserModel.bulkWrite(
+        legacyRows.map((row) => ({
+          updateOne: {
+            filter: { userId: row._id },
+            update: {
+              $setOnInsert: {
+                userId: row._id,
+                userName: row.userName,
+                userEmail: row.userEmail,
+                totalSeconds: row.totalSeconds,
+                sessionCount: row.sessionCount,
+                isActive: false,
+                lastActivityAt: row.lastActivityAt,
+              },
+            },
+            upsert: true,
+          },
+        })),
+      );
+    }
 
-    const total = Number(totals[0]?.total ?? 0);
+    const [rows, total] = await Promise.all([
+      ActivityUserModel.find(match)
+        .sort({ lastActivityAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean()
+        .exec(),
+      ActivityUserModel.countDocuments(match).exec(),
+    ]);
+    const now = Date.now();
     return {
       data: rows.map((row) => ({
-        userId: row._id,
+        userId: row.userId,
         userName: row.userName,
         userEmail: row.userEmail,
         totalSeconds: row.totalSeconds,
         sessionCount: row.sessionCount,
-        lastActivityAt: new Date(row.lastActivityAt).toISOString(),
+        lastActivityAt: row.lastActivityAt.toISOString(),
+        isActive:
+          row.isActive && now - row.lastActivityAt.getTime() <= ACTIVE_WINDOW_MS,
+        currentContext: row.currentContext,
       })),
       meta: {
         total,
@@ -221,7 +285,9 @@ export class ActivityService {
       .sort({ lastActivityAt: -1 })
       .lean()
       .exec();
-    return sessions.map((session) => toSafeSession(session as unknown as IActivitySessionDocument));
+    return sessions.map((session) =>
+      toSafeSession(session as unknown as IActivitySessionDocument),
+    );
   }
 }
 

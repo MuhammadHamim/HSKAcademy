@@ -9,9 +9,7 @@ declare global {
 function normalizeApiBaseUrl(value: string): string {
   const normalized = value.trim().replace(/\/+$/, "");
   if (!normalized) return "";
-  return /\/api\/v\d+$/i.test(normalized)
-    ? normalized
-    : `${normalized}/api/v1`;
+  return /\/api\/v\d+$/i.test(normalized) ? normalized : `${normalized}/api/v1`;
 }
 
 function resolveActivityApiBaseUrl(): string | null {
@@ -37,7 +35,11 @@ function resolveActivityApiBaseUrl(): string | null {
 async function sendActivityRequest(
   path: string,
   token: string,
-  payload: { sessionId: string; context: LearnerActivityContext },
+  payload: {
+    sessionId: string;
+    context: LearnerActivityContext;
+    resume?: boolean;
+  },
 ): Promise<void> {
   const baseUrl = resolveActivityApiBaseUrl();
   if (!baseUrl || !token) return;
@@ -68,11 +70,17 @@ export function heartbeatLearnerActivity(
   sessionId: string,
   context: LearnerActivityContext,
   token: string,
+  resume = false,
 ): Promise<void> {
-  return sendActivityRequest(`/activity/sessions/${sessionId}/heartbeat`, token, {
-    sessionId,
-    context,
-  });
+  return sendActivityRequest(
+    `/activity/sessions/${sessionId}/heartbeat`,
+    token,
+    {
+      sessionId,
+      context,
+      resume,
+    },
+  );
 }
 
 export function endLearnerActivity(

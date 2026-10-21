@@ -1,9 +1,6 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Clock3, RefreshCw } from "lucide-react";
-import {
-  useAdminListQuery,
-  useAdminUserActivityQuery,
-} from "@repo/queries";
+import { ChevronDown, Circle, Clock3, RefreshCw } from "lucide-react";
+import { useAdminListQuery, useAdminUserActivityQuery } from "@repo/queries";
 import type { AdminActivitySummary, AdminActivitySession } from "@repo/types";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 
@@ -38,6 +35,18 @@ function sessionLabel(session: AdminActivitySession): string {
   const first = session.segments[0];
   const context = first?.lessonTitle || first?.sectionLabel;
   return context || "General visit";
+}
+
+function currentContextLabel(
+  context: AdminActivitySummary["currentContext"],
+): string {
+  if (!context) return "No current page";
+  const parts = [
+    context.courseSlug || context.courseId,
+    context.lessonOrder && `Lesson ${context.lessonOrder}`,
+    context.sectionLabel || context.section,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" / ") : context.routePath || "General visit";
 }
 
 export function ActivityManager({ accessToken }: ActivityManagerProps) {
@@ -78,7 +87,10 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
           disabled={activityQuery.isFetching}
           title="Refresh activity"
         >
-          <RefreshCw size={14} className={activityQuery.isFetching ? "animate-spin" : ""} />
+          <RefreshCw
+            size={14}
+            className={activityQuery.isFetching ? "animate-spin" : ""}
+          />
           Refresh
         </button>
       }
@@ -123,15 +135,20 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
           </label>
         </div>
         <p className="text-xs text-muted-foreground">
-          Records expire automatically three days after the learner&apos;s last activity.
+          Lifetime totals are permanent. Detailed visits are retained for 30
+          days to keep the database compact.
         </p>
       </AdminCard>
 
       <AdminCard className="overflow-hidden p-0">
         {activityQuery.isError ? (
-          <div className="p-4 text-sm text-destructive">Unable to load learner activity.</div>
+          <div className="p-4 text-sm text-destructive">
+            Unable to load learner activity.
+          </div>
         ) : summaries.length === 0 && !activityQuery.isLoading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">No activity found.</div>
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            No activity found.
+          </div>
         ) : (
           <div className="divide-y divide-border">
             {summaries.map((summary) => {
@@ -140,21 +157,50 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
                 <div key={summary.userId}>
                   <button
                     type="button"
-                    className="grid w-full gap-3 px-4 py-4 text-left transition hover:bg-muted/30 lg:grid-cols-[minmax(0,1.5fr)_180px_140px_220px] lg:items-center"
-                    onClick={() => setSelectedUserId(isSelected ? "" : summary.userId)}
+                    className="grid w-full gap-3 px-4 py-4 text-left transition hover:bg-muted/30 lg:grid-cols-[minmax(0,1.5fr)_180px_180px_220px] lg:items-center"
+                    onClick={() =>
+                      setSelectedUserId(isSelected ? "" : summary.userId)
+                    }
                   >
                     <span className="min-w-0">
-                      <strong className="block truncate text-sm font-bold">{summary.userName}</strong>
-                      <span className="block truncate text-xs text-muted-foreground">{summary.userEmail}</span>
+                      <strong className="flex items-center gap-2 truncate text-sm font-bold">
+                        <Circle
+                          size={10}
+                          fill="currentColor"
+                          className={summary.isActive ? "text-green-500" : "text-muted-foreground/40"}
+                          aria-label={summary.isActive ? "Active now" : "Not active"}
+                        />
+                        {summary.userName}
+                      </strong>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {summary.userEmail}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {currentContextLabel(summary.currentContext)}
+                      </span>
                     </span>
-                    <span className="text-sm"><Clock3 className="mr-1 inline" size={14} />{formatDuration(summary.totalSeconds)}</span>
-                    <span className="text-sm text-muted-foreground">{summary.sessionCount} visit{summary.sessionCount === 1 ? "" : "s"}</span>
+                    <span className="text-sm">
+                      <Clock3 className="mr-1 inline" size={14} />
+                      {formatDuration(summary.totalSeconds)}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {summary.sessionCount} visit
+                      {summary.sessionCount === 1 ? "" : "s"}
+                    </span>
                     <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       {formatDate(summary.lastActivityAt)}
-                      <ChevronDown size={16} className={isSelected ? "rotate-180" : ""} />
+                      <ChevronDown
+                        size={16}
+                        className={isSelected ? "rotate-180" : ""}
+                      />
                     </span>
                   </button>
-                  {isSelected ? <ActivityDetails sessions={detailQuery.data ?? []} loading={detailQuery.isLoading} /> : null}
+                  {isSelected ? (
+                    <ActivityDetails
+                      sessions={detailQuery.data ?? []}
+                      loading={detailQuery.isLoading}
+                    />
+                  ) : null}
                 </div>
               );
             })}
@@ -162,10 +208,26 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
         )}
         {meta && meta.totalPages > 1 ? (
           <div className="flex items-center justify-between border-t border-border p-4 text-sm">
-            <span className="text-muted-foreground">Page {meta.page} of {meta.totalPages}</span>
+            <span className="text-muted-foreground">
+              Page {meta.page} of {meta.totalPages}
+            </span>
             <div className="flex gap-2">
-              <button className="admin-button" type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</button>
-              <button className="admin-button" type="button" disabled={page >= meta.totalPages} onClick={() => setPage((value) => value + 1)}>Next</button>
+              <button
+                className="admin-button"
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((value) => value - 1)}
+              >
+                Previous
+              </button>
+              <button
+                className="admin-button"
+                type="button"
+                disabled={page >= meta.totalPages}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                Next
+              </button>
             </div>
           </div>
         ) : null}
@@ -174,25 +236,52 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
   );
 }
 
-function ActivityDetails({ sessions, loading }: { sessions: AdminActivitySession[]; loading: boolean }) {
-  if (loading) return <div className="bg-muted/20 px-4 py-4 text-sm text-muted-foreground">Loading visit details...</div>;
+function ActivityDetails({
+  sessions,
+  loading,
+}: {
+  sessions: AdminActivitySession[];
+  loading: boolean;
+}) {
+  if (loading)
+    return (
+      <div className="bg-muted/20 px-4 py-4 text-sm text-muted-foreground">
+        Loading visit details...
+      </div>
+    );
   return (
     <div className="space-y-3 bg-muted/20 px-4 py-4">
       {sessions.map((session) => (
         <div key={session.sessionId} className="admin-subtle-card space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{formatDate(session.startedAt)} to {formatDate(session.endedAt ?? session.lastActivityAt)}</span>
-            <strong className="text-foreground">{formatDuration(session.durationSeconds)}</strong>
+            <span>
+              {formatDate(session.startedAt)} to{" "}
+              {formatDate(session.endedAt ?? session.lastActivityAt)}
+            </span>
+            <strong className="text-foreground">
+              {formatDuration(session.durationSeconds)}
+            </strong>
           </div>
           <div className="space-y-1">
             {session.segments.map((segment, index) => (
-              <div key={`${session.sessionId}-${index}`} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>{segment.lessonTitle || "General visit"}{segment.sectionLabel ? ` / ${segment.sectionLabel}` : ""}</span>
-                <span className="text-muted-foreground">{formatDuration(segment.durationSeconds)} · {formatDate(segment.startedAt)}</span>
+              <div
+                key={`${session.sessionId}-${index}`}
+                className="flex flex-wrap items-center justify-between gap-2 text-sm"
+              >
+                <span>
+                  {segment.lessonTitle || "General visit"}
+                  {segment.sectionLabel ? ` / ${segment.sectionLabel}` : ""}
+                </span>
+                <span className="text-muted-foreground">
+                  {formatDuration(segment.durationSeconds)} ·{" "}
+                  {formatDate(segment.startedAt)}
+                </span>
               </div>
             ))}
           </div>
-          <p className="text-[11px] text-muted-foreground">{sessionLabel(session)}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {sessionLabel(session)}
+          </p>
         </div>
       ))}
     </div>

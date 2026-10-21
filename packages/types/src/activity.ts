@@ -31,6 +31,8 @@ export type AdminActivitySummary = {
   totalSeconds: number;
   sessionCount: number;
   lastActivityAt: string;
+  isActive: boolean;
+  currentContext?: LearnerActivityContext;
 };
 
 export type AdminActivitySegment = LearnerActivityContext & {

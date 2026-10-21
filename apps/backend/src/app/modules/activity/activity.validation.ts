@@ -30,6 +30,7 @@ const SessionParamsSchema = z.object({
 const SessionBodySchema = z.object({
   sessionId: z.string().trim().uuid(),
   context: ContextSchema,
+  resume: z.boolean().optional(),
 });
 
 export const StartActivitySchema = z.object({ body: SessionBodySchema });

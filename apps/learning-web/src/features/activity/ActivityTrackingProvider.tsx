@@ -16,6 +16,7 @@ import {
 } from "./activity.service";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
+const IDLE_TIMEOUT_MS = 6 * 60 * 1000;
 
 type ActivityTrackingValue = {
   updateContext: (context: LearnerActivityContext) => void;
@@ -36,17 +37,27 @@ export function ActivityTrackingProvider({
   const sessionIdRef = useRef<string | null>(null);
   const contextRef = useRef<LearnerActivityContext>({ routePath });
   const tokenRef = useRef<string | null>(null);
+  const lastInteractionAtRef = useRef(Date.now());
+
+  const markInteraction = useCallback(() => {
+    lastInteractionAtRef.current = Date.now();
+  }, []);
 
   const updateContext = useCallback((context: LearnerActivityContext) => {
+    markInteraction();
     contextRef.current = { ...contextRef.current, ...context };
-    if (sessionIdRef.current && tokenRef.current) {
+    if (
+      document.visibilityState === "visible" &&
+      sessionIdRef.current &&
+      tokenRef.current
+    ) {
       void heartbeatLearnerActivity(
         sessionIdRef.current,
         contextRef.current,
         tokenRef.current,
       ).catch(() => undefined);
     }
-  }, []);
+  }, [markInteraction]);
 
   useEffect(() => {
     contextRef.current = { routePath };
@@ -70,13 +81,18 @@ export function ActivityTrackingProvider({
       return token;
     };
 
-    const sendHeartbeat = async () => {
+    const sendHeartbeat = async (resume = false) => {
+      const isVisible = document.visibilityState === "visible";
+      const isRecentlyActive =
+        Date.now() - lastInteractionAtRef.current <= IDLE_TIMEOUT_MS;
+      if (!isVisible || !isRecentlyActive) return;
       const token = await resolveToken();
       if (!token || !sessionIdRef.current) return;
       await heartbeatLearnerActivity(
         sessionId,
         contextRef.current,
         token,
+        resume,
       ).catch(() => undefined);
     };
 
@@ -92,7 +108,10 @@ export function ActivityTrackingProvider({
     }, HEARTBEAT_INTERVAL_MS);
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") void sendHeartbeat();
+      if (document.visibilityState === "visible") {
+        markInteraction();
+        void sendHeartbeat(true);
+      }
     };
 
     const end = () => {
@@ -104,17 +123,34 @@ export function ActivityTrackingProvider({
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pointerdown", markInteraction, { passive: true });
+    window.addEventListener("keydown", markInteraction);
+    window.addEventListener("touchstart", markInteraction, { passive: true });
+    window.addEventListener("scroll", markInteraction, { passive: true });
+    window.addEventListener("focus", markInteraction);
     window.addEventListener("pagehide", end);
 
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pointerdown", markInteraction);
+      window.removeEventListener("keydown", markInteraction);
+      window.removeEventListener("touchstart", markInteraction);
+      window.removeEventListener("scroll", markInteraction);
+      window.removeEventListener("focus", markInteraction);
       window.removeEventListener("pagehide", end);
       end();
       disposed = true;
       if (sessionIdRef.current === sessionId) sessionIdRef.current = null;
     };
-  }, [firebaseUser, isAdmin, isAuthenticated, refreshIdToken, routePath]);
+  }, [
+    firebaseUser,
+    isAdmin,
+    isAuthenticated,
+    markInteraction,
+    refreshIdToken,
+    routePath,
+  ]);
 
   const value = useMemo(() => ({ updateContext }), [updateContext]);
   return (
