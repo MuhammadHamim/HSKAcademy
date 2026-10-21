@@ -211,44 +211,7 @@ export function AdminLayout() {
     clear();
     void clearAdminFirebaseSession();
   };
-  const managerRestricted =
-    accessLevel === "manager" &&
-    ["/users", "/feedback", "/activity", "/test-papers"].some((path) =>
-      location.pathname.startsWith(path),
-    );
-
-  if (managerRestricted) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="w-full max-w-lg rounded-md border border-border bg-card p-6 shadow-sm">
-          <h1 className="text-2xl font-bold">Admin-only area</h1>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Your approved manager account can manage lesson content, but this
-            area is reserved for the administrator.
-          </p>
-        </div>
-      </div>
-    );
-  }
-  const visibleNavSections =
-    accessLevel === "manager"
-      ? NAV_SECTIONS.filter((section) =>
-          section.items.some(
-            (item) =>
-              !["/users", "/test-papers", "/feedback", "/activity"].includes(
-                item.to,
-              ),
-          ),
-        ).map((section) => ({
-          ...section,
-          items: section.items.filter(
-            (item) =>
-              !["/users", "/test-papers", "/feedback", "/activity"].includes(
-                item.to,
-              ),
-          ),
-        }))
-      : NAV_SECTIONS;
+  const visibleNavSections = NAV_SECTIONS;
   const activeSectionIds = useMemo(
     () =>
       visibleNavSections
@@ -322,6 +285,16 @@ export function AdminLayout() {
   useEffect(() => {
     expandItems(activeItemKeys);
   }, [activeItemKeys, expandItems]);
+
+  const managerRestricted =
+    accessLevel === "manager" &&
+    ["/users", "/feedback", "/activity"].some((path) =>
+      location.pathname.startsWith(path),
+    );
+
+  if (managerRestricted) {
+    return <ManagerRestrictedPage pathname={location.pathname} />;
+  }
 
   return (
     <div className="relative h-screen overflow-hidden bg-background text-foreground">
@@ -571,6 +544,27 @@ export function AdminLayout() {
             <Outlet />
           </div>
         </main>
+      </div>
+    </div>
+  );
+}
+
+function ManagerRestrictedPage({ pathname }: { pathname: string }) {
+  const area = pathname.startsWith("/users")
+    ? "Users & Admins"
+    : pathname.startsWith("/feedback")
+      ? "Feedback"
+      : "Insights";
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
+      <div className="w-full max-w-lg rounded-md border border-border bg-card p-6 shadow-sm">
+        <p className="text-sm font-semibold text-primary">Administrator only</p>
+        <h1 className="mt-2 text-2xl font-bold">{area} is restricted</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Your manager account can manage courses, lessons, test papers, and
+          lesson content. Only the administrator can access {area.toLowerCase()}.
+        </p>
       </div>
     </div>
   );
