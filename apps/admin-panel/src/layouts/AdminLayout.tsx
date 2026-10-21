@@ -221,6 +221,12 @@ export function AdminLayout() {
           ),
         })).filter((section) => section.items.length > 0)
       : NAV_SECTIONS;
+  const visibleMobileNavLinks =
+    accessLevel === "manager"
+      ? MOBILE_NAV_LINKS.filter(
+          (item) => !managerHiddenRoutes.includes(item.to),
+        )
+      : MOBILE_NAV_LINKS;
   const activeSectionIds = useMemo(
     () =>
       visibleNavSections
@@ -321,7 +327,7 @@ export function AdminLayout() {
         </div>
 
         <nav className="space-y-3">
-          {NAV_SECTIONS.map((section) => {
+          {visibleNavSections.map((section) => {
             const sectionIsActive = section.items.some((item) => {
               if (
                 isNavRouteActive(location.pathname, location.search, item.to)
@@ -516,7 +522,7 @@ export function AdminLayout() {
             aria-label="Admin Navigation"
           >
             <div className="flex items-center gap-2 overflow-x-auto px-2.5 py-2 sm:px-3 md:px-6">
-              {MOBILE_NAV_LINKS.map((item) => {
+              {visibleMobileNavLinks.map((item) => {
                 const isActive = isNavRouteActive(
                   location.pathname,
                   location.search,
