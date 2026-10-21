@@ -549,8 +549,9 @@ export function LessonPage() {
   });
 
   useEffect(() => {
+    const tabRoute = `/course/${data.course.slug}/lesson/${data.lesson.order}/${activeStandardTab}`;
     updateContext({
-      routePath: window.location.pathname,
+      routePath: tabRoute,
       courseId: data.course._id,
       courseSlug: data.course.slug,
       lessonId: data.lesson._id,

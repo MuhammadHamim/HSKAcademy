@@ -269,8 +269,11 @@ function ActivityDetails({
                 className="flex flex-wrap items-center justify-between gap-2 text-sm"
               >
                 <span>
-                  {segment.lessonTitle || "General visit"}
-                  {segment.sectionLabel ? ` / ${segment.sectionLabel}` : ""}
+                  {segment.routePath ||
+                    [segment.lessonTitle, segment.sectionLabel]
+                      .filter(Boolean)
+                      .join(" / ") ||
+                    "General visit"}
                 </span>
                 <span className="text-muted-foreground">
                   {formatDuration(segment.durationSeconds)} ·{" "}

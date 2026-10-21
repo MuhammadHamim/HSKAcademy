@@ -50,6 +50,7 @@ import {
   useLearnerAuthStore,
 } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
+import { useActivityTracking } from "@/features/activity/ActivityTrackingProvider";
 
 function normalizeLessonCourseId(lesson: ILesson): ID {
   return typeof lesson.course === "string" ? lesson.course : lesson.course._id;
@@ -134,6 +135,16 @@ export default function VocabGymPage() {
   const [isPracticeModalOpen, setIsPracticeModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("vocabulary");
   const [guideStep, setGuideStep] = useState(0);
+  const { updateContext } = useActivityTracking();
+
+  useEffect(() => {
+    const tabLabel = activeTab === "practices" ? "Practices" : "Vocabulary";
+    updateContext({
+      routePath: `/vocab-gym/${activeTab}`,
+      section: activeTab === "vocabulary" ? "vocabulary" : "other",
+      sectionLabel: tabLabel,
+    });
+  }, [activeTab, updateContext]);
 
   useEffect(() => {
     vocabularyByCourseIdRef.current = vocabularyByCourseId;

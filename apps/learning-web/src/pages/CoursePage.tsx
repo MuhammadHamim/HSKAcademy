@@ -1,9 +1,10 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useLoaderData } from "react-router";
 import type { ICourse, ILesson } from "@repo/types";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { preloadLearningRoute } from "@/Route/route-preload";
+import { useActivityTracking } from "@/features/activity/ActivityTrackingProvider";
 import type { LearnerTestPaper } from "@/features/test-papers/services/firestore-test-paper.service";
 
 type CoursePageLoaderData = {
@@ -18,6 +19,18 @@ export default function CoursePage() {
   const [activeCurriculumTab, setActiveCurriculumTab] = useState<
     "lessons" | "test-papers"
   >("lessons");
+  const { updateContext } = useActivityTracking();
+
+  useEffect(() => {
+    const tabLabel = activeCurriculumTab === "lessons" ? "Lessons" : "Test Papers";
+    updateContext({
+      routePath: `/course/${course.slug}/${activeCurriculumTab}`,
+      courseId: course._id,
+      courseSlug: course.slug,
+      section: "other",
+      sectionLabel: tabLabel,
+    });
+  }, [activeCurriculumTab, course, updateContext]);
   const standardCount = lessons.filter(
     (lesson) => lesson.type === "standard",
   ).length;
