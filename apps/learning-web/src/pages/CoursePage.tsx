@@ -116,8 +116,8 @@ export default function CoursePage() {
                 className={[
                   "test-paper-tab min-h-12 rounded-md border px-3 py-2 text-sm font-bold transition-colors sm:text-base",
                   activeCurriculumTab === "test-papers"
-                    ? "border-pink-400 bg-pink-100 text-pink-900 shadow-sm ring-2 ring-pink-300/60 dark:border-pink-300 dark:bg-pink-400/25 dark:text-pink-50 dark:ring-pink-200/55"
-                    : "border-pink-300 bg-pink-50 text-pink-800 hover:border-pink-400 hover:bg-pink-100 dark:border-pink-400/70 dark:bg-pink-500/10 dark:text-pink-100 dark:hover:bg-pink-400/20",
+                    ? "border-lime-500 bg-lime-100 text-lime-950 shadow-sm ring-2 ring-lime-300/70 dark:border-lime-300 dark:bg-lime-400/25 dark:text-lime-50 dark:ring-lime-200/60"
+                    : "border-lime-400 bg-lime-50 text-lime-900 hover:border-lime-500 hover:bg-lime-100 dark:border-lime-300/80 dark:bg-lime-500/15 dark:text-lime-100 dark:hover:bg-lime-400/25",
                 ].join(" ")}
               >
                 Test Papers ({testPapers.length})

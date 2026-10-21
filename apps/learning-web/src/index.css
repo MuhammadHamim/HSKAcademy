@@ -202,14 +202,14 @@ button:not(:disabled):active,
   100% {
     background-position: 0% 50%;
     box-shadow:
-      0 0 0 0 rgba(236, 72, 153, 0),
-      0 8px 18px rgba(219, 39, 119, 0.1);
+      0 0 0 0 rgba(132, 204, 22, 0),
+      0 8px 18px rgba(101, 163, 13, 0.12);
   }
   50% {
     background-position: 100% 50%;
     box-shadow:
-      0 0 0 4px rgba(236, 72, 153, 0.2),
-      0 12px 30px rgba(219, 39, 119, 0.24);
+      0 0 0 4px rgba(163, 230, 53, 0.22),
+      0 12px 30px rgba(101, 163, 13, 0.28);
   }
 }
 
@@ -217,27 +217,27 @@ button:not(:disabled):active,
   animation: test-paper-tab-pulse 2.8s ease-in-out infinite;
   background-image: linear-gradient(
     120deg,
-    rgba(244, 63, 94, 0.08),
-    rgba(236, 72, 153, 0.2),
-    rgba(217, 70, 239, 0.1)
+    rgba(132, 204, 22, 0.08),
+    rgba(234, 179, 8, 0.2),
+    rgba(34, 197, 94, 0.1)
   );
   background-size: 200% 200%;
-  border-color: #f472b6 !important;
-  color: #9d174d !important;
-  background-color: rgb(253 242 248 / 0.96) !important;
+  border-color: #84cc16 !important;
+  color: #365314 !important;
+  background-color: rgb(247 254 231 / 0.96) !important;
   will-change: background-position, box-shadow;
 }
 
 .dark .test-paper-tab {
   background-image: linear-gradient(
     120deg,
-    rgba(190, 24, 93, 0.2),
-    rgba(236, 72, 153, 0.34),
-    rgba(162, 28, 175, 0.22)
+    rgba(77, 124, 15, 0.24),
+    rgba(132, 204, 22, 0.32),
+    rgba(22, 101, 52, 0.24)
   );
-  border-color: #f472b6 !important;
-  color: #fbcfe8 !important;
-  background-color: rgb(59 18 40 / 0.96) !important;
+  border-color: #a3e635 !important;
+  color: #ecfccb !important;
+  background-color: rgb(24 35 12 / 0.96) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
