@@ -189,6 +189,7 @@ function buildAudioUploadSignature(params: {
   ].filter(Boolean);
   const signatureParams = {
     folder,
+    format: "mp3",
     public_id: publicId,
     tags: tags.join(","),
     timestamp,
@@ -203,9 +204,6 @@ function buildAudioUploadSignature(params: {
     apiKey: config.cloudinary.apiKey,
     cloudName: config.cloudinary.cloudName,
     resourceType: "video" as const,
-    format: "mp3",
-    audioCodec: "mp3",
-    bitRate: AUDIO_TARGET_BIT_RATE,
   };
 }
 

@@ -2373,8 +2373,6 @@ export type DirectMediaUploadSignature = {
   timestamp: number;
   signature: string;
   format: string;
-  audioCodec: string;
-  bitRate: string;
 };
 
 export type SynthesizeAudioOptions = {
@@ -2463,8 +2461,6 @@ export async function uploadMediaDirect(
   formData.append("timestamp", String(signature.timestamp));
   formData.append("signature", signature.signature);
   formData.append("format", signature.format);
-  formData.append("audio_codec", signature.audioCodec);
-  formData.append("bit_rate", signature.bitRate);
 
   const response = await fetch(
     `https://api.cloudinary.com/v1_1/${signature.cloudName}/${signature.resourceType}/upload`,
