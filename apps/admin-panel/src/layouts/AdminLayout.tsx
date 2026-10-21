@@ -211,7 +211,16 @@ export function AdminLayout() {
     clear();
     void clearAdminFirebaseSession();
   };
-  const visibleNavSections = NAV_SECTIONS;
+  const managerHiddenRoutes = ["/users", "/feedback", "/activity"];
+  const visibleNavSections =
+    accessLevel === "manager"
+      ? NAV_SECTIONS.map((section) => ({
+          ...section,
+          items: section.items.filter(
+            (item) => !managerHiddenRoutes.includes(item.to),
+          ),
+        })).filter((section) => section.items.length > 0)
+      : NAV_SECTIONS;
   const activeSectionIds = useMemo(
     () =>
       visibleNavSections
@@ -563,7 +572,8 @@ function ManagerRestrictedPage({ pathname }: { pathname: string }) {
         <h1 className="mt-2 text-2xl font-bold">{area} is restricted</h1>
         <p className="mt-3 text-sm text-muted-foreground">
           Your manager account can manage courses, lessons, test papers, and
-          lesson content. Only the administrator can access {area.toLowerCase()}.
+          lesson content. Only the administrator can access {area.toLowerCase()}
+          .
         </p>
       </div>
     </div>
