@@ -508,11 +508,7 @@ export function FlashcardsTab({
     }
 
     const nextIndex = (index + 1) % deck.length;
-    const nextCard = deck[nextIndex];
     moveToCard(() => nextIndex);
-    if (nextCard) {
-      void playAudioOrTts(nextCard.audioUrl, nextCard.titleZh);
-    }
   }, [deck, index, moveToCard]);
 
   useEffect(() => {
