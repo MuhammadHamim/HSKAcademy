@@ -19,8 +19,8 @@ type CoursePageLoaderData = {
 const LESSON_MAX_ROTATION = 5;
 const LESSON_IDLE_SHADOW = "0 12px 24px rgba(15,23,42,0.12)";
 const LESSON_HOVER_SHADOW = "0 28px 50px rgba(37,99,235,0.25)";
-const TEST_PAPER_IDLE_SHADOW = "0 12px 24px rgba(120,53,15,0.14)";
-const TEST_PAPER_HOVER_SHADOW = "0 28px 50px rgba(245,158,11,0.24)";
+const TEST_PAPER_IDLE_SHADOW = "0 12px 24px rgba(49,46,129,0.14)";
+const TEST_PAPER_HOVER_SHADOW = "0 30px 54px rgba(99,102,241,0.28)";
 const HOVER_MEDIA_QUERY = "(hover: hover) and (pointer: fine)";
 type MotionSetter = ReturnType<typeof gsap.quickTo>;
 type LessonMotionControllers = {
@@ -405,7 +405,7 @@ export default function CoursePage() {
               {testPapers.map((paper) => (
                 <Link
                   key={paper._id}
-                  className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-amber-200 bg-linear-to-br from-amber-50/80 to-orange-50/60 p-4 shadow-sm transition-[box-shadow,filter] duration-300 hover:border-amber-400 dark:border-amber-400/35 dark:from-amber-950/35 dark:to-slate-900 dark:hover:border-amber-300/70 dark:hover:from-amber-900/45 dark:hover:to-orange-950/35"
+                  className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-indigo-200/80 bg-linear-to-br from-indigo-50 via-violet-50 to-slate-50 p-4 shadow-sm transition-[box-shadow,filter] duration-300 hover:border-indigo-400 dark:border-indigo-400/35 dark:from-indigo-950/55 dark:via-violet-950/35 dark:to-slate-900 dark:hover:border-violet-300/70 dark:hover:from-indigo-900/65 dark:hover:via-violet-900/45 dark:hover:to-slate-900"
                   to={`/course/${course.slug}/test-paper/${paper.slug}`}
                   onPointerEnter={(event) => {
                     if (shouldAnimateLessonPointer(event)) {
@@ -443,14 +443,14 @@ export default function CoursePage() {
                   data-motion-tone="test-paper"
                 >
                   <div data-motion-content className="grid gap-1 pr-8">
-                    <strong className="text-sm font-bold text-stone-800 transition-colors dark:text-amber-50 dark:group-hover:text-amber-100">
+                    <strong className="text-sm font-bold text-indigo-950 transition-colors group-hover:text-indigo-700 dark:text-indigo-50 dark:group-hover:text-violet-100">
                       {paper.titleEn}
                     </strong>
-                    <span className="text-sm text-stone-600 transition-colors dark:text-slate-300 dark:group-hover:text-amber-50">
+                    <span className="text-sm text-slate-600 transition-colors group-hover:text-indigo-800 dark:text-slate-300 dark:group-hover:text-violet-50">
                       {paper.titleZh} · {paper.items.length} question sets
                     </span>
                   </div>
-                  <span data-motion-meta data-motion-arrow className="absolute bottom-3 right-3 grid h-7 w-7 place-items-center rounded-md bg-amber-500 text-white shadow-sm transition-colors group-hover:bg-amber-600 dark:bg-amber-400 dark:text-slate-950 dark:group-hover:bg-amber-300">
+                  <span data-motion-meta data-motion-arrow className="absolute bottom-3 right-3 grid h-7 w-7 place-items-center rounded-md bg-indigo-600 text-white shadow-sm transition-colors group-hover:bg-violet-600 dark:bg-indigo-400 dark:text-slate-950 dark:group-hover:bg-violet-300">
                     <ArrowRight size={14} strokeWidth={2.5} />
                   </span>
                 </Link>
