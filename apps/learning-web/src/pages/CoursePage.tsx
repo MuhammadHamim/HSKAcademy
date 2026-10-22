@@ -19,8 +19,6 @@ type CoursePageLoaderData = {
 const LESSON_MAX_ROTATION = 5;
 const LESSON_IDLE_SHADOW = "0 12px 24px rgba(15,23,42,0.12)";
 const LESSON_HOVER_SHADOW = "0 28px 50px rgba(37,99,235,0.25)";
-const TEST_PAPER_IDLE_SHADOW = "0 12px 24px rgba(49,46,129,0.14)";
-const TEST_PAPER_HOVER_SHADOW = "0 30px 54px rgba(99,102,241,0.28)";
 const HOVER_MEDIA_QUERY = "(hover: hover) and (pointer: fine)";
 type MotionSetter = ReturnType<typeof gsap.quickTo>;
 type LessonMotionControllers = {
@@ -119,10 +117,7 @@ function engageLesson(card: HTMLAnchorElement): void {
   motion.iconRotate?.(4);
   motion.arrowX?.(6);
   gsap.to(card, {
-    boxShadow:
-      card.dataset.motionTone === "test-paper"
-        ? TEST_PAPER_HOVER_SHADOW
-        : LESSON_HOVER_SHADOW,
+    boxShadow: LESSON_HOVER_SHADOW,
     filter: "saturate(1.08) brightness(1.02)",
     duration: 0.42,
     ease: "power3.out",
@@ -175,10 +170,7 @@ function resetLesson(card: HTMLAnchorElement): void {
   motion.iconScale?.(1);
   motion.arrowX?.(0);
   gsap.to(card, {
-    boxShadow:
-      card.dataset.motionTone === "test-paper"
-        ? TEST_PAPER_IDLE_SHADOW
-        : LESSON_IDLE_SHADOW,
+    boxShadow: LESSON_IDLE_SHADOW,
     filter: "saturate(1) brightness(1)",
     duration: 0.38,
     ease: "power3.out",
@@ -405,7 +397,7 @@ export default function CoursePage() {
               {testPapers.map((paper) => (
                 <Link
                   key={paper._id}
-                  className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-indigo-200/80 bg-linear-to-br from-indigo-50 via-violet-50 to-slate-50 p-4 shadow-sm transition-[box-shadow,filter] duration-300 hover:border-indigo-400 dark:border-indigo-400/35 dark:from-indigo-950/55 dark:via-violet-950/35 dark:to-slate-900 dark:hover:border-violet-300/70 dark:hover:from-indigo-900/65 dark:hover:via-violet-900/45 dark:hover:to-slate-900"
+                  className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-stone-200 bg-stone-50/70 p-4 text-stone-900 transition-colors duration-300 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-blue-400/60 dark:hover:bg-blue-950/35"
                   to={`/course/${course.slug}/test-paper/${paper.slug}`}
                   onPointerEnter={(event) => {
                     if (shouldAnimateLessonPointer(event)) {
@@ -437,20 +429,19 @@ export default function CoursePage() {
                   onBlur={(event) => resetLesson(event.currentTarget)}
                   style={{
                     willChange: "transform, box-shadow",
-                    boxShadow: TEST_PAPER_IDLE_SHADOW,
+                    boxShadow: LESSON_IDLE_SHADOW,
                     transformStyle: "preserve-3d",
                   }}
-                  data-motion-tone="test-paper"
                 >
                   <div data-motion-content className="grid gap-1 pr-8">
-                    <strong className="text-sm font-bold text-indigo-950 transition-colors group-hover:text-indigo-700 dark:text-indigo-50 dark:group-hover:text-violet-100">
+                    <strong className="text-sm font-bold text-stone-900 transition-colors group-hover:text-blue-900 dark:text-slate-100 dark:group-hover:text-white">
                       {paper.titleEn}
                     </strong>
-                    <span className="text-sm text-slate-600 transition-colors group-hover:text-indigo-800 dark:text-slate-300 dark:group-hover:text-violet-50">
+                    <span className="text-sm text-stone-600 transition-colors group-hover:text-blue-800 dark:text-slate-300 dark:group-hover:text-blue-50">
                       {paper.titleZh} · {paper.items.length} question sets
                     </span>
                   </div>
-                  <span data-motion-meta data-motion-arrow className="absolute bottom-3 right-3 grid h-7 w-7 place-items-center rounded-md bg-indigo-600 text-white shadow-sm transition-colors group-hover:bg-violet-600 dark:bg-indigo-400 dark:text-slate-950 dark:group-hover:bg-violet-300">
+                  <span data-motion-meta data-motion-arrow className="absolute bottom-3 right-3 grid h-7 w-7 place-items-center rounded-md bg-blue-600/90 text-white shadow-sm transition-colors group-hover:bg-blue-700 dark:bg-blue-500 dark:group-hover:bg-cyan-400 dark:group-hover:text-slate-950">
                     <ArrowRight size={14} strokeWidth={2.5} />
                   </span>
                 </Link>
