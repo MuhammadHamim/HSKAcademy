@@ -40,6 +40,7 @@ import {
 import { prefersReducedMotion } from "@/lib/motion";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ChineseFontSelect } from "@/components/ui/ChineseFontSelect";
+import { ScrollControls } from "@/components/ui/ScrollControls";
 import { logoutLearnerWithFirebase } from "@/features/auth/services/firebase-auth.service";
 import {
   isAccessTokenActive,
@@ -1314,6 +1315,8 @@ export function RootLayout() {
         <SelectionDictionaryAction
           onDictionaryIntent={handleSelectionDictionaryIntent}
         />
+
+        <ScrollControls />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -75,9 +76,17 @@ export function ChineseFontProvider({ children }: PropsWithChildren) {
     });
   const remotePreferenceLoadedForUserRef = useRef("");
   const lastUploadedPreferenceRef = useRef("");
+  const pendingScrollPositionRef = useRef<{ x: number; y: number } | null>(
+    null,
+  );
 
   const setChineseFont = useCallback((nextFont: ChineseFontPreference) => {
     const normalized = normalizeChineseFont(nextFont);
+    pendingScrollPositionRef.current = {
+      x: window.scrollX,
+      y: window.scrollY,
+    };
+    applyChineseFont(normalized);
     setChineseFontState(normalized);
     try {
       window.localStorage.setItem(CHINESE_FONT_STORAGE_KEY, normalized);
@@ -86,6 +95,29 @@ export function ChineseFontProvider({ children }: PropsWithChildren) {
     }
     updateLearnerStoredUser({ chineseFontPreference: normalized });
   }, []);
+
+  useLayoutEffect(() => {
+    const position = pendingScrollPositionRef.current;
+    if (!position || typeof window === "undefined") {
+      return;
+    }
+
+    pendingScrollPositionRef.current = null;
+    const restoreScrollPosition = () => {
+      window.scrollTo({ left: position.x, top: position.y, behavior: "auto" });
+    };
+
+    restoreScrollPosition();
+    const firstFrame = window.requestAnimationFrame(restoreScrollPosition);
+    const secondFrame = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(restoreScrollPosition);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [chineseFont]);
 
   useEffect(() => {
     applyChineseFont(chineseFont);
