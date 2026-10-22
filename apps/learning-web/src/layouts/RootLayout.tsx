@@ -210,13 +210,13 @@ function RailLink({
         [
           "group flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 text-sm transition-all duration-200",
           isActive
-            ? "border-red-300/70 bg-red-50 text-red-700 shadow-sm dark:border-[#00B7C2]/70 dark:bg-[#64748B]/18 dark:text-[#BFDBFE] dark:shadow-[0_10px_24px_rgba(0,183,194,0.26)]"
-            : "border-transparent bg-transparent text-stone-600 hover:border-red-200/70 hover:bg-red-50/70 hover:text-red-700 dark:text-slate-300 dark:hover:border-[#BFDBFE]/60 dark:hover:bg-[#1DA1F2]/20 dark:hover:text-[#BFDBFE]",
+            ? "border-blue-300 bg-linear-to-r from-blue-50 to-cyan-50 text-blue-800 shadow-sm dark:border-cyan-400/60 dark:from-blue-950/70 dark:to-cyan-950/55 dark:text-cyan-100 dark:shadow-[0_10px_24px_rgba(34,211,238,0.16)]"
+            : "border-transparent bg-transparent text-stone-600 hover:border-blue-200 hover:bg-linear-to-r hover:from-blue-50/90 hover:to-cyan-50/90 hover:text-blue-800 dark:text-slate-300 dark:hover:border-cyan-400/50 dark:hover:from-blue-950/65 dark:hover:to-cyan-950/45 dark:hover:text-cyan-100",
         ].join(" ")
       }
     >
       <span
-        className="grid h-8 w-8 place-items-center rounded-md border border-stone-200 bg-white text-stone-700 group-hover:text-red-700 dark:border-[#1DA1F2]/45 dark:bg-[#0F1F38] dark:text-[#8CCBFF] dark:group-hover:border-[#BFDBFE]/70 dark:group-hover:bg-[#16304F] dark:group-hover:text-[#BFDBFE]"
+        className="grid h-8 w-8 place-items-center rounded-md border border-blue-200 bg-white text-blue-700 transition-colors group-hover:border-blue-300 group-hover:bg-blue-100 group-hover:text-blue-800 dark:border-blue-400/45 dark:bg-[#0F1F38] dark:text-blue-200 dark:group-hover:border-cyan-300/70 dark:group-hover:bg-cyan-950/70 dark:group-hover:text-cyan-100"
         aria-hidden
       >
         <Icon size={15} />
@@ -262,8 +262,8 @@ function MobileRailLink({
         [
           "flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-2 py-1 text-center transition-all duration-200",
           isActive
-            ? "border-red-300/70 bg-red-50 text-red-700 shadow-sm"
-            : "border-stone-200 bg-white text-stone-600 hover:border-red-200 hover:bg-red-50/70 hover:text-red-700",
+            ? "border-blue-300 bg-linear-to-r from-blue-50 to-cyan-50 text-blue-800 shadow-sm"
+            : "border-blue-200 bg-white text-stone-600 transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:bg-linear-to-r hover:from-blue-50 hover:to-cyan-50 hover:text-blue-800 hover:shadow-sm",
         ].join(" ")
       }
     >

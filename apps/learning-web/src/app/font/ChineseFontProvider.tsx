@@ -20,6 +20,7 @@ import {
 } from "@/stores/learnerAuth.store";
 
 const DEFAULT_CHINESE_FONT: ChineseFontPreference = "default";
+const CHINESE_FONT_STORAGE_KEY = "hsk_chinese_font_preference";
 
 type ChineseFontContextValue = {
   chineseFont: ChineseFontPreference;
@@ -32,6 +33,20 @@ export const ChineseFontContext = createContext<
 
 function normalizeChineseFont(value: unknown): ChineseFontPreference {
   return value === "simsun" ? "simsun" : DEFAULT_CHINESE_FONT;
+}
+
+function readStoredChineseFont(): ChineseFontPreference {
+  if (typeof window === "undefined") {
+    return DEFAULT_CHINESE_FONT;
+  }
+
+  try {
+    return normalizeChineseFont(
+      window.localStorage.getItem(CHINESE_FONT_STORAGE_KEY),
+    );
+  } catch {
+    return DEFAULT_CHINESE_FONT;
+  }
 }
 
 function applyChineseFont(font: ChineseFontPreference): void {
@@ -52,9 +67,11 @@ export function ChineseFontProvider({ children }: PropsWithChildren) {
   );
   const [chineseFont, setChineseFontState] =
     useState<ChineseFontPreference>(() => {
-      return normalizeChineseFont(
-        useLearnerAuthStore.getState().user?.chineseFontPreference,
-      );
+      const storedUserFont =
+        useLearnerAuthStore.getState().user?.chineseFontPreference;
+      return storedUserFont === undefined
+        ? readStoredChineseFont()
+        : normalizeChineseFont(storedUserFont);
     });
   const remotePreferenceLoadedForUserRef = useRef("");
   const lastUploadedPreferenceRef = useRef("");
@@ -62,11 +79,21 @@ export function ChineseFontProvider({ children }: PropsWithChildren) {
   const setChineseFont = useCallback((nextFont: ChineseFontPreference) => {
     const normalized = normalizeChineseFont(nextFont);
     setChineseFontState(normalized);
+    try {
+      window.localStorage.setItem(CHINESE_FONT_STORAGE_KEY, normalized);
+    } catch {
+      // The authenticated preference remains available when storage is blocked.
+    }
     updateLearnerStoredUser({ chineseFontPreference: normalized });
   }, []);
 
   useEffect(() => {
     applyChineseFont(chineseFont);
+    try {
+      window.localStorage.setItem(CHINESE_FONT_STORAGE_KEY, chineseFont);
+    } catch {
+      // Applying the font to the document does not depend on storage access.
+    }
   }, [chineseFont]);
 
   useEffect(() => {

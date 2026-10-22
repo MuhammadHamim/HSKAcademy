@@ -19,7 +19,8 @@ export default function CoursePage() {
   const [activeCurriculumTab, setActiveCurriculumTab] = useState<
     "lessons" | "test-papers"
   >(() =>
-    typeof window !== "undefined" && window.location.pathname.endsWith("/test-papers")
+    typeof window !== "undefined" &&
+    window.location.pathname.endsWith("/test-papers")
       ? "test-papers"
       : "lessons",
   );
@@ -137,7 +138,7 @@ export default function CoursePage() {
               {lessons.map((lesson) => (
                 <Link
                   key={lesson._id}
-                  className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/70 p-4 text-stone-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/60 hover:shadow-sm dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-red-400/60 dark:hover:bg-red-500/10"
+                  className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-blue-200/80 bg-linear-to-br from-white via-sky-50/70 to-cyan-50/70 p-4 text-stone-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-blue-400 hover:from-blue-50 hover:via-sky-100/80 hover:to-cyan-100/80 hover:shadow-[0_18px_34px_rgba(37,99,235,0.18)] focus-visible:-translate-y-1 dark:border-blue-500/35 dark:from-slate-900 dark:via-blue-950/40 dark:to-cyan-950/35 dark:text-slate-100 dark:hover:border-cyan-400/60 dark:hover:from-blue-950/65 dark:hover:via-blue-900/55 dark:hover:to-cyan-900/45 dark:hover:shadow-[0_18px_34px_rgba(34,211,238,0.16)]"
                   to={`/course/${course.slug}/lesson/${lesson.order}`}
                   onMouseEnter={() => {
                     preloadLearningRoute(
@@ -151,14 +152,14 @@ export default function CoursePage() {
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <strong className="text-sm font-bold text-stone-700 dark:text-slate-200">
+                    <strong className="text-sm font-bold text-blue-700 transition-colors group-hover:text-blue-800 dark:text-blue-200 dark:group-hover:text-cyan-100">
                       Lesson {lesson.order}
                     </strong>
-                    <span className="inline-flex rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="inline-flex rounded-md border border-blue-200 bg-white/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-700 transition-colors group-hover:border-blue-300 group-hover:bg-white dark:border-blue-500/40 dark:bg-slate-800/80 dark:text-blue-200 dark:group-hover:border-cyan-400/60 dark:group-hover:text-cyan-100">
                       {lesson.type}
                     </span>
                   </div>
-                  <div className="text-base font-bold text-stone-900 dark:text-slate-100">
+                  <div className="text-base font-bold text-stone-900 transition-colors group-hover:text-blue-900 dark:text-slate-100 dark:group-hover:text-white">
                     {lesson.titleEn}
                   </div>
                   {shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn) ? (

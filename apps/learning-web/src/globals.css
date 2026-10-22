@@ -216,7 +216,7 @@
 
   html[data-chinese-font="simsun"] body {
     font-family:
-      "HSK Chinese SimSun", "HSK Chinese Kai", "Noto Sans SC", "Inter",
+      "HSK Chinese SimSun", "Noto Sans SC", "Inter",
       ui-sans-serif, system-ui, sans-serif;
   }
 
@@ -224,8 +224,8 @@
   html[data-chinese-font="simsun"] .hanzi,
   html[data-chinese-font="simsun"] .hanzi-lg {
     font-family:
-      "HSK Chinese SimSun", "HSK Chinese Kai", "Noto Serif SC",
-      "Source Han Serif SC", "Songti SC", "STSong", serif;
+      "HSK Chinese SimSun", "Noto Serif SC", "Source Han Serif SC", "Songti SC",
+      "STSong", "SimSun", serif;
   }
 
   .hsk-kai-available .hanzi-text {
