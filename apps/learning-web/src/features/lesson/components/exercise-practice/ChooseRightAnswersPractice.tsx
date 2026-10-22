@@ -469,19 +469,24 @@ export function ChooseRightAnswersPractice({
         return (
           <article
             key={`passage-${group.id}`}
-            className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/60 p-2 dark:border-border dark:bg-muted/30 lg:gap-0.5 lg:p-1.5"
+            className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/60 p-3 dark:border-border dark:bg-muted/30 lg:gap-3 lg:p-4"
           >
-            <LocalizedTextStack
-              primary={resolvePassagePrimaryFromGroup(group) || "-"}
-              secondaryLines={resolvePassageSecondaryLinesFromGroup(
-                group,
-                visibility,
-              )}
-              primaryClassName="text-xl font-medium leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-snug text-stone-700"
-            />
+            <div className="grid max-w-3xl gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-[0.08em] text-stone-500">
+                Passage
+              </span>
+              <LocalizedTextStack
+                primary={resolvePassagePrimaryFromGroup(group) || "-"}
+                secondaryLines={resolvePassageSecondaryLinesFromGroup(
+                  group,
+                  visibility,
+                )}
+                primaryClassName="text-xl font-medium leading-relaxed text-stone-900"
+                secondaryClassName="text-sm leading-relaxed text-stone-700"
+              />
+            </div>
 
-            <div className="grid gap-1">
+            <div className="grid gap-2 border-t border-stone-200/80 pt-2 dark:border-border/80 lg:gap-3 lg:pt-3">
               {group.questions.map((question) => {
                 const displayQuestionNumber =
                   displayNumberByQuestionId.get(question.id) ??
@@ -530,8 +535,8 @@ export function ChooseRightAnswersPractice({
                           question,
                           visibility,
                         )}
-                        primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-                        secondaryClassName="text-xs leading-snug text-stone-700"
+                        primaryClassName="text-2xl font-medium leading-relaxed text-stone-900"
+                        secondaryClassName="text-sm leading-relaxed text-stone-700"
                       />
                     </InlineQuestionLabel>
 

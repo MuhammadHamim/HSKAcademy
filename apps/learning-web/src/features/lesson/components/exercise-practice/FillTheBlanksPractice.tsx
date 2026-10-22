@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
@@ -109,6 +109,34 @@ function fillSentenceWithAnswer(sentence: string, answerLabel: string): string {
   }
 
   return `${trimmed} [${answerLabel}]`;
+}
+
+function renderSentenceWithBlank(sentence: string): ReactNode {
+  const trimmed = sentence.trim() || "-";
+  const blankPattern = /_{2,}|（\s*）|\(\s*\)|\[\s*\]|【\s*】|□+/g;
+  const parts = trimmed.split(blankPattern);
+
+  if (parts.length === 1) {
+    return (
+      <>
+        {trimmed}{" "}
+        <span className="inline-flex min-w-20 items-center justify-center border-b-2 border-primary px-2 text-primary">
+          ______
+        </span>
+      </>
+    );
+  }
+
+  return parts.map((part, index) => (
+    <span key={`sentence-part:${index}`}>
+      {part}
+      {index < parts.length - 1 ? (
+        <span className="mx-1 inline-flex min-w-20 items-center justify-center border-b-2 border-primary px-2 text-primary">
+          ______
+        </span>
+      ) : null}
+    </span>
+  ));
 }
 
 export function FillTheBlanksPractice({
@@ -245,17 +273,17 @@ export function FillTheBlanksPractice({
       />
 
       {options.length > 0 ? (
-        <section className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30 p-2 lg:gap-0.5 lg:p-1.5">
+        <section className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/60 dark:border-border dark:bg-muted/30 p-3 lg:gap-3 lg:p-4">
           <div className="flex items-center justify-between gap-2">
-            <strong className="text-xs uppercase tracking-wider text-stone-500">
+            <strong className="text-xs font-bold uppercase tracking-[0.08em] text-stone-500">
               Option Bank
             </strong>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
-              Use letters in questions
+            <span className="text-xs font-semibold text-stone-600">
+              Choose a letter for each blank
             </span>
           </div>
 
-          <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {options.map((option) => {
               const optionIndex = optionIndexById.get(option.id) ?? 0;
               const theme = getPracticePairTheme(optionIndex);
@@ -264,7 +292,7 @@ export function FillTheBlanksPractice({
                 <article
                   key={`bank-${option.id}`}
                   className={combineClasses(
-                    "relative grid gap-0.5 rounded-md border p-2 pr-16 lg:gap-0 lg:p-1.5 lg:pr-14",
+                    "relative grid gap-1 rounded-md border p-3 pr-16 lg:p-3 lg:pr-14",
                     theme.option,
                   )}
                 >
@@ -280,8 +308,8 @@ export function FillTheBlanksPractice({
                       option,
                       visibility,
                     )}
-                    primaryClassName="text-xl font-medium leading-tight text-stone-900"
-                    secondaryClassName="text-[11px] leading-snug text-stone-700"
+                    primaryClassName="text-xl font-medium leading-relaxed text-stone-900"
+                    secondaryClassName="text-sm leading-relaxed text-stone-700"
                   />
                 </article>
               );
@@ -381,12 +409,20 @@ export function FillTheBlanksPractice({
             />
 
             <InlineQuestionLabel questionNumber={displayQuestionNumber}>
-              <LocalizedTextStack
-                primary={question.sentenceZh ?? "-"}
-                secondaryLines={questionSupplementaryLines}
-                primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-                secondaryClassName="text-xs leading-snug text-stone-700"
-              />
+              <LocalizedTextStack className="space-y-1">
+                <LocalizedTextStack.Chinese
+                  as="p"
+                  className="text-2xl font-medium leading-relaxed text-stone-900"
+                >
+                  {renderSentenceWithBlank(question.sentenceZh ?? "-")}
+                </LocalizedTextStack.Chinese>
+                <LocalizedTextStack.Pinyin>
+                  {questionSupplementaryLines[0]}
+                </LocalizedTextStack.Pinyin>
+                <LocalizedTextStack.English>
+                  {questionSupplementaryLines[1]}
+                </LocalizedTextStack.English>
+              </LocalizedTextStack>
             </InlineQuestionLabel>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -498,5 +534,3 @@ export function FillTheBlanksPractice({
     </section>
   );
 }
-
-

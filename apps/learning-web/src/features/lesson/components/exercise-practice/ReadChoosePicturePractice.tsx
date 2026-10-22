@@ -292,12 +292,12 @@ export function ReadChoosePicturePractice({
         ]}
       />
 
-      <section className="grid gap-1.5 rounded-md border border-stone-200 bg-stone-50/70 dark:border-border dark:bg-muted/35 p-2 lg:gap-1 lg:p-1.5">
+      <section className="grid gap-2 rounded-md border border-stone-200 bg-stone-50/70 dark:border-border dark:bg-muted/35 p-3 lg:gap-3 lg:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong className="text-xs uppercase tracking-wider text-stone-500">
+          <strong className="text-xs font-bold uppercase tracking-[0.08em] text-stone-500">
             Picture Bank (A-F)
           </strong>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-600">
+          <span className="text-xs font-semibold text-stone-600">
             Select letter per question below
           </span>
         </div>
@@ -321,7 +321,7 @@ export function ReadChoosePicturePractice({
               <article
                 key={option.id}
                 className={combineClasses(
-                  "relative grid gap-1 rounded-md border p-2 pr-14",
+                  "relative grid gap-2 rounded-md border p-3 pr-14",
                   theme.option,
                 )}
               >
@@ -335,7 +335,7 @@ export function ReadChoosePicturePractice({
                   <img
                     src={option.imageUrl}
                     alt={resolveOptionLabel(option)}
-                    className="h-24 w-full rounded-md border border-white/70 object-cover"
+                    className="aspect-[4/3] h-auto w-full rounded-md border border-white/70 object-contain"
                   />
                 ) : (
                   <div className="rounded-md border border-dashed border-stone-300 bg-white dark:border-border dark:bg-card/80 px-3 py-2 text-xs font-semibold text-stone-600">
@@ -355,7 +355,7 @@ export function ReadChoosePicturePractice({
                 {secondaryLines.length > 0 ? (
                   <LocalizedTextStack
                     secondaryLines={secondaryLines}
-                    secondaryClassName="text-[11px] leading-snug text-stone-700"
+                    secondaryClassName="text-sm leading-relaxed text-stone-700"
                   />
                 ) : null}
               </article>
@@ -396,8 +396,8 @@ export function ReadChoosePicturePractice({
                 exampleQuestion,
                 visibility,
               )}
-              primaryClassName="text-2xl font-medium leading-tight text-stone-900"
-              secondaryClassName="text-xs leading-snug text-stone-700"
+              primaryClassName="text-2xl font-medium leading-relaxed text-stone-900"
+              secondaryClassName="text-sm leading-relaxed text-stone-700"
             />
           ) : (
             <p className="text-[11px] font-semibold text-primary">
@@ -604,5 +604,4 @@ export function ReadChoosePicturePractice({
     </section>
   );
 }
-
 
