@@ -25,6 +25,7 @@ const CHINESE_FONT_STORAGE_KEY = "hsk_chinese_font_preference";
 
 type ChineseFontContextValue = {
   chineseFont: ChineseFontPreference;
+  preserveScrollPosition: () => void;
   setChineseFont: (font: ChineseFontPreference) => void;
 };
 
@@ -80,21 +81,28 @@ export function ChineseFontProvider({ children }: PropsWithChildren) {
     null,
   );
 
-  const setChineseFont = useCallback((nextFont: ChineseFontPreference) => {
-    const normalized = normalizeChineseFont(nextFont);
+  const preserveScrollPosition = useCallback(() => {
     pendingScrollPositionRef.current = {
       x: window.scrollX,
       y: window.scrollY,
     };
-    applyChineseFont(normalized);
-    setChineseFontState(normalized);
-    try {
-      window.localStorage.setItem(CHINESE_FONT_STORAGE_KEY, normalized);
-    } catch {
-      // The authenticated preference remains available when storage is blocked.
-    }
-    updateLearnerStoredUser({ chineseFontPreference: normalized });
   }, []);
+
+  const setChineseFont = useCallback(
+    (nextFont: ChineseFontPreference) => {
+      const normalized = normalizeChineseFont(nextFont);
+      preserveScrollPosition();
+      applyChineseFont(normalized);
+      setChineseFontState(normalized);
+      try {
+        window.localStorage.setItem(CHINESE_FONT_STORAGE_KEY, normalized);
+      } catch {
+        // The authenticated preference remains available when storage is blocked.
+      }
+      updateLearnerStoredUser({ chineseFontPreference: normalized });
+    },
+    [preserveScrollPosition],
+  );
 
   useLayoutEffect(() => {
     const position = pendingScrollPositionRef.current;
@@ -103,19 +111,31 @@ export function ChineseFontProvider({ children }: PropsWithChildren) {
     }
 
     pendingScrollPositionRef.current = null;
+    const root = document.documentElement;
+    const previousOverflowAnchor = root.style.overflowAnchor;
+    root.style.overflowAnchor = "none";
+    let cancelled = false;
     const restoreScrollPosition = () => {
+      if (cancelled) {
+        return;
+      }
       window.scrollTo({ left: position.x, top: position.y, behavior: "auto" });
     };
 
     restoreScrollPosition();
-    const firstFrame = window.requestAnimationFrame(restoreScrollPosition);
-    const secondFrame = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(restoreScrollPosition);
-    });
+    const timers = [0, 50, 150, 300].map((delay) =>
+      window.setTimeout(restoreScrollPosition, delay),
+    );
+    const animationFrame = window.requestAnimationFrame(restoreScrollPosition);
+    void document.fonts?.ready.then(restoreScrollPosition);
 
     return () => {
-      window.cancelAnimationFrame(firstFrame);
-      window.cancelAnimationFrame(secondFrame);
+      cancelled = true;
+      timers.forEach((timer) => {
+        window.clearTimeout(timer);
+      });
+      window.cancelAnimationFrame(animationFrame);
+      root.style.overflowAnchor = previousOverflowAnchor;
     };
   }, [chineseFont]);
 
@@ -202,8 +222,8 @@ export function ChineseFontProvider({ children }: PropsWithChildren) {
   }, [chineseFont, storedUserFont]);
 
   const contextValue = useMemo(
-    () => ({ chineseFont, setChineseFont }),
-    [chineseFont, setChineseFont],
+    () => ({ chineseFont, preserveScrollPosition, setChineseFont }),
+    [chineseFont, preserveScrollPosition, setChineseFont],
   );
 
   return (
