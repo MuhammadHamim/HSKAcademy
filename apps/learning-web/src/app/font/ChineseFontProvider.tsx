@@ -82,10 +82,12 @@ export function ChineseFontProvider({ children }: PropsWithChildren) {
   );
 
   const preserveScrollPosition = useCallback(() => {
-    pendingScrollPositionRef.current = {
-      x: window.scrollX,
-      y: window.scrollY,
-    };
+    if (pendingScrollPositionRef.current === null) {
+      pendingScrollPositionRef.current = {
+        x: window.scrollX,
+        y: window.scrollY,
+      };
+    }
   }, []);
 
   const setChineseFont = useCallback(
