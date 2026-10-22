@@ -1,7 +1,7 @@
-import { type FocusEvent, type PointerEvent, useEffect, useState } from "react";
+import { type PointerEvent, useEffect, useState } from "react";
 import { Link, useLoaderData } from "react-router";
 import { gsap } from "gsap";
-import { ArrowRight, BookOpenText } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { ICourse, ILesson } from "@repo/types";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
 import { toLowercasePinyin } from "@/lib/pinyin";
@@ -281,8 +281,8 @@ export default function CoursePage() {
                 className={[
                   "test-paper-tab min-h-12 rounded-md border px-3 py-2 text-sm font-bold transition-colors sm:text-base",
                   activeCurriculumTab === "test-papers"
-                    ? "border-lime-500 bg-lime-100 text-lime-950 shadow-sm ring-2 ring-lime-300/70 dark:border-lime-300 dark:bg-lime-400/25 dark:text-lime-50 dark:ring-lime-200/60"
-                    : "border-lime-400 bg-lime-50 text-lime-900 hover:border-lime-500 hover:bg-lime-100 dark:border-lime-300/80 dark:bg-lime-500/15 dark:text-lime-100 dark:hover:bg-lime-400/25",
+                    ? "border-amber-500 bg-amber-100 text-amber-950 shadow-sm ring-2 ring-amber-300/70 dark:border-amber-300 dark:bg-amber-400/25 dark:text-amber-50 dark:ring-amber-200/60"
+                    : "border-amber-300 bg-amber-50 text-amber-900 hover:border-amber-400 hover:bg-amber-100 dark:border-amber-300/80 dark:bg-amber-500/15 dark:text-amber-100 dark:hover:bg-amber-400/25",
                 ].join(" ")}
               >
                 Test Papers ({testPapers.length})
@@ -302,7 +302,7 @@ export default function CoursePage() {
               {lessons.map((lesson) => (
                 <Link
                   key={lesson._id}
-                  className="group relative isolate grid min-h-40 gap-3 overflow-hidden rounded-md border border-blue-200/80 bg-linear-to-br from-white via-sky-50/70 to-cyan-50/70 p-4 text-stone-900 transition-[box-shadow,filter] duration-300 dark:border-blue-500/35 dark:from-slate-900 dark:via-blue-950/40 dark:to-cyan-950/35 dark:text-slate-100"
+                  className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-stone-200 bg-stone-50/70 p-4 text-stone-900 transition-colors duration-300 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-blue-400/60 dark:hover:bg-blue-950/35"
                   to={`/course/${course.slug}/lesson/${lesson.order}`}
                   onPointerEnter={(event) => {
                     preloadLearningRoute(
@@ -342,11 +342,10 @@ export default function CoursePage() {
                   onBlur={(event) => resetLesson(event.currentTarget)}
                   style={{
                     willChange: "transform, box-shadow",
-                    boxShadow: LESSON_IDLE_SHADOW,
+                    boxShadow: "0 8px 18px rgba(15,23,42,0.1)",
                     transformStyle: "preserve-3d",
                   }}
                 >
-                  <div className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-blue-400/0 via-cyan-300/0 to-blue-500/0 transition-all duration-500 group-hover:from-blue-400/10 group-hover:via-cyan-300/15 group-hover:to-blue-500/20" />
                   <div data-lesson-content className="grid gap-2">
                     <div className="flex items-center justify-between gap-2">
                     <strong className="text-sm font-bold text-blue-700 transition-colors group-hover:text-blue-800 dark:text-blue-200 dark:group-hover:text-cyan-100">
@@ -360,7 +359,7 @@ export default function CoursePage() {
                       {lesson.titleEn}
                     </div>
                   {shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn) ? (
-                    <div className="learning-zh-contrast text-2xl font-black leading-tight text-red-700 transition-transform group-hover:text-blue-700 dark:group-hover:text-cyan-200">
+                    <div className="learning-zh-contrast text-2xl font-black leading-tight text-red-700 transition-colors group-hover:text-blue-700 dark:group-hover:text-cyan-200">
                       {lesson.titleZh}
                     </div>
                   ) : null}
@@ -375,18 +374,10 @@ export default function CoursePage() {
                     </div>
                   ) : null}
                   </div>
-                  <div className="flex items-end justify-between gap-3">
-                    <div data-lesson-icon className="text-blue-200/80 transition-colors group-hover:text-blue-400/70 dark:text-blue-400/20 dark:group-hover:text-cyan-300/40" aria-hidden>
-                      <BookOpenText size={38} strokeWidth={1.5} />
-                    </div>
-                    <div data-lesson-meta className="flex items-center gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-600/80 dark:text-blue-200/70">
-                        Open lesson
-                      </span>
-                      <span data-lesson-arrow className="grid h-8 w-8 place-items-center rounded-md bg-blue-600 text-white shadow-sm transition-colors group-hover:bg-blue-700 dark:bg-blue-500 dark:group-hover:bg-cyan-400 dark:group-hover:text-slate-950">
-                        <ArrowRight size={15} strokeWidth={2.5} />
-                      </span>
-                    </div>
+                  <div data-lesson-meta className="flex justify-end">
+                    <span data-lesson-arrow className="grid h-7 w-7 place-items-center rounded-md bg-blue-600/90 text-white shadow-sm transition-colors group-hover:bg-blue-700 dark:bg-blue-500 dark:group-hover:bg-cyan-400 dark:group-hover:text-slate-950">
+                      <ArrowRight size={14} strokeWidth={2.5} />
+                    </span>
                   </div>
                 </Link>
               ))}
@@ -408,13 +399,13 @@ export default function CoursePage() {
               {testPapers.map((paper) => (
                 <Link
                   key={paper._id}
-                  className="group grid gap-2 rounded-md border border-amber-200 bg-amber-50/50 p-4 transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-50 hover:shadow-sm dark:border-cyan-400/60 dark:bg-[#101827] dark:shadow-[inset_0_1px_0_rgba(103,232,249,0.16),0_8px_24px_rgba(2,8,23,0.28)] dark:hover:border-amber-300 dark:hover:bg-[#16263c] dark:hover:shadow-[inset_0_1px_0_rgba(251,191,36,0.22),0_12px_30px_rgba(8,47,73,0.38)]"
+                  className="group grid gap-2 rounded-md border border-amber-200 bg-linear-to-br from-amber-50/80 to-orange-50/60 p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 hover:from-amber-100 hover:to-orange-100 hover:shadow-[0_16px_30px_rgba(245,158,11,0.2)] dark:border-amber-400/35 dark:from-amber-950/35 dark:to-slate-900 dark:hover:border-amber-300/70 dark:hover:from-amber-900/45 dark:hover:to-orange-950/35 dark:hover:shadow-[0_16px_30px_rgba(245,158,11,0.16)]"
                   to={`/course/${course.slug}/test-paper/${paper.slug}`}
                 >
-                  <strong className="text-sm font-bold text-stone-800 dark:text-cyan-50 dark:group-hover:text-amber-100">
+                  <strong className="text-sm font-bold text-stone-800 transition-colors dark:text-amber-50 dark:group-hover:text-amber-100">
                     {paper.titleEn}
                   </strong>
-                  <span className="text-sm text-stone-600 dark:text-slate-300 dark:group-hover:text-slate-100">
+                  <span className="text-sm text-stone-600 transition-colors dark:text-slate-300 dark:group-hover:text-amber-50">
                     {paper.titleZh} · {paper.items.length} question sets
                   </span>
                 </Link>
