@@ -19,6 +19,8 @@ type CoursePageLoaderData = {
 const LESSON_MAX_ROTATION = 5;
 const LESSON_IDLE_SHADOW = "0 12px 24px rgba(15,23,42,0.12)";
 const LESSON_HOVER_SHADOW = "0 28px 50px rgba(37,99,235,0.25)";
+const TEST_PAPER_IDLE_SHADOW = "0 12px 24px rgba(120,53,15,0.14)";
+const TEST_PAPER_HOVER_SHADOW = "0 28px 50px rgba(245,158,11,0.24)";
 const HOVER_MEDIA_QUERY = "(hover: hover) and (pointer: fine)";
 type MotionSetter = ReturnType<typeof gsap.quickTo>;
 type LessonMotionControllers = {
@@ -67,10 +69,10 @@ function getLessonMotionControllers(
     return cached;
   }
 
-  const content = card.querySelector<HTMLDivElement>("[data-lesson-content]");
-  const meta = card.querySelector<HTMLDivElement>("[data-lesson-meta]");
-  const icon = card.querySelector<HTMLDivElement>("[data-lesson-icon]");
-  const arrow = card.querySelector<HTMLSpanElement>("[data-lesson-arrow]");
+  const content = card.querySelector<HTMLDivElement>("[data-motion-content]");
+  const meta = card.querySelector<HTMLDivElement>("[data-motion-meta]");
+  const icon = card.querySelector<HTMLDivElement>("[data-motion-icon]");
+  const arrow = card.querySelector<HTMLSpanElement>("[data-motion-arrow]");
 
   gsap.set(card, {
     transformPerspective: 1000,
@@ -117,7 +119,10 @@ function engageLesson(card: HTMLAnchorElement): void {
   motion.iconRotate?.(4);
   motion.arrowX?.(6);
   gsap.to(card, {
-    boxShadow: LESSON_HOVER_SHADOW,
+    boxShadow:
+      card.dataset.motionTone === "test-paper"
+        ? TEST_PAPER_HOVER_SHADOW
+        : LESSON_HOVER_SHADOW,
     filter: "saturate(1.08) brightness(1.02)",
     duration: 0.42,
     ease: "power3.out",
@@ -170,7 +175,10 @@ function resetLesson(card: HTMLAnchorElement): void {
   motion.iconScale?.(1);
   motion.arrowX?.(0);
   gsap.to(card, {
-    boxShadow: LESSON_IDLE_SHADOW,
+    boxShadow:
+      card.dataset.motionTone === "test-paper"
+        ? TEST_PAPER_IDLE_SHADOW
+        : LESSON_IDLE_SHADOW,
     filter: "saturate(1) brightness(1)",
     duration: 0.38,
     ease: "power3.out",
@@ -281,8 +289,8 @@ export default function CoursePage() {
                 className={[
                   "test-paper-tab min-h-12 rounded-md border px-3 py-2 text-sm font-bold transition-colors sm:text-base",
                   activeCurriculumTab === "test-papers"
-                    ? "border-amber-500 bg-amber-100 text-amber-950 shadow-sm ring-2 ring-amber-300/70 dark:border-amber-300 dark:bg-amber-400/25 dark:text-amber-50 dark:ring-amber-200/60"
-                    : "border-amber-300 bg-amber-50 text-amber-900 hover:border-amber-400 hover:bg-amber-100 dark:border-amber-300/80 dark:bg-amber-500/15 dark:text-amber-100 dark:hover:bg-amber-400/25",
+                    ? "border-lime-500 bg-lime-100 text-lime-950 shadow-sm ring-2 ring-lime-300/70 dark:border-lime-300 dark:bg-lime-400/25 dark:text-lime-50 dark:ring-lime-200/60"
+                    : "border-lime-400 bg-lime-50 text-lime-900 hover:border-lime-500 hover:bg-lime-100 dark:border-lime-300/80 dark:bg-lime-500/15 dark:text-lime-100 dark:hover:bg-lime-400/25",
                 ].join(" ")}
               >
                 Test Papers ({testPapers.length})
@@ -346,7 +354,7 @@ export default function CoursePage() {
                     transformStyle: "preserve-3d",
                   }}
                 >
-                  <div data-lesson-content className="grid gap-2">
+                  <div data-motion-content className="grid gap-2">
                     <div className="flex items-center justify-between gap-2">
                     <strong className="text-sm font-bold text-blue-700 transition-colors group-hover:text-blue-800 dark:text-blue-200 dark:group-hover:text-cyan-100">
                       Lesson {lesson.order}
@@ -374,11 +382,9 @@ export default function CoursePage() {
                     </div>
                   ) : null}
                   </div>
-                  <div data-lesson-meta className="flex justify-end">
-                    <span data-lesson-arrow className="grid h-7 w-7 place-items-center rounded-md bg-blue-600/90 text-white shadow-sm transition-colors group-hover:bg-blue-700 dark:bg-blue-500 dark:group-hover:bg-cyan-400 dark:group-hover:text-slate-950">
-                      <ArrowRight size={14} strokeWidth={2.5} />
-                    </span>
-                  </div>
+                  <span data-motion-meta data-motion-arrow className="absolute bottom-4 right-4 grid h-7 w-7 place-items-center rounded-md bg-blue-600/90 text-white shadow-sm transition-colors group-hover:bg-blue-700 dark:bg-blue-500 dark:group-hover:bg-cyan-400 dark:group-hover:text-slate-950">
+                    <ArrowRight size={14} strokeWidth={2.5} />
+                  </span>
                 </Link>
               ))}
             </>
@@ -399,14 +405,53 @@ export default function CoursePage() {
               {testPapers.map((paper) => (
                 <Link
                   key={paper._id}
-                  className="group grid gap-2 rounded-md border border-amber-200 bg-linear-to-br from-amber-50/80 to-orange-50/60 p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-amber-400 hover:from-amber-100 hover:to-orange-100 hover:shadow-[0_16px_30px_rgba(245,158,11,0.2)] dark:border-amber-400/35 dark:from-amber-950/35 dark:to-slate-900 dark:hover:border-amber-300/70 dark:hover:from-amber-900/45 dark:hover:to-orange-950/35 dark:hover:shadow-[0_16px_30px_rgba(245,158,11,0.16)]"
+                  className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-amber-200 bg-linear-to-br from-amber-50/80 to-orange-50/60 p-4 shadow-sm transition-[box-shadow,filter] duration-300 hover:border-amber-400 dark:border-amber-400/35 dark:from-amber-950/35 dark:to-slate-900 dark:hover:border-amber-300/70 dark:hover:from-amber-900/45 dark:hover:to-orange-950/35"
                   to={`/course/${course.slug}/test-paper/${paper.slug}`}
+                  onPointerEnter={(event) => {
+                    if (shouldAnimateLessonPointer(event)) {
+                      engageLesson(event.currentTarget);
+                    }
+                  }}
+                  onPointerMove={handleLessonPointerMove}
+                  onPointerLeave={(event) => resetLesson(event.currentTarget)}
+                  onPointerDown={(event) => {
+                    if (!prefersReducedMotion() && event.pointerType === "touch") {
+                      gsap.to(event.currentTarget, {
+                        scale: 0.985,
+                        duration: 0.12,
+                        ease: "power2.out",
+                      });
+                    }
+                  }}
+                  onPointerUp={(event) => {
+                    if (!prefersReducedMotion() && event.pointerType === "touch") {
+                      gsap.to(event.currentTarget, {
+                        scale: 1,
+                        duration: 0.2,
+                        ease: "power2.out",
+                      });
+                    }
+                  }}
+                  onPointerCancel={(event) => resetLesson(event.currentTarget)}
+                  onFocus={(event) => engageLesson(event.currentTarget)}
+                  onBlur={(event) => resetLesson(event.currentTarget)}
+                  style={{
+                    willChange: "transform, box-shadow",
+                    boxShadow: TEST_PAPER_IDLE_SHADOW,
+                    transformStyle: "preserve-3d",
+                  }}
+                  data-motion-tone="test-paper"
                 >
-                  <strong className="text-sm font-bold text-stone-800 transition-colors dark:text-amber-50 dark:group-hover:text-amber-100">
-                    {paper.titleEn}
-                  </strong>
-                  <span className="text-sm text-stone-600 transition-colors dark:text-slate-300 dark:group-hover:text-amber-50">
-                    {paper.titleZh} · {paper.items.length} question sets
+                  <div data-motion-content className="grid gap-1 pr-8">
+                    <strong className="text-sm font-bold text-stone-800 transition-colors dark:text-amber-50 dark:group-hover:text-amber-100">
+                      {paper.titleEn}
+                    </strong>
+                    <span className="text-sm text-stone-600 transition-colors dark:text-slate-300 dark:group-hover:text-amber-50">
+                      {paper.titleZh} · {paper.items.length} question sets
+                    </span>
+                  </div>
+                  <span data-motion-meta data-motion-arrow className="absolute bottom-3 right-3 grid h-7 w-7 place-items-center rounded-md bg-amber-500 text-white shadow-sm transition-colors group-hover:bg-amber-600 dark:bg-amber-400 dark:text-slate-950 dark:group-hover:bg-amber-300">
+                    <ArrowRight size={14} strokeWidth={2.5} />
                   </span>
                 </Link>
               ))}
