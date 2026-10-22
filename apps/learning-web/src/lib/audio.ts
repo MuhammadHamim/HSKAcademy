@@ -23,6 +23,7 @@ let state: AudioState = { ...INITIAL_STATE };
 const listeners = new Set<(nextState: AudioState) => void>();
 const preloadedAudio = new Map<string, HTMLAudioElement>();
 const preloadingAudio = new Map<string, Promise<void>>();
+let playbackRequestId = 0;
 let globalPlayListenerRegistered = false;
 let globalLifecycleListenerRegistered = false;
 
@@ -300,34 +301,41 @@ export function stopAllAudioPlayback(resetTime = true): void {
 export async function playAudioOrTts(
   audioUrl: string | undefined,
   textFallback: string,
+  options: { restart?: boolean } = {},
 ): Promise<void> {
   registerGlobalPlayListener();
+  const requestId = ++playbackRequestId;
+  const shouldRestart = options.restart === true;
 
   if (audioUrl) {
     const audio = ensureAudioElement();
 
     if (state.mode === "audio" && state.url === audioUrl) {
-      if (!audio.paused) {
+      if (!shouldRestart && !audio.paused) {
         audio.pause();
         return;
       }
 
-      if (
+      if (!shouldRestart && (
         audio.ended ||
         (Number.isFinite(audio.duration) && audio.currentTime >= audio.duration)
-      ) {
+      )) {
         audio.currentTime = 0;
         updateState({ currentTime: 0 });
       }
 
-      pauseOtherAudioElements(audio);
-      stopTts();
-      try {
-        await audio.play();
-      } catch {
-        updateState({ isPlaying: false });
+      if (!shouldRestart) {
+        pauseOtherAudioElements(audio);
+        stopTts();
+        try {
+          await audio.play();
+        } catch {
+          if (requestId === playbackRequestId) {
+            updateState({ isPlaying: false });
+          }
+        }
+        return;
       }
-      return;
     }
 
     stopTts();
@@ -336,6 +344,9 @@ export async function playAudioOrTts(
     void preloadAudio(audioUrl);
     audio.src = audioUrl;
     audio.currentTime = 0;
+    if (shouldRestart) {
+      audio.load();
+    }
 
     updateState({
       mode: "audio",
@@ -348,7 +359,9 @@ export async function playAudioOrTts(
     try {
       await audio.play();
     } catch {
-      updateState({ isPlaying: false });
+      if (requestId === playbackRequestId) {
+        updateState({ isPlaying: false });
+      }
     }
     return;
   }
@@ -366,6 +379,7 @@ export async function playAudioOrTts(
   }
 
   if (
+    !shouldRestart &&
     state.mode === "tts" &&
     state.isPlaying &&
     state.ttsText === resolvedText
@@ -382,10 +396,14 @@ export async function playAudioOrTts(
   const utterance = new SpeechSynthesisUtterance(resolvedText);
   utterance.lang = "zh-CN";
   utterance.onend = () => {
-    updateState({ mode: "idle", isPlaying: false, ttsText: undefined });
+    if (requestId === playbackRequestId) {
+      updateState({ mode: "idle", isPlaying: false, ttsText: undefined });
+    }
   };
   utterance.onerror = () => {
-    updateState({ mode: "idle", isPlaying: false, ttsText: undefined });
+    if (requestId === playbackRequestId) {
+      updateState({ mode: "idle", isPlaying: false, ttsText: undefined });
+    }
   };
 
   updateState({

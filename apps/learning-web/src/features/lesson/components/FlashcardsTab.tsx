@@ -483,7 +483,7 @@ export function FlashcardsTab({
     }
 
     setFlipped((value) => !value);
-    void playAudioOrTts(current.audioUrl, current.titleZh);
+    void playAudioOrTts(current.audioUrl, current.titleZh, { restart: true });
 
     if (!richMotionEnabled || !cardButtonRef.current) {
       return;
