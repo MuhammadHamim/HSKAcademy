@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { Plus, RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary, VocabGymFlashDirection } from "@repo/types";
-import { playAudioOrTts } from "@/lib/audio";
+import { playAudioOrTts, preloadAudioUrls } from "@/lib/audio";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import {
@@ -19,8 +19,8 @@ type FlashcardsTabProps = {
   direction?: VocabGymFlashDirection;
   reviewFilter?: FlashcardRating | null;
   defaultDueOnly?: boolean;
-  onDeckOrderChange?: (vocabulary: IVocabulary[]) => void | Promise<void>;
   onCreatePractice?: () => void;
+  onDeckOrderChange?: (orderedVocabulary: IVocabulary[]) => Promise<void>;
 };
 
 type Difficulty = FlashcardRating;
@@ -166,8 +166,8 @@ export function FlashcardsTab({
   direction = "zh-en",
   reviewFilter = null,
   defaultDueOnly = true,
-  onDeckOrderChange,
   onCreatePractice,
+  onDeckOrderChange: _onDeckOrderChange,
 }: FlashcardsTabProps) {
   const [richMotionEnabled, setRichMotionEnabled] = useState(() => {
     if (typeof window === "undefined") {
@@ -181,7 +181,6 @@ export function FlashcardsTab({
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [deckSeed, setDeckSeed] = useState(0);
-  const [shuffledVocabulary, setShuffledVocabulary] = useState<IVocabulary[] | null>(null);
   const [dueOnly, setDueOnly] = useState(defaultDueOnly);
   const viewStateByFilterRef = useRef<Record<string, FlashcardViewState>>({});
   const reviewFilterKey = reviewFilter ?? "all";
@@ -233,7 +232,6 @@ export function FlashcardsTab({
     setIndex(0);
     setFlipped(false);
     setDeckSeed(0);
-    setShuffledVocabulary(null);
     setDueOnly(defaultDueOnly);
     ensureFrontFace();
   }, [
@@ -270,8 +268,7 @@ export function FlashcardsTab({
 
   const deck = useMemo(() => {
     if (!vocabulary.length) return [];
-    const source =
-      deckSeed === 0 ? vocabulary : (shuffledVocabulary ?? shuffle(vocabulary));
+    const source = deckSeed === 0 ? vocabulary : shuffle(vocabulary);
     if (reviewFilter) {
       return source.filter(
         (item) => reviews[item._id]?.lastRating === reviewFilter,
@@ -282,15 +279,7 @@ export function FlashcardsTab({
 
     const filtered = source.filter((item) => dueCardIds.has(item._id));
     return filtered.length ? filtered : source;
-  }, [
-    deckSeed,
-    dueCardIds,
-    dueOnly,
-    reviewFilter,
-    reviews,
-    shuffledVocabulary,
-    vocabulary,
-  ]);
+  }, [deckSeed, dueCardIds, dueOnly, reviewFilter, reviews, vocabulary]);
 
   useEffect(() => {
     if (isReviewFilterChanging) {
@@ -303,9 +292,14 @@ export function FlashcardsTab({
   }, [deck.length, ensureFrontFace, index, isReviewFilterChanging]);
 
   const current = deck[index];
+  const nextCard = deck.length > 1 ? deck[(index + 1) % deck.length] : undefined;
   const dueCount = dueCardIds.size;
   const deckProgressPercent =
     deck.length > 0 ? ((index + 1) / deck.length) * 100 : 0;
+
+  useEffect(() => {
+    preloadAudioUrls([current?.audioUrl, nextCard?.audioUrl]);
+  }, [current?.audioUrl, nextCard?.audioUrl]);
 
   useEffect(() => {
     if (!isReviewFilterChanging) {
@@ -508,6 +502,19 @@ export function FlashcardsTab({
     );
   };
 
+  const moveToNextCard = useCallback(() => {
+    if (deck.length === 0) {
+      return;
+    }
+
+    const nextIndex = (index + 1) % deck.length;
+    const nextCard = deck[nextIndex];
+    moveToCard(() => nextIndex);
+    if (nextCard) {
+      void playAudioOrTts(nextCard.audioUrl, nextCard.titleZh);
+    }
+  }, [deck, index, moveToCard]);
+
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
@@ -537,7 +544,7 @@ export function FlashcardsTab({
 
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        moveToCard((value) => (value + 1) % Math.max(deck.length, 1));
+        moveToNextCard();
         return;
       }
 
@@ -553,7 +560,7 @@ export function FlashcardsTab({
     return () => {
       window.removeEventListener("keydown", handleKeyboard);
     };
-  }, [deck.length, handleFlipCard, moveToCard]);
+  }, [deck.length, handleFlipCard, moveToNextCard, moveToCard]);
 
   const applyReview = (difficulty: Difficulty) => {
     if (!current) return;
@@ -564,7 +571,7 @@ export function FlashcardsTab({
     } satisfies FlashcardReview;
     setReview(courseId, lessonId, current._id, nextReview);
 
-    moveToCard((value) => (value + 1) % Math.max(deck.length, 1));
+    moveToNextCard();
   };
 
   if (!current) {
@@ -626,11 +633,8 @@ export function FlashcardsTab({
             type="button"
             className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
             onClick={() => {
-              const nextVocabulary = shuffle(vocabulary);
-              setShuffledVocabulary(nextVocabulary);
               setDeckSeed((seed) => seed + 1);
               moveToCard(() => 0);
-              void onDeckOrderChange?.(nextVocabulary);
             }}
           >
             <RotateCw size={12} aria-hidden />
@@ -768,7 +772,7 @@ export function FlashcardsTab({
           type="button"
           className="inline-flex h-8 min-w-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 sm:w-auto sm:px-2.5 sm:text-[11px] dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
           onClick={() => {
-            moveToCard((value) => (value + 1) % deck.length);
+            moveToNextCard();
           }}
         >
           Next →

@@ -21,6 +21,8 @@ const INITIAL_STATE: AudioState = {
 let audioElement: HTMLAudioElement | null = null;
 let state: AudioState = { ...INITIAL_STATE };
 const listeners = new Set<(nextState: AudioState) => void>();
+const preloadedAudio = new Map<string, HTMLAudioElement>();
+const preloadingAudio = new Map<string, Promise<void>>();
 let globalPlayListenerRegistered = false;
 let globalLifecycleListenerRegistered = false;
 
@@ -158,6 +160,61 @@ function ensureAudioElement(): HTMLAudioElement {
   return audioElement;
 }
 
+function createPreloadedAudio(audioUrl: string): HTMLAudioElement {
+  const audio = new Audio();
+  audio.preload = "auto";
+  audio.src = audioUrl;
+  return audio;
+}
+
+export function preloadAudio(audioUrl?: string): Promise<void> {
+  if (!audioUrl || typeof window === "undefined") {
+    return Promise.resolve();
+  }
+
+  if (preloadedAudio.has(audioUrl)) {
+    return Promise.resolve();
+  }
+
+  const existingRequest = preloadingAudio.get(audioUrl);
+  if (existingRequest) {
+    return existingRequest;
+  }
+
+  const audio = createPreloadedAudio(audioUrl);
+  const request = new Promise<void>((resolve) => {
+    const finish = () => {
+      audio.removeEventListener("canplaythrough", finish);
+      audio.removeEventListener("loadeddata", finish);
+      audio.removeEventListener("error", finish);
+      if (!audio.error) {
+        preloadedAudio.set(audioUrl, audio);
+      }
+      preloadingAudio.delete(audioUrl);
+      resolve();
+    };
+
+    audio.addEventListener("canplaythrough", finish, { once: true });
+    audio.addEventListener("loadeddata", finish, { once: true });
+    audio.addEventListener("error", finish, { once: true });
+    audio.load();
+  });
+
+  preloadingAudio.set(audioUrl, request);
+  return request;
+}
+
+export function preloadAudioUrls(
+  audioUrls: ReadonlyArray<string | undefined>,
+): void {
+  const uniqueUrls = new Set(
+    audioUrls.filter((audioUrl): audioUrl is string => Boolean(audioUrl)),
+  );
+  uniqueUrls.forEach((audioUrl) => {
+    void preloadAudio(audioUrl);
+  });
+}
+
 export function getAudioState(): AudioState {
   return { ...state };
 }
@@ -178,6 +235,7 @@ export function prepareAudio(audioUrl?: string): void {
     return;
   }
 
+  void preloadAudio(audioUrl);
   const audio = ensureAudioElement();
 
   if (state.mode === "tts" && state.isPlaying) {
@@ -275,6 +333,7 @@ export async function playAudioOrTts(
     stopTts();
     stopAudioPlayback(true);
     pauseOtherAudioElements(audio);
+    void preloadAudio(audioUrl);
     audio.src = audioUrl;
     audio.currentTime = 0;
 
