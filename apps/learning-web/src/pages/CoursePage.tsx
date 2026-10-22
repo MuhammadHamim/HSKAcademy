@@ -1,17 +1,181 @@
-﻿import { useEffect, useState } from "react";
+import { type FocusEvent, type PointerEvent, useEffect, useState } from "react";
 import { Link, useLoaderData } from "react-router";
+import { gsap } from "gsap";
+import { ArrowRight, BookOpenText } from "lucide-react";
 import type { ICourse, ILesson } from "@repo/types";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { preloadLearningRoute } from "@/Route/route-preload";
 import { useActivityTracking } from "@/features/activity/ActivityTrackingProvider";
 import type { LearnerTestPaper } from "@/features/test-papers/services/firestore-test-paper.service";
+import { prefersReducedMotion } from "@/lib/motion";
 
 type CoursePageLoaderData = {
   course: ICourse;
   lessons: ILesson[];
   testPapers: LearnerTestPaper[];
 };
+
+const LESSON_MAX_ROTATION = 5;
+const LESSON_IDLE_SHADOW = "0 12px 24px rgba(15,23,42,0.12)";
+const LESSON_HOVER_SHADOW = "0 28px 50px rgba(37,99,235,0.25)";
+const HOVER_MEDIA_QUERY = "(hover: hover) and (pointer: fine)";
+type MotionSetter = ReturnType<typeof gsap.quickTo>;
+type LessonMotionControllers = {
+  liftY: MotionSetter;
+  scale: MotionSetter;
+  rotateX: MotionSetter;
+  rotateY: MotionSetter;
+  contentX: MotionSetter | null;
+  contentY: MotionSetter | null;
+  metaX: MotionSetter | null;
+  metaY: MotionSetter | null;
+  iconX: MotionSetter | null;
+  iconY: MotionSetter | null;
+  iconRotate: MotionSetter | null;
+  iconScale: MotionSetter | null;
+  arrowX: MotionSetter | null;
+};
+
+const lessonMotionControllers = new WeakMap<
+  HTMLAnchorElement,
+  LessonMotionControllers
+>();
+
+function supportsHoverMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia(HOVER_MEDIA_QUERY).matches
+  );
+}
+
+function shouldAnimateLessonPointer(
+  event: PointerEvent<HTMLAnchorElement>,
+): boolean {
+  return (
+    !prefersReducedMotion() &&
+    event.pointerType !== "touch" &&
+    supportsHoverMotion()
+  );
+}
+
+function getLessonMotionControllers(
+  card: HTMLAnchorElement,
+): LessonMotionControllers {
+  const cached = lessonMotionControllers.get(card);
+  if (cached) {
+    return cached;
+  }
+
+  const content = card.querySelector<HTMLDivElement>("[data-lesson-content]");
+  const meta = card.querySelector<HTMLDivElement>("[data-lesson-meta]");
+  const icon = card.querySelector<HTMLDivElement>("[data-lesson-icon]");
+  const arrow = card.querySelector<HTMLSpanElement>("[data-lesson-arrow]");
+
+  gsap.set(card, {
+    transformPerspective: 1000,
+    transformOrigin: "center",
+    transformStyle: "preserve-3d",
+  });
+  gsap.set([content, meta, icon].filter(Boolean), {
+    transformOrigin: "center",
+    transformStyle: "preserve-3d",
+  });
+
+  const controllers: LessonMotionControllers = {
+    liftY: gsap.quickTo(card, "y", { duration: 0.34, ease: "power3.out" }),
+    scale: gsap.quickTo(card, "scale", { duration: 0.34, ease: "power3.out" }),
+    rotateX: gsap.quickTo(card, "rotateX", { duration: 0.32, ease: "power3.out" }),
+    rotateY: gsap.quickTo(card, "rotateY", { duration: 0.32, ease: "power3.out" }),
+    contentX: content ? gsap.quickTo(content, "x", { duration: 0.3, ease: "power2.out" }) : null,
+    contentY: content ? gsap.quickTo(content, "y", { duration: 0.3, ease: "power2.out" }) : null,
+    metaX: meta ? gsap.quickTo(meta, "x", { duration: 0.3, ease: "power2.out" }) : null,
+    metaY: meta ? gsap.quickTo(meta, "y", { duration: 0.3, ease: "power2.out" }) : null,
+    iconX: icon ? gsap.quickTo(icon, "x", { duration: 0.26, ease: "power2.out" }) : null,
+    iconY: icon ? gsap.quickTo(icon, "y", { duration: 0.26, ease: "power2.out" }) : null,
+    iconRotate: icon ? gsap.quickTo(icon, "rotate", { duration: 0.28, ease: "power2.out" }) : null,
+    iconScale: icon ? gsap.quickTo(icon, "scale", { duration: 0.28, ease: "power2.out" }) : null,
+    arrowX: arrow ? gsap.quickTo(arrow, "x", { duration: 0.28, ease: "power2.out" }) : null,
+  };
+
+  lessonMotionControllers.set(card, controllers);
+  return controllers;
+}
+
+function engageLesson(card: HTMLAnchorElement): void {
+  if (prefersReducedMotion()) {
+    return;
+  }
+
+  const motion = getLessonMotionControllers(card);
+  motion.liftY(-8);
+  motion.scale(1.025);
+  motion.contentY?.(-2);
+  motion.metaY?.(2);
+  motion.iconY?.(-5);
+  motion.iconScale?.(1.1);
+  motion.iconRotate?.(4);
+  motion.arrowX?.(6);
+  gsap.to(card, {
+    boxShadow: LESSON_HOVER_SHADOW,
+    filter: "saturate(1.08) brightness(1.02)",
+    duration: 0.42,
+    ease: "power3.out",
+  });
+}
+
+function handleLessonPointerMove(
+  event: PointerEvent<HTMLAnchorElement>,
+): void {
+  if (!shouldAnimateLessonPointer(event)) {
+    return;
+  }
+
+  const card = event.currentTarget;
+  const motion = getLessonMotionControllers(card);
+  const bounds = card.getBoundingClientRect();
+  const relativeX = (event.clientX - bounds.left) / bounds.width;
+  const relativeY = (event.clientY - bounds.top) / bounds.height;
+  motion.liftY(-8);
+  motion.scale(1.025);
+  motion.rotateY((relativeX - 0.5) * LESSON_MAX_ROTATION * 2);
+  motion.rotateX((0.5 - relativeY) * LESSON_MAX_ROTATION * 1.35);
+  motion.contentX?.((relativeX - 0.5) * 4);
+  motion.contentY?.(-2 + (0.5 - relativeY) * 2);
+  motion.metaX?.((relativeX - 0.5) * 3);
+  motion.metaY?.(2 + (relativeY - 0.5) * 2);
+  motion.iconX?.((relativeX - 0.5) * 7);
+  motion.iconY?.(-5 + (0.5 - relativeY) * 4);
+  motion.iconRotate?.((relativeX - 0.5) * 12);
+  motion.arrowX?.(6 + (relativeX - 0.5) * 3);
+}
+
+function resetLesson(card: HTMLAnchorElement): void {
+  if (prefersReducedMotion()) {
+    return;
+  }
+
+  const motion = getLessonMotionControllers(card);
+  motion.liftY(0);
+  motion.scale(1);
+  motion.rotateX(0);
+  motion.rotateY(0);
+  motion.contentX?.(0);
+  motion.contentY?.(0);
+  motion.metaX?.(0);
+  motion.metaY?.(0);
+  motion.iconX?.(0);
+  motion.iconY?.(0);
+  motion.iconRotate?.(0);
+  motion.iconScale?.(1);
+  motion.arrowX?.(0);
+  gsap.to(card, {
+    boxShadow: LESSON_IDLE_SHADOW,
+    filter: "saturate(1) brightness(1)",
+    duration: 0.38,
+    ease: "power3.out",
+  });
+}
 
 export default function CoursePage() {
   const { course, lessons, testPapers } =
@@ -138,32 +302,65 @@ export default function CoursePage() {
               {lessons.map((lesson) => (
                 <Link
                   key={lesson._id}
-                  className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-blue-200/80 bg-linear-to-br from-white via-sky-50/70 to-cyan-50/70 p-4 text-stone-900 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-blue-400 hover:from-blue-50 hover:via-sky-100/80 hover:to-cyan-100/80 hover:shadow-[0_18px_34px_rgba(37,99,235,0.18)] focus-visible:-translate-y-1 dark:border-blue-500/35 dark:from-slate-900 dark:via-blue-950/40 dark:to-cyan-950/35 dark:text-slate-100 dark:hover:border-cyan-400/60 dark:hover:from-blue-950/65 dark:hover:via-blue-900/55 dark:hover:to-cyan-900/45 dark:hover:shadow-[0_18px_34px_rgba(34,211,238,0.16)]"
+                  className="group relative isolate grid min-h-40 gap-3 overflow-hidden rounded-md border border-blue-200/80 bg-linear-to-br from-white via-sky-50/70 to-cyan-50/70 p-4 text-stone-900 transition-[box-shadow,filter] duration-300 dark:border-blue-500/35 dark:from-slate-900 dark:via-blue-950/40 dark:to-cyan-950/35 dark:text-slate-100"
                   to={`/course/${course.slug}/lesson/${lesson.order}`}
-                  onMouseEnter={() => {
+                  onPointerEnter={(event) => {
                     preloadLearningRoute(
                       `/course/${course.slug}/lesson/${lesson.order}`,
                     );
+                    if (shouldAnimateLessonPointer(event)) {
+                      engageLesson(event.currentTarget);
+                    }
                   }}
-                  onFocus={() => {
+                  onPointerMove={handleLessonPointerMove}
+                  onPointerLeave={(event) => resetLesson(event.currentTarget)}
+                  onPointerDown={(event) => {
+                    if (!prefersReducedMotion() && event.pointerType === "touch") {
+                      gsap.to(event.currentTarget, {
+                        scale: 0.985,
+                        duration: 0.12,
+                        ease: "power2.out",
+                      });
+                    }
+                  }}
+                  onPointerUp={(event) => {
+                    if (!prefersReducedMotion() && event.pointerType === "touch") {
+                      gsap.to(event.currentTarget, {
+                        scale: 1,
+                        duration: 0.2,
+                        ease: "power2.out",
+                      });
+                    }
+                  }}
+                  onPointerCancel={(event) => resetLesson(event.currentTarget)}
+                  onFocus={(event) => {
                     preloadLearningRoute(
                       `/course/${course.slug}/lesson/${lesson.order}`,
                     );
+                    engageLesson(event.currentTarget);
+                  }}
+                  onBlur={(event) => resetLesson(event.currentTarget)}
+                  style={{
+                    willChange: "transform, box-shadow",
+                    boxShadow: LESSON_IDLE_SHADOW,
+                    transformStyle: "preserve-3d",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-blue-400/0 via-cyan-300/0 to-blue-500/0 transition-all duration-500 group-hover:from-blue-400/10 group-hover:via-cyan-300/15 group-hover:to-blue-500/20" />
+                  <div data-lesson-content className="grid gap-2">
+                    <div className="flex items-center justify-between gap-2">
                     <strong className="text-sm font-bold text-blue-700 transition-colors group-hover:text-blue-800 dark:text-blue-200 dark:group-hover:text-cyan-100">
                       Lesson {lesson.order}
                     </strong>
                     <span className="inline-flex rounded-md border border-blue-200 bg-white/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-700 transition-colors group-hover:border-blue-300 group-hover:bg-white dark:border-blue-500/40 dark:bg-slate-800/80 dark:text-blue-200 dark:group-hover:border-cyan-400/60 dark:group-hover:text-cyan-100">
                       {lesson.type}
                     </span>
-                  </div>
-                  <div className="text-base font-bold text-stone-900 transition-colors group-hover:text-blue-900 dark:text-slate-100 dark:group-hover:text-white">
-                    {lesson.titleEn}
-                  </div>
+                    </div>
+                    <div className="text-base font-bold text-stone-900 transition-colors group-hover:text-blue-900 dark:text-slate-100 dark:group-hover:text-white">
+                      {lesson.titleEn}
+                    </div>
                   {shouldShowLocalizedLine(lesson.titleZh, lesson.titleEn) ? (
-                    <div className="learning-zh-contrast text-2xl font-black leading-tight text-red-700">
+                    <div className="learning-zh-contrast text-2xl font-black leading-tight text-red-700 transition-transform group-hover:text-blue-700 dark:group-hover:text-cyan-200">
                       {lesson.titleZh}
                     </div>
                   ) : null}
@@ -177,6 +374,20 @@ export default function CoursePage() {
                       {toLowercasePinyin(lesson.titlePinyin)}
                     </div>
                   ) : null}
+                  </div>
+                  <div className="flex items-end justify-between gap-3">
+                    <div data-lesson-icon className="text-blue-200/80 transition-colors group-hover:text-blue-400/70 dark:text-blue-400/20 dark:group-hover:text-cyan-300/40" aria-hidden>
+                      <BookOpenText size={38} strokeWidth={1.5} />
+                    </div>
+                    <div data-lesson-meta className="flex items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-600/80 dark:text-blue-200/70">
+                        Open lesson
+                      </span>
+                      <span data-lesson-arrow className="grid h-8 w-8 place-items-center rounded-md bg-blue-600 text-white shadow-sm transition-colors group-hover:bg-blue-700 dark:bg-blue-500 dark:group-hover:bg-cyan-400 dark:group-hover:text-slate-950">
+                        <ArrowRight size={15} strokeWidth={2.5} />
+                      </span>
+                    </div>
+                  </div>
                 </Link>
               ))}
             </>
