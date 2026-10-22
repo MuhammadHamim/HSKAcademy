@@ -127,14 +127,14 @@ function normalizeExerciseEnglishClassName(className?: string): string {
 
 function enforceExercisePinyinTypography(className?: string): string {
   return joinClasses(
-    "text-[13px] font-semibold tracking-[0.02em] leading-tight text-sky-700 dark:text-sky-300 sm:text-sm sm:leading-snug",
+    "text-sm font-semibold tracking-[0.02em] leading-snug text-sky-700 dark:text-sky-300 sm:text-[15px] sm:leading-relaxed",
     normalizeExercisePinyinClassName(className),
   );
 }
 
 function enforceExerciseEnglishTypography(className?: string): string {
   return joinClasses(
-    "text-[11px] font-normal italic leading-tight text-slate-700 dark:text-slate-300 sm:text-xs sm:leading-snug",
+    "text-[13px] font-normal italic leading-snug text-slate-700 dark:text-slate-300 sm:text-sm sm:leading-relaxed",
     normalizeExerciseEnglishClassName(className),
   );
 }
@@ -272,11 +272,11 @@ const DEFAULT_INFO_CLASS = "grid gap-0";
 const DEFAULT_TITLE_CLASS =
   "text-[15px] font-black tracking-tight text-stone-900 dark:text-foreground leading-snug";
 const DEFAULT_SUBTITLE_CLASS =
-  "text-[10px] text-stone-600 dark:text-muted-foreground leading-tight";
+  "text-xs text-stone-600 dark:text-muted-foreground leading-relaxed";
 const DEFAULT_TOGGLES_CLASS =
-  "flex flex-wrap items-center gap-1 rounded-md border border-stone-200/90 bg-white/95 p-1.5 text-[10px] font-semibold shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/88 dark:border-border dark:bg-card/95 dark:supports-[backdrop-filter]:bg-card/88";
+  "flex flex-wrap items-center gap-1.5 rounded-md border border-stone-200/90 bg-white/95 p-1.5 text-xs font-semibold shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/88 dark:border-border dark:bg-card/95 dark:supports-[backdrop-filter]:bg-card/88";
 const DEFAULT_TOGGLE_LABEL_CLASS =
-  "inline-flex min-h-6 select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-1.5 py-1 text-[10px] font-semibold text-stone-700 transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 dark:border-border dark:bg-muted dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground";
+  "inline-flex min-h-7 select-none items-center gap-1.5 rounded-md border border-stone-200 bg-stone-100 px-2 py-1 text-xs font-semibold text-stone-700 transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 dark:border-border dark:bg-muted dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 dark:hover:text-primary-foreground";
 const DEFAULT_TOGGLE_INPUT_CLASS =
   "inline-flex h-3 w-3 items-center justify-center rounded-sm border text-[9px] leading-none";
 
