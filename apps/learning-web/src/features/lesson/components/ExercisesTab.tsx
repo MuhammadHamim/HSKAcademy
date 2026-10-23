@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { gsap } from "gsap";
 import type { ExerciseType, IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
@@ -13,7 +13,6 @@ import { useExerciseProgress } from "../hooks/useExerciseProgress";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import {
   useExerciseRendererPreferencesStore,
-  type ExerciseTextSize,
   type ExerciseTypeVisibilityPreference,
 } from "@/stores/exerciseRendererPreferences.store";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
@@ -349,7 +348,7 @@ export function ExercisesTab({
   const setTypeVisibility = useExerciseRendererPreferencesStore(
     (state) => state.setTypeVisibility,
   );
-  const textSize = useExerciseRendererPreferencesStore(
+  const exerciseTextSize = useExerciseRendererPreferencesStore(
     (state) => state.textSize,
   );
   const setTextSize = useExerciseRendererPreferencesStore(
@@ -559,31 +558,17 @@ export function ExercisesTab({
   ]);
 
   const textSizeControl = useMemo<ExerciseStickyTextSizeControl>(() => {
-    const textSizeValue: Record<ExerciseTextSize, number> = {
-      default: 0,
-      large: 1,
-      "extra-large": 2,
-    };
-    const textSizeLabel: Record<ExerciseTextSize, string> = {
-      default: "Normal",
-      large: "Large",
-      "extra-large": "Extra large",
-    };
-
     return {
-      value: textSizeValue[textSize],
-      min: 0,
-      max: 2,
-      label: textSizeLabel[textSize],
+      value: exerciseTextSize,
+      min: 18,
+      max: 40,
       onChange: (value) => {
-        const nextSize: ExerciseTextSize =
-          value <= 0 ? "default" : value === 1 ? "large" : "extra-large";
         preserveWindowScroll(() => {
-          setTextSize(nextSize);
+          setTextSize(Math.min(40, Math.max(18, Math.round(value))));
         });
       },
     };
-  }, [setTextSize, textSize]);
+  }, [exerciseTextSize, setTextSize]);
 
   const answered = currentSectionExercises.filter(
     (exercise) => (attemptsByExercise[exercise._id]?.attempts ?? 0) > 0,
@@ -845,7 +830,12 @@ export function ExercisesTab({
             return (
               <div
                 key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
-                className={`exercise-text-size-${textSize} grid gap-1`}
+                className="grid gap-1"
+                style={
+                  {
+                    "--exercise-hanzi-size": `${exerciseTextSize}px`,
+                  } as CSSProperties
+                }
                 data-exercise-card
               >
                 <div className="toolbar toolbar-space-between">

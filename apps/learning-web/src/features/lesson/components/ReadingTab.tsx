@@ -69,6 +69,7 @@ type ReadingDialogueCardProps = {
   textAudio?: string;
   showPinyin: boolean;
   showEnglish: boolean;
+  textSize: number;
 };
 
 function ReadingDialogueCard({
@@ -80,6 +81,7 @@ function ReadingDialogueCard({
   textAudio,
   showPinyin,
   showEnglish,
+  textSize,
 }: ReadingDialogueCardProps) {
   return (
     <div
@@ -103,12 +105,14 @@ function ReadingDialogueCard({
       </div>
 
       <LocalizedTextStack className="space-y-1">
-        <LocalizedTextStack.Chinese
-          as="div"
-          className="text-4xl tracking-tighter font-medium leading-[1.05] text-stone-900 dark:text-[#8CCBFF]"
-        >
-          {textZh}
-        </LocalizedTextStack.Chinese>
+        <div style={{ fontSize: `${textSize}px` }}>
+          <LocalizedTextStack.Chinese
+            as="div"
+            className="tracking-tighter font-medium leading-[1.05] text-stone-900 dark:text-[#8CCBFF]"
+          >
+            {textZh}
+          </LocalizedTextStack.Chinese>
+        </div>
 
         <LocalizedTextStack.Pinyin
           visible={showPinyin}
@@ -137,6 +141,12 @@ export function ReadingTab({
 }: ReadingTabProps) {
   const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
   const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
+  const readingTextSize = useLessonPreferencesStore(
+    (state) => state.readingTextSize,
+  );
+  const setReadingTextSize = useLessonPreferencesStore(
+    (state) => state.setReadingTextSize,
+  );
   const rootRef = useRef<HTMLDivElement | null>(null);
   const sortedReadings = useMemo(
     () => readings.slice().sort((a, b) => a.order - b.order),
@@ -315,7 +325,29 @@ export function ReadingTab({
                     </div>
 
                     <div className="grid w-full gap-2 sm:w-auto sm:justify-items-end">
-                      <ContentVisibilityToggles compact />
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <ContentVisibilityToggles compact />
+                        <label className="inline-flex h-8 items-center gap-1 rounded-md border border-stone-200 bg-white px-2 text-xs font-semibold text-stone-700 dark:border-border dark:bg-card dark:text-foreground">
+                          <span aria-hidden="true">A</span>
+                          <input
+                            type="range"
+                            min={24}
+                            max={56}
+                            step={1}
+                            value={readingTextSize}
+                            onChange={(event) => {
+                              setReadingTextSize(Number(event.target.value));
+                            }}
+                            aria-label="Reading passage text size"
+                            title={`Reading passage text size: ${readingTextSize}px`}
+                            className="h-1.5 w-20 cursor-pointer accent-primary"
+                          />
+                          <span aria-hidden="true" className="text-sm">A</span>
+                          <span className="sr-only">
+                            Reading passage text size: {readingTextSize}px
+                          </span>
+                        </label>
+                      </div>
                       <div
                         className={
                           hasReadingAudio
@@ -352,6 +384,7 @@ export function ReadingTab({
                             narratorName={narrator.name}
                             narratorToneClass={narratorToneClass}
                             textZh={block.textZh}
+                            textSize={readingTextSize}
                             textPinyin={block.textPinyin}
                             textEn={block.textEn}
                             textAudio={block.textAudio}

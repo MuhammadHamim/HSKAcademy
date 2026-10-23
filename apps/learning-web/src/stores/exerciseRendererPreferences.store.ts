@@ -9,7 +9,7 @@ export type ExerciseTypeVisibilityPreference = {
   showAnswers: boolean;
 };
 
-export type ExerciseTextSize = "default" | "large" | "extra-large";
+export type ExerciseTextSize = number;
 
 const DEFAULT_EXERCISE_TYPE_VISIBILITY: ExerciseTypeVisibilityPreference = {
   showQuestion: false,
@@ -73,7 +73,7 @@ export const useExerciseRendererPreferencesStore =
     persist(
       (set) => ({
         visibilityByType: {},
-        textSize: "default",
+        textSize: 26,
         setTypeVisibility: (type, patch) => {
           set((state) => {
             const current = state.visibilityByType[type];

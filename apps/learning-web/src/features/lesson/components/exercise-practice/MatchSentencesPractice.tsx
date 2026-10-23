@@ -412,7 +412,6 @@ export function MatchSentencesPractice({
   };
 
   const showAnswer = visibility.showAnswers || submitted;
-  const hideInlineAnswerDetails = submitted && evaluation.wrongPairs.length > 0;
   const exampleOptionLabel = exampleAnswerOptionId
     ? (optionLabelById.get(exampleAnswerOptionId) ?? exampleAnswerOptionId)
     : undefined;
@@ -556,9 +555,7 @@ export function MatchSentencesPractice({
                   />
                 </InlineQuestionLabel>
 
-                {showAnswer &&
-                question.correctOptionId &&
-                !hideInlineAnswerDetails ? (
+                {showAnswer && question.correctOptionId ? (
                   <div className="-mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] leading-tight">
                     <span className="font-semibold text-foreground">
                       Answer: {correctOptionLabel}
@@ -729,6 +726,4 @@ export function MatchSentencesPractice({
     </section>
   );
 }
-
-
 

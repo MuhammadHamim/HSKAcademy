@@ -269,8 +269,6 @@ export function ListenChooseOptionsPractice({
     exampleAnswerOptionId ?? exampleQuestion?.correctOptionId ?? "-";
   const exampleResolvedAnswerLabel =
     exampleOptionById.get(exampleResolvedAnswerId) ?? exampleResolvedAnswerId;
-  const hideInlineAnswerDetails =
-    submitted && evaluation.wrongQuestions.length > 0;
 
   return (
     <section className="exercise-mode-shell grid gap-1.5 rounded-md border border-stone-300 bg-white/95 dark:border-border dark:bg-card/95 p-2.5 shadow-sm sm:p-3 lg:gap-1.5 lg:p-2.5">
@@ -531,7 +529,7 @@ export function ListenChooseOptionsPractice({
               </button>
             </div>
 
-            {showAnswer && !hideInlineAnswerDetails ? (
+            {showAnswer ? (
               <div className="grid gap-0.5">
                 <p className="text-xs font-semibold text-foreground">
                   Answer: {question.correctOptionId ?? "-"}
@@ -621,6 +619,5 @@ export function ListenChooseOptionsPractice({
     </section>
   );
 }
-
 
 
