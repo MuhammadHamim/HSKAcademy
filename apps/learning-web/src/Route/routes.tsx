@@ -1,5 +1,8 @@
 ﻿import { Suspense, type ReactNode } from "react";
-import type { RouteObject } from "react-router";
+import type {
+  RouteObject,
+  ShouldRevalidateFunctionArgs,
+} from "react-router";
 import { RootLayout } from "@/layouts/RootLayout";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import {
@@ -43,6 +46,36 @@ function SuspenseWrapper({
 }
 
 const INITIAL_ROUTE_FALLBACK = <PageSkeleton className="mt-4" variant="home" />;
+
+function shouldRevalidateLessonLoader({
+  currentParams,
+  nextParams,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  if (!defaultShouldRevalidate) {
+    return false;
+  }
+
+  return (
+    currentParams.courseSlug !== nextParams.courseSlug ||
+    currentParams.lessonOrder !== nextParams.lessonOrder
+  );
+}
+
+function shouldRevalidateTestPaperLoader({
+  currentParams,
+  nextParams,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  if (!defaultShouldRevalidate) {
+    return false;
+  }
+
+  return (
+    currentParams.courseSlug !== nextParams.courseSlug ||
+    currentParams.testPaperKey !== nextParams.testPaperKey
+  );
+}
 
 export const routes: RouteObject[] = [
   {
@@ -217,6 +250,7 @@ export const routes: RouteObject[] = [
           <PageSkeleton className="mt-4" variant="lesson" />
         ),
         loader: lessonLoader,
+        shouldRevalidate: shouldRevalidateLessonLoader,
         element: (
           <ProtectedRoute>
             <SuspenseWrapper variant="lesson">
@@ -231,6 +265,7 @@ export const routes: RouteObject[] = [
           <PageSkeleton className="mt-4" variant="lesson" />
         ),
         loader: testPaperLoader,
+        shouldRevalidate: shouldRevalidateTestPaperLoader,
         element: (
           <ProtectedRoute>
             <SuspenseWrapper variant="lesson">
