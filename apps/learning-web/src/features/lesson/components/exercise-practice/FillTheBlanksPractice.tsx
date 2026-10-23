@@ -408,7 +408,22 @@ export function FillTheBlanksPractice({
               state={isCorrect ? "correct" : isWrong ? "wrong" : "neutral"}
             />
 
-            <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+            <InlineQuestionLabel
+              questionNumber={displayQuestionNumber}
+              status={
+                showAnswer
+                  ? isCorrect
+                    ? "correct"
+                    : isWrong
+                      ? "wrong"
+                      : selected
+                        ? "answered"
+                        : "unanswered"
+                  : selected
+                    ? "answered"
+                    : "unanswered"
+              }
+            >
               <LocalizedTextStack className="space-y-1">
                 <LocalizedTextStack.Chinese
                   as="p"

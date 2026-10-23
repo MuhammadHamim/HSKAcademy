@@ -9,6 +9,8 @@ export type ExerciseTypeVisibilityPreference = {
   showAnswers: boolean;
 };
 
+export type ExerciseTextSize = "default" | "large" | "extra-large";
+
 const DEFAULT_EXERCISE_TYPE_VISIBILITY: ExerciseTypeVisibilityPreference = {
   showQuestion: false,
   showPinyin: false,
@@ -22,7 +24,9 @@ type ExerciseRendererPreferenceState = {
   visibilityByType: Partial<
     Record<ExerciseType, ExerciseTypeVisibilityPreference>
   >;
+  textSize: ExerciseTextSize;
   setTypeVisibility: (type: ExerciseType, patch: VisibilityPatch) => void;
+  setTextSize: (textSize: ExerciseTextSize) => void;
 };
 
 const EXERCISE_RENDERER_PREFERENCES_STORAGE_KEY =
@@ -69,6 +73,7 @@ export const useExerciseRendererPreferencesStore =
     persist(
       (set) => ({
         visibilityByType: {},
+        textSize: "default",
         setTypeVisibility: (type, patch) => {
           set((state) => {
             const current = state.visibilityByType[type];
@@ -80,12 +85,16 @@ export const useExerciseRendererPreferencesStore =
             };
           });
         },
+        setTextSize: (textSize) => {
+          set({ textSize });
+        },
       }),
       {
         name: EXERCISE_RENDERER_PREFERENCES_STORAGE_KEY,
         storage: createJSONStorage(resolveStorage),
         partialize: (state) => ({
           visibilityByType: state.visibilityByType,
+          textSize: state.textSize,
         }),
       },
     ),

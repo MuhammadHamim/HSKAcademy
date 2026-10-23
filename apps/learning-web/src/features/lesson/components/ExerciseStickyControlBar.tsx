@@ -8,8 +8,15 @@ export type ExerciseStickyToggleItem = {
   onToggle: () => void;
 };
 
+export type ExerciseStickyTextSizeControl = {
+  label: string;
+  value: "default" | "large" | "extra-large";
+  onCycle: () => void;
+};
+
 type ExerciseStickyControlBarProps = {
   toggles: ExerciseStickyToggleItem[];
+  textSizeControl?: ExerciseStickyTextSizeControl;
   showAudioControl?: boolean;
   isAudioPlaying?: boolean;
   isAudioDisabled?: boolean;
@@ -55,12 +62,13 @@ function ToggleIndicator({
 
 export function ExerciseStickyControlBar({
   toggles,
+  textSizeControl,
   showAudioControl = false,
   isAudioPlaying = false,
   isAudioDisabled = true,
   onToggleAudio,
 }: ExerciseStickyControlBarProps) {
-  if (toggles.length === 0 && !showAudioControl) {
+  if (toggles.length === 0 && !showAudioControl && !textSizeControl) {
     return null;
   }
 
@@ -88,6 +96,20 @@ export function ExerciseStickyControlBar({
               ) : (
                 <Play size={12} aria-hidden />
               )}
+            </button>
+          ) : null}
+
+          {textSizeControl ? (
+            <button
+              type="button"
+              className="inline-flex h-6 select-none items-center gap-0.5 rounded-md border border-stone-200 bg-stone-100 px-1.5 text-[9px] font-medium transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary dark:border-border dark:bg-muted dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 sm:h-7 sm:gap-1 sm:px-2 sm:text-[10px]"
+              onClick={textSizeControl.onCycle}
+              aria-label={`Text size: ${textSizeControl.label}. Change text size`}
+              title={`Text size: ${textSizeControl.label}`}
+            >
+              <span aria-hidden="true" className="font-bold">A</span>
+              <span className="max-[429px]:hidden">{textSizeControl.label}</span>
+              <span className="hidden max-[429px]:inline">{textSizeControl.value === "default" ? "A" : textSizeControl.value === "large" ? "A+" : "A++"}</span>
             </button>
           ) : null}
 

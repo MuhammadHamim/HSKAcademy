@@ -516,6 +516,7 @@ type InlineQuestionLabelProps = {
   questionNumber: number | string;
   className?: string;
   contentClassName?: string;
+  status?: "unanswered" | "answered" | "correct" | "wrong";
   children: ReactNode;
 };
 
@@ -553,6 +554,7 @@ export function InlineQuestionLabel({
   questionNumber,
   className,
   contentClassName,
+  status,
   children,
 }: InlineQuestionLabelProps) {
   return (
@@ -566,6 +568,28 @@ export function InlineQuestionLabel({
       >
         {children}
       </div>
+      {status ? (
+        <span
+          className={joinClasses(
+            "text-xs font-semibold sm:pt-1",
+            status === "correct"
+              ? "text-emerald-700 dark:text-emerald-300"
+              : status === "wrong"
+                ? "text-red-700 dark:text-red-300"
+                : status === "answered"
+                  ? "text-primary"
+                  : "text-stone-500 dark:text-muted-foreground",
+          )}
+        >
+          {status === "correct"
+            ? "Correct"
+            : status === "wrong"
+              ? "Needs review"
+              : status === "answered"
+                ? "Answered"
+                : "Not answered"}
+        </span>
+      ) : null}
     </div>
   );
 }

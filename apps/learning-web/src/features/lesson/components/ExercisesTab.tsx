@@ -6,12 +6,14 @@ import { ListeningStickyAudioPlayer } from "./ListeningStickyAudioPlayer";
 import {
   ExerciseStickyControlBar,
   type ExerciseStickyToggleItem,
+  type ExerciseStickyTextSizeControl,
 } from "./ExerciseStickyControlBar";
 import { LessonFlowAction } from "./LessonFlowAction";
 import { useExerciseProgress } from "../hooks/useExerciseProgress";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import {
   useExerciseRendererPreferencesStore,
+  type ExerciseTextSize,
   type ExerciseTypeVisibilityPreference,
 } from "@/stores/exerciseRendererPreferences.store";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
@@ -35,6 +37,29 @@ const DEFAULT_EXERCISE_VISIBILITY: ExerciseTypeVisibilityPreference = {
   showEnglish: false,
   showAnswers: false,
 };
+
+function preserveWindowScroll(action: () => void): void {
+  if (typeof window === "undefined") {
+    action();
+    return;
+  }
+
+  const initialX = window.scrollX;
+  const initialY = window.scrollY;
+  action();
+
+  const restore = () => {
+    if (
+      Math.abs(window.scrollX - initialX) > 1 ||
+      Math.abs(window.scrollY - initialY) > 1
+    ) {
+      window.scrollTo(initialX, initialY);
+    }
+  };
+
+  window.requestAnimationFrame(restore);
+  window.setTimeout(restore, 0);
+}
 
 const EXERCISE_TYPE_VISIBILITY_FALLBACK: Partial<
   Record<ExerciseType, Partial<ExerciseTypeVisibilityPreference>>
@@ -324,6 +349,12 @@ export function ExercisesTab({
   const setTypeVisibility = useExerciseRendererPreferencesStore(
     (state) => state.setTypeVisibility,
   );
+  const textSize = useExerciseRendererPreferencesStore(
+    (state) => state.textSize,
+  );
+  const setTextSize = useExerciseRendererPreferencesStore(
+    (state) => state.setTextSize,
+  );
   const [retryVersion, setRetryVersion] = useState<Record<string, number>>({});
   const [listeningToggleSignal, setListeningToggleSignal] = useState(0);
   const [isStickyAudioPlaying, setIsStickyAudioPlaying] = useState(false);
@@ -510,9 +541,11 @@ export function ExercisesTab({
             const nextValue = !allEnabled;
 
             supportedTypes.forEach((type) => {
-              setTypeVisibility(type, {
-                [key]: nextValue,
-              } as Partial<ExerciseTypeVisibilityPreference>);
+              preserveWindowScroll(() => {
+                setTypeVisibility(type, {
+                  [key]: nextValue,
+                } as Partial<ExerciseTypeVisibilityPreference>);
+              });
             });
           },
         },
@@ -524,6 +557,29 @@ export function ExercisesTab({
     setTypeVisibility,
     visibilityByType,
   ]);
+
+  const textSizeControl = useMemo<ExerciseStickyTextSizeControl>(() => {
+    const labels: Record<ExerciseTextSize, string> = {
+      default: "Normal",
+      large: "Large",
+      "extra-large": "Extra large",
+    };
+    const nextSize: Record<ExerciseTextSize, ExerciseTextSize> = {
+      default: "large",
+      large: "extra-large",
+      "extra-large": "default",
+    };
+
+    return {
+      label: labels[textSize],
+      value: textSize,
+      onCycle: () => {
+        preserveWindowScroll(() => {
+          setTextSize(nextSize[textSize]);
+        });
+      },
+    };
+  }, [setTextSize, textSize]);
 
   const answered = currentSectionExercises.filter(
     (exercise) => (attemptsByExercise[exercise._id]?.attempts ?? 0) > 0,
@@ -715,6 +771,7 @@ export function ExercisesTab({
 
       <ExerciseStickyControlBar
         toggles={stickyToggleItems}
+        textSizeControl={textSizeControl}
         showAudioControl={activeSection === "Listening"}
         isAudioPlaying={isStickyAudioPlaying}
         isAudioDisabled={!hasStickyAudio}
@@ -784,7 +841,7 @@ export function ExercisesTab({
             return (
               <div
                 key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
-                className="grid gap-1"
+                className={`exercise-text-size-${textSize} grid gap-1`}
                 data-exercise-card
               >
                 <div className="toolbar toolbar-space-between">

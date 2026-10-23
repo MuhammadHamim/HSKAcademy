@@ -447,7 +447,22 @@ export function ReadChoosePicturePractice({
             />
 
             {visibility.showQuestion ? (
-              <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+              <InlineQuestionLabel
+                questionNumber={displayQuestionNumber}
+                status={
+                  showAnswer
+                    ? isCorrect
+                      ? "correct"
+                      : isWrong
+                        ? "wrong"
+                        : selectedOptionId
+                          ? "answered"
+                          : "unanswered"
+                    : selectedOptionId
+                      ? "answered"
+                      : "unanswered"
+                }
+              >
                 <LocalizedTextStack
                   primary={resolveQuestionPrimary(question)}
                   secondaryLines={resolveQuestionSecondaryLines(
@@ -604,4 +619,3 @@ export function ReadChoosePicturePractice({
     </section>
   );
 }
-

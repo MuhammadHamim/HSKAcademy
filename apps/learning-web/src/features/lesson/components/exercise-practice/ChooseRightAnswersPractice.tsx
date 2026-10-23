@@ -528,7 +528,22 @@ export function ChooseRightAnswersPractice({
                       }
                     />
 
-                    <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+                    <InlineQuestionLabel
+                      questionNumber={displayQuestionNumber}
+                      status={
+                        showAnswer
+                          ? isCorrect
+                            ? "correct"
+                            : isWrong
+                              ? "wrong"
+                              : selected
+                                ? "answered"
+                                : "unanswered"
+                          : selected
+                            ? "answered"
+                            : "unanswered"
+                      }
+                    >
                       <LocalizedTextStack
                         primary={`★ ${resolvePromptPrimary(question)}`}
                         secondaryLines={resolvePromptSecondaryLines(
