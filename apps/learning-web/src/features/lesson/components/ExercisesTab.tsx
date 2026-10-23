@@ -559,23 +559,27 @@ export function ExercisesTab({
   ]);
 
   const textSizeControl = useMemo<ExerciseStickyTextSizeControl>(() => {
-    const labels: Record<ExerciseTextSize, string> = {
+    const textSizeValue: Record<ExerciseTextSize, number> = {
+      default: 0,
+      large: 1,
+      "extra-large": 2,
+    };
+    const textSizeLabel: Record<ExerciseTextSize, string> = {
       default: "Normal",
       large: "Large",
       "extra-large": "Extra large",
     };
-    const nextSize: Record<ExerciseTextSize, ExerciseTextSize> = {
-      default: "large",
-      large: "extra-large",
-      "extra-large": "default",
-    };
 
     return {
-      label: labels[textSize],
-      value: textSize,
-      onCycle: () => {
+      value: textSizeValue[textSize],
+      min: 0,
+      max: 2,
+      label: textSizeLabel[textSize],
+      onChange: (value) => {
+        const nextSize: ExerciseTextSize =
+          value <= 0 ? "default" : value === 1 ? "large" : "extra-large";
         preserveWindowScroll(() => {
-          setTextSize(nextSize[textSize]);
+          setTextSize(nextSize);
         });
       },
     };
