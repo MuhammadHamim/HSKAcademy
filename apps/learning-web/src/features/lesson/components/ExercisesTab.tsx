@@ -23,7 +23,7 @@ import {
 const EXERCISE_SECTIONS = ["Listening", "Reading", "Writing"] as const;
 const MAX_LISTENING_AUDIO_TRACKS = 5;
 
-type ExerciseSectionTab = (typeof EXERCISE_SECTIONS)[number];
+export type ExerciseSectionTab = (typeof EXERCISE_SECTIONS)[number];
 type ExerciseVisibilityKey = keyof Pick<
   ExerciseTypeVisibilityPreference,
   "showQuestion" | "showPinyin" | "showEnglish" | "showAnswers"
@@ -221,7 +221,9 @@ function resolveExerciseAudioUrl(exercise: IExercise): string | undefined {
   return undefined;
 }
 
-function normalizeSection(section: string): ExerciseSectionTab | null {
+export function normalizeExerciseSection(
+  section: string,
+): ExerciseSectionTab | null {
   const normalized = section.trim().toLowerCase();
 
   if (normalized === "listening") return "Listening";
@@ -257,7 +259,9 @@ function resolveExerciseQuestionCount(exercise: IExercise): number {
         }
 
         const nestedQuestions = (passage as { questions?: unknown }).questions;
-        return total + (Array.isArray(nestedQuestions) ? nestedQuestions.length : 0);
+        return (
+          total + (Array.isArray(nestedQuestions) ? nestedQuestions.length : 0)
+        );
       }, 0);
     }
 
@@ -288,6 +292,8 @@ type ExercisesTabProps = {
   completionActionDescription?: string;
   isCompletingLesson?: boolean;
   onRequestScrollToTop?: () => void;
+  initialSection?: string;
+  onSectionChange?: (section: ExerciseSectionTab) => void;
 };
 
 export function ExercisesTab({
@@ -303,6 +309,8 @@ export function ExercisesTab({
   completionActionDescription,
   isCompletingLesson = false,
   onRequestScrollToTop,
+  initialSection,
+  onSectionChange,
 }: ExercisesTabProps) {
   const { attemptsByExercise, recordAttempt, isSyncing, pendingAttemptCount } =
     useExerciseProgress({
@@ -346,7 +354,7 @@ export function ExercisesTab({
         return a.order - b.order;
       })
       .forEach((exercise) => {
-        const section = normalizeSection(exercise.section);
+        const section = normalizeExerciseSection(exercise.section);
         if (!section) {
           return;
         }
@@ -373,13 +381,15 @@ export function ExercisesTab({
   }, [sectionExercises]);
 
   const [activeSection, setActiveSection] = useState<ExerciseSectionTab>(
-    preferredInitialSection,
+    normalizeExerciseSection(initialSection ?? "") ?? preferredInitialSection,
   );
 
   useEffect(() => {
-    setActiveSection(preferredInitialSection);
+    setActiveSection(
+      normalizeExerciseSection(initialSection ?? "") ?? preferredInitialSection,
+    );
     setRetryVersion({});
-  }, [lessonId, preferredInitialSection]);
+  }, [initialSection, lessonId, preferredInitialSection]);
 
   const scrollToSectionTop = () => {
     if (onRequestScrollToTop) {
@@ -394,6 +404,7 @@ export function ExercisesTab({
 
   const handleSectionChange = (nextSection: ExerciseSectionTab) => {
     setActiveSection(nextSection);
+    onSectionChange?.(nextSection);
     scrollToSectionTop();
   };
 

@@ -212,7 +212,7 @@ export const routes: RouteObject[] = [
         ),
       },
       {
-        path: "course/:courseSlug/lesson/:lessonOrder/:lessonTab?",
+        path: "course/:courseSlug/lesson/:lessonOrder/:lessonTab?/:exerciseSection?",
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="lesson" />
         ),
@@ -226,7 +226,7 @@ export const routes: RouteObject[] = [
         ),
       },
       {
-        path: "course/:courseSlug/test-paper/:testPaperKey",
+        path: "course/:courseSlug/test-paper/:testPaperKey/:exerciseSection?",
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="lesson" />
         ),

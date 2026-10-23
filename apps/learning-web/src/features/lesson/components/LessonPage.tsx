@@ -237,7 +237,10 @@ function generatePracticeId(): ID {
 export function LessonPage() {
   const data = useLoaderData() as LessonLoaderData;
   const navigate = useNavigate();
-  const params = useParams<{ lessonTab?: string }>();
+  const params = useParams<{
+    lessonTab?: string;
+    exerciseSection?: string;
+  }>();
   const lessonContentTopRef = useRef<HTMLDivElement | null>(null);
   const tabContentRef = useRef<HTMLDivElement | null>(null);
   const activeTabStatusRef = useRef<HTMLSpanElement | null>(null);
@@ -245,7 +248,6 @@ export function LessonPage() {
     Partial<Record<StandardTab, HTMLButtonElement | null>>
   >({});
   const previousCompletedTabsRef = useRef<Set<StandardTab>>(new Set());
-  const routeTabLessonRef = useRef("");
   const activeStandardTab = useLessonPreferencesStore(
     (state) => state.activeStandardTab,
   );
@@ -276,23 +278,25 @@ export function LessonPage() {
   const { updateContext } = useActivityTracking();
 
   useEffect(() => {
-    const lessonRouteKey = `${data.course.slug}/${data.lesson.order}`;
-    if (routeTabLessonRef.current === lessonRouteKey) {
-      return;
-    }
-
-    routeTabLessonRef.current = lessonRouteKey;
     const routeTab = params.lessonTab as StandardTab | undefined;
     const validTab = STANDARD_TABS.find((tab) => tab.key === routeTab)?.key;
     setActiveStandardTab(validTab ?? "vocabulary");
   }, [data.course.slug, data.lesson.order, params.lessonTab, setActiveStandardTab]);
 
   useEffect(() => {
-    const nextPath = `/course/${data.course.slug}/lesson/${data.lesson.order}/${activeStandardTab}`;
-    if (window.location.pathname !== nextPath) {
-      window.history.replaceState(window.history.state, "", nextPath);
+    if (!params.lessonTab) {
+      navigate(
+        `/course/${data.course.slug}/lesson/${data.lesson.order}/${activeStandardTab}`,
+        { replace: true },
+      );
     }
-  }, [activeStandardTab, data.course.slug, data.lesson.order]);
+  }, [
+    activeStandardTab,
+    data.course.slug,
+    data.lesson.order,
+    navigate,
+    params.lessonTab,
+  ]);
 
   const sortedLessons = useMemo(
     () => data.lessons.slice().sort((left, right) => left.order - right.order),
@@ -825,6 +829,9 @@ export function LessonPage() {
     }
 
     setActiveStandardTab(nextTab);
+    navigate(
+      `/course/${data.course.slug}/lesson/${data.lesson.order}/${nextTab}`,
+    );
     scrollToLessonContentTop();
   };
 
@@ -839,6 +846,9 @@ export function LessonPage() {
 
     markFlowStepProgress();
     setActiveStandardTab(nextStandardTab.key);
+    navigate(
+      `/course/${data.course.slug}/lesson/${data.lesson.order}/${nextStandardTab.key}`,
+    );
     scrollToLessonContentTop();
   };
 
@@ -1042,6 +1052,12 @@ export function LessonPage() {
                   }
                   isCompletingLesson={progress.isMarkingComplete}
                   onRequestScrollToTop={scrollToLessonContentTop}
+                  initialSection={params.exerciseSection}
+                  onSectionChange={(section) => {
+                    navigate(
+                      `/course/${data.course.slug}/lesson/${data.lesson.order}/exercises/${section.toLowerCase()}`,
+                    );
+                  }}
                 />
               )}
             </Suspense>
