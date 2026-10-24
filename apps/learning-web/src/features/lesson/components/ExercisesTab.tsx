@@ -6,6 +6,8 @@ import {
   type CSSProperties,
 } from "react";
 import { gsap } from "gsap";
+import { LogOut, Timer } from "lucide-react";
+import { createPortal } from "react-dom";
 import type { ExerciseType, IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
 import { ListeningStickyAudioPlayer } from "./ListeningStickyAudioPlayer";
@@ -414,6 +416,7 @@ export function ExercisesTab({
   const [examResult, setExamResult] = useState<ExamResult | null>(null);
   const [isManualSubmitConfirmOpen, setIsManualSubmitConfirmOpen] =
     useState(false);
+  const [showExamExitConfirm, setShowExamExitConfirm] = useState(false);
   const examScoresRef = useRef<Record<string, ExerciseExamScore>>({});
   const allowExamSubmitRef = useRef(false);
   const finalizeExamRef = useRef<(automatic: boolean) => void>(() => undefined);
@@ -586,7 +589,6 @@ export function ExercisesTab({
       });
     }
     setActiveSection("Listening");
-    onSectionChange?.("Listening");
     setExamModeActive(true);
     setCountdownNumber(5);
     setExamStatus("countdown");
@@ -938,47 +940,72 @@ export function ExercisesTab({
     <div className="grid gap-2.5">
       <div ref={sectionTopRef} />
       {examStatus === "idle" ? (
-        <button
-          type="button"
-          onClick={() => {
-            setExamDuration(examTimeLimitMinutes ?? 30);
-            setShowExamSetup(true);
-          }}
-          className="group relative isolate flex w-full items-center justify-between gap-3 overflow-hidden rounded-xl border-2 border-fuchsia-400 bg-gradient-to-r from-fuchsia-700 via-violet-700 to-indigo-700 p-4 text-left text-white shadow-lg shadow-fuchsia-900/20 transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-fuchsia-300 motion-safe:animate-pulse"
-        >
-          <span className="absolute inset-0 -z-10 bg-gradient-to-r from-transparent via-white/15 to-transparent opacity-0 transition group-hover:opacity-100" />
-          <span>
-            <strong className="block text-lg font-black">
-              Start Test Mode
-            </strong>
-            <span className="text-xs text-white/85">
-              Timed exam · answers locked until submission
-            </span>
-          </span>
-          <span
-            aria-hidden="true"
-            className="rounded-full bg-white/15 px-3 py-1 text-sm font-bold"
+        <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/80 px-3 py-2 dark:border-indigo-900 dark:bg-indigo-950/20">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+            <Timer
+              size={16}
+              className="text-indigo-600 dark:text-indigo-300"
+              aria-hidden
+            />
+            <span>Practice freely or start a timed exam.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setExamDuration(examTimeLimitMinutes ?? 30);
+              setShowExamSetup(true);
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-indigo-600 bg-indigo-700 px-3 text-xs font-bold text-white shadow-sm shadow-indigo-900/20 transition hover:-translate-y-px hover:bg-indigo-800 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 motion-safe:animate-pulse"
           >
-            TEST
-          </span>
-        </button>
-      ) : null}
-
-      {examIsActive ? (
-        <div className="fixed left-1/2 top-2 z-[100] -translate-x-1/2 rounded-xl border-2 border-rose-300 bg-slate-950/95 px-4 py-2 text-center text-white shadow-2xl shadow-rose-900/35 backdrop-blur">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-rose-200">
-            {examStatus === "countdown" ? "Exam begins in" : "Time remaining"}
-          </p>
-          <p
-            aria-live="assertive"
-            className="font-mono text-2xl font-black tabular-nums"
-          >
-            {examStatus === "countdown"
-              ? countdownNumber
-              : formatCountdown(secondsRemaining)}
-          </p>
+            <Timer size={14} aria-hidden />
+            Test Mode
+          </button>
         </div>
       ) : null}
+
+      {examIsActive && typeof document !== "undefined"
+        ? createPortal(
+            <div className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-[9999] flex justify-center px-2 sm:top-20">
+              <div className="pointer-events-auto flex min-h-14 max-w-[calc(100vw-1rem)] items-center gap-2 rounded-xl border border-white/15 bg-slate-950/95 px-2 py-1.5 text-white shadow-2xl shadow-slate-950/40 ring-1 ring-black/15 backdrop-blur-md sm:gap-3 sm:px-3">
+                <button
+                  type="button"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-rose-300/40 bg-rose-500/15 text-rose-100 transition hover:bg-rose-500/30"
+                  aria-label="Exit exam"
+                  title="Exit exam"
+                  onClick={() => setShowExamExitConfirm(true)}
+                >
+                  <LogOut size={17} aria-hidden />
+                </button>
+                <div className="min-w-[5.75rem] text-center sm:min-w-32">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-rose-200 sm:text-[10px]">
+                    {examStatus === "countdown" ? "Starts in" : "Time left"}
+                  </p>
+                  <p
+                    aria-live="assertive"
+                    className="font-mono text-xl font-black tabular-nums leading-tight sm:text-2xl"
+                  >
+                    {examStatus === "countdown"
+                      ? `0:0${countdownNumber}`
+                      : formatCountdown(secondsRemaining)}
+                  </p>
+                </div>
+                <div className="h-8 w-px shrink-0 bg-white/15" />
+                <ListeningStickyAudioPlayer
+                  compact
+                  controlsDisabled={examStatus !== "running"}
+                  audioUrls={listeningAudioUrls}
+                  fallbackText={lessonTitleZh ?? "Listening"}
+                  externalToggleSignal={listeningToggleSignal}
+                  onPlaybackStateChange={({ isPlaying, hasAudio }) => {
+                    setIsStickyAudioPlaying(isPlaying);
+                    setHasStickyAudio(hasAudio);
+                  }}
+                />
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {showExamSetup ? (
         <div
@@ -1116,6 +1143,60 @@ export function ExercisesTab({
           </section>
         </div>
       ) : null}
+
+      {showExamExitConfirm && typeof document !== "undefined"
+        ? createPortal(
+            <div className="fixed inset-0 z-[10000] grid place-items-center bg-slate-950/75 p-3 backdrop-blur-sm">
+              <section
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="exam-exit-title"
+                className="grid w-full max-w-md gap-3 rounded-2xl border border-rose-200 bg-white p-5 shadow-2xl dark:border-rose-900 dark:bg-slate-900"
+              >
+                <h2
+                  id="exam-exit-title"
+                  className="text-xl font-black text-slate-900 dark:text-white"
+                >
+                  Exit this exam?
+                </h2>
+                <p className="text-sm text-slate-700 dark:text-slate-200">
+                  This attempt will end without a score. You can return to
+                  practice or start a new test later.
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"
+                    onClick={() => setShowExamExitConfirm(false)}
+                  >
+                    Keep taking test
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white"
+                    onClick={() => {
+                      window.speechSynthesis?.cancel();
+                      setExamModeActive(false);
+                      setExamStatus("idle");
+                      setShowExamExitConfirm(false);
+                      resetExerciseSessions();
+                      setRetryVersion((previous) => {
+                        const next = { ...previous };
+                        orderedExercises.forEach((exercise) => {
+                          next[exercise._id] = (next[exercise._id] ?? 0) + 1;
+                        });
+                        return next;
+                      });
+                    }}
+                  >
+                    Exit exam
+                  </button>
+                </div>
+              </section>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {examStatus === "submitted" && examResult ? (
         <section
@@ -1313,16 +1394,18 @@ export function ExercisesTab({
         })}
       </div>
 
-      <ExerciseStickyControlBar
-        toggles={examIsActive ? [] : stickyToggleItems}
-        textSizeControl={textSizeControl}
-        showAudioControl={activeSection === "Listening"}
-        isAudioPlaying={isStickyAudioPlaying}
-        isAudioDisabled={!hasStickyAudio}
-        onToggleAudio={() => {
-          setListeningToggleSignal((previous) => previous + 1);
-        }}
-      />
+      {!examIsActive ? (
+        <ExerciseStickyControlBar
+          toggles={stickyToggleItems}
+          textSizeControl={textSizeControl}
+          showAudioControl={activeSection === "Listening"}
+          isAudioPlaying={isStickyAudioPlaying}
+          isAudioDisabled={!hasStickyAudio}
+          onToggleAudio={() => {
+            setListeningToggleSignal((previous) => previous + 1);
+          }}
+        />
+      ) : null}
 
       <div className={["grid gap-2.5"].join(" ")}>
         <div
@@ -1612,7 +1695,7 @@ export function ExercisesTab({
             </>
           ) : null}
 
-          {activeSection === "Listening" ? (
+          {activeSection === "Listening" && !examIsActive ? (
             <div className="order-1 self-start">
               <ListeningStickyAudioPlayer
                 audioUrls={listeningAudioUrls}

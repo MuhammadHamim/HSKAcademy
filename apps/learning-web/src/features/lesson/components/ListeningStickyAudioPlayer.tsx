@@ -25,6 +25,8 @@ type ListeningStickyAudioPlayerProps = {
     isPlaying: boolean;
     hasAudio: boolean;
   }) => void;
+  compact?: boolean;
+  controlsDisabled?: boolean;
 };
 
 const SEEK_SECONDS = 5;
@@ -85,6 +87,8 @@ export function ListeningStickyAudioPlayer({
   fallbackText,
   externalToggleSignal,
   onPlaybackStateChange,
+  compact = false,
+  controlsDisabled = false,
 }: ListeningStickyAudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const autoplayNextTrackRef = useRef(false);
@@ -418,7 +422,13 @@ export function ListeningStickyAudioPlayer({
   }, [externalToggleSignal]);
 
   return (
-    <aside className="grid gap-2.5 rounded-md border border-slate-300 bg-linear-to-br from-slate-100/95 to-slate-200/75 p-3 shadow-sm dark:border-slate-700 dark:from-slate-950 dark:via-slate-900 dark:to-slate-900">
+    <aside
+      className={
+        compact
+          ? "flex items-center gap-2"
+          : "grid gap-2.5 rounded-md border border-slate-300 bg-linear-to-br from-slate-100/95 to-slate-200/75 p-3 shadow-sm dark:border-slate-700 dark:from-slate-950 dark:via-slate-900 dark:to-slate-900"
+      }
+    >
       <audio
         ref={audioRef}
         src={activeAudioUrl ?? undefined}
@@ -458,168 +468,191 @@ export function ListeningStickyAudioPlayer({
         }}
       />
 
-      <div className="grid gap-1">
-        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-          Lesson Listening Audio: {fallbackText}
-        </p>
-        {hasAudio ? (
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            Track {trackIndex + 1}/{playlist.length}
-          </p>
-        ) : null}
-      </div>
+      {compact ? (
+        <button
+          type="button"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label={
+            isPlaying ? "Pause listening audio" : "Play listening audio"
+          }
+          title={isPlaying ? "Pause listening audio" : "Play listening audio"}
+          disabled={!hasAudio || controlsDisabled}
+          onClick={() => void handlePlayPause()}
+        >
+          {isPlaying ? (
+            <Pause size={18} aria-hidden />
+          ) : (
+            <Play size={18} aria-hidden />
+          )}
+        </button>
+      ) : null}
 
-      {hasAudio ? (
+      {!compact ? (
         <>
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
-            <span>{formatClock(currentTime)}</span>
-            <span>{formatClock(duration)}</span>
-          </div>
-
-          <button
-            ref={timelineRef}
-            type="button"
-            className="relative block h-2.5 w-full cursor-pointer touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 disabled:cursor-not-allowed"
-            title="Click or drag to seek"
-            aria-label="Audio timeline"
-            disabled={!hasAudio || duration <= 0}
-            onClick={seekFromTimelineClick}
-            onPointerDown={startScrub}
-            onPointerMove={continueScrub}
-            onPointerUp={endScrub}
-            onPointerCancel={cancelScrub}
-            onMouseLeave={() => {
-              if (!isScrubbing) {
-                setTimelinePreview(null);
-              }
-            }}
-            onBlur={() => {
-              if (!isScrubbing) {
-                setTimelinePreview(null);
-              }
-            }}
-          >
-            {timelinePreview ? (
-              <span
-                className="pointer-events-none absolute -top-7 z-10 -translate-x-1/2 rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-900 shadow-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
-                style={{ left: `${timelinePreview.percent}%` }}
-              >
-                {formatClock(timelinePreview.time)}
-              </span>
+          <div className="grid gap-1">
+            <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Lesson Listening Audio: {fallbackText}
+            </p>
+            {hasAudio ? (
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Track {trackIndex + 1}/{playlist.length}
+              </p>
             ) : null}
-            <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-slate-300/70 dark:bg-slate-800/85">
-              <span
-                className="block h-full bg-sky-600 transition-[width] duration-150 dark:bg-sky-400"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </span>
-            <span
-              className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-700 bg-slate-50 shadow-sm dark:border-sky-300 dark:bg-slate-950"
-              style={{ left: `${progressPercent}%` }}
-            />
-          </button>
-
-          <div className="mx-auto grid w-full grid-cols-4 gap-2 sm:w-[30%] lg:w-[25%]">
-            <button
-              type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
-              title="Backward 5 seconds"
-              disabled={!hasAudio}
-              onClick={() => seekBy(-SEEK_SECONDS)}
-            >
-              <SkipBack size={14} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
-              title={isPlaying ? "Pause" : "Play"}
-              disabled={!hasAudio}
-              onClick={() => {
-                void handlePlayPause();
-              }}
-            >
-              {isPlaying ? (
-                <Pause size={14} aria-hidden />
-              ) : (
-                <Play size={14} aria-hidden />
-              )}
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
-              title="Stop"
-              disabled={!hasAudio}
-              onClick={stopPlayback}
-            >
-              <Square size={14} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
-              title="Forward 5 seconds"
-              disabled={!hasAudio}
-              onClick={() => seekBy(SEEK_SECONDS)}
-            >
-              <SkipForward size={14} aria-hidden />
-            </button>
           </div>
 
-          {playlist.length > 1 ? (
-            <div className="mx-auto grid w-full grid-cols-2 gap-2 sm:w-[30%] lg:w-[25%]">
-              <button
-                type="button"
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
-                title="Previous audio track"
-                aria-label="Previous audio track"
-                disabled={trackIndex === 0}
-                onClick={() => selectTrack(trackIndex - 1)}
-              >
-                <SkipBack size={14} aria-hidden />
-                Previous
-              </button>
-              <button
-                type="button"
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
-                title="Next audio track"
-                aria-label="Next audio track"
-                disabled={trackIndex === playlist.length - 1}
-                onClick={() => selectTrack(trackIndex + 1)}
-              >
-                Next
-                <SkipForward size={14} aria-hidden />
-              </button>
-            </div>
-          ) : null}
+          {hasAudio ? (
+            <>
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <span>{formatClock(currentTime)}</span>
+                <span>{formatClock(duration)}</span>
+              </div>
 
-          <div className="mx-auto grid w-full grid-cols-[2.6rem_1fr_2.6rem] items-center gap-2 sm:w-[30%] lg:w-[25%]">
-            <button
-              type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
-              title="Decrease speed"
-              disabled={!hasAudio || playbackRate <= MIN_PLAYBACK_RATE}
-              onClick={decreaseSpeed}
-            >
-              <Minus size={14} aria-hidden />
-            </button>
-            <div className="inline-flex h-9 items-center justify-center rounded-md border border-sky-300 bg-sky-100/80 px-2 text-xs font-bold text-sky-900 dark:border-sky-500/45 dark:bg-sky-500/20 dark:text-sky-100">
-              {playbackRate.toFixed(2)}x
-            </div>
-            <button
-              type="button"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
-              title="Increase speed"
-              disabled={!hasAudio || playbackRate >= MAX_PLAYBACK_RATE}
-              onClick={increaseSpeed}
-            >
-              <Plus size={14} aria-hidden />
-            </button>
-          </div>
+              <button
+                ref={timelineRef}
+                type="button"
+                className="relative block h-2.5 w-full cursor-pointer touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 disabled:cursor-not-allowed"
+                title="Click or drag to seek"
+                aria-label="Audio timeline"
+                disabled={!hasAudio || duration <= 0}
+                onClick={seekFromTimelineClick}
+                onPointerDown={startScrub}
+                onPointerMove={continueScrub}
+                onPointerUp={endScrub}
+                onPointerCancel={cancelScrub}
+                onMouseLeave={() => {
+                  if (!isScrubbing) {
+                    setTimelinePreview(null);
+                  }
+                }}
+                onBlur={() => {
+                  if (!isScrubbing) {
+                    setTimelinePreview(null);
+                  }
+                }}
+              >
+                {timelinePreview ? (
+                  <span
+                    className="pointer-events-none absolute -top-7 z-10 -translate-x-1/2 rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-900 shadow-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                    style={{ left: `${timelinePreview.percent}%` }}
+                  >
+                    {formatClock(timelinePreview.time)}
+                  </span>
+                ) : null}
+                <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-slate-300/70 dark:bg-slate-800/85">
+                  <span
+                    className="block h-full bg-sky-600 transition-[width] duration-150 dark:bg-sky-400"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </span>
+                <span
+                  className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-700 bg-slate-50 shadow-sm dark:border-sky-300 dark:bg-slate-950"
+                  style={{ left: `${progressPercent}%` }}
+                />
+              </button>
+
+              <div className="mx-auto grid w-full grid-cols-4 gap-2 sm:w-[30%] lg:w-[25%]">
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                  title="Backward 5 seconds"
+                  disabled={!hasAudio}
+                  onClick={() => seekBy(-SEEK_SECONDS)}
+                >
+                  <SkipBack size={14} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                  title={isPlaying ? "Pause" : "Play"}
+                  disabled={!hasAudio}
+                  onClick={() => {
+                    void handlePlayPause();
+                  }}
+                >
+                  {isPlaying ? (
+                    <Pause size={14} aria-hidden />
+                  ) : (
+                    <Play size={14} aria-hidden />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                  title="Stop"
+                  disabled={!hasAudio}
+                  onClick={stopPlayback}
+                >
+                  <Square size={14} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                  title="Forward 5 seconds"
+                  disabled={!hasAudio}
+                  onClick={() => seekBy(SEEK_SECONDS)}
+                >
+                  <SkipForward size={14} aria-hidden />
+                </button>
+              </div>
+
+              {playlist.length > 1 ? (
+                <div className="mx-auto grid w-full grid-cols-2 gap-2 sm:w-[30%] lg:w-[25%]">
+                  <button
+                    type="button"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                    title="Previous audio track"
+                    aria-label="Previous audio track"
+                    disabled={trackIndex === 0}
+                    onClick={() => selectTrack(trackIndex - 1)}
+                  >
+                    <SkipBack size={14} aria-hidden />
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                    title="Next audio track"
+                    aria-label="Next audio track"
+                    disabled={trackIndex === playlist.length - 1}
+                    onClick={() => selectTrack(trackIndex + 1)}
+                  >
+                    Next
+                    <SkipForward size={14} aria-hidden />
+                  </button>
+                </div>
+              ) : null}
+
+              <div className="mx-auto grid w-full grid-cols-[2.6rem_1fr_2.6rem] items-center gap-2 sm:w-[30%] lg:w-[25%]">
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                  title="Decrease speed"
+                  disabled={!hasAudio || playbackRate <= MIN_PLAYBACK_RATE}
+                  onClick={decreaseSpeed}
+                >
+                  <Minus size={14} aria-hidden />
+                </button>
+                <div className="inline-flex h-9 items-center justify-center rounded-md border border-sky-300 bg-sky-100/80 px-2 text-xs font-bold text-sky-900 dark:border-sky-500/45 dark:bg-sky-500/20 dark:text-sky-100">
+                  {playbackRate.toFixed(2)}x
+                </div>
+                <button
+                  type="button"
+                  className="inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/85 dark:text-slate-100 dark:hover:border-sky-500/45 dark:hover:bg-slate-800"
+                  title="Increase speed"
+                  disabled={!hasAudio || playbackRate >= MAX_PLAYBACK_RATE}
+                  onClick={increaseSpeed}
+                >
+                  <Plus size={14} aria-hidden />
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="rounded-md border border-dashed border-slate-300 bg-slate-50/75 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-900/65 dark:text-slate-200">
+              No lesson listening audio uploaded yet.
+            </p>
+          )}
         </>
-      ) : (
-        <p className="rounded-md border border-dashed border-slate-300 bg-slate-50/75 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-900/65 dark:text-slate-200">
-          No lesson listening audio uploaded yet.
-        </p>
-      )}
+      ) : null}
     </aside>
   );
 }
