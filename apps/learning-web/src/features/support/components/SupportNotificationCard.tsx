@@ -44,7 +44,7 @@ export function SupportNotificationCard({
 
   return (
     <article
-      className="support-notification-in pointer-events-auto relative w-full overflow-hidden rounded-[22px] border border-white/70 bg-white/90 shadow-[0_18px_50px_-12px_rgba(15,23,42,0.45)] backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/90"
+      className="pointer-events-auto relative w-full overflow-hidden rounded-[22px] border border-white/70 bg-white/90 shadow-[0_18px_50px_-12px_rgba(15,23,42,0.45)] backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/90"
       onMouseEnter={clearTimer}
       onMouseLeave={startTimer}
       onFocus={clearTimer}
@@ -56,7 +56,7 @@ export function SupportNotificationCard({
         onClick={onOpen}
       >
         <span
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-linear-to-br from-red-500 via-rose-500 to-red-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_rgba(225,29,72,0.35)]"
+          className="support-notification-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-linear-to-br from-red-500 via-rose-500 to-red-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_rgba(225,29,72,0.35)]"
           aria-hidden
         >
           <MessageCircle size={20} strokeWidth={2.1} />
@@ -95,6 +95,11 @@ export function SupportNotificationCard({
       >
         <X size={13} aria-hidden />
       </button>
+
+      <span
+        aria-hidden
+        className="support-notification-shimmer pointer-events-none absolute inset-0 z-20"
+      />
     </article>
   );
 }

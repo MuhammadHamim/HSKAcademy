@@ -1,6 +1,8 @@
 import { Link, useSearchParams } from "react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LearnerFeedbackHistory } from "@/features/feedback/components/LearnerFeedbackHistory";
+import { isLearnerFeedbackUnread } from "@/features/feedback/services/firestore-feedback.service";
+import { useLearnerFeedbackStore } from "@/features/feedback/stores/learner-feedback.store";
 import { SupportMessagesPanel } from "@/features/support/components/SupportMessagesPanel";
 import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
 
@@ -14,6 +16,10 @@ export default function FeedbackPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseActiveTab(searchParams.get("tab"));
   const unreadSupportCount = useSupportInboxStore((state) => state.unreadCount);
+  const feedbackItems = useLearnerFeedbackStore((state) => state.items);
+  const unreadFeedbackCount = feedbackItems.filter(
+    isLearnerFeedbackUnread,
+  ).length;
 
   function onTabChange(value: string) {
     const nextParams = new URLSearchParams(searchParams);
@@ -57,7 +63,14 @@ export default function FeedbackPage() {
           </div>
 
           <TabsList className="mt-5">
-            <TabsTrigger value="feedback">My feedback</TabsTrigger>
+            <TabsTrigger value="feedback" className="gap-2">
+              My feedback
+              {unreadFeedbackCount > 0 ? (
+                <span className="grid min-w-4 place-items-center rounded-md bg-red-600 px-1 text-[10px] font-black text-white">
+                  {unreadFeedbackCount > 9 ? "9+" : unreadFeedbackCount}
+                </span>
+              ) : null}
+            </TabsTrigger>
             <TabsTrigger value="messages" className="gap-2">
               Messages
               {unreadSupportCount > 0 ? (

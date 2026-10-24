@@ -199,11 +199,15 @@ export function SupportNotificationStack() {
       aria-atomic="false"
     >
       {notifications.map((notification) => (
-        <div key={notification.key} className="relative w-full max-w-[22rem]">
+        <div
+          key={notification.key}
+          className="support-notification-in relative w-full max-w-[22rem]"
+        >
           <span
             aria-hidden
-            className="support-notification-aura pointer-events-none absolute -inset-1.5 rounded-[28px] bg-linear-to-br from-red-500/40 via-rose-400/30 to-amber-300/20 blur-xl"
+            className="support-notification-aura pointer-events-none absolute -inset-4 rounded-[34px]"
           />
+          <span aria-hidden className="support-notification-ring" />
           <SupportNotificationCard
             notification={notification}
             onDismiss={dismiss}

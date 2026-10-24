@@ -85,23 +85,26 @@ export function FeedbackManager({
   const feedbackItems = feedbackQuery.data?.data ?? [];
 
   useEffect(() => {
-    const unreadItems = feedbackItems.filter(
-      (item) =>
-        isAdminFeedbackUnread(item) && !markedReadRef.current.has(item._id),
-    );
+    const unreadItems = feedbackItems
+      .filter(isAdminFeedbackUnread)
+      .map((item) => ({
+        item,
+        key: `${item._id}:${item.lastLearnerActivityAt ?? ""}`,
+      }))
+      .filter(({ key }) => !markedReadRef.current.has(key));
     if (unreadItems.length === 0) {
       return;
     }
 
-    for (const item of unreadItems) {
-      markedReadRef.current.add(item._id);
+    for (const { key } of unreadItems) {
+      markedReadRef.current.add(key);
     }
 
     void Promise.all(
-      unreadItems.map((item) => markAdminFeedbackReadInFirestore(item._id)),
+      unreadItems.map(({ item }) => markAdminFeedbackReadInFirestore(item._id)),
     ).catch(() => {
-      for (const item of unreadItems) {
-        markedReadRef.current.delete(item._id);
+      for (const { key } of unreadItems) {
+        markedReadRef.current.delete(key);
       }
     });
   }, [feedbackItems]);

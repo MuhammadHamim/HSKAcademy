@@ -5,7 +5,6 @@ import type { FeedbackCategory, ILearnerFeedback } from "@repo/types";
 import {
   isLearnerFeedbackUnread,
   markLearnerFeedbackReadInFirestore,
-  notifyLearnerFeedbackRead,
   replyToLearnerFeedbackInFirestore,
   softDeleteLearnerFeedbackInFirestore,
   useLearnerFeedback,
@@ -56,36 +55,37 @@ export function LearnerFeedbackHistory({
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [activeId, setActiveId] = useState("");
   const markedReadRef = useRef(new Set<string>());
-  const feedbackQuery = useLearnerFeedback(learner?._id ?? "");
+  const feedbackQuery = useLearnerFeedback();
 
   useEffect(() => {
     if (!active || feedbackQuery.loading || feedbackQuery.error) {
       return;
     }
 
-    const unreadItems = feedbackQuery.data.filter(
-      (item) =>
-        isLearnerFeedbackUnread(item) && !markedReadRef.current.has(item._id),
-    );
+    const unreadItems = feedbackQuery.data
+      .filter(isLearnerFeedbackUnread)
+      .map((item) => ({
+        item,
+        key: `${item._id}:${item.lastAdminActivityAt ?? ""}`,
+      }))
+      .filter(({ key }) => !markedReadRef.current.has(key));
     if (unreadItems.length === 0) {
       return;
     }
 
-    for (const item of unreadItems) {
-      markedReadRef.current.add(item._id);
+    for (const { key } of unreadItems) {
+      markedReadRef.current.add(key);
     }
 
     void Promise.all(
-      unreadItems.map((item) => markLearnerFeedbackReadInFirestore(item._id)),
-    )
-      .then(() => {
-        notifyLearnerFeedbackRead();
-      })
-      .catch(() => {
-        for (const item of unreadItems) {
-          markedReadRef.current.delete(item._id);
-        }
-      });
+      unreadItems.map(({ item }) =>
+        markLearnerFeedbackReadInFirestore(item._id),
+      ),
+    ).catch(() => {
+      for (const { key } of unreadItems) {
+        markedReadRef.current.delete(key);
+      }
+    });
   }, [active, feedbackQuery.data, feedbackQuery.error, feedbackQuery.loading]);
 
   async function onReply(item: ILearnerFeedback) {
@@ -104,7 +104,6 @@ export function LearnerFeedbackHistory({
       toast.success("Reply sent", {
         description: "Your additional details were added to the conversation.",
       });
-      await feedbackQuery.refetch();
     } catch (error) {
       toast.error("Could not send reply", {
         description:
@@ -126,7 +125,6 @@ export function LearnerFeedbackHistory({
       toast.success("Feedback removed", {
         description: "The support team can still access the record.",
       });
-      await feedbackQuery.refetch();
     } catch (error) {
       toast.error("Could not remove feedback", {
         description:

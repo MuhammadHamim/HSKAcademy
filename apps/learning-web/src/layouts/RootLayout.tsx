@@ -50,11 +50,10 @@ import { requestDictionaryModalOpen } from "@/features/dictionary/components/dic
 import { SelectionDictionaryAction } from "@/features/dictionary/components/SelectionDictionaryAction";
 import { preloadLearningRoute } from "@/Route/route-preload";
 import { LearnerFeedbackModal } from "@/features/feedback/components/LearnerFeedbackModal";
+import { LearnerFeedbackBridge } from "@/features/feedback/components/LearnerFeedbackBridge";
 import { ActivityTrackingProvider } from "@/features/activity/ActivityTrackingProvider";
-import {
-  isLearnerFeedbackUnread,
-  useLearnerFeedback,
-} from "@/features/feedback/services/firestore-feedback.service";
+import { isLearnerFeedbackUnread } from "@/features/feedback/services/firestore-feedback.service";
+import { useLearnerFeedbackStore } from "@/features/feedback/stores/learner-feedback.store";
 import { SupportInboxBridge } from "@/features/support/components/SupportInboxBridge";
 import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
 
@@ -333,10 +332,8 @@ export function RootLayout() {
     ? learner?.email.trim() || "Signed in"
     : "";
   const accountInitials = getDisplayInitials(learnerName || "Learner");
-  const feedbackQuery = useLearnerFeedback(
-    isAuthenticated ? (learner?._id ?? "") : "",
-  );
-  const unreadFeedbackCount = feedbackQuery.data.filter(
+  const feedbackItems = useLearnerFeedbackStore((state) => state.items);
+  const unreadFeedbackCount = feedbackItems.filter(
     isLearnerFeedbackUnread,
   ).length;
   const unreadSupportCount = useSupportInboxStore((state) => state.unreadCount);
@@ -1312,6 +1309,10 @@ export function RootLayout() {
           open={isFeedbackModalOpen}
           sourcePath={`${location.pathname}${location.search}`}
           onOpenChange={setIsFeedbackModalOpen}
+        />
+
+        <LearnerFeedbackBridge
+          learnerId={isAuthenticated ? (learner?._id ?? "") : ""}
         />
 
         <SupportInboxBridge

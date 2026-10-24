@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import {
   addDoc,
   arrayUnion,
   collection,
   doc,
   getDocs,
+  onSnapshot,
   query,
   serverTimestamp,
   updateDoc,
@@ -23,6 +24,7 @@ import type {
   IUser,
 } from "@repo/types";
 import { firestoreDb } from "@/lib/firebase/client";
+import { useLearnerFeedbackStore } from "../stores/learner-feedback.store";
 
 const FEEDBACK_COLLECTION = "feedback";
 const MIN_MESSAGE_LENGTH = 8;
@@ -46,7 +48,9 @@ export function isLearnerFeedbackUnread(item: ILearnerFeedback): boolean {
     return true;
   }
 
-  return Date.parse(item.lastAdminActivityAt) > Date.parse(item.learnerLastReadAt);
+  return (
+    Date.parse(item.lastAdminActivityAt) > Date.parse(item.learnerLastReadAt)
+  );
 }
 
 function isValidFeedbackCategory(value: string): value is FeedbackCategory {
@@ -114,9 +118,12 @@ function normalizeMessages(value: unknown): IFeedbackMessage[] {
           typeof message.id === "string" ? message.id : undefined,
         ),
         author,
-        authorName: normalizeString(
-          typeof message.authorName === "string" ? message.authorName : undefined,
-        ) || (author === "admin" ? "Admin" : "Learner"),
+        authorName:
+          normalizeString(
+            typeof message.authorName === "string"
+              ? message.authorName
+              : undefined,
+          ) || (author === "admin" ? "Admin" : "Learner"),
         body,
         createdAt:
           typeof message.createdAt === "string"
@@ -137,7 +144,13 @@ function mapFeedbackSnapshot(
   const category = normalizeString(data.category) as FeedbackCategory;
   const message = normalizeString(data.message);
 
-  if (!user || !userName || !userEmail || !message || !isValidFeedbackCategory(category)) {
+  if (
+    !user ||
+    !userName ||
+    !userEmail ||
+    !message ||
+    !isValidFeedbackCategory(category)
+  ) {
     return null;
   }
 
@@ -152,7 +165,9 @@ function mapFeedbackSnapshot(
     userEmail,
     category,
     message,
-    ...(normalizeString(data.sourcePath) ? { sourcePath: normalizeString(data.sourcePath) } : {}),
+    ...(normalizeString(data.sourcePath)
+      ? { sourcePath: normalizeString(data.sourcePath) }
+      : {}),
     status: normalizeStatus(data.status),
     ...(adminNote ? { adminNote } : {}),
     messages: normalizeMessages(data.messages),
@@ -161,7 +176,12 @@ function mapFeedbackSnapshot(
       ? { deletedBy: data.deletedBy }
       : {}),
     ...(normalizeDate(data.lastLearnerActivityAt, "")
-      ? { lastLearnerActivityAt: normalizeDate(data.lastLearnerActivityAt, nowIso) }
+      ? {
+          lastLearnerActivityAt: normalizeDate(
+            data.lastLearnerActivityAt,
+            nowIso,
+          ),
+        }
       : {}),
     ...(normalizeDate(data.lastAdminActivityAt, "")
       ? { lastAdminActivityAt: normalizeDate(data.lastAdminActivityAt, nowIso) }
@@ -199,42 +219,62 @@ export async function fetchLearnerFeedbackFromFirestore(
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 }
 
-export function useLearnerFeedback(learnerId: string): LearnerFeedbackQuery {
-  const [data, setData] = useState<ILearnerFeedback[]>([]);
-  const [loading, setLoading] = useState(Boolean(learnerId));
-  const [error, setError] = useState<Error | null>(null);
+export function subscribeToLearnerFeedback(options: {
+  learnerId: string;
+  onItems: (items: ILearnerFeedback[]) => void;
+  onError?: (error: Error) => void;
+}): () => void {
+  const normalizedLearnerId = normalizeString(options.learnerId);
+  if (!normalizedLearnerId) {
+    options.onItems([]);
+    return () => undefined;
+  }
+
+  return onSnapshot(
+    query(
+      collection(firestoreDb, FEEDBACK_COLLECTION),
+      where("user", "==", normalizedLearnerId),
+    ),
+    (snapshot) => {
+      options.onItems(
+        snapshot.docs
+          .map((item) => mapFeedbackSnapshot(item))
+          .filter((item): item is ILearnerFeedback => Boolean(item))
+          .filter((item) => !item.deletedAt)
+          .sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
+      );
+    },
+    (error) => {
+      options.onError?.(
+        error instanceof Error ? error : new Error("Could not load feedback."),
+      );
+    },
+  );
+}
+
+export function useLearnerFeedback(): LearnerFeedbackQuery {
+  const learnerId = useLearnerFeedbackStore((state) => state.learnerId);
+  const data = useLearnerFeedbackStore((state) => state.items);
+  const loading = useLearnerFeedbackStore((state) => state.loading);
+  const error = useLearnerFeedbackStore((state) => state.error);
+  const applyItems = useLearnerFeedbackStore((state) => state.applyItems);
+  const setError = useLearnerFeedbackStore((state) => state.setError);
 
   const refetch = useCallback(async () => {
     if (!learnerId) {
-      setData([]);
-      setLoading(false);
       return;
     }
 
-    setLoading(true);
-    setError(null);
-
     try {
-      setData(await fetchLearnerFeedbackFromFirestore(learnerId));
+      applyItems(await fetchLearnerFeedbackFromFirestore(learnerId));
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError : new Error("Could not load feedback."));
-    } finally {
-      setLoading(false);
+      setError(
+        caughtError instanceof Error
+          ? caughtError
+          : new Error("Could not load feedback."),
+      );
     }
-  }, [learnerId]);
-
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
-
-  useEffect(() => {
-    const onFeedbackRead = () => {
-      void refetch();
-    };
-
-    window.addEventListener("hsk-feedback-read", onFeedbackRead);
-    return () => window.removeEventListener("hsk-feedback-read", onFeedbackRead);
-  }, [refetch]);
+  }, [applyItems, learnerId, setError]);
 
   return { data, loading, error, refetch };
 }
@@ -337,12 +377,6 @@ export async function markLearnerFeedbackReadInFirestore(
     learnerLastReadAt: new Date().toISOString(),
     updatedAt: serverTimestamp(),
   });
-}
-
-export function notifyLearnerFeedbackRead(): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("hsk-feedback-read"));
-  }
 }
 
 export async function softDeleteLearnerFeedbackInFirestore(
