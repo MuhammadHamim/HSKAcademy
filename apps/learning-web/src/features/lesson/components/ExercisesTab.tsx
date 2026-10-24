@@ -1694,6 +1694,7 @@ export function ExercisesTab({
               )}
             </>
           ) : null}
+        </div>
 
           {activeSection === "Listening" && !examIsActive ? (
             <div className="order-1 self-start">
@@ -1708,7 +1709,6 @@ export function ExercisesTab({
               />
             </div>
           ) : null}
-        </div>
       </div>
     </div>
   );
