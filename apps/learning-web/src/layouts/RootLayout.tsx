@@ -1,4 +1,5 @@
 import {
+  Fragment,
   lazy,
   Suspense,
   useCallback,
@@ -10,7 +11,6 @@ import { gsap } from "gsap";
 import {
   BookText,
   ChevronRight,
-  Compass,
   GraduationCap,
   Home,
   LibraryBig,
@@ -202,6 +202,7 @@ function RailLink({
     <NavLink
       to={item.to}
       end={item.to === "/"}
+      title={item.hint}
       onMouseEnter={() => {
         preloadLearningRoute(item.to);
       }}
@@ -210,33 +211,22 @@ function RailLink({
       }}
       className={({ isActive }) =>
         [
-          "group flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 text-sm transition-all duration-200",
+          "group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-base font-medium transition-colors duration-200",
           isActive
-            ? "border-blue-300 bg-linear-to-r from-blue-50 to-cyan-50 text-blue-800 shadow-sm dark:border-cyan-400/60 dark:from-blue-950/70 dark:to-cyan-950/55 dark:text-cyan-100 dark:shadow-[0_10px_24px_rgba(34,211,238,0.16)]"
-            : "border-transparent bg-transparent text-stone-600 hover:border-blue-200 hover:bg-linear-to-r hover:from-blue-50/90 hover:to-cyan-50/90 hover:text-blue-800 dark:text-slate-300 dark:hover:border-cyan-400/50 dark:hover:from-blue-950/65 dark:hover:to-cyan-950/45 dark:hover:text-cyan-100",
+            ? "bg-white/[0.07] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+            : "text-white/70 hover:bg-white/[0.04] hover:text-white",
         ].join(" ")
       }
     >
-      <span
-        className="grid h-8 w-8 place-items-center rounded-md border border-blue-200 bg-white text-blue-700 transition-colors group-hover:border-blue-300 group-hover:bg-blue-100 group-hover:text-blue-800 dark:border-blue-400/45 dark:bg-[#0F1F38] dark:text-blue-200 dark:group-hover:border-cyan-300/70 dark:group-hover:bg-cyan-950/70 dark:group-hover:text-cyan-100"
-        aria-hidden
-      >
-        <Icon size={15} />
+      <Icon size={20} strokeWidth={1.7} className="shrink-0" aria-hidden />
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="truncate">{item.label}</span>
+        {unreadCount > 0 ? (
+          <span className="ml-auto grid min-w-5 place-items-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        ) : null}
       </span>
-      <span className="mr-auto grid gap-0.5">
-        <span className="flex items-center gap-2 text-sm font-semibold leading-none">
-          {item.label}
-          {unreadCount > 0 ? (
-            <span className="grid min-w-5 place-items-center rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white">
-              {unreadCount > 9 ? "9+" : unreadCount}
-            </span>
-          ) : null}
-        </span>
-        <span className="text-xs text-stone-500 dark:text-slate-400">
-          {item.hint}
-        </span>
-      </span>
-      <Compass size={14} className="opacity-60" aria-hidden />
     </NavLink>
   );
 }
@@ -262,18 +252,18 @@ function MobileRailLink({
       }}
       className={({ isActive }) =>
         [
-          "flex min-h-14 flex-col items-center justify-center gap-1 rounded-md border px-2 py-1 text-center transition-all duration-200",
+          "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center transition-colors duration-200",
           isActive
-            ? "border-blue-300 bg-linear-to-r from-blue-50 to-cyan-50 text-blue-800 shadow-sm"
-            : "border-blue-200 bg-white text-stone-600 transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:bg-linear-to-r hover:from-blue-50 hover:to-cyan-50 hover:text-blue-800 hover:shadow-sm",
+            ? "bg-white/[0.07] text-white"
+            : "text-white/60 hover:bg-white/[0.04] hover:text-white",
         ].join(" ")
       }
     >
-      <Icon size={15} aria-hidden />
+      <Icon size={17} aria-hidden />
       <span className="flex items-center gap-1 text-[11px] font-semibold leading-none">
         {item.label}
         {unreadCount > 0 ? (
-          <span className="grid min-w-4 place-items-center rounded-md bg-red-600 px-1 text-[9px] font-black text-white">
+          <span className="grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         ) : null}
@@ -929,63 +919,65 @@ export function RootLayout() {
     <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[17rem_1fr]">
       <aside
         ref={desktopRailRef}
-        className="sticky top-0 hidden h-screen flex-col gap-4 overflow-y-auto border-r border-border bg-card/80 p-4 backdrop-blur lg:flex"
+        className="custom-scrollbar sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-white/10 bg-[#09090b] px-3 py-4 text-white lg:flex"
         aria-label="Primary"
       >
-        <div className="flex items-center gap-3 rounded-md border border-border bg-card p-3 shadow-sm">
-          <div
-            className="grid h-9 w-9 place-items-center rounded-md bg-red-600 text-white"
+        <div className="flex items-center gap-3 px-2 pb-7 pt-1">
+          <span
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/[0.07] text-white ring-1 ring-white/10"
             aria-hidden
           >
-            <GraduationCap size={18} />
-          </div>
-          <div>
-            <p className="text-sm font-extrabold leading-none">HSK Academy</p>
-            <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              Learner Portal
-            </span>
+            <GraduationCap size={18} strokeWidth={1.8} />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold tracking-tight text-white">
+              HSK Academy
+            </p>
+            <p className="truncate text-[11px] text-white/40">Learner Portal</p>
           </div>
         </div>
 
-        <nav className="grid gap-3 pb-3" aria-label="Learning Navigation">
-          <section className="rounded-md border border-border bg-muted/50 p-2">
-            <button
-              type="button"
-              className="flex w-full cursor-pointer items-center justify-between rounded-md bg-card/80 px-2.5 py-2 text-sm font-bold text-foreground transition-colors hover:bg-accent"
-              aria-expanded
-            >
-              <span>Learning</span>
-              <ChevronRight size={14} className="rotate-90" />
-            </button>
-
-            <div className="mt-2 grid gap-1.5">
-              {RAIL_LINKS.map((item) => (
-                <RailLink
-                  key={item.to}
-                  item={item}
-                  unreadCount={item.to === "/feedback" ? unreadInboxCount : 0}
-                />
-              ))}
-            </div>
-          </section>
+        <nav className="grid gap-2" aria-label="Learning Navigation">
+          {RAIL_LINKS.map((item) => (
+            <Fragment key={item.to}>
+              {item.to === "/feedback" ? (
+                <div className="my-3 h-px bg-white/10" aria-hidden />
+              ) : null}
+              <RailLink
+                item={item}
+                unreadCount={item.to === "/feedback" ? unreadInboxCount : 0}
+              />
+            </Fragment>
+          ))}
         </nav>
 
-        <div className="sticky bottom-0 mt-auto grid gap-3 rounded-md border border-border bg-card/95 p-2.5 shadow-[0_-8px_16px_rgba(0,0,0,0.07)] backdrop-blur">
-          <button
-            type="button"
-            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:border-primary/50 hover:text-primary dark:hover:border-emerald-300/40 dark:hover:bg-emerald-300/20 dark:hover:text-emerald-50"
-            onClick={handleOpenFeedback}
-            aria-label="Open feedback form"
-            title="Share feedback"
-          >
-            <MessageSquare size={14} aria-hidden />
-            Feedback
-          </button>
+        <div className="mt-auto grid gap-3 pt-6">
+          <div className="flex items-center gap-2 px-1">
+            <ThemeToggle className="h-10 w-10 rounded-full border-white/10 bg-white/5 text-white shadow-none hover:bg-white/10 hover:text-white" />
+            <button
+              type="button"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              onClick={handleOpenFeedback}
+              aria-label="Open feedback form"
+              title="Share feedback"
+            >
+              <MessageSquare size={17} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              onClick={handleOpenDictionary}
+              aria-label="Open Chinese dictionary"
+              title="Open Chinese dictionary"
+            >
+              <BookText size={17} aria-hidden />
+            </button>
+          </div>
 
           <div ref={desktopAccountMenuRef} className="relative">
             <button
               type="button"
-              className="group grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-md border border-border bg-card px-3 py-2 text-left transition hover:border-primary/50 hover:bg-accent/60 dark:hover:border-emerald-300/40 dark:hover:bg-emerald-300/20"
+              className="group grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-white/[0.05]"
               onClick={() => {
                 setIsDesktopAccountMenuOpen((current) => !current);
               }}
@@ -994,48 +986,46 @@ export function RootLayout() {
             >
               {isAuthenticated ? (
                 <>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold text-foreground dark:group-hover:text-emerald-50">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-bold text-white">
                     {accountInitials}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-foreground dark:group-hover:text-emerald-50">
+                    <span className="block truncate text-sm font-semibold text-white">
                       {learnerName}
                     </span>
-                    <span className="block truncate text-[11px] text-muted-foreground dark:group-hover:text-emerald-50">
+                    <span className="block truncate text-[11px] text-white/40">
                       {learnerEmail}
                     </span>
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-muted text-foreground dark:group-hover:text-emerald-50">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-white/70 ring-1 ring-white/10">
                     <UserRound size={16} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-foreground dark:group-hover:text-emerald-50">
+                    <span className="block truncate text-sm font-semibold text-white">
                       Account
                     </span>
-                    <span className="block truncate text-[11px] text-muted-foreground dark:group-hover:text-emerald-50">
+                    <span className="block truncate text-[11px] text-white/40">
                       Login or register
                     </span>
                   </span>
                 </>
               )}
-              <span className="grid h-5 w-5 place-items-center text-muted-foreground dark:group-hover:text-emerald-50">
-                <ChevronRight
-                  size={14}
-                  className={[
-                    "transition-transform",
-                    isDesktopAccountMenuOpen ? "-rotate-90" : "rotate-90",
-                  ].join(" ")}
-                  aria-hidden
-                />
-              </span>
+              <ChevronRight
+                size={14}
+                className={[
+                  "text-white/30 transition-transform",
+                  isDesktopAccountMenuOpen ? "-rotate-90" : "rotate-90",
+                ].join(" ")}
+                aria-hidden
+              />
             </button>
 
             {isDesktopAccountMenuOpen ? (
               <div
-                className="absolute bottom-[calc(100%+0.5rem)] left-0 right-0 z-30 grid gap-1 rounded-md border border-border bg-card p-1 shadow-lg"
+                className="absolute bottom-[calc(100%+0.5rem)] left-0 right-0 z-30 grid gap-1 rounded-xl border border-white/10 bg-[#141416] p-1 shadow-2xl"
                 role="menu"
               >
                 {isAuthenticated ? (
@@ -1045,14 +1035,14 @@ export function RootLayout() {
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
-                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground dark:hover:bg-emerald-300/20 dark:hover:text-emerald-50"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
                     >
                       <UserRound size={14} aria-hidden />
                       Profile
                     </Link>
                     <button
                       type="button"
-                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-left text-xs font-semibold text-red-300 transition hover:bg-red-500/10"
                       onClick={() => {
                         void onLogout();
                       }}
@@ -1068,7 +1058,7 @@ export function RootLayout() {
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
-                      className="inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground dark:hover:bg-emerald-300/20 dark:hover:text-emerald-50"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
                     >
                       <UserRound size={14} aria-hidden />
                       Login
@@ -1078,7 +1068,7 @@ export function RootLayout() {
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
-                      className="inline-flex h-9 items-center gap-2 rounded-md bg-red-600 px-2.5 text-xs font-semibold text-white transition hover:bg-red-700"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white transition hover:bg-red-700"
                     >
                       <UserRound size={14} aria-hidden />
                       Register
@@ -1088,6 +1078,10 @@ export function RootLayout() {
               </div>
             ) : null}
           </div>
+
+          <p className="px-2 text-[11px] text-white/30">
+            © {new Date().getFullYear()} HSK Academy
+          </p>
         </div>
       </aside>
 
@@ -1112,7 +1106,7 @@ export function RootLayout() {
             </div>
 
             <div className="flex items-center justify-end gap-2">
-              <ThemeToggle />
+              <ThemeToggle className="lg:hidden" />
               <ChineseFontSelect />
 
               <button
@@ -1285,7 +1279,7 @@ export function RootLayout() {
         </main>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#09090b] px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.35)] backdrop-blur lg:hidden"
           aria-label="Primary Navigation"
         >
           <div className="mx-auto grid w-full max-w-xl grid-cols-5 gap-1">
