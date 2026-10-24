@@ -733,3 +733,244 @@
     }
   }
 }
+
+/* ─── Grammar note rich-text styles ─────────────────────────────
+   Applied by the note editor as classes so saved Markdown stays
+   portable and sanitizable. Keep these unlayered so they win over
+   inherited Tailwind text utilities. */
+.hsk-note-size-sm {
+  font-size: 0.82em;
+}
+
+.hsk-note-size-lg {
+  font-size: 1.18em;
+}
+
+.hsk-note-size-xl {
+  font-size: 1.4em;
+}
+
+.hsk-note-size-2xl {
+  font-size: 1.65em;
+}
+
+.hsk-note-size-3xl {
+  font-size: 2em;
+}
+
+.hsk-note-font-sans {
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.hsk-note-font-serif {
+  font-family:
+    ui-serif, Georgia, Cambria, "Times New Roman", "Songti SC", "SimSun",
+    serif;
+}
+
+.hsk-note-font-kai {
+  font-family: "HSK Chinese Kai", "KaiTi", "STKaiti", "Kaiti SC", serif;
+}
+
+.hsk-note-font-mono {
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+}
+
+.hsk-note-color-slate {
+  color: #475569;
+}
+
+.dark .hsk-note-color-slate {
+  color: #cbd5e1;
+}
+
+.hsk-note-color-red {
+  color: #b91c1c;
+}
+
+.dark .hsk-note-color-red {
+  color: #fca5a5;
+}
+
+.hsk-note-color-orange {
+  color: #c2410c;
+}
+
+.dark .hsk-note-color-orange {
+  color: #fdba74;
+}
+
+.hsk-note-color-amber {
+  color: #b45309;
+}
+
+.dark .hsk-note-color-amber {
+  color: #fcd34d;
+}
+
+.hsk-note-color-green {
+  color: #15803d;
+}
+
+.dark .hsk-note-color-green {
+  color: #86efac;
+}
+
+.hsk-note-color-emerald {
+  color: #047857;
+}
+
+.dark .hsk-note-color-emerald {
+  color: #6ee7b7;
+}
+
+.hsk-note-color-teal {
+  color: #0f766e;
+}
+
+.dark .hsk-note-color-teal {
+  color: #5eead4;
+}
+
+.hsk-note-color-sky {
+  color: #0369a1;
+}
+
+.dark .hsk-note-color-sky {
+  color: #7dd3fc;
+}
+
+.hsk-note-color-blue {
+  color: #1d4ed8;
+}
+
+.dark .hsk-note-color-blue {
+  color: #93c5fd;
+}
+
+.hsk-note-color-indigo {
+  color: #4338ca;
+}
+
+.dark .hsk-note-color-indigo {
+  color: #a5b4fc;
+}
+
+.hsk-note-color-violet {
+  color: #6d28d9;
+}
+
+.dark .hsk-note-color-violet {
+  color: #c4b5fd;
+}
+
+.hsk-note-color-pink {
+  color: #be185d;
+}
+
+.dark .hsk-note-color-pink {
+  color: #f9a8d4;
+}
+
+.hsk-note-color-rose {
+  color: #be123c;
+}
+
+.dark .hsk-note-color-rose {
+  color: #fda4af;
+}
+
+[class*="hsk-note-bg-"] {
+  border-radius: 0.2em;
+  box-decoration-break: clone;
+  padding: 0 0.12em;
+  -webkit-box-decoration-break: clone;
+}
+
+.hsk-note-bg-yellow {
+  background-color: #fef08a;
+  color: #713f12;
+}
+
+.dark .hsk-note-bg-yellow {
+  background-color: rgba(250, 204, 21, 0.22);
+  color: #fef9c3;
+}
+
+.hsk-note-bg-green {
+  background-color: #bbf7d0;
+  color: #14532d;
+}
+
+.dark .hsk-note-bg-green {
+  background-color: rgba(74, 222, 128, 0.2);
+  color: #dcfce7;
+}
+
+.hsk-note-bg-blue {
+  background-color: #bfdbfe;
+  color: #1e3a8a;
+}
+
+.dark .hsk-note-bg-blue {
+  background-color: rgba(96, 165, 250, 0.22);
+  color: #dbeafe;
+}
+
+.hsk-note-bg-pink {
+  background-color: #fbcfe8;
+  color: #831843;
+}
+
+.dark .hsk-note-bg-pink {
+  background-color: rgba(244, 114, 182, 0.22);
+  color: #fce7f3;
+}
+
+.hsk-note-bg-purple {
+  background-color: #e9d5ff;
+  color: #581c87;
+}
+
+.dark .hsk-note-bg-purple {
+  background-color: rgba(192, 132, 252, 0.22);
+  color: #f3e8ff;
+}
+
+.hsk-note-bg-orange {
+  background-color: #fed7aa;
+  color: #7c2d12;
+}
+
+.dark .hsk-note-bg-orange {
+  background-color: rgba(251, 146, 60, 0.22);
+  color: #ffedd5;
+}
+
+.hsk-note-align-center {
+  display: block;
+  text-align: center;
+}
+
+.hsk-note-align-right {
+  display: block;
+  text-align: right;
+}
+
+.hsk-note-align-justify {
+  display: block;
+  text-align: justify;
+}
+
+.hsk-note-content u {
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.16em;
+}
+
+.hsk-note-content s {
+  opacity: 0.78;
+}

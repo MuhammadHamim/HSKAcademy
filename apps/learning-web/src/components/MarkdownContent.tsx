@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
+import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { cn } from "@repo/utils";
+import { noteSanitizeSchema } from "./markdown/sanitize-schema";
 
 type MarkdownContentProps = {
   markdown: string;
@@ -10,7 +13,7 @@ type MarkdownContentProps = {
 };
 
 const MARKDOWN_STYLES = [
-  "break-words text-sm leading-relaxed text-stone-700 dark:text-muted-foreground",
+  "hsk-note-content break-words text-sm leading-relaxed text-stone-700 dark:text-muted-foreground",
   "[&_p]:my-2 [&_p]:leading-relaxed",
   "[&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-2xl [&_h1]:font-black [&_h1]:text-stone-900 dark:[&_h1]:text-foreground",
   "[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-black [&_h2]:text-stone-900 dark:[&_h2]:text-foreground",
@@ -19,6 +22,7 @@ const MARKDOWN_STYLES = [
   "[&_blockquote]:my-3 [&_blockquote]:border-l-4 [&_blockquote]:border-amber-300 [&_blockquote]:bg-amber-100/50 [&_blockquote]:px-3 [&_blockquote]:py-2 [&_blockquote]:text-stone-600 [&_blockquote]:italic dark:[&_blockquote]:border-amber-500/60 dark:[&_blockquote]:bg-amber-500/10 dark:[&_blockquote]:text-muted-foreground",
   "[&_a]:font-semibold [&_a]:text-red-700 [&_a]:underline [&_a]:decoration-red-300 [&_a]:underline-offset-2 hover:[&_a]:text-red-800 dark:[&_a]:text-amber-300 dark:[&_a]:decoration-amber-500/60 dark:hover:[&_a]:text-amber-200",
   "[&_strong]:font-bold [&_strong]:text-stone-900 dark:[&_strong]:text-foreground",
+  "[&_u]:underline [&_u]:decoration-current [&_s]:line-through [&_sub]:align-sub [&_sub]:text-[0.75em] [&_sup]:align-super [&_sup]:text-[0.75em]",
   "[&_code]:rounded [&_code]:bg-stone-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-rose-700 dark:[&_code]:bg-slate-700/70 dark:[&_code]:text-rose-200",
   "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:border [&_pre]:border-stone-700 [&_pre]:bg-stone-900 [&_pre]:p-3 [&_pre]:text-xs [&_pre]:text-stone-100",
   "[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit",
@@ -45,6 +49,7 @@ export function MarkdownContent({
     <div className={cn(MARKDOWN_STYLES, className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeRaw, [rehypeSanitize, noteSanitizeSchema]]}
         components={{
           a: ({ node: _node, ...props }) => (
             <a {...props} target="_blank" rel="noreferrer noopener" />
