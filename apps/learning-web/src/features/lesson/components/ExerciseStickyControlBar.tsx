@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Pause, Play } from "lucide-react";
 
 export type ExerciseStickyToggleItem = {
@@ -71,6 +72,24 @@ export function ExerciseStickyControlBar({
   onToggleAudio,
 }: ExerciseStickyControlBarProps) {
   const [showTextSizeSlider, setShowTextSizeSlider] = useState(false);
+  const textSizeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [textSizePopoverPosition, setTextSizePopoverPosition] = useState<{
+    top: number;
+    right: number;
+  } | null>(null);
+
+  const toggleTextSizeSlider = () => {
+    const nextVisible = !showTextSizeSlider;
+    setShowTextSizeSlider(nextVisible);
+
+    if (nextVisible && textSizeButtonRef.current) {
+      const bounds = textSizeButtonRef.current.getBoundingClientRect();
+      setTextSizePopoverPosition({
+        top: bounds.bottom + 4,
+        right: Math.max(8, window.innerWidth - bounds.right),
+      });
+    }
+  };
 
   if (toggles.length === 0 && !showAudioControl && !textSizeControl) {
     return null;
@@ -104,47 +123,61 @@ export function ExerciseStickyControlBar({
           ) : null}
 
           {textSizeControl ? (
-            <div className="relative">
+            <div>
               <button
                 type="button"
+                ref={textSizeButtonRef}
                 className="inline-flex h-6 select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-1.5 text-[9px] font-bold text-stone-700 transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary dark:border-border dark:bg-muted dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 sm:h-7 sm:px-2 sm:text-[10px]"
-                onClick={() => setShowTextSizeSlider((visible) => !visible)}
+                onClick={toggleTextSizeSlider}
                 aria-expanded={showTextSizeSlider}
                 aria-controls="exercise-text-size-slider"
                 aria-label={`Exercise text size: ${textSizeControl.value}px`}
               >
                 A<span aria-hidden="true">+</span>
               </button>
-              <div
-                id="exercise-text-size-slider"
-                className={[
-                  "absolute right-0 top-full z-10 mt-1 origin-top-right rounded-md border border-stone-200 bg-white p-2 shadow-md transition-all dark:border-border dark:bg-card",
-                  showTextSizeSlider
-                    ? "translate-y-0 scale-100 opacity-100"
-                    : "pointer-events-none -translate-y-1 scale-95 opacity-0",
-                ].join(" ")}
-              >
-                <label className="flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-foreground">
-                  <span aria-hidden="true">A</span>
-                  <input
-                    type="range"
-                    min={textSizeControl.min}
-                    max={textSizeControl.max}
-                    step={1}
-                    value={textSizeControl.value}
-                    onChange={(event) => {
-                      textSizeControl.onChange(Number(event.target.value));
-                    }}
-                    aria-label="Exercise text size"
-                    title={`Text size: ${textSizeControl.value}px`}
-                    className="h-1.5 w-32 cursor-pointer accent-primary"
-                  />
-                  <span aria-hidden="true" className="text-sm">A</span>
-                  <span className="sr-only">
-                    Exercise text size: {textSizeControl.value}px
-                  </span>
-                </label>
-              </div>
+              {typeof document !== "undefined"
+                ? createPortal(
+                    <div
+                      id="exercise-text-size-slider"
+                      className={[
+                        "fixed z-[60] origin-top-right rounded-md border border-stone-200 bg-white p-2 shadow-md transition-all dark:border-border dark:bg-card",
+                        showTextSizeSlider
+                          ? "translate-y-0 scale-100 opacity-100"
+                          : "pointer-events-none -translate-y-1 scale-95 opacity-0",
+                      ].join(" ")}
+                      style={
+                        textSizePopoverPosition
+                          ? {
+                              top: textSizePopoverPosition.top,
+                              right: textSizePopoverPosition.right,
+                            }
+                          : undefined
+                      }
+                    >
+                      <label className="flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-foreground">
+                        <span aria-hidden="true">A</span>
+                        <input
+                          type="range"
+                          min={textSizeControl.min}
+                          max={textSizeControl.max}
+                          step={1}
+                          value={textSizeControl.value}
+                          onChange={(event) => {
+                            textSizeControl.onChange(Number(event.target.value));
+                          }}
+                          aria-label="Exercise text size"
+                          title={`Text size: ${textSizeControl.value}px`}
+                          className="h-1.5 w-32 cursor-pointer accent-primary"
+                        />
+                        <span aria-hidden="true" className="text-sm">A</span>
+                        <span className="sr-only">
+                          Exercise text size: {textSizeControl.value}px
+                        </span>
+                      </label>
+                    </div>,
+                    document.body,
+                  )
+                : null}
             </div>
           ) : null}
 

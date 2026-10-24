@@ -10,6 +10,7 @@ export type ExerciseTypeVisibilityPreference = {
 };
 
 export type ExerciseTextSize = number;
+const DEFAULT_EXERCISE_TEXT_SIZE = 26;
 
 const DEFAULT_EXERCISE_TYPE_VISIBILITY: ExerciseTypeVisibilityPreference = {
   showQuestion: false,
@@ -37,6 +38,22 @@ const NOOP_STORAGE = {
   setItem: () => undefined,
   removeItem: () => undefined,
 };
+
+function normalizeExerciseTextSize(value: unknown): ExerciseTextSize {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.min(40, Math.max(18, Math.round(value)));
+  }
+
+  if (value === "large") {
+    return 32;
+  }
+
+  if (value === "extra-large") {
+    return 40;
+  }
+
+  return DEFAULT_EXERCISE_TEXT_SIZE;
+}
 
 function resolveStorage() {
   if (typeof window === "undefined") {
@@ -73,7 +90,7 @@ export const useExerciseRendererPreferencesStore =
     persist(
       (set) => ({
         visibilityByType: {},
-        textSize: 26,
+        textSize: DEFAULT_EXERCISE_TEXT_SIZE,
         setTypeVisibility: (type, patch) => {
           set((state) => {
             const current = state.visibilityByType[type];
@@ -86,7 +103,7 @@ export const useExerciseRendererPreferencesStore =
           });
         },
         setTextSize: (textSize) => {
-          set({ textSize });
+          set({ textSize: normalizeExerciseTextSize(textSize) });
         },
       }),
       {
@@ -96,6 +113,16 @@ export const useExerciseRendererPreferencesStore =
           visibilityByType: state.visibilityByType,
           textSize: state.textSize,
         }),
+        merge: (persisted, current) => {
+          const persistedState =
+            persisted as Partial<ExerciseRendererPreferenceState> | undefined;
+
+          return {
+            ...current,
+            ...persistedState,
+            textSize: normalizeExerciseTextSize(persistedState?.textSize),
+          };
+        },
       },
     ),
   );
