@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Lock, MessageSquare, Send, Unlock } from "lucide-react";
+import { Lock, MessageSquare, Send, Trash2, Unlock } from "lucide-react";
 import { cn } from "@repo/utils";
 import { countUnreadSupportMessages } from "@repo/utils";
 import type { ISupportMessage, ISupportThread } from "@repo/types";
@@ -9,8 +9,12 @@ type SupportConversationPanelProps = {
   thread: ISupportThread;
   sending: boolean;
   togglingReplies: boolean;
+  deletingMessageId: string;
+  deletingConversation: boolean;
   onToggleReplies: (enabled: boolean) => void;
   onSendReply: (body: string) => Promise<boolean>;
+  onDeleteMessage: (message: ISupportMessage) => void;
+  onDeleteConversation: () => void;
 };
 
 function getInitials(name: string): string {
@@ -24,8 +28,12 @@ export function SupportConversationPanel({
   thread,
   sending,
   togglingReplies,
+  deletingMessageId,
+  deletingConversation,
   onToggleReplies,
   onSendReply,
+  onDeleteMessage,
+  onDeleteConversation,
 }: SupportConversationPanelProps) {
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -94,6 +102,17 @@ export function SupportConversationPanel({
           >
             {thread.replyEnabled ? "Replies on" : "Replies off"}
           </span>
+          <button
+            type="button"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-destructive/30 px-2 text-xs font-bold text-destructive transition hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={deletingConversation}
+            onClick={onDeleteConversation}
+            aria-label={`Delete conversation with ${thread.userName}`}
+            title={`Delete the entire conversation with ${thread.userName}`}
+          >
+            <Trash2 size={13} aria-hidden />
+            <span className="hidden sm:inline">Delete chat</span>
+          </button>
         </div>
       </header>
 
@@ -146,7 +165,12 @@ export function SupportConversationPanel({
           </div>
         ) : (
           thread.messages.map((message) => (
-            <ConversationBubble key={message.id} message={message} />
+            <ConversationBubble
+              key={message.id}
+              message={message}
+              deleting={deletingMessageId === message.id}
+              onDelete={onDeleteMessage}
+            />
           ))
         )}
       </div>
@@ -192,29 +216,55 @@ export function SupportConversationPanel({
   );
 }
 
-function ConversationBubble({ message }: { message: ISupportMessage }) {
+function ConversationBubble({
+  message,
+  deleting,
+  onDelete,
+}: {
+  message: ISupportMessage;
+  deleting: boolean;
+  onDelete: (message: ISupportMessage) => void;
+}) {
   const isAdmin = message.author === "admin";
 
   return (
     <div className={isAdmin ? "flex justify-end" : "flex justify-start"}>
-      <div
-        className={cn(
-          "max-w-[85%] rounded-lg border px-3.5 py-2.5 text-sm shadow-sm",
-          isAdmin
-            ? "border-primary/20 bg-primary text-primary-foreground"
-            : "border-border/60 bg-card text-foreground",
-        )}
-      >
-        <p
+      <div className="group relative max-w-[85%]">
+        <div
           className={cn(
-            "mb-1 text-[10px] font-bold uppercase tracking-wider",
-            isAdmin ? "text-primary-foreground/70" : "text-muted-foreground",
+            "rounded-lg border px-3.5 py-2.5 text-sm shadow-sm",
+            isAdmin
+              ? "border-primary/20 bg-primary text-primary-foreground"
+              : "border-border/60 bg-card text-foreground",
           )}
         >
-          {isAdmin ? "Support team" : "Learner"} ·{" "}
-          {formatSupportTimestamp(message.createdAt)}
-        </p>
-        <p className="whitespace-pre-wrap leading-6">{message.body}</p>
+          <p
+            className={cn(
+              "mb-1 text-[10px] font-bold uppercase tracking-wider",
+              isAdmin ? "text-primary-foreground/70" : "text-muted-foreground",
+            )}
+          >
+            {isAdmin ? "Support team" : "Learner"} ·{" "}
+            {formatSupportTimestamp(message.createdAt)}
+          </p>
+          <p className="whitespace-pre-wrap break-words leading-6">
+            {message.body}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className={cn(
+            "absolute -top-1 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition hover:border-destructive/40 hover:text-destructive focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100",
+            isAdmin ? "-right-1" : "-left-1",
+          )}
+          onClick={() => onDelete(message)}
+          disabled={deleting}
+          aria-label="Delete message"
+          title="Delete this message"
+        >
+          <Trash2 size={12} aria-hidden />
+        </button>
       </div>
     </div>
   );

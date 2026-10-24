@@ -1,6 +1,7 @@
 import {
   arrayUnion,
   collection,
+  deleteDoc,
   doc,
   limit,
   onSnapshot,
@@ -154,6 +155,105 @@ export async function markSupportThreadReadByAdmin(
     adminLastReadAt: readThroughAt,
     updatedAt: serverTimestamp(),
   });
+}
+
+function latestMessageTimestamps(messages: unknown[]): {
+  admin: string;
+  learner: string;
+} {
+  let admin = "";
+  let learner = "";
+
+  for (const entry of messages) {
+    if (!entry || typeof entry !== "object") {
+      continue;
+    }
+
+    const record = entry as Record<string, unknown>;
+    const createdAt =
+      typeof record.createdAt === "string" ? record.createdAt : "";
+
+    if (!createdAt) {
+      continue;
+    }
+
+    if (record.author === "admin" && (!admin || createdAt > admin)) {
+      admin = createdAt;
+    }
+
+    if (record.author === "learner" && (!learner || createdAt > learner)) {
+      learner = createdAt;
+    }
+  }
+
+  return { admin, learner };
+}
+
+export async function deleteSupportMessage(
+  threadId: string,
+  messageId: string,
+): Promise<void> {
+  await ensureFirebaseFullAdminAccess();
+
+  const normalizedThreadId = normalizeString(threadId);
+  const normalizedMessageId = normalizeString(messageId);
+
+  if (!normalizedThreadId || !normalizedMessageId) {
+    throw new Error("A conversation and message are required.");
+  }
+
+  const threadRef = doc(
+    firestoreDb,
+    SUPPORT_THREADS_COLLECTION,
+    normalizedThreadId,
+  );
+
+  await runTransaction(firestoreDb, async (transaction) => {
+    const snapshot = await transaction.get(threadRef);
+
+    if (!snapshot.exists()) {
+      throw new Error("Conversation not found.");
+    }
+
+    const rawMessages = snapshot.data()?.messages;
+    const messages = Array.isArray(rawMessages) ? rawMessages : [];
+    const nextMessages = messages.filter((entry) => {
+      if (!entry || typeof entry !== "object") {
+        return true;
+      }
+
+      return (entry as Record<string, unknown>).id !== normalizedMessageId;
+    });
+
+    if (nextMessages.length === messages.length) {
+      throw new Error("Message not found.");
+    }
+
+    const timestamps = latestMessageTimestamps(nextMessages);
+
+    transaction.update(threadRef, {
+      messages: nextMessages,
+      lastAdminMessageAt: timestamps.admin,
+      lastLearnerMessageAt: timestamps.learner,
+      ...(nextMessages.length === 0 ? { replyEnabled: false } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
+export async function deleteSupportConversation(
+  threadId: string,
+): Promise<void> {
+  await ensureFirebaseFullAdminAccess();
+
+  const normalizedThreadId = normalizeString(threadId);
+  if (!normalizedThreadId) {
+    throw new Error("A conversation is required.");
+  }
+
+  await deleteDoc(
+    doc(firestoreDb, SUPPORT_THREADS_COLLECTION, normalizedThreadId),
+  );
 }
 
 function threadActivityMs(thread: ISupportThread): number {

@@ -252,7 +252,9 @@ function SupportMessageBubble({ message }: { message: ISupportMessage }) {
         >
           {isAdmin ? "Support team" : "You"}
         </p>
-        <p className="whitespace-pre-wrap text-sm leading-6">{message.body}</p>
+        <p className="whitespace-pre-wrap break-words text-sm leading-6">
+          {message.body}
+        </p>
         <p
           className={[
             "mt-1 text-right text-[10px]",

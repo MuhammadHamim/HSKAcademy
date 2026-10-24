@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { MessageSquare, Search } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { toast } from "sonner";
+import type { ISupportMessage } from "@repo/types";
 import {
   countUnreadSupportMessages,
   getLastSupportMessage,
@@ -9,9 +10,12 @@ import {
 import { AdminCard } from "@/components/admin/PageScaffold";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { SupportConversationPanel } from "./SupportConversationPanel";
+import { SupportMessagesToolbar } from "./SupportMessagesToolbar";
 import { SupportThreadListItem } from "./SupportThreadListItem";
 import { useAdminSupportThreads } from "../hooks/useAdminSupportThreads";
 import {
+  deleteSupportConversation,
+  deleteSupportMessage,
   markSupportThreadReadByAdmin,
   replyToSupportThreadAsAdmin,
   setSupportReplyEnabled,
@@ -23,6 +27,8 @@ export function SupportMessagesManager() {
   const [selectedThreadId, setSelectedThreadId] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
   const [togglingReplies, setTogglingReplies] = useState(false);
+  const [deletingMessageId, setDeletingMessageId] = useState("");
+  const [deletingConversation, setDeletingConversation] = useState(false);
   const debouncedSearch = useDebouncedValue(search, 200);
 
   const filteredThreads = useMemo(() => {
@@ -153,44 +159,76 @@ export function SupportMessagesManager() {
     }
   }
 
+  async function handleDeleteMessage(message: ISupportMessage) {
+    if (!selectedThread || deletingMessageId) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Delete this message for both you and ${selectedThread.userName}? This cannot be undone.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeletingMessageId(message.id);
+      await deleteSupportMessage(selectedThread._id, message.id);
+      toast.success("Message deleted");
+    } catch (caughtError) {
+      toast.error("Could not delete message", {
+        description:
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Please try again.",
+      });
+    } finally {
+      setDeletingMessageId("");
+    }
+  }
+
+  async function handleDeleteConversation() {
+    if (!selectedThread || deletingConversation) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Delete the entire conversation with ${selectedThread.userName}? All messages will be removed for both sides. This cannot be undone.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeletingConversation(true);
+      const fallbackThread = threads.find(
+        (thread) => thread._id !== selectedThread._id,
+      );
+      await deleteSupportConversation(selectedThread._id);
+      setSelectedThreadId(fallbackThread?._id ?? "");
+      toast.success("Conversation deleted");
+    } catch (caughtError) {
+      toast.error("Could not delete conversation", {
+        description:
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Please try again.",
+      });
+    } finally {
+      setDeletingConversation(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <AdminCard className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-bold text-foreground">
-              Direct messages
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Private support conversations started from Users &amp; Admins or
-              Learner Activity. New learner replies appear here in realtime.
-            </p>
-          </div>
-          <span className="admin-pill">
-            {threads.length} conversation{threads.length === 1 ? "" : "s"}
-            {unreadThreadCount > 0 ? (
-              <span className="ml-2 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
-                {unreadThreadCount} new
-              </span>
-            ) : null}
-          </span>
-        </div>
-
-        <div className="relative max-w-md">
-          <Search
-            size={14}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <input
-            className="h-10 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search learner or message"
-            aria-label="Search direct messages"
-          />
-        </div>
-      </AdminCard>
+      <SupportMessagesToolbar
+        conversationCount={threads.length}
+        unreadThreadCount={unreadThreadCount}
+        search={search}
+        onSearchChange={setSearch}
+      />
 
       {error ? (
         <AdminCard>
@@ -231,7 +269,7 @@ export function SupportMessagesManager() {
       {threads.length > 0 ? (
         <AdminCard className="overflow-hidden p-0">
           <div className="grid lg:grid-cols-[20rem_minmax(0,1fr)]">
-            <aside className="custom-scrollbar max-h-[38rem] overflow-y-auto border-b border-border/60 lg:border-b-0 lg:border-r">
+            <aside className="custom-scrollbar max-h-[20rem] overflow-y-auto border-b border-border/60 lg:max-h-[38rem] lg:border-b-0 lg:border-r">
               {filteredThreads.length === 0 ? (
                 <p className="p-4 text-sm text-muted-foreground">
                   No conversations match your search.
@@ -257,10 +295,18 @@ export function SupportMessagesManager() {
                   thread={selectedThread}
                   sending={sendingReply}
                   togglingReplies={togglingReplies}
+                  deletingMessageId={deletingMessageId}
+                  deletingConversation={deletingConversation}
                   onToggleReplies={(enabled) => {
                     void handleToggleReplies(enabled);
                   }}
                   onSendReply={handleSendReply}
+                  onDeleteMessage={(message) => {
+                    void handleDeleteMessage(message);
+                  }}
+                  onDeleteConversation={() => {
+                    void handleDeleteConversation();
+                  }}
                 />
               ) : (
                 <div className="grid min-h-[32rem] place-items-center p-6 text-center text-sm text-muted-foreground">

@@ -1640,3 +1640,27 @@ button:not(:disabled):active,
     animation: none;
   }
 }
+
+@keyframes support-notification-aura {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.985);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.025);
+  }
+}
+
+.support-notification-aura {
+  animation: support-notification-aura 2.8s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .support-notification-aura {
+    animation: none;
+    opacity: 0.65;
+  }
+}
