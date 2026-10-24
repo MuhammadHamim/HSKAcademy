@@ -995,78 +995,97 @@ export function ExercisesTab({
       {examIsActive && typeof document !== "undefined"
         ? createPortal(
             <div className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-[9999] flex justify-center px-2 sm:top-20">
-              <div className="pointer-events-auto flex min-h-14 max-w-[calc(100vw-1rem)] items-center gap-2 rounded-xl border border-lime-200/90 bg-white/95 px-2 py-1.5 text-stone-900 shadow-xl shadow-lime-900/10 ring-1 ring-stone-900/5 backdrop-blur-md sm:gap-3 sm:px-3 dark:border-lime-400/25 dark:bg-slate-900/92 dark:text-slate-50 dark:ring-white/10">
-                <button
-                  type="button"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-stone-50 text-stone-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300 dark:hover:border-rose-400/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-200"
-                  aria-label="Exit exam"
-                  title="Exit exam"
-                  onClick={() => setShowExamExitConfirm(true)}
-                >
-                  <LogOut size={17} aria-hidden />
-                </button>
-                <div className="min-w-[6.25rem] sm:min-w-36">
-                  <div className="flex items-baseline justify-between gap-2">
+              <div className="pointer-events-auto relative max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-white/70 bg-linear-to-b from-white via-lime-100/85 to-amber-100/75 text-stone-900 shadow-[0_18px_45px_-20px_rgba(101,163,13,0.55)] ring-1 ring-stone-900/5 backdrop-blur-xl dark:border-white/12 dark:from-slate-800/95 dark:via-slate-900/92 dark:to-slate-900/85 dark:text-slate-50 dark:ring-white/10">
+                <span
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-linear-to-b from-white/50 via-white/10 to-transparent dark:from-white/12 dark:via-white/5"
+                  aria-hidden
+                />
+                <span
+                  className="pointer-events-none absolute -left-14 top-0 h-full w-24 -skew-x-12 bg-linear-to-r from-transparent via-white/75 to-transparent dark:via-white/14"
+                  aria-hidden
+                />
+                <span
+                  className="countdown-gloss-sweep pointer-events-none absolute inset-y-0 left-0 w-24 bg-linear-to-r from-transparent via-white/85 to-transparent dark:via-white/20"
+                  aria-hidden
+                />
+                <span
+                  className="pointer-events-none absolute inset-x-3 top-0 h-px bg-linear-to-r from-transparent via-white to-transparent dark:via-white/35"
+                  aria-hidden
+                />
+                <div className="relative flex min-h-14 items-center gap-2 px-2 py-1.5 sm:gap-3 sm:px-3">
+                  <button
+                    type="button"
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50/80 px-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-red-600 shadow-sm transition hover:border-red-300 hover:bg-red-100 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200 dark:hover:bg-red-500/20"
+                    aria-label="Exit exam"
+                    title="Exit exam"
+                    onClick={() => setShowExamExitConfirm(true)}
+                  >
+                    <LogOut size={15} aria-hidden />
+                    Exit
+                  </button>
+                  <div className="min-w-[6.25rem] sm:min-w-36">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p
+                        className={[
+                          "text-[9px] font-bold uppercase tracking-[0.16em] sm:text-[10px]",
+                          isExamTimeCritical
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-lime-700 dark:text-lime-300",
+                        ].join(" ")}
+                      >
+                        {examStatus === "countdown" ? "Starts in" : "Time left"}
+                      </p>
+                      {examStatus === "running" ? (
+                        <span className="hidden text-[10px] font-semibold text-stone-400 sm:inline dark:text-slate-400">
+                          {examDuration} min
+                        </span>
+                      ) : null}
+                    </div>
                     <p
+                      role="timer"
+                      aria-live="assertive"
                       className={[
-                        "text-[9px] font-bold uppercase tracking-[0.16em] sm:text-[10px]",
+                        "mt-0.5 font-black leading-none tabular-nums tracking-tight",
+                        examStatus === "countdown"
+                          ? "text-xl sm:text-2xl"
+                          : "text-2xl sm:text-3xl",
                         isExamTimeCritical
                           ? "text-rose-600 dark:text-rose-400"
-                          : "text-lime-700 dark:text-lime-300",
+                          : "text-stone-900 dark:text-white",
                       ].join(" ")}
                     >
-                      {examStatus === "countdown" ? "Starts in" : "Time left"}
+                      {examStatus === "countdown"
+                        ? formatCountdown(countdownNumber)
+                        : formatCountdown(secondsRemaining)}
                     </p>
-                    {examStatus === "running" ? (
-                      <span className="hidden text-[10px] font-semibold text-stone-400 sm:inline dark:text-slate-400">
-                        {examDuration} min
-                      </span>
-                    ) : null}
+                    <div
+                      className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-stone-200/80 shadow-[inset_0_1px_2px_rgba(15,23,42,0.12)] dark:bg-white/10"
+                      aria-hidden
+                    >
+                      <span
+                        className={[
+                          "block h-full rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] transition-[width] duration-300 ease-linear",
+                          isExamTimeCritical
+                            ? "bg-rose-500 dark:bg-rose-400"
+                            : "bg-linear-to-r from-lime-500 to-amber-400",
+                        ].join(" ")}
+                        style={{ width: `${examTimeProgressPercent}%` }}
+                      />
+                    </div>
                   </div>
-                  <p
-                    role="timer"
-                    aria-live="assertive"
-                    className={[
-                      "mt-0.5 font-black leading-none tabular-nums tracking-tight",
-                      examStatus === "countdown"
-                        ? "text-xl sm:text-2xl"
-                        : "text-2xl sm:text-3xl",
-                      isExamTimeCritical
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-stone-900 dark:text-white",
-                    ].join(" ")}
-                  >
-                    {examStatus === "countdown"
-                      ? formatCountdown(countdownNumber)
-                      : formatCountdown(secondsRemaining)}
-                  </p>
-                  <div
-                    className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-stone-200/80 dark:bg-white/10"
-                    aria-hidden
-                  >
-                    <span
-                      className={[
-                        "block h-full rounded-full transition-[width] duration-300 ease-linear",
-                        isExamTimeCritical
-                          ? "bg-rose-500 dark:bg-rose-400"
-                          : "bg-linear-to-r from-lime-500 to-amber-400",
-                      ].join(" ")}
-                      style={{ width: `${examTimeProgressPercent}%` }}
-                    />
-                  </div>
+                  <div className="h-8 w-px shrink-0 bg-stone-200 dark:bg-white/15" />
+                  <ListeningStickyAudioPlayer
+                    compact
+                    controlsDisabled={examStatus !== "running"}
+                    audioUrls={listeningAudioUrls}
+                    fallbackText={lessonTitleZh ?? "Listening"}
+                    externalToggleSignal={listeningToggleSignal}
+                    onPlaybackStateChange={({ isPlaying, hasAudio }) => {
+                      setIsStickyAudioPlaying(isPlaying);
+                      setHasStickyAudio(hasAudio);
+                    }}
+                  />
                 </div>
-                <div className="h-8 w-px shrink-0 bg-stone-200 dark:bg-white/15" />
-                <ListeningStickyAudioPlayer
-                  compact
-                  controlsDisabled={examStatus !== "running"}
-                  audioUrls={listeningAudioUrls}
-                  fallbackText={lessonTitleZh ?? "Listening"}
-                  externalToggleSignal={listeningToggleSignal}
-                  onPlaybackStateChange={({ isPlaying, hasAudio }) => {
-                    setIsStickyAudioPlaying(isPlaying);
-                    setHasStickyAudio(hasAudio);
-                  }}
-                />
               </div>
             </div>,
             document.body,
@@ -1226,34 +1245,48 @@ export function ExercisesTab({
 
       {showExamExitConfirm && typeof document !== "undefined"
         ? createPortal(
-            <div className="fixed inset-0 z-[10000] grid place-items-center bg-slate-950/75 p-3 backdrop-blur-sm">
+            <div className="fixed inset-0 z-[10000] grid place-items-center bg-stone-950/55 p-3 backdrop-blur-md">
               <section
                 role="alertdialog"
                 aria-modal="true"
                 aria-labelledby="exam-exit-title"
-                className="grid w-full max-w-md gap-3 rounded-2xl border border-rose-200 bg-white p-5 shadow-2xl dark:border-rose-900 dark:bg-slate-900"
+                className="grid w-full max-w-md gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl shadow-stone-950/20 dark:border-slate-700 dark:bg-slate-900"
               >
-                <h2
-                  id="exam-exit-title"
-                  className="text-xl font-black text-slate-900 dark:text-white"
-                >
-                  Exit this exam?
-                </h2>
-                <p className="text-sm text-slate-700 dark:text-slate-200">
+                <span
+                  className="h-1 w-14 rounded-full bg-linear-to-r from-red-400 via-rose-500 to-amber-400"
+                  aria-hidden
+                />
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-red-200 bg-red-50 text-red-600 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200">
+                    <LogOut size={20} aria-hidden />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-300">
+                      Leave test
+                    </p>
+                    <h2
+                      id="exam-exit-title"
+                      className="mt-1 text-xl font-black text-stone-900 dark:text-white"
+                    >
+                      Exit this exam?
+                    </h2>
+                  </div>
+                </div>
+                <p className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-sm leading-relaxed text-stone-700 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-slate-200">
                   This attempt will end without a score. You can return to
                   practice or start a new test later.
                 </p>
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2 border-t border-stone-200/80 pt-3 dark:border-slate-700">
                   <button
                     type="button"
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"
+                    className="inline-flex h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                     onClick={() => setShowExamExitConfirm(false)}
                   >
                     Keep taking test
                   </button>
                   <button
                     type="button"
-                    className="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-red-700/80 bg-red-600 px-4 text-sm font-bold text-white shadow-md shadow-red-900/20 transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
                     onClick={() => {
                       window.speechSynthesis?.cancel();
                       setExamModeActive(false);
@@ -1269,6 +1302,7 @@ export function ExercisesTab({
                       });
                     }}
                   >
+                    <LogOut size={15} aria-hidden />
                     Exit exam
                   </button>
                 </div>

@@ -12,7 +12,7 @@ const TEST_PAPER_DURATION_BY_HSK_LEVEL: Record<number, number> = {
   1: 40,
   2: 55,
   3: 90,
-  4: 105,
+  4: 100,
 };
 
 export default function TestPaperPage() {

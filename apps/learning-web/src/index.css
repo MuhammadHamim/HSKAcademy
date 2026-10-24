@@ -251,6 +251,32 @@ button:not(:disabled):active,
   }
 }
 
+@keyframes countdown-gloss-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-180%) skewX(-14deg);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(720%) skewX(-14deg);
+  }
+}
+
+.countdown-gloss-sweep {
+  animation: countdown-gloss-sweep 1.6s cubic-bezier(0.22, 1, 0.36, 1) 160ms 1
+    both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown-gloss-sweep {
+    display: none;
+  }
+}
+
 .skeleton-block {
   --skeleton-base: color-mix(in oklab, var(--card) 76%, var(--muted) 24%);
   --skeleton-highlight: color-mix(
