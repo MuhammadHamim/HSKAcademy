@@ -827,6 +827,37 @@ export default function VocabGymPage() {
     [persistPractices, savedPractices, toastError, toastInfo],
   );
 
+  const renamePractice = useCallback(
+    async (practiceId: ID, name: string) => {
+      const cleanName = sanitizePracticeName(name);
+      if (!cleanName) {
+        toastError("Title not saved", "Enter a title for this practice.");
+        return false;
+      }
+
+      try {
+        const updatedAt = new Date().toISOString();
+        const nextPractices = savedPractices.map((entry) => {
+          return entry.id === practiceId
+            ? { ...entry, name: cleanName, updatedAt }
+            : entry;
+        });
+        await persistPractices(nextPractices);
+        toastSuccess("Practice title updated", cleanName);
+        return true;
+      } catch (caughtError) {
+        toastError(
+          "Title update failed",
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Could not save this practice title.",
+        );
+        return false;
+      }
+    },
+    [persistPractices, savedPractices, toastError, toastSuccess],
+  );
+
   const startPractice = useCallback(
     async (practiceId: ID) => {
       const targetPractice = savedPractices.find(
@@ -1299,6 +1330,7 @@ export default function VocabGymPage() {
                 void startPractice(practiceId);
               }}
               onDelete={deletePractice}
+              onRename={renamePractice}
             />
           </aside>
         </TabsContent>

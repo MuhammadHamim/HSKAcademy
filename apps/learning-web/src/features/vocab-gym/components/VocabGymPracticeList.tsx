@@ -1,4 +1,5 @@
-import { CheckCircle2, PlayCircle, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Check, CheckCircle2, Pencil, PlayCircle, Trash2, X } from "lucide-react";
 import type { ID, IVocabGymPracticeConfig } from "@repo/types";
 
 type VocabGymPracticeListProps = {
@@ -7,6 +8,7 @@ type VocabGymPracticeListProps = {
   busy?: boolean;
   onStart: (practiceId: ID) => void;
   onDelete: (practiceId: ID) => Promise<void>;
+  onRename: (practiceId: ID, name: string) => Promise<boolean>;
 };
 
 function resolveLessonScopeLabel(practice: IVocabGymPracticeConfig): string {
@@ -62,7 +64,71 @@ export function VocabGymPracticeList({
   busy = false,
   onStart,
   onDelete,
+  onRename,
 }: VocabGymPracticeListProps) {
+  const [editingPracticeId, setEditingPracticeId] = useState<ID | null>(null);
+  const [draftName, setDraftName] = useState("");
+
+  const renderPracticeTitle = (practice: IVocabGymPracticeConfig) => {
+    if (editingPracticeId !== practice.id) {
+      return (
+        <div className="flex items-center gap-1.5">
+          <p className="text-sm font-semibold text-foreground">{practice.name}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setDraftName(practice.name);
+              setEditingPracticeId(practice.id);
+            }}
+            disabled={busy}
+            aria-label={`Edit title for ${practice.name}`}
+            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Pencil size={13} aria-hidden />
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <form
+        className="flex flex-wrap items-center gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onRename(practice.id, draftName).then((saved) => {
+            if (saved) setEditingPracticeId(null);
+          });
+        }}
+      >
+        <input
+          autoFocus
+          value={draftName}
+          maxLength={80}
+          aria-label="Practice title"
+          onChange={(event) => setDraftName(event.target.value)}
+          className="h-8 w-56 max-w-full rounded-md border border-input bg-background px-2 text-sm font-semibold text-foreground outline-none focus:ring-2 focus:ring-ring"
+        />
+        <button
+          type="submit"
+          disabled={busy || !draftName.trim()}
+          aria-label="Save practice title"
+          className="inline-flex size-8 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Check size={14} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditingPracticeId(null)}
+          disabled={busy}
+          aria-label="Cancel title edit"
+          className="inline-flex size-8 items-center justify-center rounded-md border border-border text-muted-foreground disabled:opacity-60"
+        >
+          <X size={14} aria-hidden />
+        </button>
+      </form>
+    );
+  };
+
   if (practices.length < 1) {
     return (
       <div className="rounded-md border border-dashed border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
@@ -112,9 +178,7 @@ export function VocabGymPracticeList({
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {practice.name}
-                </p>
+                {renderPracticeTitle(practice)}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {practice.targetCount} words · {practice.courseIds.length}{" "}
                   course
@@ -189,9 +253,7 @@ export function VocabGymPracticeList({
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {practice.name}
-                </p>
+                {renderPracticeTitle(practice)}
                 <p className="mt-1 text-xs text-muted-foreground">
                   {practice.targetCount} words · {practice.courseIds.length}{" "}
                   course
