@@ -1,15 +1,17 @@
-﻿import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { Link, useLoaderData, useNavigate, useParams } from "react-router";
 import {
   BookOpenText,
   Brain,
   CheckCircle2,
+  FileText,
   Languages,
   LibraryBig,
   PenSquare,
   type LucideIcon,
 } from "lucide-react";
+import { preloadLearningRoute } from "@/Route/route-preload";
 import type {
   ID,
   ILesson,
@@ -878,12 +880,33 @@ export function LessonPage() {
         data-motion-item
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-black tracking-tight text-stone-900 dark:text-foreground">
+          <h2 className="shrink-0 whitespace-nowrap text-lg font-black tracking-tight text-stone-900 sm:text-xl dark:text-foreground">
             Jump to lesson
           </h2>
-          <span className="inline-flex rounded-md border border-stone-200 bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700 dark:border-border dark:bg-muted dark:text-foreground">
-            {data.lessons.length} lessons
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden rounded-md border border-stone-200 bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700 sm:inline-flex dark:border-border dark:bg-muted dark:text-foreground">
+              {data.lessons.length} lessons
+            </span>
+            <Link
+              aria-label={`Open HSK ${data.course.level} test papers`}
+              title={`Open HSK ${data.course.level} test papers`}
+              className="test-paper-tab group inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2.5 text-[11px] font-black uppercase tracking-[0.1em] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
+              to={`/course/${data.course.slug}/test-papers`}
+              onMouseEnter={() => {
+                preloadLearningRoute(`/course/${data.course.slug}/test-papers`);
+              }}
+              onFocus={() => {
+                preloadLearningRoute(`/course/${data.course.slug}/test-papers`);
+              }}
+            >
+              <FileText
+                size={12}
+                aria-hidden
+                className="hidden min-[360px]:block"
+              />
+              Test Paper
+            </Link>
+          </div>
         </div>
 
         <div className="custom-scrollbar flex items-center gap-2 overflow-x-auto pb-1">

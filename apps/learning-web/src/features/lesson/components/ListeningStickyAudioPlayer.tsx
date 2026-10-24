@@ -471,7 +471,7 @@ export function ListeningStickyAudioPlayer({
       {compact ? (
         <button
           type="button"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-lime-300/70 bg-lime-50 text-lime-700 transition hover:bg-lime-100 hover:text-lime-800 disabled:cursor-not-allowed disabled:opacity-40 dark:border-lime-400/30 dark:bg-lime-500/15 dark:text-lime-200 dark:hover:bg-lime-500/25"
           aria-label={
             isPlaying ? "Pause listening audio" : "Play listening audio"
           }

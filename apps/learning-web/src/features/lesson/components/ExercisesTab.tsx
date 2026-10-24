@@ -6,7 +6,7 @@ import {
   type CSSProperties,
 } from "react";
 import { gsap } from "gsap";
-import { CheckCircle2, LogOut, Timer } from "lucide-react";
+import { CheckCircle2, LogOut, Play, Timer } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { ExerciseType, IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
@@ -34,6 +34,7 @@ import {
 
 const EXERCISE_SECTIONS = ["Listening", "Reading", "Writing"] as const;
 const MAX_LISTENING_AUDIO_TRACKS = 5;
+const EXAM_TIME_CRITICAL_SECONDS = 5 * 60;
 
 export type ExerciseSectionTab = (typeof EXERCISE_SECTIONS)[number];
 type ExerciseVisibilityKey = keyof Pick<
@@ -514,6 +515,23 @@ export function ExercisesTab({
   );
   const examIsActive = examStatus === "countdown" || examStatus === "running";
   const examControlsLocked = examIsActive || examStatus === "submitted";
+  const examTimeProgressPercent = useMemo(() => {
+    if (examStatus === "countdown") {
+      return Math.min(100, Math.max(0, ((5 - countdownNumber) / 5) * 100));
+    }
+
+    if (examStatus !== "running" || examDuration <= 0) {
+      return 0;
+    }
+
+    const totalSeconds = examDuration * 60;
+    return Math.min(
+      100,
+      Math.max(0, (1 - secondsRemaining / totalSeconds) * 100),
+    );
+  }, [countdownNumber, examDuration, examStatus, secondsRemaining]);
+  const isExamTimeCritical =
+    examStatus === "running" && secondsRemaining <= EXAM_TIME_CRITICAL_SECONDS;
 
   const submitExamAnswers = (automatic: boolean) => {
     if (!panelRef.current || examStatus === "submitted") return;
@@ -953,13 +971,11 @@ export function ExercisesTab({
     <div className="grid gap-2.5">
       <div ref={sectionTopRef} />
       {examStatus === "idle" ? (
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/80 px-3 py-2 dark:border-indigo-900 dark:bg-indigo-950/20">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
-            <Timer
-              size={16}
-              className="text-indigo-600 dark:text-indigo-300"
-              aria-hidden
-            />
+        <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-lg border border-lime-200/90 bg-linear-to-r from-lime-50 via-amber-50/70 to-white px-3 py-2 dark:border-lime-400/25 dark:from-lime-500/10 dark:via-amber-500/5 dark:to-slate-900/40">
+          <div className="flex items-center gap-2 text-xs font-medium text-stone-700 dark:text-slate-200">
+            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-lime-100 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300">
+              <Timer size={14} aria-hidden />
+            </span>
             <span>Practice freely or start a timed exam.</span>
           </div>
           <button
@@ -968,7 +984,7 @@ export function ExercisesTab({
               setExamDuration(examTimeLimitMinutes ?? 30);
               setShowExamSetup(true);
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-indigo-600 bg-indigo-700 px-3 text-xs font-bold text-white shadow-sm shadow-indigo-900/20 transition hover:-translate-y-px hover:bg-indigo-800 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 motion-safe:animate-pulse"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-3 text-xs font-black text-lime-950 shadow-sm shadow-lime-600/20 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:border-lime-300/50 dark:focus-visible:ring-offset-slate-900"
           >
             <Timer size={14} aria-hidden />
             Test Mode
@@ -979,30 +995,67 @@ export function ExercisesTab({
       {examIsActive && typeof document !== "undefined"
         ? createPortal(
             <div className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-[9999] flex justify-center px-2 sm:top-20">
-              <div className="pointer-events-auto flex min-h-14 max-w-[calc(100vw-1rem)] items-center gap-2 rounded-xl border border-white/15 bg-slate-950/95 px-2 py-1.5 text-white shadow-2xl shadow-slate-950/40 ring-1 ring-black/15 backdrop-blur-md sm:gap-3 sm:px-3">
+              <div className="pointer-events-auto flex min-h-14 max-w-[calc(100vw-1rem)] items-center gap-2 rounded-xl border border-lime-200/90 bg-white/95 px-2 py-1.5 text-stone-900 shadow-xl shadow-lime-900/10 ring-1 ring-stone-900/5 backdrop-blur-md sm:gap-3 sm:px-3 dark:border-lime-400/25 dark:bg-slate-900/92 dark:text-slate-50 dark:ring-white/10">
                 <button
                   type="button"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-rose-300/40 bg-rose-500/15 text-rose-100 transition hover:bg-rose-500/30"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-stone-50 text-stone-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300 dark:hover:border-rose-400/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-200"
                   aria-label="Exit exam"
                   title="Exit exam"
                   onClick={() => setShowExamExitConfirm(true)}
                 >
                   <LogOut size={17} aria-hidden />
                 </button>
-                <div className="min-w-[5.75rem] text-center sm:min-w-32">
-                  <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-rose-200 sm:text-[10px]">
-                    {examStatus === "countdown" ? "Starts in" : "Time left"}
-                  </p>
+                <div className="min-w-[6.25rem] sm:min-w-36">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p
+                      className={[
+                        "text-[9px] font-bold uppercase tracking-[0.16em] sm:text-[10px]",
+                        isExamTimeCritical
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-lime-700 dark:text-lime-300",
+                      ].join(" ")}
+                    >
+                      {examStatus === "countdown" ? "Starts in" : "Time left"}
+                    </p>
+                    {examStatus === "running" ? (
+                      <span className="hidden text-[10px] font-semibold text-stone-400 sm:inline dark:text-slate-400">
+                        {examDuration} min
+                      </span>
+                    ) : null}
+                  </div>
                   <p
+                    role="timer"
                     aria-live="assertive"
-                    className="font-mono text-xl font-black tabular-nums leading-tight sm:text-2xl"
+                    className={[
+                      "mt-0.5 font-black leading-none tabular-nums tracking-tight",
+                      examStatus === "countdown"
+                        ? "text-xl sm:text-2xl"
+                        : "text-2xl sm:text-3xl",
+                      isExamTimeCritical
+                        ? "text-rose-600 dark:text-rose-400"
+                        : "text-stone-900 dark:text-white",
+                    ].join(" ")}
                   >
                     {examStatus === "countdown"
-                      ? `0:0${countdownNumber}`
+                      ? formatCountdown(countdownNumber)
                       : formatCountdown(secondsRemaining)}
                   </p>
+                  <div
+                    className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-stone-200/80 dark:bg-white/10"
+                    aria-hidden
+                  >
+                    <span
+                      className={[
+                        "block h-full rounded-full transition-[width] duration-300 ease-linear",
+                        isExamTimeCritical
+                          ? "bg-rose-500 dark:bg-rose-400"
+                          : "bg-linear-to-r from-lime-500 to-amber-400",
+                      ].join(" ")}
+                      style={{ width: `${examTimeProgressPercent}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-8 w-px shrink-0 bg-white/15" />
+                <div className="h-8 w-px shrink-0 bg-stone-200 dark:bg-white/15" />
                 <ListeningStickyAudioPlayer
                   compact
                   controlsDisabled={examStatus !== "running"}
@@ -1022,27 +1075,36 @@ export function ExercisesTab({
 
       {showExamSetup ? (
         <div
-          className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/70 p-3 backdrop-blur-sm"
+          className="fixed inset-0 z-[120] grid place-items-center bg-stone-950/55 p-3 backdrop-blur-sm"
           role="presentation"
         >
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="exam-rules-title"
-            className="grid max-h-[92vh] w-full max-w-xl gap-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            className="grid max-h-[92vh] w-full max-w-xl gap-4 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl shadow-stone-950/20 dark:border-slate-700 dark:bg-slate-900"
           >
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-fuchsia-700 dark:text-fuchsia-300">
-                Test Mode · {allQuestionCount} questions
-              </p>
-              <h2
-                id="exam-rules-title"
-                className="mt-1 text-2xl font-black text-slate-900 dark:text-white"
-              >
-                Before you begin
-              </h2>
+            <span
+              className="h-1 w-14 rounded-full bg-linear-to-r from-lime-400 via-lime-500 to-amber-400"
+              aria-hidden
+            />
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-lime-200 bg-lime-50 text-lime-700 dark:border-lime-400/30 dark:bg-lime-500/15 dark:text-lime-300">
+                <Timer size={20} aria-hidden />
+              </span>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-lime-700 dark:text-lime-300">
+                  Test Mode · {allQuestionCount} questions
+                </p>
+                <h2
+                  id="exam-rules-title"
+                  className="mt-1 text-2xl font-black text-stone-900 dark:text-white"
+                >
+                  Before you begin
+                </h2>
+              </div>
             </div>
-            <ul className="grid list-disc gap-1.5 pl-5 text-sm text-slate-700 dark:text-slate-200">
+            <ul className="grid list-disc gap-1.5 pl-5 text-sm leading-relaxed text-stone-700 marker:text-lime-500 dark:text-slate-200 dark:marker:text-lime-400">
               <li>
                 Your timer stays visible while you work. When it reaches zero,
                 your answers are submitted automatically.
@@ -1066,7 +1128,7 @@ export function ExercisesTab({
                 </li>
               ) : null}
             </ul>
-            <label className="grid gap-1 text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <label className="grid gap-1.5 text-sm font-semibold text-stone-800 dark:text-slate-100">
               Time limit (minutes)
               <input
                 type="number"
@@ -1083,31 +1145,32 @@ export function ExercisesTab({
                     ),
                   );
                 }}
-                className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-lg dark:border-slate-600 dark:bg-slate-800"
+                className="h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-lg font-semibold text-stone-900 transition focus:border-lime-500 focus:outline-none focus:ring-2 focus:ring-lime-500/30 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
               />
               {examTimeLimitMinutes ? (
-                <span className="text-xs font-normal text-slate-500">
+                <span className="text-xs font-normal text-stone-500 dark:text-slate-400">
                   You may reduce the {examTimeLimitMinutes}-minute maximum.
                 </span>
               ) : (
-                <span className="text-xs font-normal text-slate-500">
+                <span className="text-xs font-normal text-stone-500 dark:text-slate-400">
                   Choose between 1 and 180 minutes for this session.
                 </span>
               )}
             </label>
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-stone-200/80 pt-3 dark:border-slate-700">
               <button
                 type="button"
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-600"
+                className="inline-flex h-11 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-600 transition hover:bg-stone-50 hover:text-stone-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 onClick={() => setShowExamSetup(false)}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="rounded-lg bg-fuchsia-700 px-4 py-2 text-sm font-bold text-white shadow-md hover:bg-fuchsia-800"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-5 text-sm font-black text-lime-950 shadow-md shadow-lime-600/25 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
                 onClick={startExamCountdown}
               >
+                <Play size={15} aria-hidden />
                 I understand · Start test
               </button>
             </div>
@@ -1116,19 +1179,19 @@ export function ExercisesTab({
       ) : null}
 
       {isManualSubmitConfirmOpen ? (
-        <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/65 p-3 backdrop-blur-md">
+        <div className="fixed inset-0 z-[130] grid place-items-center bg-stone-950/55 p-3 backdrop-blur-md">
           <section
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="exam-submit-title"
-            className="grid w-full max-w-md gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-2xl shadow-slate-950/20 dark:border-slate-700 dark:bg-slate-900"
+            className="grid w-full max-w-md gap-4 rounded-xl border border-lime-200/80 bg-white p-5 shadow-2xl shadow-stone-950/20 dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-lime-200 bg-lime-50 text-lime-700 dark:border-lime-400/30 dark:bg-lime-500/15 dark:text-lime-300">
                 <CheckCircle2 aria-hidden="true" size={23} />
               </span>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">Final step</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-lime-700 dark:text-lime-300">Final step</p>
                 <h2 id="exam-submit-title" className="mt-1 text-xl font-black text-slate-900 dark:text-white">Submit this test?</h2>
               </div>
             </div>
@@ -1140,7 +1203,7 @@ export function ExercisesTab({
             <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 onClick={() => {
                   setIsManualSubmitConfirmOpen(false);
                   setShowUnansweredWarning(false);
@@ -1150,9 +1213,10 @@ export function ExercisesTab({
               </button>
               <button
                 type="button"
-                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-4 text-sm font-black text-lime-950 shadow-md shadow-lime-600/25 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
                 onClick={() => submitExamAnswers(false)}
               >
+                <CheckCircle2 aria-hidden="true" size={16} />
                 Submit once
               </button>
             </div>
@@ -1216,25 +1280,25 @@ export function ExercisesTab({
 
       {examStatus === "submitted" && examResult ? (
         <section
-          className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-700 dark:bg-slate-900"
+          className="grid gap-4 rounded-xl border border-lime-200/80 bg-white p-4 shadow-sm sm:p-5 dark:border-lime-400/25 dark:bg-slate-900"
           aria-live="polite"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+              <p className="text-xs font-bold uppercase tracking-wider text-lime-700 dark:text-lime-300">
                 Test submitted {examResult.automatic ? "automatically" : ""}
               </p>
               <h3 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
                 Score: {examResult.score}/{examResult.total}
               </h3>
             </div>
-            <span className="rounded-lg bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">
+            <span className="rounded-lg border border-lime-200 bg-lime-50 px-3 py-2 text-sm font-bold text-lime-800 dark:border-lime-400/30 dark:bg-lime-500/15 dark:text-lime-100">
               {examResult.correctPercent}% correct
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/70">
-              <strong className="block text-lg text-teal-700 dark:text-teal-300">{examResult.correct}</strong>
+              <strong className="block text-lg text-lime-700 dark:text-lime-300">{examResult.correct}</strong>
               <span className="text-xs text-slate-600 dark:text-slate-300">
                 Correct · {examResult.correctPercent}%
               </span>
@@ -1268,7 +1332,7 @@ export function ExercisesTab({
               the given words).
             </p>
           ) : null}
-          <details ref={answerReviewRef} tabIndex={-1} className="scroll-mt-28 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-700 dark:bg-slate-800/60">
+          <details ref={answerReviewRef} tabIndex={-1} className="scroll-mt-28 rounded-lg border border-lime-200/70 bg-lime-50/40 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-lime-500 dark:border-lime-400/20 dark:bg-slate-800/60">
             <summary className="cursor-pointer font-bold text-slate-800 dark:text-slate-100">
               Review your submitted answers
             </summary>
@@ -1277,7 +1341,7 @@ export function ExercisesTab({
                 ([questionId, answer]) => (
                   <p
                     key={questionId}
-                    className="rounded-md bg-teal-50 px-2 py-1 text-xs dark:bg-teal-950/40"
+                    className="rounded-md bg-white/80 px-2 py-1 text-xs dark:bg-lime-500/10"
                   >
                     <strong>{questionId}:</strong> {answer || "No answer"}
                   </p>
@@ -1293,7 +1357,7 @@ export function ExercisesTab({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-bold text-white transition hover:bg-teal-800"
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-4 text-sm font-black text-lime-950 shadow-sm shadow-lime-600/20 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-md"
               onClick={() => {
                 const blob = new Blob(
                   [
@@ -1317,7 +1381,7 @@ export function ExercisesTab({
             </button>
             <button
               type="button"
-              className="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-bold text-emerald-900 hover:bg-emerald-100 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-900 transition hover:bg-amber-100 dark:border-amber-400/40 dark:bg-amber-500/10 dark:text-amber-100 dark:hover:bg-amber-500/20"
               onClick={() => {
                 setExamStatus("idle");
                 setExamModeActive(false);
@@ -1328,7 +1392,7 @@ export function ExercisesTab({
               Retake this test
             </button>
           </div>
-          <p className="text-[11px] text-emerald-900/75 dark:text-emerald-200/75">
+          <p className="text-[11px] text-stone-500 dark:text-slate-400">
             This attempt has been saved on this device. Each retake creates a
             separate result.
           </p>
@@ -1610,13 +1674,13 @@ export function ExercisesTab({
           })}
 
           {examStatus === "running" ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/60">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-lime-200/80 bg-linear-to-r from-lime-50/80 via-white to-amber-50/70 px-3 py-2.5 dark:border-lime-400/25 dark:from-lime-500/10 dark:via-slate-900/40 dark:to-amber-500/10">
+              <p className="text-sm font-medium text-stone-700 dark:text-slate-200">
                 Answers are saved when you submit the whole test.
               </p>
               <button
                 type="button"
-                className="rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-4 text-sm font-black text-lime-950 shadow-sm shadow-lime-600/20 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
                 onClick={() => {
                   const panel = panelRef.current;
                   const selectedChoices =
