@@ -34,7 +34,7 @@ export default function TestPaperPage() {
 
   return (
     <section className="grid gap-4">
-      <header className="rounded-md border border-slate-200 bg-linear-to-br from-white via-slate-50 to-sky-50/70 p-5 shadow-sm dark:border-slate-600/70 dark:from-slate-800 dark:via-slate-800/95 dark:to-teal-950/35">
+      <header className="rounded-md border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
           HSK {course.level} Test Paper
         </p>
