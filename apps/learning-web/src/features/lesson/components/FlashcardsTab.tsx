@@ -579,11 +579,11 @@ export function FlashcardsTab({
   }
 
   return (
-    <div className="grid min-w-0 gap-3 rounded-md border border-slate-200 bg-linear-to-br from-white via-slate-50 to-teal-50/45 p-4 shadow-sm sm:p-5 dark:border-slate-600/70 dark:from-slate-800 dark:via-slate-800/95 dark:to-teal-950/25">
+    <div className="grid min-w-0 gap-3 rounded-md border border-indigo-200/80 bg-linear-to-br from-white via-slate-50 to-indigo-50/60 p-4 shadow-sm sm:p-5 dark:border-indigo-900/70 dark:from-slate-800 dark:via-slate-800/95 dark:to-indigo-950/35">
       {/* Top controls bar - more compact */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-100">
+          <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/55 dark:text-indigo-100">
             <Sparkles size={12} aria-hidden />
             {index + 1}/{deck.length}
           </span>
@@ -641,9 +641,9 @@ export function FlashcardsTab({
       </div>
 
       {/* Progress bar */}
-      <div className="h-1 overflow-hidden rounded-md bg-slate-200 dark:bg-slate-600/80">
+      <div className="h-1 overflow-hidden rounded-md bg-indigo-100 dark:bg-slate-600/80">
         <div
-          className="h-full rounded-md bg-linear-to-r from-teal-500 via-teal-600 to-cyan-700 transition-[width] duration-300 ease-out"
+          className="h-full rounded-md bg-linear-to-r from-indigo-500 via-blue-600 to-violet-600 transition-[width] duration-300 ease-out"
           style={{ width: `${deckProgressPercent}%` }}
         />
       </div>
@@ -651,7 +651,7 @@ export function FlashcardsTab({
       {/* Card container */}
       <div
         ref={cardViewportRef}
-        className="grid min-w-0 gap-2 rounded-md border border-slate-200 bg-white/75 p-3 dark:border-slate-600/70 dark:bg-slate-700/55"
+        className="grid min-w-0 gap-2 rounded-md border border-indigo-200/80 bg-indigo-50/45 p-3 dark:border-indigo-900/70 dark:bg-slate-700/60"
       >
         <div className="text-center text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500 dark:text-muted-foreground">
           Vocabulary card
@@ -660,10 +660,10 @@ export function FlashcardsTab({
           <button
             ref={cardButtonRef}
             type="button"
-            className="group relative grid min-h-56 w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-teal-200 bg-linear-to-br from-slate-50 via-teal-50 to-sky-50 p-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-lg active:translate-y-0.5 perspective-[1400px] sm:min-h-64 sm:p-5 dark:border-teal-800/80 dark:from-slate-700 dark:via-slate-700/95 dark:to-teal-950/60 dark:hover:border-teal-600 dark:hover:shadow-[0_16px_32px_rgba(20,83,75,0.22)]"
+            className="group relative grid min-h-56 w-full max-w-3xl cursor-pointer place-items-center rounded-md border border-indigo-200 bg-linear-to-br from-indigo-100 via-sky-100 to-violet-100 p-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg active:translate-y-0.5 perspective-[1400px] sm:min-h-64 sm:p-5 dark:border-indigo-400/40 dark:from-indigo-950/85 dark:via-slate-800 dark:to-violet-950/70 dark:hover:border-indigo-300/60 dark:hover:shadow-[0_16px_32px_rgba(79,70,229,0.22)]"
             onClick={handleFlipCard}
           >
-            <span className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-md border border-teal-200 bg-white/85 text-teal-800 transition-colors group-hover:border-teal-300 group-hover:bg-teal-100 dark:border-teal-800 dark:bg-slate-800/80 dark:text-teal-100 dark:group-hover:border-teal-600 dark:group-hover:bg-teal-900/60 dark:group-hover:text-teal-50">
+            <span className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-md border border-indigo-200 bg-white/85 text-indigo-800 transition-colors group-hover:border-indigo-300 group-hover:bg-indigo-100 dark:border-indigo-700 dark:bg-slate-800/85 dark:text-indigo-100 dark:group-hover:border-indigo-500 dark:group-hover:bg-indigo-900/70 dark:group-hover:text-white">
               <Volume2 size={13} aria-hidden />
             </span>
 
@@ -675,7 +675,7 @@ export function FlashcardsTab({
                 <div className="grid justify-items-center gap-2 px-1">
                   <div
                     className={[
-                      "wrap-break-word font-normal leading-tight tracking-tight text-teal-900 dark:text-teal-100",
+                      "wrap-break-word font-normal leading-tight tracking-tight text-indigo-950 dark:text-indigo-50",
                       direction === "zh-en"
                         ? "hanzi-text text-5xl sm:text-7xl lg:text-8xl"
                         : direction === "en-zh"
@@ -685,7 +685,7 @@ export function FlashcardsTab({
                   >
                     {resolveFrontText(current, direction)}
                   </div>
-                  <div className="text-[10px] font-semibold lowercase tracking-[0.14em] text-slate-600 dark:text-teal-200">
+                  <div className="text-[10px] font-semibold lowercase tracking-[0.14em] text-indigo-700 dark:text-indigo-200">
                     {resolveFrontHint(direction)}
                   </div>
                 </div>
@@ -696,7 +696,7 @@ export function FlashcardsTab({
                   <div className="text-lg font-medium text-stone-700 sm:text-xl dark:text-stone-200">
                     {resolveBackPrimaryText(current, direction)}
                   </div>
-                  <div className="text-xl font-medium lowercase tracking-[0.08em] text-teal-800 sm:text-2xl dark:text-teal-200">
+                  <div className="text-xl font-medium lowercase tracking-[0.08em] text-violet-800 sm:text-2xl dark:text-violet-200">
                     {resolveBackSecondaryText(current, direction)}
                   </div>
                   <span className="inline-flex rounded-md border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-700 dark:border-border dark:bg-card/80 dark:text-foreground">
@@ -759,7 +759,7 @@ export function FlashcardsTab({
         </button>
         <button
           type="button"
-          className="inline-flex h-8 min-w-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-teal-300 bg-teal-50 px-2 text-[10px] font-semibold text-teal-800 shadow-sm transition-all duration-200 hover:bg-teal-100 active:translate-y-0.5 sm:w-auto sm:px-2.5 sm:text-[11px] dark:border-teal-700 dark:bg-teal-900/55 dark:text-teal-100 dark:hover:border-teal-600 dark:hover:bg-teal-800/70 dark:hover:text-teal-50"
+          className="inline-flex h-8 min-w-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-indigo-300 bg-indigo-50 px-2 text-[10px] font-semibold text-indigo-800 shadow-sm transition-all duration-200 hover:bg-indigo-100 active:translate-y-0.5 sm:w-auto sm:px-2.5 sm:text-[11px] dark:border-indigo-700 dark:bg-indigo-900/55 dark:text-indigo-100 dark:hover:border-indigo-500 dark:hover:bg-indigo-800/70 dark:hover:text-white"
           onClick={handleFlipCard}
         >
           Flip
