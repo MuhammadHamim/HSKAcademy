@@ -6,7 +6,7 @@ import {
   type CSSProperties,
 } from "react";
 import { gsap } from "gsap";
-import { LogOut, Timer } from "lucide-react";
+import { CheckCircle2, LogOut, Timer } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { ExerciseType, IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
@@ -423,6 +423,19 @@ export function ExercisesTab({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const sectionTopRef = useRef<HTMLDivElement | null>(null);
   const sectionPanelRef = useRef<HTMLDivElement | null>(null);
+  const answerReviewRef = useRef<HTMLDetailsElement | null>(null);
+
+  useEffect(() => {
+    if (examStatus !== "submitted" || !examResult) return;
+    const frame = window.requestAnimationFrame(() => {
+      const review = answerReviewRef.current;
+      if (!review) return;
+      review.open = true;
+      review.scrollIntoView({ behavior: "smooth", block: "center" });
+      review.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [examResult, examStatus]);
 
   useEffect(
     () => () => {
@@ -1103,20 +1116,23 @@ export function ExercisesTab({
       ) : null}
 
       {isManualSubmitConfirmOpen ? (
-        <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/70 p-3 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/65 p-3 backdrop-blur-md">
           <section
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="exam-submit-title"
-            className="grid w-full max-w-md gap-3 rounded-2xl border border-rose-200 bg-white p-5 shadow-2xl dark:border-rose-900 dark:bg-slate-900"
+            className="grid w-full max-w-md gap-4 overflow-hidden rounded-2xl border border-slate-200 bg-linear-to-br from-white via-slate-50 to-sky-50 p-5 shadow-2xl shadow-slate-950/20 dark:border-slate-600 dark:from-slate-800 dark:via-slate-800 dark:to-teal-950"
           >
-            <h2
-              id="exam-submit-title"
-              className="text-xl font-black text-slate-900 dark:text-white"
-            >
-              Submit this test?
-            </h2>
-            <p className="text-sm text-slate-700 dark:text-slate-200">
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-teal-100 text-teal-700 dark:bg-teal-900/70 dark:text-teal-200">
+                <CheckCircle2 aria-hidden="true" size={23} />
+              </span>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">Final step</p>
+                <h2 id="exam-submit-title" className="mt-1 text-xl font-black text-slate-900 dark:text-white">Submit this test?</h2>
+              </div>
+            </div>
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {showUnansweredWarning
                 ? "Some questions may be unanswered. You can return to fill them in, or submit now; blank answers count as wrong."
                 : "You can submit this attempt only once. Your answers will be checked and the results will be shown."}
@@ -1124,7 +1140,7 @@ export function ExercisesTab({
             <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"
+                className="rounded-xl border border-slate-300 bg-white/80 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-white dark:border-slate-600 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:bg-slate-900"
                 onClick={() => {
                   setIsManualSubmitConfirmOpen(false);
                   setShowUnansweredWarning(false);
@@ -1134,7 +1150,7 @@ export function ExercisesTab({
               </button>
               <button
                 type="button"
-                className="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white"
+                className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-teal-900/20 transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
                 onClick={() => submitExamAnswers(false)}
               >
                 Submit once
@@ -1200,40 +1216,40 @@ export function ExercisesTab({
 
       {examStatus === "submitted" && examResult ? (
         <section
-          className="grid gap-3 rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4 shadow-sm dark:border-emerald-700 dark:bg-emerald-950/30"
+          className="grid gap-4 rounded-2xl border border-slate-200 bg-linear-to-br from-white via-slate-50 to-sky-50/80 p-4 shadow-sm sm:p-5 dark:border-slate-600/70 dark:from-slate-800 dark:via-slate-800/95 dark:to-teal-950/40"
           aria-live="polite"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+              <p className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
                 Test submitted {examResult.automatic ? "automatically" : ""}
               </p>
               <h3 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
                 Score: {examResult.score}/{examResult.total}
               </h3>
             </div>
-            <span className="rounded-lg bg-white px-3 py-2 text-sm font-bold text-emerald-900 shadow-sm dark:bg-slate-900 dark:text-emerald-200">
+            <span className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800 shadow-sm dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-200">
               {examResult.correctPercent}% correct
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-lg bg-white/80 p-2 dark:bg-slate-900/75">
+            <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-slate-700 dark:bg-slate-900/75">
               <strong className="block text-lg">{examResult.correct}</strong>
               <span className="text-xs">
                 Correct · {examResult.correctPercent}%
               </span>
             </div>
-            <div className="rounded-lg bg-white/80 p-2 dark:bg-slate-900/75">
+            <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-slate-700 dark:bg-slate-900/75">
               <strong className="block text-lg">{examResult.wrong}</strong>
               <span className="text-xs">
                 Wrong or blank · {examResult.wrongPercent}%
               </span>
             </div>
-            <div className="rounded-lg bg-white/80 p-2 dark:bg-slate-900/75">
+            <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-slate-700 dark:bg-slate-900/75">
               <strong className="block text-lg">{examResult.total}</strong>
               <span className="text-xs">Scored questions</span>
             </div>
-            <div className="rounded-lg bg-white/80 p-2 dark:bg-slate-900/75">
+            <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-slate-700 dark:bg-slate-900/75">
               <strong className="block text-lg">
                 {formatCountdown(
                   Math.max(
@@ -1252,8 +1268,8 @@ export function ExercisesTab({
               the given words).
             </p>
           ) : null}
-          <details className="rounded-lg border border-emerald-200 bg-white/75 p-2 text-sm dark:border-emerald-900 dark:bg-slate-900/50">
-            <summary className="cursor-pointer font-bold">
+          <details ref={answerReviewRef} tabIndex={-1} className="scroll-mt-28 rounded-xl border border-slate-200 bg-white/80 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:border-slate-700 dark:bg-slate-900/60">
+            <summary className="cursor-pointer font-bold text-slate-800 dark:text-slate-100">
               Review your submitted answers
             </summary>
             <div className="mt-2 grid max-h-64 gap-1 overflow-y-auto">
@@ -1261,7 +1277,7 @@ export function ExercisesTab({
                 ([questionId, answer]) => (
                   <p
                     key={questionId}
-                    className="rounded-md bg-emerald-50 px-2 py-1 text-xs dark:bg-emerald-950/40"
+                    className="rounded-md bg-teal-50 px-2 py-1 text-xs dark:bg-teal-950/40"
                   >
                     <strong>{questionId}:</strong> {answer || "No answer"}
                   </p>
@@ -1277,7 +1293,7 @@ export function ExercisesTab({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-800"
+              className="rounded-xl bg-teal-700 px-3 py-2 text-sm font-bold text-white transition hover:bg-teal-800"
               onClick={() => {
                 const blob = new Blob(
                   [

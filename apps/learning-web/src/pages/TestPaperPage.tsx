@@ -34,14 +34,14 @@ export default function TestPaperPage() {
 
   return (
     <section className="grid gap-4">
-      <header className="rounded-md border border-amber-200 bg-amber-50/80 p-5 shadow-sm">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">
+      <header className="rounded-md border border-slate-200 bg-linear-to-br from-white via-slate-50 to-sky-50/70 p-5 shadow-sm dark:border-slate-600/70 dark:from-slate-800 dark:via-slate-800/95 dark:to-teal-950/35">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-700 dark:text-teal-300">
           HSK {course.level} Test Paper
         </p>
-        <h1 className="mt-2 text-2xl font-black text-stone-900">
+        <h1 className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
           {testPaper.titleEn}
         </h1>
-        <p className="mt-1 text-xl font-bold text-red-700">
+        <p className="mt-1 text-xl font-bold text-slate-600 dark:text-slate-300">
           {testPaper.titleZh}
         </p>
       </header>
