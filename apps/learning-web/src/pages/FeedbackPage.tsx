@@ -34,23 +34,23 @@ export default function FeedbackPage() {
         onValueChange={onTabChange}
         className="grid gap-5"
       >
-        <header className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6">
+        <header className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm dark:border-slate-700/80 dark:bg-slate-900/80 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-600">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-600 dark:text-red-400">
                 Support inbox
               </p>
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-stone-900">
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-stone-900 dark:text-slate-100">
                 Feedback & messages
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600">
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600 dark:text-slate-300">
                 Follow up on your reports, read updates from the team, and chat
                 directly with support. Direct messages arrive here instantly.
               </p>
             </div>
             <Link
               to="/"
-              className="inline-flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 hover:border-red-200 hover:text-red-700"
+              className="inline-flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 hover:border-red-200 hover:text-red-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-red-400/60 dark:hover:text-red-300"
             >
               Back to learning
             </Link>
