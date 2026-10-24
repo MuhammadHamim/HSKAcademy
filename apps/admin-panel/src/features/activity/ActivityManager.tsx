@@ -1,8 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Circle, Clock3, RefreshCw } from "lucide-react";
+import {
+  ChevronDown,
+  Circle,
+  Clock3,
+  MessageSquare,
+  RefreshCw,
+} from "lucide-react";
 import { useAdminListQuery, useAdminUserActivityQuery } from "@repo/queries";
 import type { AdminActivitySummary, AdminActivitySession } from "@repo/types";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
+import {
+  SendMessageDialog,
+  type SupportMessageRecipient,
+} from "@/features/support/components/SendMessageDialog";
 import {
   collection,
   limit,
@@ -75,6 +85,8 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
   const [selectedUserId, setSelectedUserId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [messageRecipient, setMessageRecipient] =
+    useState<SupportMessageRecipient | null>(null);
   const [managerActivity, setManagerActivity] = useState<ManagerActivity[]>([]);
   useEffect(() => {
     const activityQuery = query(
@@ -191,54 +203,73 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
               const isSelected = selectedUserId === summary.userId;
               return (
                 <div key={summary.userId}>
-                  <button
-                    type="button"
-                    className="grid w-full gap-3 px-4 py-4 text-left transition hover:bg-muted/30 lg:grid-cols-[minmax(0,1.5fr)_180px_180px_220px] lg:items-center"
-                    onClick={() =>
-                      setSelectedUserId(isSelected ? "" : summary.userId)
-                    }
-                  >
-                    <span className="min-w-0">
-                      <strong className="flex items-center gap-2 truncate text-sm font-bold">
-                        <Circle
-                          size={10}
-                          fill="currentColor"
-                          className={
-                            summary.isActive
-                              ? "text-green-500"
-                              : "text-muted-foreground/40"
-                          }
-                          aria-label={
-                            summary.isActive ? "Active now" : "Not active"
-                          }
+                  <div className="flex items-stretch">
+                    <button
+                      type="button"
+                      className="grid min-w-0 flex-1 gap-3 px-4 py-4 text-left transition hover:bg-muted/30 lg:grid-cols-[minmax(0,1.5fr)_180px_180px_220px] lg:items-center"
+                      onClick={() =>
+                        setSelectedUserId(isSelected ? "" : summary.userId)
+                      }
+                    >
+                      <span className="min-w-0">
+                        <strong className="flex items-center gap-2 truncate text-sm font-bold">
+                          <Circle
+                            size={10}
+                            fill="currentColor"
+                            className={
+                              summary.isActive
+                                ? "text-green-500"
+                                : "text-muted-foreground/40"
+                            }
+                            aria-label={
+                              summary.isActive ? "Active now" : "Not active"
+                            }
+                          />
+                          {summary.userName}
+                        </strong>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {summary.userEmail}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {currentContextLabel(summary.currentContext)}
+                        </span>
+                      </span>
+                      <span className="text-sm">
+                        <Clock3 className="mr-1 inline" size={14} />
+                        {formatDuration(summary.totalSeconds)}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {summary.sessionCount} visit
+                        {summary.sessionCount === 1 ? "" : "s"}
+                      </span>
+                      <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>
+                          Last visit: {formatDate(summary.lastActivityAt)}
+                        </span>
+                        <ChevronDown
+                          size={16}
+                          className={isSelected ? "rotate-180" : ""}
                         />
-                        {summary.userName}
-                      </strong>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {summary.userEmail}
                       </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {currentContextLabel(summary.currentContext)}
-                      </span>
-                    </span>
-                    <span className="text-sm">
-                      <Clock3 className="mr-1 inline" size={14} />
-                      {formatDuration(summary.totalSeconds)}
-                    </span>
-                    <span className="text-sm text-muted-foreground">
-                      {summary.sessionCount} visit
-                      {summary.sessionCount === 1 ? "" : "s"}
-                    </span>
-                    <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>
-                        Last visit: {formatDate(summary.lastActivityAt)}
-                      </span>
-                      <ChevronDown
-                        size={16}
-                        className={isSelected ? "rotate-180" : ""}
-                      />
-                    </span>
-                  </button>
+                    </button>
+                    <div className="flex items-center px-2">
+                      <button
+                        type="button"
+                        className="admin-button justify-center gap-1.5 whitespace-nowrap"
+                        onClick={() =>
+                          setMessageRecipient({
+                            _id: summary.userId,
+                            name: summary.userName,
+                            email: summary.userEmail,
+                          })
+                        }
+                        title={`Send message to ${summary.userName}`}
+                      >
+                        <MessageSquare size={14} aria-hidden />
+                        <span className="hidden xl:inline">Send message</span>
+                      </button>
+                    </div>
+                  </div>
                   {isSelected ? (
                     <ActivityDetails
                       sessions={detailQuery.data ?? []}
@@ -308,6 +339,11 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
           </div>
         )}
       </AdminCard>
+
+      <SendMessageDialog
+        recipient={messageRecipient}
+        onClose={() => setMessageRecipient(null)}
+      />
     </PageScaffold>
   );
 }

@@ -10,6 +10,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/types": "*",
     "axios": "^1.13.6",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.5.0"

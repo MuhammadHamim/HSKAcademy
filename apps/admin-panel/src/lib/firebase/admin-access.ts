@@ -41,6 +41,32 @@ function primeAdminAccessCache(uid: string, tokenExpirationMs?: number | null) {
   };
 }
 
+export async function ensureFirebaseFullAdminAccess(): Promise<void> {
+  const user = firebaseAuth.currentUser;
+  if (!user) {
+    throw new Error(
+      "Firebase admin session is missing. Sign in again with Firebase-enabled admin access.",
+    );
+  }
+
+  const token = await user.getIdTokenResult();
+  const role = normalizeString(token.claims.role).toLowerCase();
+  if (role === "admin" || token.claims.admin === true) {
+    return;
+  }
+
+  const adminProfileSnapshot = await getDoc(
+    doc(firestoreDb, "admins", user.uid),
+  );
+  if (adminProfileSnapshot.exists()) {
+    return;
+  }
+
+  throw new Error(
+    "Only an administrator can send or manage direct learner messages.",
+  );
+}
+
 export async function ensureFirebaseAdminAccess(): Promise<void> {
   const user = firebaseAuth.currentUser;
   if (!user) {

@@ -55,6 +55,8 @@ import {
   isLearnerFeedbackUnread,
   useLearnerFeedback,
 } from "@/features/feedback/services/firestore-feedback.service";
+import { SupportInboxBridge } from "@/features/support/components/SupportInboxBridge";
+import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
 
 const loadFloatingDictionarySearch = () =>
   import("@/features/dictionary/components/FloatingDictionarySearch");
@@ -337,6 +339,8 @@ export function RootLayout() {
   const unreadFeedbackCount = feedbackQuery.data.filter(
     isLearnerFeedbackUnread,
   ).length;
+  const unreadSupportCount = useSupportInboxStore((state) => state.unreadCount);
+  const unreadInboxCount = unreadFeedbackCount + unreadSupportCount;
 
   useEffect(() => {
     const rail = desktopRailRef.current;
@@ -962,9 +966,7 @@ export function RootLayout() {
                 <RailLink
                   key={item.to}
                   item={item}
-                  unreadCount={
-                    item.to === "/feedback" ? unreadFeedbackCount : 0
-                  }
+                  unreadCount={item.to === "/feedback" ? unreadInboxCount : 0}
                 />
               ))}
             </div>
@@ -1294,7 +1296,7 @@ export function RootLayout() {
               <MobileRailLink
                 key={item.to}
                 item={item}
-                unreadCount={item.to === "/feedback" ? unreadFeedbackCount : 0}
+                unreadCount={item.to === "/feedback" ? unreadInboxCount : 0}
               />
             ))}
           </div>
@@ -1310,6 +1312,10 @@ export function RootLayout() {
           open={isFeedbackModalOpen}
           sourcePath={`${location.pathname}${location.search}`}
           onOpenChange={setIsFeedbackModalOpen}
+        />
+
+        <SupportInboxBridge
+          learnerId={isAuthenticated ? (learner?._id ?? "") : ""}
         />
 
         <SelectionDictionaryAction

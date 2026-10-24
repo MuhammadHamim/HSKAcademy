@@ -117,6 +117,29 @@ service cloud.firestore {
         );
     }
 
+    function hasValidSupportMessageShape(message) {
+      return (message.author == 'admin' || message.author == 'learner')
+        && message.authorName is string
+        && message.body is string
+        && message.body.size() >= 1
+        && message.body.size() <= 2000
+        && message.createdAt is string;
+    }
+
+    function hasValidSupportThreadShape(data, threadId) {
+      return data.user is string
+        && data.user == threadId
+        && data.userName is string
+        && data.userEmail is string
+        && data.replyEnabled == false
+        && data.messages is list
+        && data.messages.size() == 1
+        && data.messages[0].author == 'admin'
+        && hasValidSupportMessageShape(data.messages[0])
+        && (data.createdAt is timestamp || data.createdAt is string)
+        && (data.updatedAt is timestamp || data.updatedAt is string);
+    }
+
     match /courses/{courseId} {
       allow read: if resource.data.isPublished == true || isContentManager();
       allow write: if isContentManager();
@@ -299,6 +322,46 @@ service cloud.firestore {
           )
         )
       );
+      allow delete: if isAdmin();
+    }
+
+    // One direct support conversation per learner, keyed by the learner UID.
+    // Only admins can start a conversation or toggle replies. A learner may
+    // mark the conversation read, and may append a reply only while the admin
+    // has explicitly enabled replies for that conversation.
+    match /supportThreads/{threadId} {
+      allow read: if isAdmin() || isOwner(threadId);
+
+      allow create: if isAdmin()
+        && hasValidSupportThreadShape(request.resource.data, threadId);
+
+      allow update: if isAdmin() || (
+        isOwner(threadId)
+        && request.resource.data.user == resource.data.user
+        && request.resource.data.userName == resource.data.userName
+        && request.resource.data.userEmail == resource.data.userEmail
+        && request.resource.data.replyEnabled == resource.data.replyEnabled
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'learnerLastReadAt', 'updatedAt'
+            ])
+            && request.resource.data.learnerLastReadAt is string
+          )
+          || (
+            resource.data.replyEnabled == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'messages', 'lastLearnerMessageAt', 'updatedAt'
+            ])
+            && request.resource.data.messages is list
+            && request.resource.data.messages.size() == resource.data.messages.size() + 1
+            && request.resource.data.messages[request.resource.data.messages.size() - 1].author == 'learner'
+            && hasValidSupportMessageShape(request.resource.data.messages[request.resource.data.messages.size() - 1])
+            && request.resource.data.lastLearnerMessageAt is string
+          )
+        )
+      );
+
       allow delete: if isAdmin();
     }
 

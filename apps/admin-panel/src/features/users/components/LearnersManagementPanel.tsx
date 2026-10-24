@@ -1,9 +1,11 @@
 import { FormEvent, useMemo, useState } from "react";
+import { MessageSquare } from "lucide-react";
 import { useQueryClient } from "@/lib/realtime-query-client";
 import type { IUser } from "@repo/types";
 import { toast } from "sonner";
 import { AdminCard } from "@/components/admin/PageScaffold";
 import { useAdminLearnersFirestoreQuery } from "@/features/content/shared/admin-firestore-queries";
+import { SendMessageDialog } from "@/features/support/components/SendMessageDialog";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   createAdminLearnerData,
@@ -65,6 +67,7 @@ export function LearnersManagementPanel({
   const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [deletingUserId, setDeletingUserId] = useState("");
+  const [messageRecipient, setMessageRecipient] = useState<IUser | null>(null);
   const debouncedSearch = useDebouncedValue(search, 260);
 
   const queryParams = useMemo(
@@ -403,6 +406,14 @@ export function LearnersManagementPanel({
 
                         <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
                           <button
+                            className="admin-button w-full justify-center gap-2 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary sm:w-auto"
+                            type="button"
+                            onClick={() => setMessageRecipient(user)}
+                          >
+                            <MessageSquare size={14} aria-hidden />
+                            Send message
+                          </button>
+                          <button
                             className="admin-button w-full justify-center sm:w-auto"
                             type="button"
                             onClick={() => beginEdit(user)}
@@ -592,6 +603,11 @@ export function LearnersManagementPanel({
           )}
         </div>
       </AdminCard>
+
+      <SendMessageDialog
+        recipient={messageRecipient}
+        onClose={() => setMessageRecipient(null)}
+      />
     </div>
   );
 }

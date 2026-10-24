@@ -20,6 +20,7 @@ import {
 
 type FeedbackManagerProps = {
   accessToken: string;
+  embedded?: boolean;
 };
 
 const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
@@ -54,6 +55,7 @@ function formatDate(value: string) {
 
 export function FeedbackManager({
   accessToken: _accessToken,
+  embedded = false,
 }: FeedbackManagerProps) {
   const queryClient = useQueryClient();
 
@@ -84,7 +86,8 @@ export function FeedbackManager({
 
   useEffect(() => {
     const unreadItems = feedbackItems.filter(
-      (item) => isAdminFeedbackUnread(item) && !markedReadRef.current.has(item._id),
+      (item) =>
+        isAdminFeedbackUnread(item) && !markedReadRef.current.has(item._id),
     );
     if (unreadItems.length === 0) {
       return;
@@ -161,7 +164,8 @@ export function FeedbackManager({
       await refresh();
     } catch (error) {
       toast.error("Reply failed", {
-        description: error instanceof Error ? error.message : "Please try again.",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
       });
     } finally {
       setUpdatingFeedbackId("");
@@ -180,28 +184,31 @@ export function FeedbackManager({
       await refresh();
     } catch (error) {
       toast.error("Delete failed", {
-        description: error instanceof Error ? error.message : "Please try again.",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
       });
     } finally {
       setUpdatingFeedbackId("");
     }
   }
 
-  return (
-    <PageScaffold
-      title="Learner Feedback"
-      description="Review bug reports, feature requests, suggestions, and appreciation from learners."
-      actions={
-        <span className="admin-pill">
-          {feedbackQuery.data?.meta?.total ?? feedbackItems.length} feedback
-          {feedbackItems.filter(isAdminFeedbackUnread).length > 0 ? (
-            <span className="ml-2 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
-              {feedbackItems.filter(isAdminFeedbackUnread).length} new
-            </span>
-          ) : null}
+  const unreadFeedbackCount = feedbackItems.filter(
+    isAdminFeedbackUnread,
+  ).length;
+
+  const summary = (
+    <span className="admin-pill">
+      {feedbackQuery.data?.meta?.total ?? feedbackItems.length} feedback
+      {unreadFeedbackCount > 0 ? (
+        <span className="ml-2 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
+          {unreadFeedbackCount} new
         </span>
-      }
-    >
+      ) : null}
+    </span>
+  );
+
+  const content = (
+    <>
       <AdminCard className="space-y-4">
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_220px]">
           <div>
@@ -364,18 +371,26 @@ export function FeedbackManager({
                     Conversation
                   </p>
                   {item.messages.map((entry) => (
-                    <div key={entry.id} className="rounded-md border border-border/50 bg-card p-2 text-sm">
+                    <div
+                      key={entry.id}
+                      className="rounded-md border border-border/50 bg-card p-2 text-sm"
+                    >
                       <p className="mb-1 text-xs font-semibold text-muted-foreground">
                         {entry.authorName} · {formatDate(entry.createdAt)}
                       </p>
-                      <p className="whitespace-pre-wrap text-foreground">{entry.body}</p>
+                      <p className="whitespace-pre-wrap text-foreground">
+                        {entry.body}
+                      </p>
                     </div>
                   ))}
                 </div>
               ) : null}
 
               <div className="space-y-2 rounded-md border border-border/60 bg-background/60 p-3">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground" htmlFor={`feedback-reply-${item._id}`}>
+                <label
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                  htmlFor={`feedback-reply-${item._id}`}
+                >
                   Reply to learner
                 </label>
                 <textarea
@@ -404,7 +419,9 @@ export function FeedbackManager({
                   <button
                     type="button"
                     className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                    disabled={isUpdating || !(replyDrafts[item._id] ?? "").trim()}
+                    disabled={
+                      isUpdating || !(replyDrafts[item._id] ?? "").trim()
+                    }
                     onClick={() => void onReply(item)}
                   >
                     Send reply
@@ -415,6 +432,25 @@ export function FeedbackManager({
           );
         })}
       </AdminCard>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="space-y-4">
+        <div className="flex justify-end">{summary}</div>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <PageScaffold
+      title="Learner Feedback"
+      description="Review bug reports, feature requests, suggestions, and appreciation from learners."
+      actions={summary}
+    >
+      {content}
     </PageScaffold>
   );
 }

@@ -795,6 +795,40 @@ export interface IAdminFeedbackUpdatePayload {
   reply?: string;
 }
 
+// ─── Direct support messages ─────────────────────────────────
+export const SUPPORT_MESSAGE_MIN_LENGTH = 1;
+export const SUPPORT_MESSAGE_MAX_LENGTH = 2000;
+export const SUPPORT_MESSAGE_REPLY_DEFAULT = false;
+
+export type SupportMessageAuthor = FeedbackMessageAuthor;
+
+export interface ISupportMessage {
+  id: string;
+  author: SupportMessageAuthor;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface ISupportThread {
+  _id: ID;
+  user: ID;
+  userName: string;
+  userEmail: string;
+  messages: ISupportMessage[];
+  replyEnabled: boolean;
+  learnerLastReadAt?: string;
+  adminLastReadAt?: string;
+  lastAdminMessageAt?: string;
+  lastLearnerMessageAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ISendSupportMessagePayload {
+  body: string;
+}
+
 // ─── JSON Import ─────────────────────────────────────────────
 export type ImportContentType =
   | "vocabulary"
