@@ -140,13 +140,13 @@ const STANDARD_TABS = [
     key: "reading",
     label: "Reading",
     icon: BookOpenText,
-    tone: "from-[#eaf8ff] to-[#d8f0ff] dark:from-[#12283b] dark:to-[#12344a]",
+    tone: "from-[#eff8f7] to-[#e3f2ef] dark:from-[#30413f] dark:to-[#293b3a]",
   },
   {
     key: "grammar",
     label: "Grammar",
     icon: Languages,
-    tone: "from-[#ecfbf7] to-[#ddf6ef] dark:from-[#12342c] dark:to-[#154238]",
+    tone: "from-[#f7f5ee] to-[#efeee4] dark:from-[#414039] dark:to-[#343a3a]",
   },
   {
     key: "characters",
@@ -158,7 +158,7 @@ const STANDARD_TABS = [
     key: "flashcards",
     label: "Flashcards",
     icon: Brain,
-    tone: "from-[#ebf9f1] to-[#dcf4e8] dark:from-[#12352d] dark:to-[#154439]",
+    tone: "from-[#f1f5f2] to-[#e6eee9] dark:from-[#34413e] dark:to-[#2b3b39]",
   },
   {
     key: "exercises",
@@ -192,10 +192,10 @@ function LessonTabButton({
       className={[
         "group relative inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer",
         active
-          ? "border-blue-300 bg-linear-to-r from-sky-100 to-blue-100 text-blue-800 ring-2 ring-blue-200 shadow-sm dark:border-blue-500/55 dark:from-blue-500/30 dark:to-cyan-500/25 dark:text-blue-100 dark:ring-blue-500/35"
+          ? "border-teal-600 bg-linear-to-r from-teal-100 to-cyan-100 text-teal-950 ring-2 ring-teal-200 shadow-sm dark:border-teal-500/70 dark:from-teal-900/80 dark:to-slate-700 dark:text-teal-50 dark:ring-teal-500/30"
           : completed
             ? "border-emerald-200 bg-linear-to-r from-emerald-50 to-cyan-50 text-emerald-700 shadow-sm hover:-translate-y-0.5 hover:border-emerald-300 hover:text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-200 dark:hover:border-emerald-500/55 dark:hover:bg-emerald-500/28"
-            : `border-stone-200 bg-linear-to-r ${tab.tone} text-stone-700 hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700 hover:shadow-sm dark:border-border dark:text-foreground dark:hover:border-blue-500/45 dark:hover:bg-blue-500/16 dark:hover:text-blue-200`,
+            : `border-slate-200 bg-linear-to-r ${tab.tone} text-slate-700 hover:-translate-y-0.5 hover:border-teal-300 hover:text-teal-900 hover:shadow-sm dark:border-slate-600/70 dark:text-slate-100 dark:hover:border-teal-700 dark:hover:from-teal-950/50 dark:hover:to-slate-700 dark:hover:text-teal-100`,
       ].join(" ")}
       onClick={onClick}
     >
@@ -207,7 +207,7 @@ function LessonTabButton({
         </span>
       ) : null}
       {active ? (
-        <span className="absolute inset-x-1 -bottom-1.5 h-0.5 rounded-md bg-blue-500" />
+        <span className="absolute inset-x-1 -bottom-1.5 h-0.5 rounded-md bg-teal-600 dark:bg-teal-400" />
       ) : null}
     </button>
   );
@@ -909,7 +909,7 @@ export function LessonPage() {
 
       <div
         ref={lessonContentTopRef}
-        className="scroll-mt-20 custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-stone-200/80 bg-linear-to-r from-white via-sky-50/50 to-blue-50/55 p-3 shadow-sm dark:border-border dark:from-slate-950 dark:via-blue-950/40 dark:to-cyan-950/35"
+        className="scroll-mt-20 custom-scrollbar flex gap-2 overflow-x-auto rounded-md border border-slate-200 bg-linear-to-r from-white via-slate-50 to-teal-50/50 p-3 shadow-sm dark:border-border dark:from-slate-800 dark:via-slate-800/95 dark:to-teal-950/25"
         data-motion-item
       >
         {STANDARD_TABS.map((tab) => (

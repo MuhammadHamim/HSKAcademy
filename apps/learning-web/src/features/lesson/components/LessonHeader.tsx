@@ -33,17 +33,17 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
   );
 
   return (
-    <section className="grid gap-4 rounded-md border border-blue-200/80 bg-linear-to-br from-white via-sky-50/75 to-cyan-50/70 p-4 shadow-sm sm:p-5 dark:border-blue-500/40 dark:from-slate-950 dark:via-blue-950/45 dark:to-cyan-950/35">
+    <section className="grid gap-4 rounded-md border border-slate-200 bg-linear-to-br from-white via-slate-50 to-sky-50/70 p-4 shadow-sm sm:p-5 dark:border-slate-600/70 dark:from-slate-800 dark:via-slate-800/95 dark:to-teal-950/35">
       <div className="text-sm text-stone-500 dark:text-muted-foreground">
         <Link
-          className="hover:text-blue-700 dark:hover:text-blue-300"
+          className="hover:text-teal-700 dark:hover:text-teal-200"
           to="/courses"
         >
           Courses
         </Link>
         <span aria-hidden> / </span>
         <Link
-          className="hover:text-blue-700 dark:hover:text-blue-300"
+          className="hover:text-teal-700 dark:hover:text-teal-200"
           to={`/course/${course.slug}`}
         >
           {course.titleEn}
@@ -54,34 +54,34 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,320px)] lg:items-start">
         <div>
-          <span className="inline-flex rounded-md border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/20 dark:text-blue-200">
+          <span className="inline-flex rounded-md border border-slate-200 bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-700 dark:border-slate-500/60 dark:bg-slate-700/70 dark:text-slate-200">
             {lesson.type}
           </span>
           <h1 className="mt-3 text-3xl font-black tracking-tight text-stone-900 sm:text-4xl dark:text-foreground">
             {lesson.titleEn}
           </h1>
           {showLessonZh ? (
-            <div className="hanzi-text mt-2 text-3xl font-semibold tracking-tight text-blue-700 sm:text-4xl dark:text-cyan-100">
+          <div className="hanzi-text mt-2 text-3xl font-semibold tracking-tight text-teal-800 sm:text-4xl dark:text-teal-100">
               {lesson.titleZh}
             </div>
           ) : null}
           {showLessonPinyin ? (
-            <div className="mt-1 text-sm font-semibold lowercase tracking-[0.12em] text-sky-700 dark:text-cyan-300">
+            <div className="mt-1 text-sm font-semibold lowercase tracking-[0.12em] text-slate-600 dark:text-teal-200">
               {toLowercasePinyin(lesson.titlePinyin)}
             </div>
           ) : null}
         </div>
 
-        <div className="grid gap-3 rounded-md border border-emerald-200 bg-linear-to-br from-emerald-50 to-teal-50 p-3 text-sm text-stone-700 shadow-sm dark:border-emerald-500/40 dark:from-emerald-950/50 dark:to-teal-950/50 dark:text-emerald-100">
-          <span className="inline-flex w-fit rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-400/50 dark:bg-slate-950/70 dark:text-emerald-300">
+        <div className="grid gap-3 rounded-md border border-teal-200 bg-linear-to-br from-teal-50 to-slate-50 p-3 text-sm text-slate-700 shadow-sm dark:border-teal-800/80 dark:from-slate-700/75 dark:to-teal-950/45 dark:text-slate-200">
+          <span className="inline-flex w-fit rounded-md border border-teal-300 bg-white/85 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:border-teal-700 dark:bg-slate-800/80 dark:text-teal-100">
             {progress.percent}%
           </span>
           <div
-            className="h-2 overflow-hidden rounded-md bg-emerald-200 dark:bg-emerald-900/55"
+            className="h-2 overflow-hidden rounded-md bg-teal-100 dark:bg-slate-600/80"
             aria-hidden
           >
             <span
-              className="block h-full bg-emerald-600 transition-all duration-300"
+              className="block h-full bg-teal-600 transition-all duration-300 dark:bg-teal-400"
               style={{ width: `${progress.percent}%` }}
             />
           </div>
@@ -89,7 +89,7 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
       </div>
 
       <div className="flex items-center justify-end gap-2">
-        <span className="inline-flex rounded-md border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/20 dark:text-blue-200">
+        <span className="inline-flex rounded-md border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:border-slate-500/60 dark:bg-slate-700/70 dark:text-slate-200">
           Lesson {lesson.order}
         </span>
       </div>

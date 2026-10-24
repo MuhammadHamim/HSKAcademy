@@ -65,10 +65,10 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
         <div
           key={point._id}
           data-grammar-motion-item
-          className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-orange-50/40 p-4 shadow-sm sm:p-5 dark:border-orange-500/40 dark:from-slate-950 dark:via-slate-900 dark:to-orange-950/45"
+          className="grid gap-3 rounded-md border border-slate-200 bg-linear-to-br from-white via-slate-50 to-amber-50/45 p-4 shadow-sm sm:p-5 dark:border-slate-600/70 dark:from-slate-800 dark:via-slate-800/95 dark:to-amber-950/25"
         >
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-xl font-black tracking-tight text-slate-900 dark:text-[#dff9ff]!">
+            <h3 className="text-xl font-black tracking-tight text-slate-900 dark:text-foreground">
               {point.title}
             </h3>
 
@@ -81,25 +81,25 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
           </div>
           <div
             data-grammar-motion-item
-            className="grid gap-2 rounded-md border border-sky-300 bg-linear-to-r from-sky-50 via-cyan-50 to-blue-50 p-3 shadow-sm dark:border-[#3f7ec6]/60 dark:bg-[#0b1e36] dark:bg-[linear-gradient(90deg,#0a1e35_0%,#123154_52%,#0c2340_100%)] dark:shadow-[0_0_0_1px_rgba(103,180,255,0.22),inset_0_1px_0_rgba(255,255,255,0.05)]"
+            className="grid gap-2 rounded-md border border-teal-200 bg-linear-to-r from-teal-50 via-slate-50 to-sky-50 p-3 shadow-sm dark:border-teal-800/80 dark:from-slate-700/90 dark:via-slate-700/75 dark:to-teal-950/50"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-sky-300 bg-white/85 text-sky-700 shadow-sm dark:border-blue-300/25 dark:bg-blue-100/10 dark:text-[#e7f5ff]">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-teal-200 bg-white/85 text-teal-800 shadow-sm dark:border-teal-700 dark:bg-teal-900/50 dark:text-teal-100">
                   <ShieldCheck className="h-4 w-4" aria-hidden />
                 </span>
 
                 <div className="grid gap-0.5">
-                  <span className="text-sm font-black tracking-tight text-sky-900 dark:text-[#e8f6ff]!">
+                  <span className="text-sm font-black tracking-tight text-teal-900 dark:text-teal-100">
                     Grammar Structure
                   </span>
                 </div>
               </div>
 
-              <Zap className="h-4 w-4 shrink-0 text-sky-700 dark:text-[#d7edff]!" aria-hidden />
+              <Zap className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-200" aria-hidden />
             </div>
 
-            <div className="learning-zh-contrast text-3xl font-medium tracking-tight text-sky-950 sm:text-4xl dark:text-[#f3f9ff]!">
+            <div className="learning-zh-contrast text-3xl font-medium tracking-tight text-teal-950 sm:text-4xl dark:text-teal-50">
               {point.structure}
             </div>
           </div>
@@ -117,13 +117,13 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
               <div
                 key={`${point._id}-${example.order}`}
                 data-grammar-motion-item
-                className="grid gap-1.5 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-amber-50/70 hover:shadow-sm dark:border-border dark:bg-card/85 dark:hover:border-orange-500/45 dark:hover:bg-orange-500/18"
+                className="grid gap-1.5 rounded-md border border-slate-200 bg-slate-50/80 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50/70 hover:shadow-sm dark:border-border dark:bg-card/85 dark:hover:border-teal-700 dark:hover:bg-teal-900/30"
               >
                 <div className="flex items-start justify-between gap-3">
                   <LocalizedTextStack className="space-y-0.5">
                     <LocalizedTextStack.Chinese
                       as="div"
-                      className="learning-zh-contrast text-3xl font-normal leading-[1.05] text-slate-900 dark:text-[#c7ecff]!"
+                      className="learning-zh-contrast text-3xl font-normal leading-[1.05] text-slate-900 dark:text-teal-100"
                     >
                       {example.textZh}
                     </LocalizedTextStack.Chinese>

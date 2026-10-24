@@ -21,11 +21,11 @@ type ReadingTabProps = {
 };
 
 const READING_TAB_TONES = [
-  "border-sky-300 from-sky-50 to-blue-100 text-sky-800 dark:border-blue-400/55 dark:from-blue-500/12 dark:to-sky-500/12 dark:text-blue-200",
-  "border-cyan-300 from-cyan-50 to-sky-100 text-cyan-800 dark:border-cyan-400/50 dark:from-cyan-500/12 dark:to-blue-500/12 dark:text-cyan-200",
-  "border-blue-300 from-blue-50 to-indigo-100 text-blue-800 dark:border-indigo-400/55 dark:from-indigo-500/12 dark:to-blue-500/12 dark:text-indigo-200",
-  "border-indigo-300 from-indigo-50 to-sky-100 text-indigo-800 dark:border-sky-400/55 dark:from-sky-500/12 dark:to-indigo-500/12 dark:text-sky-200",
-  "border-slate-300 from-slate-50 to-blue-100 text-slate-800 dark:border-slate-500/55 dark:from-slate-500/12 dark:to-blue-500/12 dark:text-slate-200",
+  "border-slate-300 from-slate-50 to-slate-100 text-slate-800 dark:border-slate-600 dark:from-slate-700 dark:to-slate-800 dark:text-slate-100",
+  "border-teal-200 from-teal-50 to-cyan-50 text-teal-900 dark:border-teal-800 dark:from-teal-950/55 dark:to-slate-800 dark:text-teal-100",
+  "border-sky-200 from-sky-50 to-slate-100 text-sky-900 dark:border-sky-900 dark:from-sky-950/50 dark:to-slate-800 dark:text-sky-100",
+  "border-indigo-200 from-indigo-50 to-slate-100 text-indigo-900 dark:border-indigo-900 dark:from-indigo-950/45 dark:to-slate-800 dark:text-indigo-100",
+  "border-amber-200 from-amber-50 to-stone-100 text-amber-950 dark:border-amber-900 dark:from-amber-950/45 dark:to-slate-800 dark:text-amber-100",
 ];
 
 const NARRATOR_PINYIN_LOOKUP: Record<string, string> = {
@@ -86,7 +86,7 @@ function ReadingDialogueCard({
   return (
     <div
       data-reading-motion-item
-      className="grid gap-1 rounded-md border border-stone-200 bg-stone-50/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:bg-sky-50/80 hover:shadow-sm dark:border-border dark:bg-card/85 dark:hover:border-blue-400/52 dark:hover:bg-blue-500/14"
+      className="grid gap-1 rounded-md border border-slate-200 bg-slate-50/80 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50/70 hover:shadow-sm dark:border-border dark:bg-card/85 dark:hover:border-teal-700 dark:hover:bg-teal-900/25"
     >
       <div className="flex items-center justify-between gap-2">
         <div
@@ -108,7 +108,7 @@ function ReadingDialogueCard({
         <div style={{ fontSize: `${textSize}px` }}>
           <LocalizedTextStack.Chinese
             as="div"
-            className="tracking-tighter font-medium leading-[1.05] text-stone-900 dark:text-[#8CCBFF]"
+            className="tracking-tighter font-medium leading-[1.05] text-stone-900 dark:text-teal-100"
           >
             {textZh}
           </LocalizedTextStack.Chinese>
@@ -259,9 +259,9 @@ export function ReadingTab({
       >
         <div
           data-reading-motion-item
-          className="rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm"
+          className="rounded-md border border-stone-200 bg-white/90 p-3 shadow-sm dark:border-border dark:bg-card/85"
         >
-          <TabsList className="h-auto w-full flex-wrap gap-2 rounded-md border-sky-100 bg-linear-to-r from-white to-sky-50/70 p-2 dark:border-blue-500/35 dark:from-slate-950 dark:via-blue-500/8 dark:to-cyan-500/8">
+          <TabsList className="h-auto w-full flex-wrap gap-2 rounded-md border-slate-200 bg-linear-to-r from-slate-50 to-white p-2 dark:border-border dark:from-slate-800 dark:to-slate-800/70">
             {sortedReadings.map((reading, index) => (
               <TabsTrigger
                 key={reading._id}
@@ -269,7 +269,7 @@ export function ReadingTab({
                 className={[
                   "group relative min-h-10 min-w-0 basis-full justify-start whitespace-normal wrap-break-word text-left leading-snug sm:basis-0 sm:flex-1 rounded-md border bg-linear-to-r px-3 py-2 text-xs font-semibold cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm",
                   READING_TAB_TONES[index % READING_TAB_TONES.length],
-                  "data-[state=active]:border-sky-500 data-[state=active]:from-sky-200 data-[state=active]:to-blue-100 data-[state=active]:text-sky-900 data-[state=active]:ring-2 data-[state=active]:ring-sky-200 data-[state=active]:shadow-sm dark:data-[state=active]:border-blue-400/65 dark:data-[state=active]:from-blue-500/28 dark:data-[state=active]:to-cyan-500/24 dark:data-[state=active]:text-blue-100 dark:data-[state=active]:ring-blue-400/35",
+                  "data-[state=active]:border-teal-600 data-[state=active]:from-teal-100 data-[state=active]:to-cyan-100 data-[state=active]:text-teal-950 data-[state=active]:ring-2 data-[state=active]:ring-teal-200 data-[state=active]:shadow-sm dark:data-[state=active]:border-teal-500/70 dark:data-[state=active]:from-teal-900/80 dark:data-[state=active]:to-slate-700 dark:data-[state=active]:text-teal-50 dark:data-[state=active]:ring-teal-500/30",
                 ].join(" ")}
               >
                 {`Text ${index + 1}`}
@@ -299,8 +299,8 @@ export function ReadingTab({
                 narratorTone.set(
                   name,
                   index % 2 === 0
-                    ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/45 dark:bg-red-500/18 dark:text-red-200"
-                    : "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-500/45 dark:bg-teal-500/18 dark:text-teal-300",
+                    ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-100"
+                    : "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/45 dark:text-indigo-100",
                 );
               });
 
@@ -309,14 +309,14 @@ export function ReadingTab({
               return (
                 <div
                   data-reading-motion-item
-                  className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-sky-50/60 p-4 shadow-sm sm:p-5 dark:border-border dark:from-slate-950 dark:to-blue-950/40"
+                  className="grid gap-3 rounded-md border border-slate-200 bg-linear-to-br from-white to-slate-50 p-4 shadow-sm sm:p-5 dark:border-border dark:from-slate-800 dark:to-slate-800/80"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-0.5">
-                      <h3 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl dark:text-[#d9f3ff]!">
+                      <h3 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl dark:text-foreground">
                         {reading.titleEn}
                       </h3>
-                      <div className="hanzi-text text-2xl font-medium tracking-tight text-red-700 sm:text-3xl dark:text-blue-200">
+                      <div className="hanzi-text text-2xl font-medium tracking-tight text-teal-800 sm:text-3xl dark:text-teal-100">
                         {reading.titleZh}
                       </div>
                       <div className="learning-pinyin-contrast text-xs font-semibold lowercase tracking-[0.12em] text-amber-700">
