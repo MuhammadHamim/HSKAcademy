@@ -116,7 +116,7 @@ function ReadingDialogueCard({
 
         <LocalizedTextStack.Pinyin
           visible={showPinyin}
-          className="learning-pinyin-contrast text-base font-normal leading-[1.15] text-amber-700"
+          className="text-base font-normal leading-[1.15] text-amber-700"
         >
           {textPinyin}
         </LocalizedTextStack.Pinyin>
@@ -319,7 +319,7 @@ export function ReadingTab({
                       <div className="hanzi-text text-2xl font-medium tracking-tight text-teal-800 sm:text-3xl dark:text-teal-100">
                         {reading.titleZh}
                       </div>
-                      <div className="learning-pinyin-contrast text-xs font-semibold lowercase tracking-[0.12em] text-amber-700">
+                      <div className="text-xs font-semibold lowercase tracking-[0.12em] text-amber-700">
                         {toLowercasePinyin(reading.titlePinyin)}
                       </div>
                     </div>

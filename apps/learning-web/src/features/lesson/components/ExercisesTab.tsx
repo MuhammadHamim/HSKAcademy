@@ -995,13 +995,21 @@ export function ExercisesTab({
       {examIsActive && typeof document !== "undefined"
         ? createPortal(
             <div className="pointer-events-none fixed inset-x-0 top-[4.75rem] z-[9999] flex justify-center px-2 sm:top-20">
-              <div className="pointer-events-auto relative max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-white/70 bg-linear-to-b from-white via-lime-100/85 to-amber-100/75 text-stone-900 shadow-[0_18px_45px_-20px_rgba(101,163,13,0.55)] ring-1 ring-stone-900/5 backdrop-blur-xl dark:border-white/12 dark:from-slate-800/95 dark:via-slate-900/92 dark:to-slate-900/85 dark:text-slate-50 dark:ring-white/10">
+              <div className="pointer-events-auto relative max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-white/80 bg-linear-to-b from-lime-50 via-lime-100 to-amber-100 text-stone-900 shadow-[inset_0_-14px_22px_-16px_rgba(63,98,18,0.5),inset_0_1px_0_rgba(255,255,255,0.95),0_18px_42px_-20px_rgba(101,163,13,0.55)] ring-1 ring-stone-900/5 backdrop-blur-xl dark:border-white/12 dark:from-slate-800/95 dark:via-slate-900/92 dark:to-slate-900/85 dark:text-slate-50 dark:shadow-[inset_0_-14px_22px_-16px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.16),0_18px_42px_-20px_rgba(0,0,0,0.6)] dark:ring-white/10">
                 <span
-                  className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-linear-to-b from-white/50 via-white/10 to-transparent dark:from-white/12 dark:via-white/5"
+                  className="pointer-events-none absolute -top-7 left-1/2 h-12 w-[88%] -translate-x-1/2 rounded-[50%] bg-white/[0.9] blur-[7px] dark:bg-white/[0.1]"
                   aria-hidden
                 />
                 <span
-                  className="pointer-events-none absolute -left-14 top-0 h-full w-24 -skew-x-12 bg-linear-to-r from-transparent via-white/75 to-transparent dark:via-white/14"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[52%] bg-linear-to-b from-white/95 via-lime-50/80 to-transparent dark:from-white/16 dark:via-white/6 dark:to-transparent"
+                  aria-hidden
+                />
+                <span
+                  className="pointer-events-none absolute inset-x-2 top-1/2 h-px bg-linear-to-r from-transparent via-white/95 to-transparent dark:via-white/25"
+                  aria-hidden
+                />
+                <span
+                  className="pointer-events-none absolute -left-14 top-0 h-full w-24 -skew-x-12 bg-linear-to-r from-transparent via-white/70 to-transparent dark:via-white/14"
                   aria-hidden
                 />
                 <span
