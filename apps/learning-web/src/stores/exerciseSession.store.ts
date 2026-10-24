@@ -51,6 +51,7 @@ type ExerciseSessionStore = {
   >;
   matchSentencesByExercise: Record<string, MatchSentencesSession>;
   chooseRightAnswersByExercise: Record<string, ChooseRightAnswersSession>;
+  resetAllSessions: () => void;
 
   initFillTheBlanksSession: (exerciseId: string) => void;
   selectFillTheBlanksOption: (
@@ -177,6 +178,16 @@ export const useExerciseSessionStore = create<ExerciseSessionStore>(
     listenDecideTrueFalseSentenceByExercise: {},
     matchSentencesByExercise: {},
     chooseRightAnswersByExercise: {},
+    resetAllSessions: () =>
+      set({
+        fillTheBlanksByExercise: {},
+        listenChoosePictureByExercise: {},
+        listenChooseOptionsByExercise: {},
+        listenDecideTrueFalsePictureByExercise: {},
+        listenDecideTrueFalseSentenceByExercise: {},
+        matchSentencesByExercise: {},
+        chooseRightAnswersByExercise: {},
+      }),
 
     initFillTheBlanksSession: (exerciseId) => {
       if (get().fillTheBlanksByExercise[exerciseId]) {

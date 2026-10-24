@@ -6,6 +6,7 @@ import {
   type LocalizedTextStackProps,
 } from "../LocalizedTextStack";
 import { toLowercasePinyin } from "@/lib/pinyin";
+import { useExamModeStore } from "@/stores/examMode.store";
 
 export type { LocalizedTextLineProps, LocalizedTextStackProps };
 
@@ -321,6 +322,7 @@ export function PracticeHeader({
   toggleLabelClassName,
   toggleInputClassName,
 }: PracticeHeaderProps) {
+  const examModeActive = useExamModeStore((state) => state.active);
   return (
     <div className={joinClasses(DEFAULT_HEADER_ROOT_CLASS, rootClassName)}>
       <div className={joinClasses(DEFAULT_INFO_CLASS, infoClassName)}>
@@ -334,7 +336,7 @@ export function PracticeHeader({
         ) : null}
       </div>
 
-      {showToggleRow && toggles.length > 0 ? (
+      {!examModeActive && showToggleRow && toggles.length > 0 ? (
         <div className={joinClasses(DEFAULT_TOGGLES_CLASS, togglesClassName)}>
           {toggles.map((toggle) => (
             <button
@@ -492,6 +494,7 @@ export function PracticeChoiceOptionCard({
       <button
         type="button"
         className={resolvedCardClassName}
+        data-exercise-answer-selected={selected ? "true" : undefined}
         onClick={onSelect}
       >
         {content}

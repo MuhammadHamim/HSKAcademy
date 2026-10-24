@@ -6,9 +6,7 @@ import {
 } from "../exercise-practice/ListenDecideTrueFalseSentencePractice";
 import { useExerciseTypeVisibility } from "@/stores/exerciseRendererPreferences.store";
 import type { ExerciseRendererProps } from "./types";
-import {
-  resolveExerciseTitle,
-} from "./shared";
+import { resolveExerciseTitle } from "./shared";
 import {
   resolveSentenceTrueFalseExample,
   resolveSentenceTrueFalseQuestions,
@@ -24,7 +22,8 @@ export function ListenDecideTrueFalseSentenceRenderer({
   questionNumberStart,
 }: ExerciseRendererProps) {
   const questions = useMemo(
-    () => resolveSentenceTrueFalseQuestions(exercise, "listen-true-false-sentence"),
+    () =>
+      resolveSentenceTrueFalseQuestions(exercise, "listen-true-false-sentence"),
     [exercise],
   );
 
@@ -92,7 +91,10 @@ export function ListenDecideTrueFalseSentenceRenderer({
         setVisibility(nextPatch);
       }}
       onSubmitResult={(result) => {
-        onAnswered(exercise._id, result.isCorrect);
+        onAnswered(exercise._id, result.isCorrect, {
+          ...result,
+          answers: result.selectionsByQuestion,
+        });
       }}
     />
   );

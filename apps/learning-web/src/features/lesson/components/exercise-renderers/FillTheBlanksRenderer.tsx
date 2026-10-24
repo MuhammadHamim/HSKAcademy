@@ -305,7 +305,10 @@ export function FillTheBlanksRenderer({
       }}
       onVisibilityChange={setVisibility}
       onSubmitResult={(result) => {
-        onAnswered(exercise._id, result.isCorrect);
+        onAnswered(exercise._id, result.isCorrect, {
+          ...result,
+          answers: result.selectionsByQuestion,
+        });
       }}
     />
   );

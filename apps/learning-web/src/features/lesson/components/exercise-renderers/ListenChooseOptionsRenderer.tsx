@@ -353,7 +353,10 @@ export function ListenChooseOptionsRenderer({
         setVisibility(nextPatch);
       }}
       onSubmitResult={(result) => {
-        onAnswered(exercise._id, result.isCorrect);
+        onAnswered(exercise._id, result.isCorrect, {
+          ...result,
+          answers: result.selectionsByQuestion,
+        });
       }}
     />
   );

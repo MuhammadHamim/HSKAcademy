@@ -36,6 +36,7 @@ export type ListenChoosePictureVisibility = {
 export type ListenChoosePictureSubmitResult = {
   isCorrect: boolean;
   answeredCount: number;
+  correctCount: number;
   total: number;
   selectionsByQuestion: Record<string, string>;
 };
@@ -193,6 +194,7 @@ export function ListenChoosePicturePractice({
     return {
       isCorrect: total > 0 && correctCount === total,
       answeredCount,
+      correctCount,
       total,
       selectionsByQuestion,
     };
@@ -359,7 +361,8 @@ export function ListenChoosePicturePractice({
         </div>
 
         {sortedQuestions.map((question) => {
-          const displayQuestionNumber = questionNumberById.get(question.id) ?? 0;
+          const displayQuestionNumber =
+            questionNumberById.get(question.id) ?? 0;
           const selected = selectionsByQuestion[question.id] ?? "";
           const isActive = question.id === activeQuestionId;
           const isCorrect =
@@ -442,7 +445,10 @@ export function ListenChoosePicturePractice({
       <section className="grid gap-2 rounded-md border border-stone-300 bg-stone-50/70 p-3 dark:border-border dark:bg-muted/35">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-stone-700 dark:text-foreground">
-            Active question: {activeQuestion ? (questionNumberById.get(activeQuestion.id) ?? "-") : "-"}
+            Active question:{" "}
+            {activeQuestion
+              ? (questionNumberById.get(activeQuestion.id) ?? "-")
+              : "-"}
           </span>
           <button
             type="button"
@@ -506,5 +512,3 @@ export function ListenChoosePicturePractice({
     </section>
   );
 }
-
-

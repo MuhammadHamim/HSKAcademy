@@ -24,7 +24,8 @@ export function ReadDecideTrueFalseSentenceRenderer({
   questionNumberStart,
 }: ExerciseRendererProps) {
   const questions = useMemo(
-    () => resolveSentenceTrueFalseQuestions(exercise, "read-true-false-sentence"),
+    () =>
+      resolveSentenceTrueFalseQuestions(exercise, "read-true-false-sentence"),
     [exercise],
   );
 
@@ -92,7 +93,10 @@ export function ReadDecideTrueFalseSentenceRenderer({
         setVisibility(nextPatch);
       }}
       onSubmitResult={(result) => {
-        onAnswered(exercise._id, result.isCorrect);
+        onAnswered(exercise._id, result.isCorrect, {
+          ...result,
+          answers: result.selectionsByQuestion,
+        });
       }}
     />
   );

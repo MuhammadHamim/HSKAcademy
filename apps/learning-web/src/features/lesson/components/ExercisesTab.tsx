@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { gsap } from "gsap";
 import type { ExerciseType, IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
@@ -11,6 +17,9 @@ import {
 import { LessonFlowAction } from "./LessonFlowAction";
 import { useExerciseProgress } from "../hooks/useExerciseProgress";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
+import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
+import { useExamModeStore } from "@/stores/examMode.store";
+import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
   useExerciseRendererPreferencesStore,
   type ExerciseTypeVisibilityPreference,
@@ -318,7 +327,36 @@ type ExercisesTabProps = {
   onRequestScrollToTop?: () => void;
   initialSection?: string;
   onSectionChange?: (section: ExerciseSectionTab) => void;
+  examTimeLimitMinutes?: number;
+  examTitle?: string;
 };
+
+type ExerciseExamScore = {
+  correctCount: number;
+  answeredCount: number;
+  total: number;
+  answers: Record<string, string>;
+};
+
+type ExamResult = {
+  submittedAt: string;
+  score: number;
+  total: number;
+  correct: number;
+  wrong: number;
+  correctPercent: number;
+  wrongPercent: number;
+  answersByQuestion: Record<string, string>;
+  unscoredWritingQuestions: number;
+  durationMinutes: number;
+  automatic: boolean;
+};
+
+function formatCountdown(seconds: number): string {
+  const minutes = Math.floor(Math.max(0, seconds) / 60);
+  const remainingSeconds = Math.max(0, seconds) % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+}
 
 export function ExercisesTab({
   exercises,
@@ -335,6 +373,8 @@ export function ExercisesTab({
   onRequestScrollToTop,
   initialSection,
   onSectionChange,
+  examTimeLimitMinutes,
+  examTitle = "Timed Exercise",
 }: ExercisesTabProps) {
   const { attemptsByExercise, recordAttempt, isSyncing, pendingAttemptCount } =
     useExerciseProgress({
@@ -354,12 +394,42 @@ export function ExercisesTab({
   const setTextSize = useExerciseRendererPreferencesStore(
     (state) => state.setTextSize,
   );
+  const setExamModeActive = useExamModeStore((state) => state.setActive);
+  const resetExerciseSessions = useExerciseSessionStore(
+    (state) => state.resetAllSessions,
+  );
+  const userId = useLearnerAuthStore((state) => state.user?._id ?? "guest");
   const [retryVersion, setRetryVersion] = useState<Record<string, number>>({});
   const [listeningToggleSignal, setListeningToggleSignal] = useState(0);
   const [isStickyAudioPlaying, setIsStickyAudioPlaying] = useState(false);
   const [hasStickyAudio, setHasStickyAudio] = useState(false);
+  const [showExamSetup, setShowExamSetup] = useState(false);
+  const [showUnansweredWarning, setShowUnansweredWarning] = useState(false);
+  const [examStatus, setExamStatus] = useState<
+    "idle" | "countdown" | "running" | "submitted"
+  >("idle");
+  const [examDuration, setExamDuration] = useState(examTimeLimitMinutes ?? 30);
+  const [secondsRemaining, setSecondsRemaining] = useState(0);
+  const [countdownNumber, setCountdownNumber] = useState(5);
+  const [examResult, setExamResult] = useState<ExamResult | null>(null);
+  const [isManualSubmitConfirmOpen, setIsManualSubmitConfirmOpen] =
+    useState(false);
+  const examScoresRef = useRef<Record<string, ExerciseExamScore>>({});
+  const allowExamSubmitRef = useRef(false);
+  const finalizeExamRef = useRef<(automatic: boolean) => void>(() => undefined);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const sectionTopRef = useRef<HTMLDivElement | null>(null);
   const sectionPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(
+    () => () => {
+      setExamModeActive(false);
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    },
+    [setExamModeActive],
+  );
 
   const orderedExerciseCollection = useMemo(() => {
     const grouped: Record<ExerciseSectionTab, IExercise[]> = {
@@ -402,6 +472,179 @@ export function ExercisesTab({
   const sectionExercises = orderedExerciseCollection.grouped;
   const orderedExercises = orderedExerciseCollection.ordered;
 
+  const allQuestionCount = useMemo(
+    () =>
+      orderedExercises.reduce(
+        (sum, exercise) => sum + resolveExerciseQuestionCount(exercise),
+        0,
+      ),
+    [orderedExercises],
+  );
+  const unscoredWritingQuestionCount = useMemo(
+    () =>
+      orderedExercises.reduce(
+        (sum, exercise) =>
+          sum +
+          (exercise.type === "picture-to-sentence"
+            ? resolveExerciseQuestionCount(exercise)
+            : 0),
+        0,
+      ),
+    [orderedExercises],
+  );
+  const scoredQuestionCount = Math.max(
+    0,
+    allQuestionCount - unscoredWritingQuestionCount,
+  );
+  const examIsActive = examStatus === "countdown" || examStatus === "running";
+  const examControlsLocked = examIsActive || examStatus === "submitted";
+
+  const submitExamAnswers = (automatic: boolean) => {
+    if (!panelRef.current || examStatus === "submitted") return;
+    allowExamSubmitRef.current = true;
+    const answerButtons = Array.from(
+      panelRef.current.querySelectorAll<HTMLButtonElement>("button"),
+    ).filter((button) =>
+      /^(submit|submit answers|check answers|check)$/i.test(
+        button.textContent?.trim() ?? "",
+      ),
+    );
+    answerButtons.forEach((button) => button.click());
+    allowExamSubmitRef.current = false;
+
+    const scores = examScoresRef.current;
+    const correct = orderedExercises.reduce((sum, exercise) => {
+      if (exercise.type === "picture-to-sentence") return sum;
+      return sum + (scores[exercise._id]?.correctCount ?? 0);
+    }, 0);
+    const wrong = Math.max(0, scoredQuestionCount - correct);
+    const result: ExamResult = {
+      submittedAt: new Date().toISOString(),
+      score: correct,
+      total: scoredQuestionCount,
+      correct,
+      wrong,
+      correctPercent:
+        scoredQuestionCount > 0
+          ? Math.round((correct / scoredQuestionCount) * 100)
+          : 0,
+      wrongPercent:
+        scoredQuestionCount > 0
+          ? Math.round((wrong / scoredQuestionCount) * 100)
+          : 0,
+      answersByQuestion: orderedExercises.reduce<Record<string, string>>(
+        (answers, exercise) => ({
+          ...answers,
+          ...(scores[exercise._id]?.answers ?? {}),
+        }),
+        {},
+      ),
+      unscoredWritingQuestions: unscoredWritingQuestionCount,
+      durationMinutes: examDuration,
+      automatic,
+    };
+    setExamResult(result);
+    setExamStatus("submitted");
+    setExamModeActive(false);
+    setShowUnansweredWarning(false);
+    setIsManualSubmitConfirmOpen(false);
+    try {
+      const storageKey = `hsk.exam.results.${userId}.${lessonId}`;
+      const previous = JSON.parse(
+        window.localStorage.getItem(storageKey) ?? "[]",
+      );
+      const saved = Array.isArray(previous) ? previous : [];
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify([...saved, result]),
+      );
+    } catch {
+      // Keep the result available in the current session if storage is unavailable.
+    }
+  };
+  finalizeExamRef.current = submitExamAnswers;
+
+  const startExamCountdown = () => {
+    examScoresRef.current = {};
+    setExamResult(null);
+    setIsManualSubmitConfirmOpen(false);
+    setShowUnansweredWarning(false);
+    resetExerciseSessions();
+    setRetryVersion((previous) => {
+      const next = { ...previous };
+      orderedExercises.forEach((exercise) => {
+        next[exercise._id] = (next[exercise._id] ?? 0) + 1;
+      });
+      return next;
+    });
+    for (const exercise of orderedExercises) {
+      setTypeVisibility(exercise.type, {
+        showQuestion: false,
+        showPinyin: false,
+        showEnglish: false,
+        showAnswers: false,
+      });
+    }
+    setActiveSection("Listening");
+    onSectionChange?.("Listening");
+    setExamModeActive(true);
+    setCountdownNumber(5);
+    setExamStatus("countdown");
+    setSecondsRemaining(5);
+    setShowExamSetup(false);
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      const countdownSpeech = new SpeechSynthesisUtterance(
+        "Five. Four. Three. Two. One. Zero.",
+      );
+      countdownSpeech.rate = 1.1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(countdownSpeech);
+    }
+  };
+
+  useEffect(() => {
+    if (examStatus !== "countdown" && examStatus !== "running") return;
+    if (secondsRemaining <= 0) {
+      if (examStatus === "countdown") {
+        setExamStatus("running");
+        setSecondsRemaining(examDuration * 60);
+        setListeningToggleSignal((previous) => previous + 1);
+      } else {
+        finalizeExamRef.current(true);
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSecondsRemaining((remaining) => Math.max(0, remaining - 1));
+      if (examStatus === "countdown") {
+        setCountdownNumber((remaining) => Math.max(0, remaining - 1));
+      }
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [examDuration, examStatus, secondsRemaining]);
+
+  useEffect(() => {
+    if (!examControlsLocked || !panelRef.current) return;
+    const submissionButtons = Array.from(
+      panelRef.current.querySelectorAll<HTMLButtonElement>("button"),
+    ).filter((button) =>
+      /^(submit|submit answers|check answers|check)$/i.test(
+        button.textContent?.trim() ?? "",
+      ),
+    );
+    const previousDisplay = submissionButtons.map(
+      (button) => button.style.display,
+    );
+    submissionButtons.forEach((button) => {
+      button.style.display = "none";
+    });
+    return () => {
+      submissionButtons.forEach((button, index) => {
+        button.style.display = previousDisplay[index] ?? "";
+      });
+    };
+  }, [examControlsLocked, orderedExercises.length, retryVersion]);
+
   const preferredInitialSection = useMemo<ExerciseSectionTab>(() => {
     const firstAvailable = EXERCISE_SECTIONS.find(
       (section) => sectionExercises[section].length > 0,
@@ -438,7 +681,12 @@ export function ExercisesTab({
     scrollToSectionTop();
   };
 
-  const currentSectionExercises = sectionExercises[activeSection];
+  const currentSectionExercises =
+    examStatus === "countdown" ||
+    examStatus === "running" ||
+    examStatus === "submitted"
+      ? orderedExercises
+      : sectionExercises[activeSection];
   const questionNumberRangesByExerciseId = useMemo(() => {
     const ranges = new Map<
       string,
@@ -689,7 +937,314 @@ export function ExercisesTab({
   return (
     <div className="grid gap-2.5">
       <div ref={sectionTopRef} />
-      <div className="grid gap-2 rounded-md border border-slate-300/80 bg-white/95 p-2 shadow-sm sm:grid-cols-3 dark:border-slate-700 dark:bg-slate-900/75">
+      {examStatus === "idle" ? (
+        <button
+          type="button"
+          onClick={() => {
+            setExamDuration(examTimeLimitMinutes ?? 30);
+            setShowExamSetup(true);
+          }}
+          className="group relative isolate flex w-full items-center justify-between gap-3 overflow-hidden rounded-xl border-2 border-fuchsia-400 bg-gradient-to-r from-fuchsia-700 via-violet-700 to-indigo-700 p-4 text-left text-white shadow-lg shadow-fuchsia-900/20 transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-fuchsia-300 motion-safe:animate-pulse"
+        >
+          <span className="absolute inset-0 -z-10 bg-gradient-to-r from-transparent via-white/15 to-transparent opacity-0 transition group-hover:opacity-100" />
+          <span>
+            <strong className="block text-lg font-black">
+              Start Test Mode
+            </strong>
+            <span className="text-xs text-white/85">
+              Timed exam · answers locked until submission
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="rounded-full bg-white/15 px-3 py-1 text-sm font-bold"
+          >
+            TEST
+          </span>
+        </button>
+      ) : null}
+
+      {examIsActive ? (
+        <div className="fixed left-1/2 top-2 z-[100] -translate-x-1/2 rounded-xl border-2 border-rose-300 bg-slate-950/95 px-4 py-2 text-center text-white shadow-2xl shadow-rose-900/35 backdrop-blur">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-rose-200">
+            {examStatus === "countdown" ? "Exam begins in" : "Time remaining"}
+          </p>
+          <p
+            aria-live="assertive"
+            className="font-mono text-2xl font-black tabular-nums"
+          >
+            {examStatus === "countdown"
+              ? countdownNumber
+              : formatCountdown(secondsRemaining)}
+          </p>
+        </div>
+      ) : null}
+
+      {showExamSetup ? (
+        <div
+          className="fixed inset-0 z-[120] grid place-items-center bg-slate-950/70 p-3 backdrop-blur-sm"
+          role="presentation"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exam-rules-title"
+            className="grid max-h-[92vh] w-full max-w-xl gap-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+          >
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-fuchsia-700 dark:text-fuchsia-300">
+                Test Mode · {allQuestionCount} questions
+              </p>
+              <h2
+                id="exam-rules-title"
+                className="mt-1 text-2xl font-black text-slate-900 dark:text-white"
+              >
+                Before you begin
+              </h2>
+            </div>
+            <ul className="grid list-disc gap-1.5 pl-5 text-sm text-slate-700 dark:text-slate-200">
+              <li>
+                Your timer stays visible while you work. When it reaches zero,
+                your answers are submitted automatically.
+              </li>
+              <li>
+                Pinyin, English meanings, passages, and answers are hidden
+                during the test.
+              </li>
+              <li>
+                Answer questions in any section. You can submit once at any
+                time; retaking starts a new attempt.
+              </li>
+              <li>
+                Each scored question is worth one mark. Blank answers count as
+                wrong.
+              </li>
+              {unscoredWritingQuestionCount > 0 ? (
+                <li>
+                  Picture sentence writing questions (Questions 96–100) are not
+                  included in your score.
+                </li>
+              ) : null}
+            </ul>
+            <label className="grid gap-1 text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Time limit (minutes)
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={examTimeLimitMinutes ?? 180}
+                value={examDuration}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setExamDuration(
+                    Math.min(
+                      examTimeLimitMinutes ?? 180,
+                      Math.max(1, Number.isFinite(value) ? value : 1),
+                    ),
+                  );
+                }}
+                className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-lg dark:border-slate-600 dark:bg-slate-800"
+              />
+              {examTimeLimitMinutes ? (
+                <span className="text-xs font-normal text-slate-500">
+                  You may reduce the {examTimeLimitMinutes}-minute maximum.
+                </span>
+              ) : (
+                <span className="text-xs font-normal text-slate-500">
+                  Choose between 1 and 180 minutes for this session.
+                </span>
+              )}
+            </label>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold dark:border-slate-600"
+                onClick={() => setShowExamSetup(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="rounded-lg bg-fuchsia-700 px-4 py-2 text-sm font-bold text-white shadow-md hover:bg-fuchsia-800"
+                onClick={startExamCountdown}
+              >
+                I understand · Start test
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {isManualSubmitConfirmOpen ? (
+        <div className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/70 p-3 backdrop-blur-sm">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="exam-submit-title"
+            className="grid w-full max-w-md gap-3 rounded-2xl border border-rose-200 bg-white p-5 shadow-2xl dark:border-rose-900 dark:bg-slate-900"
+          >
+            <h2
+              id="exam-submit-title"
+              className="text-xl font-black text-slate-900 dark:text-white"
+            >
+              Submit this test?
+            </h2>
+            <p className="text-sm text-slate-700 dark:text-slate-200">
+              {showUnansweredWarning
+                ? "Some questions may be unanswered. You can return to fill them in, or submit now; blank answers count as wrong."
+                : "You can submit this attempt only once. Your answers will be checked and the results will be shown."}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"
+                onClick={() => {
+                  setIsManualSubmitConfirmOpen(false);
+                  setShowUnansweredWarning(false);
+                }}
+              >
+                Return to test
+              </button>
+              <button
+                type="button"
+                className="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white"
+                onClick={() => submitExamAnswers(false)}
+              >
+                Submit once
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {examStatus === "submitted" && examResult ? (
+        <section
+          className="grid gap-3 rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4 shadow-sm dark:border-emerald-700 dark:bg-emerald-950/30"
+          aria-live="polite"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                Test submitted {examResult.automatic ? "automatically" : ""}
+              </p>
+              <h3 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                Score: {examResult.score}/{examResult.total}
+              </h3>
+            </div>
+            <span className="rounded-lg bg-white px-3 py-2 text-sm font-bold text-emerald-900 shadow-sm dark:bg-slate-900 dark:text-emerald-200">
+              {examResult.correctPercent}% correct
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-lg bg-white/80 p-2 dark:bg-slate-900/75">
+              <strong className="block text-lg">{examResult.correct}</strong>
+              <span className="text-xs">
+                Correct · {examResult.correctPercent}%
+              </span>
+            </div>
+            <div className="rounded-lg bg-white/80 p-2 dark:bg-slate-900/75">
+              <strong className="block text-lg">{examResult.wrong}</strong>
+              <span className="text-xs">
+                Wrong or blank · {examResult.wrongPercent}%
+              </span>
+            </div>
+            <div className="rounded-lg bg-white/80 p-2 dark:bg-slate-900/75">
+              <strong className="block text-lg">{examResult.total}</strong>
+              <span className="text-xs">Scored questions</span>
+            </div>
+            <div className="rounded-lg bg-white/80 p-2 dark:bg-slate-900/75">
+              <strong className="block text-lg">
+                {formatCountdown(
+                  Math.max(
+                    0,
+                    examResult.durationMinutes * 60 - secondsRemaining,
+                  ),
+                )}
+              </strong>
+              <span className="text-xs">Time used</span>
+            </div>
+          </div>
+          {examResult.unscoredWritingQuestions > 0 ? (
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+              Score is calculated without the picture sentence writing questions
+              (Questions 96–100: Look at the pictures and make sentences with
+              the given words).
+            </p>
+          ) : null}
+          <details className="rounded-lg border border-emerald-200 bg-white/75 p-2 text-sm dark:border-emerald-900 dark:bg-slate-900/50">
+            <summary className="cursor-pointer font-bold">
+              Review your submitted answers
+            </summary>
+            <div className="mt-2 grid max-h-64 gap-1 overflow-y-auto">
+              {Object.entries(examResult.answersByQuestion).map(
+                ([questionId, answer]) => (
+                  <p
+                    key={questionId}
+                    className="rounded-md bg-emerald-50 px-2 py-1 text-xs dark:bg-emerald-950/40"
+                  >
+                    <strong>{questionId}:</strong> {answer || "No answer"}
+                  </p>
+                ),
+              )}
+              {Object.keys(examResult.answersByQuestion).length === 0 ? (
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Question feedback is shown with the paper below.
+                </p>
+              ) : null}
+            </div>
+          </details>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-800"
+              onClick={() => {
+                const blob = new Blob(
+                  [
+                    JSON.stringify(
+                      { title: examTitle, result: examResult },
+                      null,
+                      2,
+                    ),
+                  ],
+                  { type: "application/json" },
+                );
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `hsk-test-result-${lessonId}-${Date.now()}.json`;
+                link.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Save Results
+            </button>
+            <button
+              type="button"
+              className="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-bold text-emerald-900 hover:bg-emerald-100 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
+              onClick={() => {
+                setExamStatus("idle");
+                setExamModeActive(false);
+                setShowExamSetup(true);
+                setExamDuration(examTimeLimitMinutes ?? 30);
+              }}
+            >
+              Retake this test
+            </button>
+          </div>
+          <p className="text-[11px] text-emerald-900/75 dark:text-emerald-200/75">
+            This attempt has been saved on this device. Each retake creates a
+            separate result.
+          </p>
+        </section>
+      ) : null}
+
+      <div
+        className={
+          examIsActive || examStatus === "submitted"
+            ? "hidden"
+            : "grid gap-2 rounded-md border border-slate-300/80 bg-white/95 p-2 shadow-sm sm:grid-cols-3 dark:border-slate-700 dark:bg-slate-900/75"
+        }
+      >
         {EXERCISE_SECTIONS.map((section) => {
           const isActive = section === activeSection;
           const count = sectionExercises[section].length;
@@ -759,7 +1314,7 @@ export function ExercisesTab({
       </div>
 
       <ExerciseStickyControlBar
-        toggles={stickyToggleItems}
+        toggles={examIsActive ? [] : stickyToggleItems}
         textSizeControl={textSizeControl}
         showAudioControl={activeSection === "Listening"}
         isAudioPlaying={isStickyAudioPlaying}
@@ -771,7 +1326,32 @@ export function ExercisesTab({
 
       <div className={["grid gap-2.5"].join(" ")}>
         <div
-          ref={sectionPanelRef}
+          ref={(node) => {
+            sectionPanelRef.current = node;
+            panelRef.current = node;
+          }}
+          onPointerDownCapture={(event) => {
+            if (examStatus === "countdown") {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
+          onClickCapture={(event) => {
+            if (!examControlsLocked || allowExamSubmitRef.current) return;
+            const target =
+              event.target instanceof Element
+                ? event.target.closest("button")
+                : null;
+            if (
+              target &&
+              /^(submit|submit answers|check answers|check)$/i.test(
+                target.textContent?.trim() ?? "",
+              )
+            ) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
           className={[
             "grid gap-2 rounded-md border border-slate-300 bg-white/95 p-2.5 shadow-sm sm:p-3 dark:border-slate-700 dark:bg-slate-900/75",
             activeSection === "Listening" ? "order-2" : "",
@@ -782,7 +1362,7 @@ export function ExercisesTab({
             data-exercise-header-motion
           >
             <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-100">
-              {activeSection}
+              {examIsActive ? examTitle : activeSection}
             </h3>
             <div className="flex flex-wrap items-center gap-1.5">
               {isSyncing ? (
@@ -830,7 +1410,11 @@ export function ExercisesTab({
             return (
               <div
                 key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
-                className="grid gap-1"
+                className={
+                  examStatus === "submitted"
+                    ? "pointer-events-none grid gap-1"
+                    : "grid gap-1"
+                }
                 style={
                   {
                     "--exercise-hanzi-size": `${exerciseTextSize}px`,
@@ -846,11 +1430,37 @@ export function ExercisesTab({
                         ? `Question ${range.start}`
                         : "No questions"}
                   </span>
+                  {examIsActive ? (
+                    <span className="badge">{exercise.section}</span>
+                  ) : null}
                 </div>
                 <ExerciseRenderer
                   exercise={exercise}
                   questionNumberStart={range.start}
-                  onAnswered={(exerciseId, correct) => {
+                  onAnswered={(exerciseId, correct, scoreDetails) => {
+                    if (
+                      examStatus === "running" &&
+                      allowExamSubmitRef.current
+                    ) {
+                      if (exercise.type !== "picture-to-sentence") {
+                        const total = scoreDetails?.total ?? range.count;
+                        const nextScore = {
+                          correctCount: Math.min(
+                            total,
+                            scoreDetails?.correctCount ?? (correct ? total : 0),
+                          ),
+                          answeredCount: scoreDetails?.answeredCount ?? total,
+                          total,
+                          answers: scoreDetails?.answers ?? {},
+                        };
+                        examScoresRef.current = {
+                          ...examScoresRef.current,
+                          [exerciseId]: nextScore,
+                        };
+                      }
+                      return;
+                    }
+                    if (examStatus !== "idle") return;
                     const previous = attemptsByExercise[exerciseId];
                     const nextAttemptNumber = (previous?.attempts ?? 0) + 1;
                     const recoveredFromMistake = Boolean(
@@ -900,77 +1510,122 @@ export function ExercisesTab({
             );
           })}
 
-          <div className="flex flex-wrap items-end justify-between gap-2.5">
-            <div className="grid gap-0.5">
-              <strong className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                Section Score (latest)
-              </strong>
-              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {score}/{currentSectionExercises.length}
-              </span>
-              <span className="text-[10px] text-slate-500 dark:text-slate-300">
-                Attempt accuracy: {totalCorrectAttempts}/{totalAttempts || 0}
-              </span>
+          {examStatus === "running" ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/25">
+              <p className="text-sm font-semibold text-rose-900 dark:text-rose-100">
+                Answers are saved when you submit the whole test.
+              </p>
+              <button
+                type="button"
+                className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-rose-800"
+                onClick={() => {
+                  const panel = panelRef.current;
+                  const selectedChoices =
+                    panel?.querySelectorAll(
+                      "[data-exercise-answer-selected='true']",
+                    ).length ?? 0;
+                  const filledTextFields = panel
+                    ? Array.from(
+                        panel.querySelectorAll<
+                          HTMLInputElement | HTMLTextAreaElement
+                        >(
+                          "input:not([type=radio]):not([type=checkbox]):not([type=range]), textarea",
+                        ),
+                      ).filter((field) => field.value.trim().length > 0).length
+                    : 0;
+                  const responseEvidence =
+                    selectedChoices +
+                    filledTextFields +
+                    (panel?.querySelectorAll(
+                      "input:checked, [aria-pressed='true']",
+                    ).length ?? 0);
+                  setShowUnansweredWarning(responseEvidence < allQuestionCount);
+                  setIsManualSubmitConfirmOpen(true);
+                }}
+              >
+                Submit test
+              </button>
             </div>
-            <button
-              type="button"
-              className="inline-flex h-8 items-center justify-center rounded-md border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/80 dark:text-slate-100 dark:hover:border-[#1DA1F2]/55 dark:hover:bg-[#1DA1F2]/15 dark:hover:text-[#1DA1F2]"
-              disabled={!incorrectExercises.length}
-              onClick={() => {
-                setRetryVersion((prev) => {
-                  const next = { ...prev };
-                  for (const exercise of incorrectExercises) {
-                    next[exercise._id] = (next[exercise._id] ?? 0) + 1;
+          ) : null}
+
+          {examStatus !== "running" &&
+          examStatus !== "countdown" &&
+          examStatus !== "submitted" ? (
+            <>
+              <div className="flex flex-wrap items-end justify-between gap-2.5">
+                <div className="grid gap-0.5">
+                  <strong className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    Section Score (latest)
+                  </strong>
+                  <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {score}/{currentSectionExercises.length}
+                  </span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-300">
+                    Attempt accuracy: {totalCorrectAttempts}/
+                    {totalAttempts || 0}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="inline-flex h-8 items-center justify-center rounded-md border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900/80 dark:text-slate-100 dark:hover:border-[#1DA1F2]/55 dark:hover:bg-[#1DA1F2]/15 dark:hover:text-[#1DA1F2]"
+                  disabled={!incorrectExercises.length}
+                  onClick={() => {
+                    setRetryVersion((prev) => {
+                      const next = { ...prev };
+                      for (const exercise of incorrectExercises) {
+                        next[exercise._id] = (next[exercise._id] ?? 0) + 1;
+                      }
+                      return next;
+                    });
+                  }}
+                >
+                  Retry Incorrect ({incorrectExercises.length})
+                </button>
+              </div>
+
+              {nextExerciseSection ? (
+                <LessonFlowAction
+                  title={`Ready for ${nextExerciseSection} exercises?`}
+                  description="This saves your Exercises section progress and opens the next exercise subsection."
+                  ctaLabel={`Next exercise section: ${nextExerciseSection}`}
+                  onCtaClick={() => {
+                    onMarkStepComplete?.();
+                    handleSectionChange(nextExerciseSection);
+                  }}
+                />
+              ) : (
+                <LessonFlowAction
+                  title="Ready to complete this lesson?"
+                  description={
+                    completionActionDescription ??
+                    "This records lesson completion and continues to the next lesson if available."
                   }
-                  return next;
-                });
-              }}
-            >
-              Retry Incorrect ({incorrectExercises.length})
-            </button>
-          </div>
+                  ctaLabel={completionActionLabel ?? "Complete lesson"}
+                  onCtaClick={() => {
+                    onMarkStepComplete?.();
+                    onCompleteLessonAndContinue?.();
+                  }}
+                  disabled={!onCompleteLessonAndContinue || isCompletingLesson}
+                  intent="complete"
+                />
+              )}
+            </>
+          ) : null}
 
-          {nextExerciseSection ? (
-            <LessonFlowAction
-              title={`Ready for ${nextExerciseSection} exercises?`}
-              description="This saves your Exercises section progress and opens the next exercise subsection."
-              ctaLabel={`Next exercise section: ${nextExerciseSection}`}
-              onCtaClick={() => {
-                onMarkStepComplete?.();
-                handleSectionChange(nextExerciseSection);
-              }}
-            />
-          ) : (
-            <LessonFlowAction
-              title="Ready to complete this lesson?"
-              description={
-                completionActionDescription ??
-                "This records lesson completion and continues to the next lesson if available."
-              }
-              ctaLabel={completionActionLabel ?? "Complete lesson"}
-              onCtaClick={() => {
-                onMarkStepComplete?.();
-                onCompleteLessonAndContinue?.();
-              }}
-              disabled={!onCompleteLessonAndContinue || isCompletingLesson}
-              intent="complete"
-            />
-          )}
+          {activeSection === "Listening" ? (
+            <div className="order-1 self-start">
+              <ListeningStickyAudioPlayer
+                audioUrls={listeningAudioUrls}
+                fallbackText={lessonTitleZh ?? "听力练习"}
+                externalToggleSignal={listeningToggleSignal}
+                onPlaybackStateChange={({ isPlaying, hasAudio }) => {
+                  setIsStickyAudioPlaying(isPlaying);
+                  setHasStickyAudio(hasAudio);
+                }}
+              />
+            </div>
+          ) : null}
         </div>
-
-        {activeSection === "Listening" ? (
-          <div className="order-1 self-start">
-            <ListeningStickyAudioPlayer
-              audioUrls={listeningAudioUrls}
-              fallbackText={lessonTitleZh ?? "听力练习"}
-              externalToggleSignal={listeningToggleSignal}
-              onPlaybackStateChange={({ isPlaying, hasAudio }) => {
-                setIsStickyAudioPlaying(isPlaying);
-                setHasStickyAudio(hasAudio);
-              }}
-            />
-          </div>
-        ) : null}
       </div>
     </div>
   );

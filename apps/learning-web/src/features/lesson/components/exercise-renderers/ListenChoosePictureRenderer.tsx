@@ -1,8 +1,6 @@
 import { useMemo } from "react";
 import type { IExercise } from "@repo/types";
-import {
-  ListenChoosePicturePractice,
-} from "../exercise-practice/ListenChoosePicturePractice";
+import { ListenChoosePicturePractice } from "../exercise-practice/ListenChoosePicturePractice";
 import { useExerciseTypeVisibility } from "@/stores/exerciseRendererPreferences.store";
 import type { ExerciseRendererProps } from "./types";
 import { resolveExerciseTitle } from "./shared";
@@ -20,7 +18,10 @@ export function ListenChoosePictureRenderer({
   onAnswered,
   questionNumberStart,
 }: ExerciseRendererProps) {
-  const options = useMemo(() => resolvePictureChoiceOptions(exercise), [exercise]);
+  const options = useMemo(
+    () => resolvePictureChoiceOptions(exercise),
+    [exercise],
+  );
   const questions = useMemo(
     () => resolvePictureChoiceQuestions(exercise),
     [exercise],
@@ -44,7 +45,10 @@ export function ListenChoosePictureRenderer({
       visibility={visibility}
       onVisibilityChange={setVisibility}
       onSubmitResult={(result) => {
-        onAnswered(exercise._id, result.isCorrect);
+        onAnswered(exercise._id, result.isCorrect, {
+          ...result,
+          answers: result.selectionsByQuestion,
+        });
       }}
     />
   );

@@ -8,6 +8,13 @@ import type { LearnerTestPaper } from "@/features/test-papers/services/firestore
 
 type LoaderData = { course: ICourse; testPaper: LearnerTestPaper };
 
+const TEST_PAPER_DURATION_BY_HSK_LEVEL: Record<number, number> = {
+  1: 40,
+  2: 55,
+  3: 90,
+  4: 105,
+};
+
 export default function TestPaperPage() {
   const { course, testPaper } = useLoaderData() as LoaderData;
   const navigate = useNavigate();
@@ -15,6 +22,9 @@ export default function TestPaperPage() {
     testPaperKey?: string;
     exerciseSection?: string;
   }>();
+  const hskLevel = Number(String(course.level).replace(/\D/g, ""));
+  const examTimeLimitMinutes =
+    TEST_PAPER_DURATION_BY_HSK_LEVEL[hskLevel] ?? 120;
 
   const handleSectionChange = (section: ExerciseSectionTab) => {
     navigate(
@@ -45,6 +55,8 @@ export default function TestPaperPage() {
         completionActionDescription="Finish the test paper sections to record your separate test-paper progress."
         initialSection={exerciseSection ?? "listening"}
         onSectionChange={handleSectionChange}
+        examTimeLimitMinutes={examTimeLimitMinutes}
+        examTitle={`HSK ${hskLevel} Test Paper`}
       />
     </section>
   );

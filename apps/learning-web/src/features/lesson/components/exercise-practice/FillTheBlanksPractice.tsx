@@ -37,6 +37,7 @@ export type FillTheBlanksVisibility = {
 export type FillTheBlanksSubmitResult = {
   isCorrect: boolean;
   answeredCount: number;
+  correctCount: number;
   total: number;
   selectionsByQuestion: Record<string, string>;
 };
@@ -240,6 +241,7 @@ export function FillTheBlanksPractice({
     return {
       isCorrect: total > 0 && correctCount === total,
       answeredCount,
+      correctCount,
       total,
       selectionsByQuestion,
     };
@@ -365,7 +367,8 @@ export function FillTheBlanksPractice({
       ) : null}
 
       {sortedQuestions.map((question, questionIndex) => {
-        const displayQuestionNumber = resolvedQuestionNumberStart + questionIndex;
+        const displayQuestionNumber =
+          resolvedQuestionNumberStart + questionIndex;
         const selected = selectionsByQuestion[question.id] ?? "";
         const questionSupplementaryLines = resolveQuestionSupplementaryLines(
           question,

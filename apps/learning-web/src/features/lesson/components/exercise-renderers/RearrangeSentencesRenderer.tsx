@@ -93,7 +93,15 @@ export function RearrangeSentencesRenderer({
         setVisibility(nextPatch);
       }}
       onSubmitResult={(result) => {
-        onAnswered(exercise._id, result.isCorrect);
+        onAnswered(exercise._id, result.isCorrect, {
+          ...result,
+          answers: Object.fromEntries(
+            Object.entries(result.arrangedByQuestion).map(([key, words]) => [
+              key,
+              words.join(" "),
+            ]),
+          ),
+        });
       }}
     />
   );
