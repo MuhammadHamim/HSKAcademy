@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Pause, Play } from "lucide-react";
 
@@ -73,22 +73,52 @@ export function ExerciseStickyControlBar({
 }: ExerciseStickyControlBarProps) {
   const [showTextSizeSlider, setShowTextSizeSlider] = useState(false);
   const textSizeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const textSizePopoverRef = useRef<HTMLDivElement | null>(null);
   const [textSizePopoverPosition, setTextSizePopoverPosition] = useState<{
     top: number;
-    right: number;
+    left: number;
   } | null>(null);
 
-  const toggleTextSizeSlider = () => {
-    const nextVisible = !showTextSizeSlider;
-    setShowTextSizeSlider(nextVisible);
+  useLayoutEffect(() => {
+    if (!showTextSizeSlider) return;
 
-    if (nextVisible && textSizeButtonRef.current) {
-      const bounds = textSizeButtonRef.current.getBoundingClientRect();
+    const updatePopoverPosition = () => {
+      const button = textSizeButtonRef.current;
+      const popover = textSizePopoverRef.current;
+      if (!button || !popover) return;
+
+      const buttonBounds = button.getBoundingClientRect();
+      const popoverBounds = popover.getBoundingClientRect();
+      const margin = 8;
+      const gap = 6;
+      const left = Math.min(
+        Math.max(margin, buttonBounds.right - popoverBounds.width),
+        window.innerWidth - popoverBounds.width - margin,
+      );
+      const top =
+        buttonBounds.bottom + popoverBounds.height + gap <= window.innerHeight - margin
+          ? buttonBounds.bottom + gap
+          : Math.max(margin, buttonBounds.top - popoverBounds.height - gap);
+
       setTextSizePopoverPosition({
-        top: bounds.bottom + 4,
-        right: Math.max(8, window.innerWidth - bounds.right),
+        top,
+        left,
       });
-    }
+    };
+
+    updatePopoverPosition();
+    window.addEventListener("scroll", updatePopoverPosition, true);
+    window.addEventListener("resize", updatePopoverPosition);
+
+    return () => {
+      window.removeEventListener("scroll", updatePopoverPosition, true);
+      window.removeEventListener("resize", updatePopoverPosition);
+    };
+  }, [showTextSizeSlider]);
+
+  const toggleTextSizeSlider = () => {
+    setShowTextSizeSlider((visible) => !visible);
+    setTextSizePopoverPosition(null);
   };
 
   if (toggles.length === 0 && !showAudioControl && !textSizeControl) {
@@ -141,17 +171,18 @@ export function ExerciseStickyControlBar({
                       id="exercise-text-size-slider"
                       className={[
                         "fixed z-[60] origin-top-right rounded-md border border-stone-200 bg-white p-2 shadow-md transition-all dark:border-border dark:bg-card",
-                        showTextSizeSlider
+                        showTextSizeSlider && textSizePopoverPosition
                           ? "translate-y-0 scale-100 opacity-100"
                           : "pointer-events-none -translate-y-1 scale-95 opacity-0",
                       ].join(" ")}
+                      ref={textSizePopoverRef}
                       style={
                         textSizePopoverPosition
                           ? {
                               top: textSizePopoverPosition.top,
-                              right: textSizePopoverPosition.right,
+                              left: textSizePopoverPosition.left,
                             }
-                          : undefined
+                          : { top: -10000, left: -10000 }
                       }
                     >
                       <label className="flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-foreground">
