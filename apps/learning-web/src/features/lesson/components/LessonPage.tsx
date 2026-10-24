@@ -992,7 +992,11 @@ export function LessonPage() {
               {grammarQuery.isFetching && grammar.length === 0 ? (
                 <TabLoadingFallback label="grammar" />
               ) : (
-                <LazyGrammarTab grammar={grammar} />
+                <LazyGrammarTab
+                  grammar={grammar}
+                  courseId={data.course._id}
+                  lessonId={data.lesson._id}
+                />
               )}
             </Suspense>
           </div>

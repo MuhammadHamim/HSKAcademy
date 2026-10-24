@@ -8,12 +8,15 @@ import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { LocalizedTextStack } from "./LocalizedTextStack";
 import { AudioButton } from "./AudioButton";
 import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
+import { GrammarNotePanel } from "./GrammarNotePanel";
 
 type GrammarTabProps = {
   grammar: IGrammar[];
+  courseId: string;
+  lessonId: string;
 };
 
-export function GrammarTab({ grammar }: GrammarTabProps) {
+export function GrammarTab({ grammar, courseId, lessonId }: GrammarTabProps) {
   const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
   const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -150,6 +153,13 @@ export function GrammarTab({ grammar }: GrammarTabProps) {
                 </div>
               </div>
             ))}
+
+          <GrammarNotePanel
+            courseId={courseId}
+            lessonId={lessonId}
+            grammarPointId={point._id}
+            grammarPointTitle={point.title}
+          />
         </div>
       ))}
     </div>
