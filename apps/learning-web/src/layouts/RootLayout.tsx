@@ -213,8 +213,8 @@ function RailLink({
         [
           "group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-base font-medium transition-colors duration-200",
           isActive
-            ? "bg-white/[0.07] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
-            : "text-white/70 hover:bg-white/[0.04] hover:text-white",
+            ? "bg-muted font-semibold text-foreground shadow-sm"
+            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         ].join(" ")
       }
     >
@@ -254,8 +254,8 @@ function MobileRailLink({
         [
           "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center transition-colors duration-200",
           isActive
-            ? "bg-white/[0.07] text-white"
-            : "text-white/60 hover:bg-white/[0.04] hover:text-white",
+            ? "bg-muted text-foreground"
+            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         ].join(" ")
       }
     >
@@ -919,21 +919,23 @@ export function RootLayout() {
     <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[17rem_1fr]">
       <aside
         ref={desktopRailRef}
-        className="custom-scrollbar sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-white/10 bg-[#09090b] px-3 py-4 text-white lg:flex"
+        className="custom-scrollbar sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-border bg-card px-3 py-4 text-foreground lg:flex"
         aria-label="Primary"
       >
         <div className="flex items-center gap-3 px-2 pb-7 pt-1">
           <span
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/[0.07] text-white ring-1 ring-white/10"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-foreground ring-1 ring-border"
             aria-hidden
           >
             <GraduationCap size={18} strokeWidth={1.8} />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold tracking-tight text-white">
+            <p className="truncate text-sm font-semibold tracking-tight text-foreground">
               HSK Academy
             </p>
-            <p className="truncate text-[11px] text-white/40">Learner Portal</p>
+            <p className="truncate text-[11px] text-muted-foreground">
+              Learner Portal
+            </p>
           </div>
         </div>
 
@@ -941,7 +943,7 @@ export function RootLayout() {
           {RAIL_LINKS.map((item) => (
             <Fragment key={item.to}>
               {item.to === "/feedback" ? (
-                <div className="my-3 h-px bg-white/10" aria-hidden />
+                <div className="my-3 h-px bg-border" aria-hidden />
               ) : null}
               <RailLink
                 item={item}
@@ -953,10 +955,10 @@ export function RootLayout() {
 
         <div className="mt-auto grid gap-3 pt-6">
           <div className="flex items-center gap-2 px-1">
-            <ThemeToggle className="h-10 w-10 rounded-full border-white/10 bg-white/5 text-white shadow-none hover:bg-white/10 hover:text-white" />
+            <ThemeToggle className="h-10 w-10 rounded-full border-border bg-muted text-foreground shadow-none hover:bg-accent hover:text-foreground" />
             <button
               type="button"
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={handleOpenFeedback}
               aria-label="Open feedback form"
               title="Share feedback"
@@ -965,7 +967,7 @@ export function RootLayout() {
             </button>
             <button
               type="button"
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={handleOpenDictionary}
               aria-label="Open Chinese dictionary"
               title="Open Chinese dictionary"
@@ -977,7 +979,7 @@ export function RootLayout() {
           <div ref={desktopAccountMenuRef} className="relative">
             <button
               type="button"
-              className="group grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-white/[0.05]"
+              className="group grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-accent/60"
               onClick={() => {
                 setIsDesktopAccountMenuOpen((current) => !current);
               }}
@@ -986,28 +988,28 @@ export function RootLayout() {
             >
               {isAuthenticated ? (
                 <>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-bold text-white">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-foreground">
                     {accountInitials}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-white">
+                    <span className="block truncate text-sm font-semibold text-foreground">
                       {learnerName}
                     </span>
-                    <span className="block truncate text-[11px] text-white/40">
+                    <span className="block truncate text-[11px] text-muted-foreground">
                       {learnerEmail}
                     </span>
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-white/70 ring-1 ring-white/10">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground ring-1 ring-border">
                     <UserRound size={16} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-white">
+                    <span className="block truncate text-sm font-semibold text-foreground">
                       Account
                     </span>
-                    <span className="block truncate text-[11px] text-white/40">
+                    <span className="block truncate text-[11px] text-muted-foreground">
                       Login or register
                     </span>
                   </span>
@@ -1016,7 +1018,7 @@ export function RootLayout() {
               <ChevronRight
                 size={14}
                 className={[
-                  "text-white/30 transition-transform",
+                  "text-muted-foreground transition-transform",
                   isDesktopAccountMenuOpen ? "-rotate-90" : "rotate-90",
                 ].join(" ")}
                 aria-hidden
@@ -1025,7 +1027,7 @@ export function RootLayout() {
 
             {isDesktopAccountMenuOpen ? (
               <div
-                className="absolute bottom-[calc(100%+0.5rem)] left-0 right-0 z-30 grid gap-1 rounded-xl border border-white/10 bg-[#141416] p-1 shadow-2xl"
+                className="absolute bottom-[calc(100%+0.5rem)] left-0 right-0 z-30 grid gap-1 rounded-xl border border-border bg-card p-1 shadow-2xl"
                 role="menu"
               >
                 {isAuthenticated ? (
@@ -1035,14 +1037,14 @@ export function RootLayout() {
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
-                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent"
                     >
                       <UserRound size={14} aria-hidden />
                       Profile
                     </Link>
                     <button
                       type="button"
-                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-left text-xs font-semibold text-red-300 transition hover:bg-red-500/10"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
                       onClick={() => {
                         void onLogout();
                       }}
@@ -1058,7 +1060,7 @@ export function RootLayout() {
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
-                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-foreground transition hover:bg-accent"
                     >
                       <UserRound size={14} aria-hidden />
                       Login
@@ -1079,7 +1081,7 @@ export function RootLayout() {
             ) : null}
           </div>
 
-          <p className="px-2 text-[11px] text-white/30">
+          <p className="px-2 text-[11px] text-muted-foreground">
             © {new Date().getFullYear()} HSK Academy
           </p>
         </div>
@@ -1279,7 +1281,7 @@ export function RootLayout() {
         </main>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#09090b] px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.35)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
           aria-label="Primary Navigation"
         >
           <div className="mx-auto grid w-full max-w-xl grid-cols-5 gap-1">
