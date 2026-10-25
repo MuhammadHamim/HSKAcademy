@@ -14,6 +14,7 @@ import { useAdminAuthStore } from "@/stores/auth-store";
 import { useAdminNavigationStore } from "@/stores/admin-navigation-store";
 import { clearAdminFirebaseSession } from "@/features/auth/services/firebase-admin-auth.service";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { AdminScrollControls } from "@/components/ui/AdminScrollControls";
 
 type NavItem = {
   to: string;
@@ -554,11 +555,12 @@ export function AdminLayout() {
           </nav>
         </header>
 
-        <main className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-4 md:p-6 lg:p-8">
+        <main data-admin-scroll-container className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto w-full min-w-0">
             <Outlet />
           </div>
         </main>
+        <AdminScrollControls />
       </div>
     </div>
   );

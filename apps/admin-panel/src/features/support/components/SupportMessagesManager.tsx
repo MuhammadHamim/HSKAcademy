@@ -7,7 +7,6 @@ import { useAdminListQuery } from "@repo/queries";
 import {
   countUnreadSupportMessages,
   getLastSupportMessage,
-  isSupportThreadUnreadForAdmin,
 } from "@repo/utils";
 import { AdminCard } from "@/components/admin/PageScaffold";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -65,10 +64,6 @@ export function SupportMessagesManager() {
   const learnerActivity = learnerActivityQuery.data?.data?.find(
     (activity) => activity.userId === selectedThread?.user,
   ) ?? null;
-  const unreadThreadCount = threads.filter(
-    isSupportThreadUnreadForAdmin,
-  ).length;
-
   useEffect(() => {
     if (threads.length === 0) {
       if (selectedThreadId) {
@@ -236,13 +231,6 @@ export function SupportMessagesManager() {
 
   return (
     <div className="space-y-4">
-      <SupportMessagesToolbar
-        conversationCount={threads.length}
-        unreadThreadCount={unreadThreadCount}
-        search={search}
-        onSearchChange={setSearch}
-      />
-
       {error ? (
         <AdminCard>
           <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -283,6 +271,10 @@ export function SupportMessagesManager() {
         <AdminCard className="overflow-hidden p-0">
           <div className="grid lg:grid-cols-[20rem_minmax(0,1fr)]">
             <aside className="custom-scrollbar max-h-[20rem] overflow-y-auto border-b border-border/60 lg:max-h-[38rem] lg:border-b-0 lg:border-r">
+              <SupportMessagesToolbar
+                search={search}
+                onSearchChange={setSearch}
+              />
               {filteredThreads.length === 0 ? (
                 <p className="p-4 text-sm text-muted-foreground">
                   No conversations match your search.
