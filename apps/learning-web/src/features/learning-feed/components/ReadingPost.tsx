@@ -1,37 +1,52 @@
-import { useState } from "react";
-import { Volume2 } from "lucide-react";
-import type { ICourse, IReading } from "@repo/types";
+import { useRef, useState } from "react";
+import { BookOpenCheck, Volume2 } from "lucide-react";
+import type { ICourse, ILesson, IReading } from "@repo/types";
 import { playAudioOrTts } from "@/lib/audio";
+import { toast } from "sonner";
+import { playSupportNotificationAlert } from "@/features/support/utils/notification-feedback";
+import { Link } from "react-router";
 import { FeedPost } from "./FeedPost";
 
-export function ReadingPost({ course, reading }: { course: ICourse; reading: IReading }) {
-  const [showMeaning, setShowMeaning] = useState(false);
-  const content = reading.content.slice(0, 4);
+export function ReadingPost({ course, lesson, reading }: { course: ICourse; lesson: ILesson; reading: IReading }) {
+  const [revealedLines, setRevealedLines] = useState<number[]>([]);
+  const completed = useRef(false);
+  const content = reading.content.slice(0, 2);
   if (content.length === 0) return null;
 
+  const revealLine = (index: number) => {
+    setRevealedLines((current) => {
+      if (current.includes(index)) return current;
+      const next = [...current, index];
+      if (next.length === content.length && !completed.current) {
+        completed.current = true;
+        playSupportNotificationAlert();
+        toast.success("Reading complete! 好极了", { description: "Two more lines of Chinese understood." });
+      }
+      return next;
+    });
+  };
+
   return (
-    <FeedPost category="Listen and read" level={course.level} title={reading.titleEn || "A short Chinese reading"}>
-      <div className="divide-y divide-border rounded-xl border border-border bg-muted/25 px-4">
+    <FeedPost category={`Read a little · ${lesson.titleEn}`} level={course.level} title={reading.titleEn || "A short Chinese reading"}>
+      <div className="divide-y divide-border rounded-md border border-border bg-muted/25 px-3">
         {content.map((block, index) => (
-          <div key={block._id ?? `${reading._id}-${index}`} className="flex items-start gap-3 py-3">
+          <div key={block._id ?? `${reading._id}-${index}`} className="flex items-start gap-2 py-2.5">
             <div className="min-w-0 flex-1">
-              <p className="hanzi-text text-lg font-semibold leading-relaxed text-foreground">{block.textZh}</p>
-              {showMeaning ? (
+              <p className="hanzi-text text-lg font-semibold leading-relaxed text-foreground">{index + 1}. {block.textZh}</p>
+              {revealedLines.includes(index) ? (
                 <div className="mt-1">
                   <p className="text-xs lowercase text-muted-foreground">{block.textPinyin}</p>
                   <p className="mt-0.5 text-sm text-foreground">{block.textEn}</p>
                 </div>
-              ) : null}
+              ) : <button type="button" onClick={() => revealLine(index)} className="mt-1 text-xs font-semibold text-primary hover:underline">Reveal meaning</button>}
             </div>
-            <button type="button" onClick={() => void playAudioOrTts(block.textAudio ?? reading.listeningUrl, block.textZh)} aria-label={`Listen to line ${index + 1}`} className="grid size-9 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition hover:bg-muted">
+            <button type="button" onClick={() => void playAudioOrTts(block.textAudio ?? reading.listeningUrl, block.textZh)} aria-label={`Listen to line ${index + 1}`} className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-card text-foreground transition hover:bg-muted">
               <Volume2 size={15} aria-hidden />
             </button>
           </div>
         ))}
       </div>
-      <button type="button" onClick={() => setShowMeaning((current) => !current)} aria-expanded={showMeaning} className="min-h-9 w-fit rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-90">
-        {showMeaning ? "Hide pinyin and translation" : "Reveal pinyin and translation"}
-      </button>
+      <Link to={`/course/${course.slug}/lesson/${lesson.order}/reading`} className="inline-flex min-h-8 w-fit items-center gap-1.5 text-xs font-semibold text-primary hover:underline"><BookOpenCheck size={14} aria-hidden /> Continue this reading</Link>
     </FeedPost>
   );
 }

@@ -87,9 +87,9 @@ export default function HomePage() {
 
   return (
     <div className="grid gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-5 py-4 shadow-sm sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm sm:px-5">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">Personalized for your learning</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Personalized for your learning</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground sm:text-3xl">Your Chinese feed</h1>
           <p className="mt-1 text-sm text-muted-foreground">Practice, review mistakes, and check your HSK progress.</p>
         </div>
@@ -99,10 +99,10 @@ export default function HomePage() {
       </header>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <main className="mx-auto grid w-full max-w-3xl content-start gap-3">
-          <nav aria-label="Learning feed filters" className="flex gap-2 rounded-xl border border-border bg-card p-1.5 shadow-sm">
-            <button type="button" onClick={() => setFeedMode("for-you")} aria-pressed={feedMode === "for-you"} className="min-h-9 flex-1 rounded-lg px-3 text-sm font-bold text-muted-foreground transition hover:bg-muted aria-pressed:bg-emerald-700 aria-pressed:text-white">For you</button>
-            <button type="button" onClick={() => setFeedMode("quick")} aria-pressed={feedMode === "quick"} className="inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold text-muted-foreground transition hover:bg-muted aria-pressed:bg-emerald-700 aria-pressed:text-white"><Sparkles size={15} aria-hidden /> Quick practice</button>
+        <main className="grid w-full min-w-0 content-start gap-2.5">
+          <nav aria-label="Learning feed filters" className="flex gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
+            <button type="button" onClick={() => setFeedMode("for-you")} aria-pressed={feedMode === "for-you"} className="min-h-9 flex-1 rounded-md px-3 text-sm font-bold text-muted-foreground transition hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground">For you</button>
+            <button type="button" onClick={() => setFeedMode("quick")} aria-pressed={feedMode === "quick"} className="inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-md px-3 text-sm font-bold text-muted-foreground transition hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground"><Sparkles size={15} aria-hidden /> Quick practice</button>
           </nav>
 
           <DailyFocusPanel reviewedCount={reviewedToday} onStart={focusNow} />
@@ -112,15 +112,25 @@ export default function HomePage() {
 
           {snapshot ? (
             <>
+              <p className="px-1 text-xs text-muted-foreground" aria-live="polite">{feedMode === "quick" ? "A focused session based on your due words and recent answers." : `Fresh for HSK ${snapshot.course.level} · based on your recent lessons and practice.`}</p>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Your active track</p>
                   <p className="mt-0.5 text-sm text-foreground"><strong>{snapshot.course.titleEn}</strong> <span className="text-muted-foreground">· Lesson {snapshot.lesson.order}: {snapshot.lesson.titleEn}</span></p>
                 </div>
-                <Link to={currentLessonUrl} className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-900 dark:text-emerald-300">
+                <Link to={currentLessonUrl} className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline">
                   Continue <ArrowRight size={14} aria-hidden />
                 </Link>
               </div>
+
+              {feedMode === "quick" ? <>
+                {snapshot.mistakes.map(({ exercise, lesson }) => (
+                  <ExerciseReviewPost key={exercise._id} course={snapshot.course} lesson={lesson} exercise={exercise} />
+                ))}
+                {snapshot.suggestedExercise || shouldRecommendTest ? (
+                  <PracticeSuggestionPost course={snapshot.course} lesson={snapshot.lesson} testPaper={shouldRecommendTest ? snapshot.suggestedTestPaper : null} exercise={snapshot.suggestedExercise} />
+                ) : null}
+              </> : null}
 
               {snapshot.vocabulary.length ? (
                 <VocabularyPost
@@ -137,11 +147,13 @@ export default function HomePage() {
                 />
               ) : null}
 
-              {feedMode === "for-you" ? snapshot.readings.slice(0, 2).map((reading) => (
-                <ReadingPost key={reading._id} course={snapshot.course} reading={reading} />
-              )) : null}
-              {feedMode === "for-you" && snapshot.grammar[0] ? (
-                <GrammarPost course={snapshot.course} lesson={snapshot.lesson} grammar={snapshot.grammar[0]} />
+              {feedMode === "for-you" ? snapshot.readings.length ? Array.from({ length: Math.min(2, snapshot.readings.length) }, (_, index) => {
+                const readingIndex = (snapshot.courseAttempts + index) % snapshot.readings.length;
+                const reading = snapshot.readings[readingIndex]!;
+                return <ReadingPost key={reading._id} course={snapshot.course} lesson={snapshot.lesson} reading={reading} />;
+              }) : null : null}
+              {feedMode === "for-you" && snapshot.grammar.length ? (
+                <GrammarPost course={snapshot.course} lesson={snapshot.lesson} grammar={snapshot.grammar[snapshot.courseAttempts % snapshot.grammar.length]!} />
               ) : null}
               {feedMode === "for-you" ? snapshot.mistakes.map(({ exercise, lesson }) => (
                 <ExerciseReviewPost key={exercise._id} course={snapshot.course} lesson={lesson} exercise={exercise} />
