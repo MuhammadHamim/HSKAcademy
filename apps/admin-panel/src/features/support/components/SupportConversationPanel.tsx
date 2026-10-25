@@ -270,8 +270,8 @@ function ConversationBubble({
           className={cn(
             "rounded-lg border px-3.5 py-2.5 text-sm shadow-sm",
             isAdmin
-              ? "border-primary/20 bg-primary text-primary-foreground"
-              : "border-border/60 bg-card text-foreground",
+              ? "border-sky-200/80 bg-sky-50/80 text-slate-800 dark:border-sky-800/60 dark:bg-sky-950/35 dark:text-slate-100"
+              : "border-border/70 bg-muted/70 text-foreground",
           )}
         >
           <p
@@ -283,7 +283,7 @@ function ConversationBubble({
             {isAdmin ? "Support team" : "Learner"} ·{" "}
             {formatSupportTimestamp(message.createdAt)}
           </p>
-          <p className="whitespace-pre-wrap break-words leading-6 selection:bg-primary selection:text-primary-foreground">
+          <p className="whitespace-pre-wrap break-words leading-6 selection:bg-amber-300 selection:text-slate-950 dark:selection:bg-cyan-300 dark:selection:text-slate-950">
             {message.body}
           </p>
         </div>

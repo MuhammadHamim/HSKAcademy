@@ -460,17 +460,17 @@ export function ListenChooseOptionsPractice({
             ) : null}
 
             <div className="min-h-[3.25rem] rounded-md border border-border/70 bg-card/70 p-2">
-              {visibility.showPassage ? <>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Question</p>
-                <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+              <InlineQuestionLabel questionNumber={displayQuestionNumber}>
+                {visibility.showPassage ? <>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Question</p>
                   <LocalizedTextStack
                     primary={`★ ${resolveQuestionPrimary(question)}`}
                     secondaryLines={resolveQuestionSecondaryLines(question, visibility)}
                     primaryClassName="text-2xl font-medium leading-tight text-foreground"
                     secondaryClassName="text-xs leading-snug text-muted-foreground"
                   />
-                </InlineQuestionLabel>
-              </> : <p className="text-[11px] font-semibold text-muted-foreground">Question hidden by default.</p>}
+                </> : <p className="text-[11px] font-semibold text-muted-foreground">Question hidden by default.</p>}
+              </InlineQuestionLabel>
             </div>
 
             <div className="grid gap-1 sm:grid-cols-3">
