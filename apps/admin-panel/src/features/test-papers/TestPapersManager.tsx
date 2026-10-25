@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@/lib/realtime-query-client";
 import { CheckboxField, FieldArray, GenericForm, TextField } from "@repo/forms";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -151,7 +151,6 @@ export function TestPapersManager({ accessToken }: Props) {
   const courses = coursesQuery.data ?? [];
   const selectedCourse = courses.find((course) => course._id === courseId);
   const access = useAdminAuthStore((state) => state.accessToken) ?? accessToken;
-  const [isNearTop, setIsNearTop] = useState(true);
 
   useEffect(() => {
     const requestedView = searchParams.get("mode");
@@ -185,20 +184,6 @@ export function TestPapersManager({ accessToken }: Props) {
     };
   }, [courseId]);
 
-  useEffect(() => {
-    const scrollContainer = document.querySelector("main");
-    if (!(scrollContainer instanceof HTMLElement)) return;
-
-    const updateScrollState = () => {
-      setIsNearTop(scrollContainer.scrollTop < 240);
-    };
-    updateScrollState();
-    scrollContainer.addEventListener("scroll", updateScrollState, {
-      passive: true,
-    });
-    return () => scrollContainer.removeEventListener("scroll", updateScrollState);
-  }, []);
-
   const refresh = async () => {
     setPapers(await fetchAdminTestPaperData(courseId || undefined));
   };
@@ -214,15 +199,6 @@ export function TestPapersManager({ accessToken }: Props) {
     setEditing(null);
     setStatus("");
     setFormSeed((seed) => seed + 1);
-  };
-
-  const scrollContainer = () => {
-    const element = document.querySelector("main");
-    if (!(element instanceof HTMLElement)) return;
-    element.scrollTo({
-      top: isNearTop ? element.scrollHeight : 0,
-      behavior: "smooth",
-    });
   };
 
   return (
@@ -541,15 +517,6 @@ export function TestPapersManager({ accessToken }: Props) {
           </p>
         ) : null}
       </AdminCard>
-      <button
-        type="button"
-        className="admin-button admin-button-primary fixed bottom-5 right-5 z-40 h-11 w-11 p-0 shadow-md"
-        onClick={scrollContainer}
-        aria-label={isNearTop ? "Scroll to bottom" : "Scroll to top"}
-        title={isNearTop ? "Scroll to bottom" : "Scroll to top"}
-      >
-        {isNearTop ? <ArrowDown size={18} /> : <ArrowUp size={18} />}
-      </button>
     </PageScaffold>
   );
 }
