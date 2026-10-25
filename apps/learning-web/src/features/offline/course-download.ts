@@ -211,11 +211,14 @@ function collectAudioUrls(value: unknown, urls: Set<string>, depth = 0): void {
   }
 }
 
-async function cacheAudioFiles(urls: Set<string>): Promise<void> {
+async function cacheAudioFiles(
+  urls: Set<string>,
+  forceRefresh = false,
+): Promise<void> {
   if (typeof caches === "undefined" || urls.size === 0) return;
   const cache = await caches.open(OFFLINE_MEDIA_CACHE);
   for (const url of urls) {
-    if (await cache.match(url)) continue;
+    if (!forceRefresh && (await cache.match(url))) continue;
     try {
       const response = await fetch(url, { mode: "cors" });
       if (response.ok) {
@@ -328,7 +331,7 @@ export function watchOfflineCourseUpdates(
               const urls = new Set<string>();
               for (const data of modifiedDocs) collectAudioUrls(data, urls);
               mediaTasks.push(
-                cacheAudioFiles(urls)
+                cacheAudioFiles(urls, true)
                   .then(() => true)
                   .catch(() => false),
               );
