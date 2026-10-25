@@ -28,10 +28,49 @@ type Difficulty = FlashcardRating;
 
 type FlashcardViewState = {
   index: number;
+  currentVocabularyId?: string;
   flipped: boolean;
   deckSeed: number;
   dueOnly: boolean;
 };
+
+type PersistedFlashcardProgress = {
+  index: number;
+  currentVocabularyId?: string;
+  flipped: boolean;
+  deckSeed: number;
+  dueOnly: boolean;
+  viewsByFilter: Record<string, FlashcardViewState>;
+};
+
+function getFlashcardProgressKey(courseId: string, lessonId: string): string {
+  return `hsk.flashcards.progress.${encodeURIComponent(courseId)}.${encodeURIComponent(lessonId)}`;
+}
+
+function readFlashcardProgress(
+  courseId: string,
+  lessonId: string,
+): PersistedFlashcardProgress | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(getFlashcardProgressKey(courseId, lessonId));
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<PersistedFlashcardProgress>;
+    if (!Number.isFinite(value.index) || !Number.isFinite(value.deckSeed)) return null;
+    return {
+      index: Math.max(0, Math.trunc(value.index ?? 0)),
+      currentVocabularyId: typeof value.currentVocabularyId === "string" ? value.currentVocabularyId : undefined,
+      flipped: value.flipped === true,
+      deckSeed: Math.max(0, Math.trunc(value.deckSeed ?? 0)),
+      dueOnly: value.dueOnly === true,
+      viewsByFilter: value.viewsByFilter && typeof value.viewsByFilter === "object"
+        ? value.viewsByFilter
+        : {},
+    };
+  } catch {
+    return null;
+  }
+}
 
 function shuffle<T>(items: T[]): T[] {
   return [...items].sort(() => Math.random() - 0.5);
@@ -171,6 +210,10 @@ export function FlashcardsTab({
   onDeckOrderChange: _onDeckOrderChange,
   onReviewChange,
 }: FlashcardsTabProps) {
+  const initialProgress = useMemo(
+    () => readFlashcardProgress(courseId, lessonId),
+    [courseId, lessonId],
+  );
   const [richMotionEnabled, setRichMotionEnabled] = useState(() => {
     if (typeof window === "undefined") {
       return !prefersReducedMotion();
@@ -180,11 +223,15 @@ export function FlashcardsTab({
       !prefersReducedMotion() && !window.matchMedia(SMALL_SCREEN_QUERY).matches
     );
   });
-  const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [deckSeed, setDeckSeed] = useState(0);
-  const [dueOnly, setDueOnly] = useState(defaultDueOnly);
-  const viewStateByFilterRef = useRef<Record<string, FlashcardViewState>>({});
+  const [index, setIndex] = useState(initialProgress?.index ?? 0);
+  const [flipped, setFlipped] = useState(initialProgress?.flipped ?? false);
+  const [deckSeed, setDeckSeed] = useState(initialProgress?.deckSeed ?? 0);
+  const [dueOnly, setDueOnly] = useState(initialProgress?.dueOnly ?? defaultDueOnly);
+  const previousDirectionRef = useRef(direction);
+  const viewStateByFilterRef = useRef<Record<string, FlashcardViewState>>(
+    initialProgress?.viewsByFilter ?? {},
+  );
+  const pendingRestoreVocabularyIdRef = useRef(initialProgress?.currentVocabularyId);
   const reviewFilterKey = reviewFilter ?? "all";
   const previousReviewFilterKeyRef = useRef(reviewFilterKey);
   const isReviewFilterChanging =
@@ -229,23 +276,26 @@ export function FlashcardsTab({
 
   useEffect(() => {
     hydrateScope(courseId, lessonId);
-    viewStateByFilterRef.current = {};
+    const savedProgress = readFlashcardProgress(courseId, lessonId);
+    viewStateByFilterRef.current = savedProgress?.viewsByFilter ?? {};
     previousReviewFilterKeyRef.current = reviewFilterKey;
-    setIndex(0);
-    setFlipped(false);
-    setDeckSeed(0);
-    setDueOnly(defaultDueOnly);
-    ensureFrontFace();
+    pendingRestoreVocabularyIdRef.current = savedProgress?.currentVocabularyId;
+    setIndex(savedProgress?.index ?? 0);
+    setFlipped(savedProgress?.flipped ?? false);
+    setDeckSeed(savedProgress?.deckSeed ?? 0);
+    setDueOnly(savedProgress?.dueOnly ?? defaultDueOnly);
   }, [
     courseId,
     defaultDueOnly,
-    ensureFrontFace,
     hydrateScope,
     lessonId,
   ]);
 
   useEffect(() => {
-    ensureFrontFace();
+    if (previousDirectionRef.current !== direction) {
+      ensureFrontFace();
+      previousDirectionRef.current = direction;
+    }
   }, [direction, ensureFrontFace]);
 
   const dueCardIds = useMemo(() => {
@@ -298,6 +348,34 @@ export function FlashcardsTab({
   const dueCount = dueCardIds.size;
   const deckProgressPercent =
     deck.length > 0 ? ((index + 1) / deck.length) * 100 : 0;
+
+  useEffect(() => {
+    const savedVocabularyId = pendingRestoreVocabularyIdRef.current;
+    if (!savedVocabularyId || deck.length === 0) return;
+    const restoredIndex = deck.findIndex((item) => item._id === savedVocabularyId);
+    pendingRestoreVocabularyIdRef.current = undefined;
+    if (restoredIndex >= 0) setIndex(restoredIndex);
+  }, [deck]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const currentView: FlashcardViewState = {
+      index,
+      currentVocabularyId: current?._id,
+      flipped,
+      deckSeed,
+      dueOnly,
+    };
+    viewStateByFilterRef.current[reviewFilterKey] = currentView;
+    try {
+      window.localStorage.setItem(
+        getFlashcardProgressKey(courseId, lessonId),
+        JSON.stringify({ ...currentView, viewsByFilter: viewStateByFilterRef.current }),
+      );
+    } catch {
+      // Local progress is best effort when storage is unavailable or full.
+    }
+  }, [courseId, current?._id, deckSeed, dueOnly, flipped, index, lessonId, reviewFilterKey]);
 
   useEffect(() => {
     preloadAudioUrls([current?.audioUrl, nextCard?.audioUrl]);

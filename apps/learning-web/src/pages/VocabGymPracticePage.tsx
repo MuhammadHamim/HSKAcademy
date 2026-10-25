@@ -35,6 +35,41 @@ import {
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 
 const EMPTY_REVIEWS: Record<string, FlashcardReview> = {};
+const PRACTICE_UI_STORAGE_PREFIX = "hsk.vocabGym.practiceUi.";
+
+type PersistedPracticeUi = {
+  direction?: VocabGymFlashDirection;
+  reviewFilter?: FlashcardRating | null;
+};
+
+function readPracticeUi(userId: string, practiceId: string): PersistedPracticeUi {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(
+      `${PRACTICE_UI_STORAGE_PREFIX}${encodeURIComponent(userId)}.${encodeURIComponent(practiceId)}`,
+    );
+    if (!raw) return {};
+    const value = JSON.parse(raw) as PersistedPracticeUi;
+    return {
+      direction:
+        value.direction === "en-zh" || value.direction === "pinyin-zh"
+          ? value.direction
+          : value.direction === "zh-en"
+            ? "zh-en"
+            : undefined,
+      reviewFilter:
+        value.reviewFilter === null ||
+        value.reviewFilter === "again" ||
+        value.reviewFilter === "hard" ||
+        value.reviewFilter === "good" ||
+        value.reviewFilter === "easy"
+          ? value.reviewFilter
+          : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
 
 export default function VocabGymPracticePage() {
   const navigate = useNavigate();
@@ -60,12 +95,14 @@ export default function VocabGymPracticePage() {
   >([]);
   const [deck, setDeck] = useState<IVocabulary[]>([]);
   const [availableCount, setAvailableCount] = useState(0);
-  const [direction, setDirection] = useState<VocabGymFlashDirection>("zh-en");
+  const [direction, setDirection] = useState<VocabGymFlashDirection>(
+    () => readPracticeUi(userId, practiceId).direction ?? "zh-en",
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [reviewFilter, setReviewFilter] = useState<FlashcardRating | null>(
-    null,
+    () => readPracticeUi(userId, practiceId).reviewFilter ?? null,
   );
   const wordReviewsRef = useRef<Record<string, IVocabGymWordReview>>({});
   const reviewSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -150,8 +187,9 @@ export default function VocabGymPracticePage() {
       }).length;
 
       setPractice(targetPractice);
-      setDirection(targetPractice.direction);
-      setReviewFilter(null);
+      const savedPracticeUi = readPracticeUi(userId, targetPractice.id);
+      setDirection(savedPracticeUi.direction ?? targetPractice.direction);
+      setReviewFilter(savedPracticeUi.reviewFilter ?? null);
       setAvailableCount(nextAvailableCount);
       setDeck(nextDeck);
     } catch (caughtError) {
@@ -171,6 +209,18 @@ export default function VocabGymPracticePage() {
   useEffect(() => {
     void loadPractice();
   }, [loadPractice]);
+
+  useEffect(() => {
+    if (!practice || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        `${PRACTICE_UI_STORAGE_PREFIX}${encodeURIComponent(userId)}.${encodeURIComponent(practice.id)}`,
+        JSON.stringify({ direction, reviewFilter } satisfies PersistedPracticeUi),
+      );
+    } catch {
+      // Keep current practice controls usable when local storage is unavailable.
+    }
+  }, [direction, practice, reviewFilter, userId]);
 
   const persistWordReview = useCallback(
     (vocabularyId: string, review: IVocabGymWordReview) => {
