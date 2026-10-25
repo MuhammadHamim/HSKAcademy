@@ -56,6 +56,13 @@ import { isLearnerFeedbackUnread } from "@/features/feedback/services/firestore-
 import { useLearnerFeedbackStore } from "@/features/feedback/stores/learner-feedback.store";
 import { SupportInboxBridge } from "@/features/support/components/SupportInboxBridge";
 import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  OFFLINE_CONTENT_UPDATED_EVENT,
+  OFFLINE_COURSE_DOWNLOADS_CHANGED_EVENT,
+  watchOfflineCourseUpdates,
+  type OfflineCourseUpdate,
+} from "@/features/offline/course-download";
 
 const loadFloatingDictionarySearch = () =>
   import("@/features/dictionary/components/FloatingDictionarySearch");
@@ -337,6 +344,7 @@ export function RootLayout() {
   const previousPathnameRef = useRef(location.pathname);
   const accessToken = useLearnerAuthStore((state) => state.accessToken.trim());
   const learner = useLearnerAuthStore((state) => state.user);
+  const { firebaseUser } = useAuth();
   const clearSession = useLearnerAuthStore((state) => state.clearSession);
   const isLoading = navigation.state === "loading";
   const loadingTargetPath = navigation.location?.pathname ?? location.pathname;
@@ -353,6 +361,43 @@ export function RootLayout() {
   ).length;
   const unreadSupportCount = useSupportInboxStore((state) => state.unreadCount);
   const unreadInboxCount = unreadFeedbackCount + unreadSupportCount;
+
+  useEffect(() => {
+    let stopWatching: () => void = () => {};
+    const restartWatching = () => {
+      stopWatching();
+      stopWatching = firebaseUser?.uid
+        ? watchOfflineCourseUpdates(firebaseUser.uid)
+        : () => undefined;
+    };
+    const onContentUpdated = (event: Event) => {
+      const update = (event as CustomEvent<OfflineCourseUpdate>).detail;
+      if (!update) return;
+      toast.info(`${update.courseTitle} has new offline content`, {
+        description: update.mediaReady
+          ? `${update.changedCount} updated item${update.changedCount === 1 ? "" : "s"} synced to this device.`
+          : `${update.changedCount} item${update.changedCount === 1 ? "" : "s"} updated. Some audio is still waiting to download.`,
+      });
+    };
+
+    restartWatching();
+    window.addEventListener(
+      OFFLINE_COURSE_DOWNLOADS_CHANGED_EVENT,
+      restartWatching,
+    );
+    window.addEventListener(OFFLINE_CONTENT_UPDATED_EVENT, onContentUpdated);
+    return () => {
+      stopWatching();
+      window.removeEventListener(
+        OFFLINE_COURSE_DOWNLOADS_CHANGED_EVENT,
+        restartWatching,
+      );
+      window.removeEventListener(
+        OFFLINE_CONTENT_UPDATED_EVENT,
+        onContentUpdated,
+      );
+    };
+  }, [firebaseUser?.uid]);
 
   useEffect(() => {
     const rail = desktopRailRef.current;

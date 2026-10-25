@@ -3,6 +3,7 @@ import {
   Timestamp,
   collection,
   getDocs,
+  getDocsFromServer,
   query,
   where,
 } from "firebase/firestore";
@@ -120,16 +121,19 @@ function mapPaper(snapshot: {
 
 export async function fetchPublishedTestPapersByCourseId(
   courseId: string,
+  options?: { source?: "cache-first" | "server" },
 ): Promise<LearnerTestPaper[]> {
   const normalizedCourseId = courseId.trim();
   if (!normalizedCourseId) return [];
-  const snapshot = await getDocs(
-    query(
+  const targetQuery = query(
       collection(firestoreDb, COLLECTION),
       where("course", "==", normalizedCourseId),
       where("isPublished", "==", true),
-    ),
-  );
+    );
+  const snapshot =
+    options?.source === "server"
+      ? await getDocsFromServer(targetQuery)
+      : await getDocs(targetQuery);
   return snapshot.docs
     .map((item) =>
       mapPaper({ id: item.id, data: () => item.data() as RawRecord }),

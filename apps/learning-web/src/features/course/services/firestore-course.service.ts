@@ -5,6 +5,7 @@ import {
   documentId,
   getDocs,
   getDocsFromCache,
+  getDocsFromServer,
   limit,
   orderBy,
   query,
@@ -324,7 +325,11 @@ async function getDocsCacheFirst(
   options?: {
     minExpectedDocs?: number;
   },
+  source: "cache-first" | "server" = "cache-first",
 ): Promise<QuerySnapshot<DocumentData>> {
+  if (source === "server") {
+    return getDocsFromServer(targetQuery);
+  }
   let cachedSnapshot: QuerySnapshot<DocumentData> | null = null;
 
   try {
@@ -523,6 +528,7 @@ export async function fetchPublishedCourses(options?: {
 
 export async function fetchPublishedCourseBySlug(
   courseSlug: string,
+  options?: { source?: "cache-first" | "server" },
 ): Promise<ICourse> {
   const normalizedSlug = courseSlug.trim().toLowerCase();
   if (!normalizedSlug || !COURSE_SLUG_PATTERN.test(normalizedSlug)) {
@@ -536,6 +542,8 @@ export async function fetchPublishedCourseBySlug(
       where("isPublished", "==", true),
       limit(1),
     ),
+    undefined,
+    options?.source,
   );
 
   const firstDoc = snapshot.docs[0];
@@ -553,6 +561,7 @@ export async function fetchPublishedCourseBySlug(
 
 export async function fetchPublishedLessonsByCourseId(
   courseId: string,
+  options?: { source?: "cache-first" | "server" },
 ): Promise<ILesson[]> {
   const normalizedCourseId = courseId.trim();
   if (!normalizedCourseId) {
@@ -571,6 +580,8 @@ export async function fetchPublishedLessonsByCourseId(
           orderBy("order", "asc"),
           orderBy(documentId(), "asc"),
         ),
+        undefined,
+        options?.source,
       )
     ).docs as QueryDocumentSnapshot<DocumentData>[];
   } catch (error) {
@@ -585,6 +596,8 @@ export async function fetchPublishedLessonsByCourseId(
           where("course", "==", normalizedCourseId),
           where("isPublished", "==", true),
         ),
+        undefined,
+        options?.source,
       )
     ).docs as QueryDocumentSnapshot<DocumentData>[];
   }

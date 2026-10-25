@@ -12,6 +12,7 @@ import {
   documentId,
   getDocs,
   getDocsFromCache,
+  getDocsFromServer,
   orderBy,
   query,
   where,
@@ -541,7 +542,11 @@ function isIndexBuildingOrMissingError(error: unknown): boolean {
 
 async function getDocsCacheFirst(
   targetQuery: Query<DocumentData>,
+  source: "cache-first" | "server" = "cache-first",
 ): Promise<QuerySnapshot<DocumentData>> {
+  if (source === "server") {
+    return getDocsFromServer(targetQuery);
+  }
   try {
     const cachedSnapshot = await getDocsFromCache(targetQuery);
     if (cachedSnapshot.docs.length > 0) {
@@ -562,6 +567,7 @@ async function getDocsCacheFirst(
 async function getLessonOrderedSnapshot(options: {
   collectionName: string;
   lessonId: string;
+  source?: "cache-first" | "server";
 }) {
   try {
     return await getDocsCacheFirst(
@@ -571,6 +577,7 @@ async function getLessonOrderedSnapshot(options: {
         orderBy("order", "asc"),
         orderBy(documentId(), "asc"),
       ),
+      options.source,
     );
   } catch (error) {
     if (!isIndexBuildingOrMissingError(error)) {
@@ -582,12 +589,14 @@ async function getLessonOrderedSnapshot(options: {
         collection(firestoreDb, options.collectionName),
         where("lesson", "==", options.lessonId),
       ),
+      options.source,
     );
   }
 }
 
 export async function fetchLessonVocabularyByLessonId(
   lessonId: string,
+  options?: { source?: "cache-first" | "server" },
 ): Promise<IVocabulary[]> {
   const normalizedLessonId = normalizeString(lessonId);
   if (!normalizedLessonId) {
@@ -597,6 +606,7 @@ export async function fetchLessonVocabularyByLessonId(
   const snapshot = await getLessonOrderedSnapshot({
     collectionName: VOCABULARY_COLLECTION,
     lessonId: normalizedLessonId,
+    source: options?.source,
   });
 
   const items: IVocabulary[] = [];
@@ -615,6 +625,7 @@ export async function fetchLessonVocabularyByLessonId(
 
 export async function fetchLessonReadingsByLessonId(
   lessonId: string,
+  options?: { source?: "cache-first" | "server" },
 ): Promise<IReading[]> {
   const normalizedLessonId = normalizeString(lessonId);
   if (!normalizedLessonId) {
@@ -624,6 +635,7 @@ export async function fetchLessonReadingsByLessonId(
   const snapshot = await getLessonOrderedSnapshot({
     collectionName: READING_COLLECTION,
     lessonId: normalizedLessonId,
+    source: options?.source,
   });
 
   const items: IReading[] = [];
@@ -642,6 +654,7 @@ export async function fetchLessonReadingsByLessonId(
 
 export async function fetchLessonGrammarByLessonId(
   lessonId: string,
+  options?: { source?: "cache-first" | "server" },
 ): Promise<IGrammar[]> {
   const normalizedLessonId = normalizeString(lessonId);
   if (!normalizedLessonId) {
@@ -651,6 +664,7 @@ export async function fetchLessonGrammarByLessonId(
   const snapshot = await getLessonOrderedSnapshot({
     collectionName: GRAMMAR_COLLECTION,
     lessonId: normalizedLessonId,
+    source: options?.source,
   });
 
   const items: IGrammar[] = [];
@@ -710,6 +724,7 @@ export async function fetchLessonCharactersByLessonId(
 
 export async function fetchLessonExercisesByLessonId(
   lessonId: string,
+  options?: { source?: "cache-first" | "server" },
 ): Promise<IExercise[]> {
   const normalizedLessonId = normalizeString(lessonId);
   if (!normalizedLessonId) {
@@ -719,6 +734,7 @@ export async function fetchLessonExercisesByLessonId(
   const snapshot = await getLessonOrderedSnapshot({
     collectionName: EXERCISE_COLLECTION,
     lessonId: normalizedLessonId,
+    source: options?.source,
   });
 
   const items: IExercise[] = [];

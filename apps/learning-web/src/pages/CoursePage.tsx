@@ -196,10 +196,17 @@ export default function CoursePage() {
   const { updateContext } = useActivityTracking();
   const { isAuthenticated, firebaseUser } = useAuth();
   const [offlineProgress, setOfflineProgress] = useState<number | null>(null);
-  const [offlineReady, setOfflineReady] = useState(() =>
-    getOfflineCourseDownloads(firebaseUser?.uid ?? "").some(
+  const [offlineReady, setOfflineReady] = useState(() => {
+    const record = getOfflineCourseDownloads(firebaseUser?.uid ?? "").find(
       (item) => item.courseSlug === course.slug,
-    ),
+    );
+    return record?.complete === true;
+  });
+  const [hasPartialOfflineDownload, setHasPartialOfflineDownload] = useState(
+    () =>
+      getOfflineCourseDownloads(firebaseUser?.uid ?? "").some(
+        (item) => item.courseSlug === course.slug && !item.complete,
+      ),
   );
   const [offlineMessage, setOfflineMessage] = useState("");
 
@@ -217,8 +224,14 @@ export default function CoursePage() {
         },
       );
       setOfflineReady(true);
+      setHasPartialOfflineDownload(false);
       setOfflineMessage("Course content is saved on this device.");
     } catch {
+      setHasPartialOfflineDownload(
+        getOfflineCourseDownloads(firebaseUser?.uid ?? "").some(
+          (item) => item.courseSlug === course.slug && !item.complete,
+        ),
+      );
       setOfflineMessage(
         "Download stopped. Check your connection and available device storage, then try again.",
       );
@@ -307,7 +320,9 @@ export default function CoursePage() {
               ? `Saving ${offlineProgress}%`
               : offlineReady
                 ? "Saved for offline"
-                : "Download for offline"}
+                : hasPartialOfflineDownload
+                  ? "Resume offline download"
+                  : "Download for offline"}
           </button>
           {!isAuthenticated ? (
             <span className="text-xs text-stone-500 dark:text-slate-400">

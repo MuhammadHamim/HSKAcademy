@@ -67,7 +67,10 @@ function buildLessonCharactersFromVocabulary(
 export async function fetchLessonBootstrapFromFirestore(
   courseSlug: string,
   lessonOrder: number,
-  options?: { include?: FirestoreLessonBootstrapIncludeMode },
+  options?: {
+    include?: FirestoreLessonBootstrapIncludeMode;
+    source?: "cache-first" | "server";
+  },
 ): Promise<FirestoreLessonBootstrapPayload> {
   const normalizedSlug = courseSlug.trim();
   if (!normalizedSlug) {
@@ -80,8 +83,12 @@ export async function fetchLessonBootstrapFromFirestore(
 
   const includeMode = normalizeLessonBootstrapIncludeMode(options?.include);
 
-  const course = await fetchPublishedCourseBySlug(normalizedSlug);
-  const lessons = await fetchPublishedLessonsByCourseId(course._id);
+  const course = await fetchPublishedCourseBySlug(normalizedSlug, {
+    source: options?.source,
+  });
+  const lessons = await fetchPublishedLessonsByCourseId(course._id, {
+    source: options?.source,
+  });
 
   const lesson = lessons.find((item) => item.order === lessonOrder);
   if (!lesson) {
@@ -89,8 +96,8 @@ export async function fetchLessonBootstrapFromFirestore(
   }
 
   const [vocabulary, exercises] = await Promise.all([
-    fetchLessonVocabularyByLessonId(lesson._id),
-    fetchLessonExercisesByLessonId(lesson._id),
+    fetchLessonVocabularyByLessonId(lesson._id, { source: options?.source }),
+    fetchLessonExercisesByLessonId(lesson._id, { source: options?.source }),
   ]);
 
   const basePayload: FirestoreLessonBootstrapPayload = {
@@ -110,8 +117,8 @@ export async function fetchLessonBootstrapFromFirestore(
   }
 
   const [readings, grammar] = await Promise.all([
-    fetchLessonReadingsByLessonId(lesson._id),
-    fetchLessonGrammarByLessonId(lesson._id),
+    fetchLessonReadingsByLessonId(lesson._id, { source: options?.source }),
+    fetchLessonGrammarByLessonId(lesson._id, { source: options?.source }),
   ]);
 
   return {
