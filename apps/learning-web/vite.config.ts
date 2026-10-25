@@ -2,12 +2,34 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
+import type { Plugin } from "vite";
+
+function offlineAssetManifestPlugin(): Plugin {
+  return {
+    name: "learning-web-offline-asset-manifest",
+    generateBundle(_options, bundle) {
+      const assets = Object.values(bundle)
+        .filter(
+          (output) =>
+            output.type === "chunk" ||
+            (output.type === "asset" &&
+              /\.(?:css|woff2?|ttf|otf|png|jpe?g|svg|webp)$/i.test(output.fileName)),
+        )
+        .map((output) => `/${output.fileName}`);
+      this.emitFile({
+        type: "asset",
+        fileName: "offline-assets.json",
+        source: JSON.stringify([...new Set(assets)]),
+      });
+    },
+  };
+}
 
 const MARKDOWN_VENDOR_PATTERN =
   /node_modules[\\/](?:react-markdown|remark-|rehype-|micromark|mdast-|hast-|unist-|vfile|unified|property-information|space-separated-tokens|comma-separated-tokens|character-|decode-named-character-reference|stringify-entities|trim-lines|markdown-table|parse-entities|style-to-object|html-url-attributes|web-namespaces|longest-streak|is-plain-obj|devlop|trough|zwitch|ccount|bail)/;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), offlineAssetManifestPlugin()],
   envPrefix: ["APP_", "VITE_"],
   build: {
     rollupOptions: {

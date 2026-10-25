@@ -75,6 +75,9 @@ if ("serviceWorker" in navigator) {
       .catch(() => {
         // Cleanup is best effort.
       });
+    void navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.warn("The offline app worker could not be registered.", error);
+    });
   });
 }
 

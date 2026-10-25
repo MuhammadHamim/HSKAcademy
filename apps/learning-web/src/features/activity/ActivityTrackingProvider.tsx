@@ -13,6 +13,7 @@ import {
   endLearnerActivity,
   heartbeatLearnerActivity,
   startLearnerActivity,
+  syncQueuedLearnerActivity,
 } from "./activity.service";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -48,16 +49,16 @@ export function ActivityTrackingProvider({
     contextRef.current = { ...contextRef.current, ...context };
     if (
       document.visibilityState === "visible" &&
-      sessionIdRef.current &&
-      tokenRef.current
+      sessionIdRef.current
     ) {
       void heartbeatLearnerActivity(
         sessionIdRef.current,
         contextRef.current,
-        tokenRef.current,
+        tokenRef.current ?? "",
+        firebaseUser?.uid ?? "",
       ).catch(() => undefined);
     }
-  }, [markInteraction]);
+  }, [firebaseUser?.uid, markInteraction]);
 
   useEffect(() => {
     contextRef.current = { routePath };
@@ -75,10 +76,14 @@ export function ActivityTrackingProvider({
     sessionIdRef.current = sessionId;
 
     const resolveToken = async () => {
-      const token = await refreshIdToken();
-      if (!token || disposed) return null;
-      tokenRef.current = token;
-      return token;
+      try {
+        const token = await refreshIdToken();
+        if (!token || disposed) return null;
+        tokenRef.current = token;
+        return token;
+      } catch {
+        return null;
+      }
     };
 
     const sendHeartbeat = async (resume = false) => {
@@ -87,18 +92,25 @@ export function ActivityTrackingProvider({
         Date.now() - lastInteractionAtRef.current <= IDLE_TIMEOUT_MS;
       if (!isVisible || !isRecentlyActive) return;
       const token = await resolveToken();
-      if (!token || !sessionIdRef.current) return;
+      if (!sessionIdRef.current) return;
       await heartbeatLearnerActivity(
         sessionId,
         contextRef.current,
-        token,
+        token ?? "",
+        firebaseUser.uid,
         resume,
       ).catch(() => undefined);
     };
 
     void resolveToken().then((token) => {
-      if (!token || disposed) return;
-      void startLearnerActivity(sessionId, contextRef.current, token).catch(
+      if (disposed) return;
+      if (token) void syncQueuedLearnerActivity(token, firebaseUser.uid);
+      void startLearnerActivity(
+        sessionId,
+        contextRef.current,
+        token ?? "",
+        firebaseUser.uid,
+      ).catch(
         () => undefined,
       );
     });
@@ -114,15 +126,25 @@ export function ActivityTrackingProvider({
       }
     };
 
+    const onOnline = () => {
+      void resolveToken().then((token) => {
+        if (token) void syncQueuedLearnerActivity(token, firebaseUser.uid);
+      });
+    };
+
     const end = () => {
       const token = tokenRef.current;
-      if (!token || disposed) return;
-      void endLearnerActivity(sessionId, contextRef.current, token).catch(
-        () => undefined,
-      );
+      if (disposed) return;
+      void endLearnerActivity(
+        sessionId,
+        contextRef.current,
+        token ?? "",
+        firebaseUser.uid,
+      ).catch(() => undefined);
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("online", onOnline);
     window.addEventListener("pointerdown", markInteraction, { passive: true });
     window.addEventListener("keydown", markInteraction);
     window.addEventListener("touchstart", markInteraction, { passive: true });
@@ -133,6 +155,7 @@ export function ActivityTrackingProvider({
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", onOnline);
       window.removeEventListener("pointerdown", markInteraction);
       window.removeEventListener("keydown", markInteraction);
       window.removeEventListener("touchstart", markInteraction);

@@ -35,6 +35,7 @@ function resolveActivityApiBaseUrl(): string | null {
 async function sendActivityRequest(
   path: string,
   token: string,
+  ownerId: string,
   payload: {
     sessionId: string;
     context: LearnerActivityContext;
@@ -42,25 +43,141 @@ async function sendActivityRequest(
   },
 ): Promise<void> {
   const baseUrl = resolveActivityApiBaseUrl();
-  if (!baseUrl || !token) return;
+  if (!baseUrl) return;
+  if (!token) {
+    await enqueueActivityRequest(path, ownerId, payload);
+    return;
+  }
 
-  await fetch(`${baseUrl}${path}`, {
-    method: "POST",
-    keepalive: path.endsWith("/end"),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: "POST",
+      keepalive: path.endsWith("/end"),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (response.ok) return;
+  } catch {
+    // Keep the event locally and retry when connectivity returns.
+  }
+
+  await enqueueActivityRequest(path, ownerId, payload);
+}
+
+type QueuedActivityRequest = {
+  id: string;
+  createdAt: number;
+  ownerId: string;
+  path: string;
+  payload: {
+    sessionId: string;
+    context: LearnerActivityContext;
+    resume?: boolean;
+  };
+};
+
+const ACTIVITY_DB_NAME = "hsk-learning-offline";
+const ACTIVITY_STORE_NAME = "activity-outbox";
+let activityDbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openActivityDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  if (activityDbPromise) return activityDbPromise;
+  activityDbPromise = new Promise((resolve) => {
+    const request = indexedDB.open(ACTIVITY_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(ACTIVITY_STORE_NAME)) {
+        db.createObjectStore(ACTIVITY_STORE_NAME, { keyPath: "id" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+    request.onblocked = () => resolve(null);
   });
+  return activityDbPromise;
+}
+
+async function enqueueActivityRequest(
+  path: string,
+  ownerId: string,
+  payload: QueuedActivityRequest["payload"],
+): Promise<void> {
+  const db = await openActivityDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    const transaction = db.transaction(ACTIVITY_STORE_NAME, "readwrite");
+    const store = transaction.objectStore(ACTIVITY_STORE_NAME);
+    const id = `${path.includes("/heartbeat") ? "heartbeat" : path.endsWith("/end") ? "end" : "start"}:${payload.sessionId}`;
+    const existingRequest = store.get(id);
+    existingRequest.onsuccess = () => {
+      const existing = existingRequest.result as
+        | QueuedActivityRequest
+        | undefined;
+      store.put({
+        id,
+        createdAt: existing?.createdAt ?? Date.now(),
+        ownerId,
+        path,
+        payload,
+      } satisfies QueuedActivityRequest);
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => resolve();
+  });
+}
+
+export async function syncQueuedLearnerActivity(
+  token: string,
+  ownerId: string,
+): Promise<void> {
+  const baseUrl = resolveActivityApiBaseUrl();
+  const db = await openActivityDb();
+  if (!baseUrl || !token || !db) return;
+  const records = await new Promise<QueuedActivityRequest[]>((resolve) => {
+    const request = db
+      .transaction(ACTIVITY_STORE_NAME, "readonly")
+      .objectStore(ACTIVITY_STORE_NAME)
+      .getAll();
+    request.onsuccess = () => resolve(request.result as QueuedActivityRequest[]);
+    request.onerror = () => resolve([]);
+  });
+  const ownedRecords = records
+    .filter((record) => record.ownerId === ownerId)
+    .sort((left, right) => left.createdAt - right.createdAt);
+  for (const record of ownedRecords) {
+    try {
+      const response = await fetch(`${baseUrl}${record.path}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(record.payload),
+      });
+      if (!response.ok) break;
+      await new Promise<void>((resolve) => {
+        const transaction = db.transaction(ACTIVITY_STORE_NAME, "readwrite");
+        transaction.objectStore(ACTIVITY_STORE_NAME).delete(record.id);
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => resolve();
+      });
+    } catch {
+      break;
+    }
+  }
 }
 
 export function startLearnerActivity(
   sessionId: string,
   context: LearnerActivityContext,
   token: string,
+  ownerId: string,
 ): Promise<void> {
-  return sendActivityRequest("/activity/sessions", token, {
+  return sendActivityRequest("/activity/sessions", token, ownerId, {
     sessionId,
     context,
   });
@@ -70,11 +187,13 @@ export function heartbeatLearnerActivity(
   sessionId: string,
   context: LearnerActivityContext,
   token: string,
+  ownerId: string,
   resume = false,
 ): Promise<void> {
   return sendActivityRequest(
     `/activity/sessions/${sessionId}/heartbeat`,
     token,
+    ownerId,
     {
       sessionId,
       context,
@@ -87,8 +206,9 @@ export function endLearnerActivity(
   sessionId: string,
   context: LearnerActivityContext,
   token: string,
+  ownerId: string,
 ): Promise<void> {
-  return sendActivityRequest(`/activity/sessions/${sessionId}/end`, token, {
+  return sendActivityRequest(`/activity/sessions/${sessionId}/end`, token, ownerId, {
     sessionId,
     context,
   });

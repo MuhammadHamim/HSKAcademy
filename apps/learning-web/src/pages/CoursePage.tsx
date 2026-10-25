@@ -1,7 +1,7 @@
 import { type PointerEvent, useEffect, useState } from "react";
 import { Link, useLoaderData } from "react-router";
 import { gsap } from "gsap";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Download, LoaderCircle } from "lucide-react";
 import type { ICourse, ILesson } from "@repo/types";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
 import { toLowercasePinyin } from "@/lib/pinyin";
@@ -9,6 +9,11 @@ import { preloadLearningRoute } from "@/Route/route-preload";
 import { useActivityTracking } from "@/features/activity/ActivityTrackingProvider";
 import type { LearnerTestPaper } from "@/features/test-papers/services/firestore-test-paper.service";
 import { prefersReducedMotion } from "@/lib/motion";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  downloadCourseForOffline,
+  getOfflineCourseDownloads,
+} from "@/features/offline/course-download";
 
 type CoursePageLoaderData = {
   course: ICourse;
@@ -189,6 +194,38 @@ export default function CoursePage() {
       : "lessons",
   );
   const { updateContext } = useActivityTracking();
+  const { isAuthenticated, firebaseUser } = useAuth();
+  const [offlineProgress, setOfflineProgress] = useState<number | null>(null);
+  const [offlineReady, setOfflineReady] = useState(() =>
+    getOfflineCourseDownloads(firebaseUser?.uid ?? "").some(
+      (item) => item.courseSlug === course.slug,
+    ),
+  );
+  const [offlineMessage, setOfflineMessage] = useState("");
+
+  const saveCourseOffline = async () => {
+    if (!isAuthenticated || offlineProgress !== null) return;
+    setOfflineProgress(0);
+    setOfflineMessage("");
+    try {
+      await downloadCourseForOffline(
+        firebaseUser?.uid ?? "",
+        course,
+        lessons,
+        (completed, total) => {
+        setOfflineProgress(total ? Math.round((completed / total) * 100) : 100);
+        },
+      );
+      setOfflineReady(true);
+      setOfflineMessage("Course content is saved on this device.");
+    } catch {
+      setOfflineMessage(
+        "Download stopped. Check your connection and available device storage, then try again.",
+      );
+    } finally {
+      setOfflineProgress(null);
+    }
+  };
 
   useEffect(() => {
     const tabLabel =
@@ -250,6 +287,38 @@ export default function CoursePage() {
           <span className="inline-flex rounded-md border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
             {standardCount} guided modules
           </span>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={!isAuthenticated || offlineProgress !== null}
+            onClick={() => void saveCourseOffline()}
+            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 transition-colors hover:border-blue-400 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-100 dark:hover:bg-blue-500/20"
+            title={isAuthenticated ? "Save this course on this device" : "Sign in to download courses"}
+          >
+            {offlineProgress !== null ? (
+              <LoaderCircle className="animate-spin" size={16} />
+            ) : offlineReady ? (
+              <Check size={16} />
+            ) : (
+              <Download size={16} />
+            )}
+            {offlineProgress !== null
+              ? `Saving ${offlineProgress}%`
+              : offlineReady
+                ? "Saved for offline"
+                : "Download for offline"}
+          </button>
+          {!isAuthenticated ? (
+            <span className="text-xs text-stone-500 dark:text-slate-400">
+              Sign in while online to download course content.
+            </span>
+          ) : null}
+          {offlineMessage ? (
+            <span className="text-xs text-stone-600 dark:text-slate-300" role="status">
+              {offlineMessage}
+            </span>
+          ) : null}
         </div>
       </article>
 
