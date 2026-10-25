@@ -1133,16 +1133,17 @@ export function ExercisesTab({
           )
         : null}
 
-      {showExamSetup ? (
-        <div
-          className="fixed inset-0 z-[120] grid items-start justify-items-center overflow-y-auto overscroll-contain bg-stone-950/55 p-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:place-items-center"
-          role="presentation"
-        >
+      {showExamSetup && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[10000] grid place-items-center overflow-y-auto overscroll-contain bg-stone-950/55 p-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm"
+              role="presentation"
+            >
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="exam-rules-title"
-            className="my-auto grid max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] w-full max-w-xl gap-4 overflow-y-auto overscroll-contain rounded-2xl border border-stone-200 bg-white p-4 shadow-2xl shadow-stone-950/20 sm:p-6 dark:border-slate-700 dark:bg-slate-900"
+            className="grid max-h-[75dvh] w-full max-w-xl gap-4 overflow-y-auto overscroll-contain rounded-2xl border border-stone-200 bg-white p-4 shadow-2xl shadow-stone-950/20 sm:p-6 dark:border-slate-700 dark:bg-slate-900"
           >
             <span
               className="h-1 w-14 rounded-full bg-linear-to-r from-lime-400 via-lime-500 to-amber-400"
@@ -1235,8 +1236,10 @@ export function ExercisesTab({
               </button>
             </div>
           </section>
-        </div>
-      ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
 
       {isManualSubmitConfirmOpen ? (
         <div className="fixed inset-0 z-[130] grid items-start justify-items-center overflow-y-auto overscroll-contain bg-stone-950/55 p-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:place-items-center">
