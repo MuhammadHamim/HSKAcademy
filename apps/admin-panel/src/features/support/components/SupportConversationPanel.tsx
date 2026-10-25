@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Lock, MessageSquare, Send, Trash2, Unlock } from "lucide-react";
+import { CheckCheck, Circle, Lock, MessageSquare, Send, Trash2, Unlock } from "lucide-react";
 import { cn } from "@repo/utils";
 import { countUnreadSupportMessages } from "@repo/utils";
-import type { ISupportMessage, ISupportThread } from "@repo/types";
+import type { AdminActivitySummary, ISupportMessage, ISupportThread } from "@repo/types";
 import { formatSupportTimestamp } from "../utils/support-format";
 
 type SupportConversationPanelProps = {
   thread: ISupportThread;
+  learnerActivity: AdminActivitySummary | null;
+  checkingLearnerActivity: boolean;
   sending: boolean;
   togglingReplies: boolean;
   deletingMessageId: string;
@@ -24,8 +26,27 @@ function getInitials(name: string): string {
   return `${first}${second}`.toUpperCase() || "L";
 }
 
+function formatLastVisit(value: string): string {
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return "unknown";
+  const elapsedMinutes = Math.max(0, Math.floor((Date.now() - time) / 60_000));
+  if (elapsedMinutes < 1) return "just now";
+  if (elapsedMinutes < 60) return `${elapsedMinutes}m ago`;
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) return `${elapsedHours}h ago`;
+  const elapsedDays = Math.floor(elapsedHours / 24);
+  if (elapsedDays < 7) return `${elapsedDays}d ago`;
+  return new Date(time).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export function SupportConversationPanel({
   thread,
+  learnerActivity,
+  checkingLearnerActivity,
   sending,
   togglingReplies,
   deletingMessageId,
@@ -82,6 +103,16 @@ export function SupportConversationPanel({
             </h3>
             <p className="truncate text-xs text-muted-foreground">
               {thread.userEmail}
+            </p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <Circle size={7} fill="currentColor" className={learnerActivity?.isActive ? "text-emerald-500" : "text-muted-foreground/50"} aria-hidden />
+              {learnerActivity?.isActive
+                ? "Online"
+                : learnerActivity
+                  ? `Offline · Last visit ${formatLastVisit(learnerActivity.lastActivityAt)}`
+                  : checkingLearnerActivity
+                    ? "Checking learner status…"
+                    : "Offline · Last visit unavailable"}
             </p>
           </div>
         </div>
@@ -168,6 +199,7 @@ export function SupportConversationPanel({
             <ConversationBubble
               key={message.id}
               message={message}
+              learnerLastReadAt={thread.learnerLastReadAt}
               deleting={deletingMessageId === message.id}
               onDelete={onDeleteMessage}
             />
@@ -184,7 +216,7 @@ export function SupportConversationPanel({
         </label>
         <textarea
           id="admin-support-reply"
-          className="min-h-20 w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/15"
+          className="min-h-20 w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm outline-none selection:bg-primary selection:text-primary-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/15"
           value={draft}
           maxLength={2000}
           disabled={sending}
@@ -218,14 +250,18 @@ export function SupportConversationPanel({
 
 function ConversationBubble({
   message,
+  learnerLastReadAt,
   deleting,
   onDelete,
 }: {
   message: ISupportMessage;
+  learnerLastReadAt?: string;
   deleting: boolean;
   onDelete: (message: ISupportMessage) => void;
 }) {
   const isAdmin = message.author === "admin";
+  const readThrough = learnerLastReadAt ? Date.parse(learnerLastReadAt) : Number.NaN;
+  const isReadByLearner = isAdmin && Number.isFinite(readThrough) && Date.parse(message.createdAt) <= readThrough;
 
   return (
     <div className={isAdmin ? "flex justify-end" : "flex justify-start"}>
@@ -247,10 +283,16 @@ function ConversationBubble({
             {isAdmin ? "Support team" : "Learner"} ·{" "}
             {formatSupportTimestamp(message.createdAt)}
           </p>
-          <p className="whitespace-pre-wrap break-words leading-6">
+          <p className="whitespace-pre-wrap break-words leading-6 selection:bg-primary selection:text-primary-foreground">
             {message.body}
           </p>
         </div>
+        {isAdmin ? (
+          <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" title={isReadByLearner ? `Read at ${formatSupportTimestamp(learnerLastReadAt!)}` : "The learner has not read this message yet"}>
+            <CheckCheck size={12} aria-hidden className={isReadByLearner ? "text-primary" : "text-muted-foreground/60"} />
+            {isReadByLearner ? "Read" : "Not read"}
+          </p>
+        ) : null}
 
         <button
           type="button"

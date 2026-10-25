@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import type { ISupportMessage } from "@repo/types";
+import type { AdminActivitySummary } from "@repo/types";
+import { useAdminListQuery } from "@repo/queries";
 import {
   countUnreadSupportMessages,
   getLastSupportMessage,
@@ -13,6 +15,7 @@ import { SupportConversationPanel } from "./SupportConversationPanel";
 import { SupportMessagesToolbar } from "./SupportMessagesToolbar";
 import { SupportThreadListItem } from "./SupportThreadListItem";
 import { useAdminSupportThreads } from "../hooks/useAdminSupportThreads";
+import { useAdminAuthStore } from "@/stores/auth-store";
 import {
   deleteSupportConversation,
   deleteSupportMessage,
@@ -23,6 +26,7 @@ import {
 
 export function SupportMessagesManager() {
   const { threads, loading, error } = useAdminSupportThreads();
+  const accessToken = useAdminAuthStore((state) => state.accessToken);
   const [search, setSearch] = useState("");
   const [selectedThreadId, setSelectedThreadId] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
@@ -52,6 +56,15 @@ export function SupportMessagesManager() {
 
   const selectedThread =
     threads.find((thread) => thread._id === selectedThreadId) ?? null;
+  const learnerActivityQuery = useAdminListQuery<AdminActivitySummary[]>(
+    "activity",
+    accessToken,
+    selectedThread ? { page: 1, limit: 100, search: selectedThread.user } : undefined,
+    { enabled: Boolean(accessToken && selectedThread?.user), staleTime: 15_000 },
+  );
+  const learnerActivity = learnerActivityQuery.data?.data?.find(
+    (activity) => activity.userId === selectedThread?.user,
+  ) ?? null;
   const unreadThreadCount = threads.filter(
     isSupportThreadUnreadForAdmin,
   ).length;
@@ -293,6 +306,8 @@ export function SupportMessagesManager() {
               {selectedThread ? (
                 <SupportConversationPanel
                   thread={selectedThread}
+                  learnerActivity={learnerActivity}
+                  checkingLearnerActivity={learnerActivityQuery.isLoading}
                   sending={sendingReply}
                   togglingReplies={togglingReplies}
                   deletingMessageId={deletingMessageId}
