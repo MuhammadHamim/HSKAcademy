@@ -1135,14 +1135,14 @@ export function ExercisesTab({
 
       {showExamSetup ? (
         <div
-          className="fixed inset-0 z-[120] grid place-items-center bg-stone-950/55 p-3 backdrop-blur-sm"
+          className="fixed inset-0 z-[120] grid items-start justify-items-center overflow-y-auto overscroll-contain bg-stone-950/55 p-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:place-items-center"
           role="presentation"
         >
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="exam-rules-title"
-            className="grid max-h-[92vh] w-full max-w-xl gap-4 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl shadow-stone-950/20 dark:border-slate-700 dark:bg-slate-900"
+            className="my-auto grid max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] w-full max-w-xl gap-4 overflow-y-auto overscroll-contain rounded-2xl border border-stone-200 bg-white p-4 shadow-2xl shadow-stone-950/20 sm:p-6 dark:border-slate-700 dark:bg-slate-900"
           >
             <span
               className="h-1 w-14 rounded-full bg-linear-to-r from-lime-400 via-lime-500 to-amber-400"
@@ -1217,17 +1217,17 @@ export function ExercisesTab({
                 </span>
               )}
             </label>
-            <div className="flex flex-wrap justify-end gap-2 border-t border-stone-200/80 pt-3 dark:border-slate-700">
+            <div className="flex flex-col-reverse gap-2 border-t border-stone-200/80 pt-3 sm:flex-row sm:justify-end dark:border-slate-700">
               <button
                 type="button"
-                className="inline-flex h-11 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-600 transition hover:bg-stone-50 hover:text-stone-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-600 transition hover:bg-stone-50 hover:text-stone-900 sm:w-auto dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 onClick={() => setShowExamSetup(false)}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-5 text-sm font-black text-lime-950 shadow-md shadow-lime-600/25 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-3 text-sm font-black text-lime-950 shadow-md shadow-lime-600/25 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600 sm:w-auto sm:px-5"
                 onClick={startExamCountdown}
               >
                 <Play size={15} aria-hidden />
@@ -1239,12 +1239,12 @@ export function ExercisesTab({
       ) : null}
 
       {isManualSubmitConfirmOpen ? (
-        <div className="fixed inset-0 z-[130] grid place-items-center bg-stone-950/55 p-3 backdrop-blur-md">
+        <div className="fixed inset-0 z-[130] grid items-start justify-items-center overflow-y-auto overscroll-contain bg-stone-950/55 p-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:place-items-center">
           <section
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="exam-submit-title"
-            className="grid w-full max-w-md gap-4 rounded-xl border border-lime-200/80 bg-white p-5 shadow-2xl shadow-stone-950/20 dark:border-slate-700 dark:bg-slate-900"
+            className="my-auto grid max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] w-full max-w-md gap-4 overflow-y-auto overscroll-contain rounded-xl border border-lime-200/80 bg-white p-4 shadow-2xl shadow-stone-950/20 sm:p-5 dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-lime-200 bg-lime-50 text-lime-700 dark:border-lime-400/30 dark:bg-lime-500/15 dark:text-lime-300">
@@ -1260,10 +1260,10 @@ export function ExercisesTab({
                 ? "Some questions may be unanswered. You can return to fill them in, or submit now; blank answers count as wrong."
                 : "You can submit this attempt only once. Your answers will be checked and the results will be shown."}
             </p>
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                className="inline-flex h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 sm:w-auto dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 onClick={() => {
                   setIsManualSubmitConfirmOpen(false);
                   setShowUnansweredWarning(false);
@@ -1273,7 +1273,7 @@ export function ExercisesTab({
               </button>
               <button
                 type="button"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-4 text-sm font-black text-lime-950 shadow-md shadow-lime-600/25 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-4 text-sm font-black text-lime-950 shadow-md shadow-lime-600/25 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600 sm:w-auto"
                 onClick={() => submitExamAnswers(false)}
               >
                 <CheckCircle2 aria-hidden="true" size={16} />
@@ -1286,12 +1286,12 @@ export function ExercisesTab({
 
       {showExamExitConfirm && typeof document !== "undefined"
         ? createPortal(
-            <div className="fixed inset-0 z-[10000] grid place-items-center bg-stone-950/55 p-3 backdrop-blur-md">
+            <div className="fixed inset-0 z-[10000] grid items-start justify-items-center overflow-y-auto overscroll-contain bg-stone-950/55 p-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:place-items-center">
               <section
                 role="alertdialog"
                 aria-modal="true"
                 aria-labelledby="exam-exit-title"
-                className="grid w-full max-w-md gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl shadow-stone-950/20 dark:border-slate-700 dark:bg-slate-900"
+                className="my-auto grid max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] w-full max-w-md gap-4 overflow-y-auto overscroll-contain rounded-2xl border border-stone-200 bg-white p-4 shadow-2xl shadow-stone-950/20 sm:p-5 dark:border-slate-700 dark:bg-slate-900"
               >
                 <span
                   className="h-1 w-14 rounded-full bg-linear-to-r from-red-400 via-rose-500 to-amber-400"
@@ -1317,17 +1317,17 @@ export function ExercisesTab({
                   This attempt will end without a score. You can return to
                   practice or start a new test later.
                 </p>
-                <div className="flex flex-wrap justify-end gap-2 border-t border-stone-200/80 pt-3 dark:border-slate-700">
+                <div className="flex flex-col-reverse gap-2 border-t border-stone-200/80 pt-3 sm:flex-row sm:justify-end dark:border-slate-700">
                   <button
                     type="button"
-                    className="inline-flex h-10 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 sm:w-auto dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                     onClick={() => setShowExamExitConfirm(false)}
                   >
                     Keep taking test
                   </button>
                   <button
                     type="button"
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-red-700/80 bg-red-600 px-4 text-sm font-bold text-white shadow-md shadow-red-900/20 transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-red-700/80 bg-red-600 px-4 text-sm font-bold text-white shadow-md shadow-red-900/20 transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:w-auto"
                     onClick={() => {
                       window.speechSynthesis?.cancel();
                       setExamModeActive(false);

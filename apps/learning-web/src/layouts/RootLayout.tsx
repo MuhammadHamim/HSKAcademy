@@ -76,30 +76,35 @@ const RAIL_LINKS = [
   {
     to: "/",
     label: "Dashboard",
+    mobileLabel: "Home",
     hint: "Workspace",
     icon: Home,
   },
   {
     to: "/courses",
     label: "Courses",
+    mobileLabel: "Courses",
     hint: "Lesson Tracks",
     icon: LibraryBig,
   },
   {
     to: "/vocab-gym",
     label: "Vocab Gym",
+    mobileLabel: "Vocab",
     hint: "Daily Practice",
     icon: BookText,
   },
   {
     to: "/profile",
     label: "Profile",
+    mobileLabel: "Profile",
     hint: "Progress",
     icon: UserRound,
   },
   {
     to: "/feedback",
     label: "My Feedback",
+    mobileLabel: "Inbox",
     hint: "Support inbox",
     icon: MessageSquare,
   },
@@ -108,6 +113,7 @@ const RAIL_LINKS = [
 type RailItem = {
   to: string;
   label: string;
+  mobileLabel: string;
   hint: string;
   icon: LucideIcon;
 };
@@ -282,20 +288,21 @@ function MobileRailLink({
       onFocus={() => {
         preloadLearningRoute(item.to);
       }}
+      aria-label={item.label}
       className={({ isActive }) =>
         [
-          "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center transition-colors duration-200",
+          "group relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card",
           isActive
-            ? "bg-muted text-foreground"
+            ? "font-semibold text-primary"
             : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         ].join(" ")
       }
     >
-      <Icon size={17} aria-hidden />
-      <span className="flex items-center gap-1 text-[11px] font-semibold leading-none">
-        {item.label}
+      <Icon size={19} strokeWidth={1.8} aria-hidden />
+      <span className="flex max-w-full items-center gap-1 truncate text-[10px] font-semibold leading-none min-[390px]:text-[11px]">
+        {item.mobileLabel}
         {unreadCount > 0 ? (
-          <span className="grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">
+          <span aria-label={`${unreadCount} unread`} className="grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         ) : null}
@@ -1352,7 +1359,7 @@ export function RootLayout() {
         </main>
 
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.45rem)] shadow-[0_-8px_20px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-card/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-xl lg:hidden"
           aria-label="Primary Navigation"
         >
           <div className="mx-auto grid w-full max-w-xl grid-cols-5 gap-1">
