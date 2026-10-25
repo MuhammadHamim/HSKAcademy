@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Clock3, Flame, RotateCcw } from "lucide-react";
+import { ArrowRight, BookOpen, Clock3, Flame, RotateCcw, Target } from "lucide-react";
 import { Link } from "react-router";
 import type { ICourse, ILesson } from "@repo/types";
 
@@ -11,6 +11,8 @@ export function StudyQueuePanel({
   totalLessons,
   incompleteSections,
   savedCount,
+  attempts,
+  accuracy,
 }: {
   course: ICourse;
   lesson: ILesson;
@@ -20,6 +22,8 @@ export function StudyQueuePanel({
   totalLessons: number;
   incompleteSections: number;
   savedCount: number;
+  attempts: number;
+  accuracy: number | null;
 }) {
   const progress = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
   const actions = [
@@ -36,6 +40,11 @@ export function StudyQueuePanel({
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">Your study queue</p>
         <h2 className="mt-2 text-xl font-black tracking-tight text-foreground">A little Chinese, every day</h2>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><Clock3 size={15} aria-hidden /> About {estimatedMinutes} minutes</p>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] font-bold uppercase text-muted-foreground">Attempts</p><p className="mt-1 text-lg font-black text-foreground">{attempts}</p></div>
+          <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] font-bold uppercase text-muted-foreground">Accuracy</p><p className="mt-1 text-lg font-black text-foreground">{accuracy === null ? "—" : `${accuracy}%`}</p></div>
+          <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] font-bold uppercase text-muted-foreground">Mistakes</p><p className="mt-1 text-lg font-black text-foreground">{missedCount}</p></div>
+        </div>
         <div className="mt-4 grid gap-1.5">
           {actions.map(({ label, value, icon: Icon }) => (
             <div key={label} className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-sm">
@@ -47,6 +56,9 @@ export function StudyQueuePanel({
         </div>
         <Link to={`/course/${course.slug}/lesson/${lesson.order}`} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white transition hover:bg-emerald-800">
           Continue {course.titleEn} <ArrowRight size={16} aria-hidden />
+        </Link>
+        <Link to="/vocab-gym" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-foreground transition hover:bg-muted">
+          <Target size={15} aria-hidden /> Open Vocab Gym
         </Link>
       </section>
 

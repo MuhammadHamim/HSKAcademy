@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
-import { Plus, RotateCw, Sparkles, Volume2 } from "lucide-react";
+import { Bookmark, Plus, RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary, VocabGymFlashDirection } from "@repo/types";
 import { playAudioOrTts, preloadAudioUrls } from "@/lib/audio";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
@@ -21,6 +21,9 @@ type FlashcardsTabProps = {
   defaultDueOnly?: boolean;
   onCreatePractice?: () => void;
   onDeckOrderChange?: (orderedVocabulary: IVocabulary[]) => Promise<void>;
+  savedWordIds?: ReadonlySet<string>;
+  onToggleSavedWord?: (item: IVocabulary) => void;
+  onReview?: (item: IVocabulary, rating: FlashcardRating) => void;
 };
 
 type Difficulty = FlashcardRating;
@@ -168,6 +171,9 @@ export function FlashcardsTab({
   defaultDueOnly = true,
   onCreatePractice,
   onDeckOrderChange: _onDeckOrderChange,
+  savedWordIds,
+  onToggleSavedWord,
+  onReview,
 }: FlashcardsTabProps) {
   const [richMotionEnabled, setRichMotionEnabled] = useState(() => {
     if (typeof window === "undefined") {
@@ -566,6 +572,7 @@ export function FlashcardsTab({
       lastRating: difficulty,
     } satisfies FlashcardReview;
     setReview(courseId, lessonId, current._id, nextReview);
+    onReview?.(current, difficulty);
 
     moveToNextCard();
   };
@@ -747,7 +754,18 @@ export function FlashcardsTab({
       ) : null}
 
       {/* Navigation buttons - compact */}
-      <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2">
+      <div className={["grid gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2", onToggleSavedWord ? "grid-cols-4" : "grid-cols-3"].join(" ")}>
+        {onToggleSavedWord ? (
+          <button
+            type="button"
+            aria-pressed={savedWordIds?.has(current._id) ?? false}
+            className="inline-flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 active:translate-y-0.5 sm:w-auto sm:px-2.5 sm:text-[11px] dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-amber-400/45 dark:hover:bg-amber-500/15"
+            onClick={() => onToggleSavedWord(current)}
+          >
+            <Bookmark size={12} fill={savedWordIds?.has(current._id) ? "currentColor" : "none"} aria-hidden />
+            {savedWordIds?.has(current._id) ? "Saved" : "Save"}
+          </button>
+        ) : null}
         <button
           type="button"
           className="inline-flex h-8 min-w-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-stone-300 bg-white px-2 text-[10px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 sm:w-auto sm:px-2.5 sm:text-[11px] dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"

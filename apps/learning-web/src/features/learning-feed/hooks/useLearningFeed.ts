@@ -3,6 +3,7 @@ import type { ICourse, ILesson, IProgressCourseSummary, IVocabulary } from "@rep
 import { preloadCourseLessonsBySlug } from "@/features/course/queries/firestore-course.queries";
 import {
   preloadLessonExercises,
+  preloadLessonGrammar,
   preloadLessonReadings,
   preloadLessonVocabulary,
 } from "@/features/lesson/queries/firestore-lesson-content.queries";
@@ -18,6 +19,38 @@ import {
 import type { LearningFeedSnapshot } from "../types";
 
 const SAVED_WORDS_KEY = "hsk.learning-feed.saved-words.v1";
+const RECENT_ACTIVITY_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
+
+function getCourseActivityScore(summary: IProgressCourseSummary | null | undefined): number {
+  if (!summary) return 0;
+  const now = Date.now();
+  return summary.lessons.reduce((score, item) => {
+    if (item.totalAttempts < 1) return score;
+    const lastActivityAt = item.lastAttemptAt ?? item.updatedAt;
+    const ageMs = Math.max(0, now - new Date(lastActivityAt).getTime());
+    return score + item.totalAttempts * Math.exp(-ageMs / RECENT_ACTIVITY_WINDOW_MS);
+  }, 0);
+}
+
+function getRecentAttemptCount(summary: IProgressCourseSummary | null): number {
+  if (!summary) return 0;
+  const cutoff = Date.now() - RECENT_ACTIVITY_WINDOW_MS;
+  return summary.lessons.reduce((total, item) => {
+    const lastActivityAt = new Date(item.lastAttemptAt ?? "").getTime();
+    return lastActivityAt >= cutoff ? total + item.totalAttempts : total;
+  }, 0);
+}
+
+function getRecentCompletedLessonCount(
+  summary: IProgressCourseSummary | null,
+): number {
+  if (!summary) return 0;
+  const cutoff = Date.now() - RECENT_ACTIVITY_WINDOW_MS;
+  return summary.lessons.filter((item) => {
+    const completedAt = new Date(item.markedCompleteAt ?? "").getTime();
+    return completedAt >= cutoff;
+  }).length;
+}
 
 function readSavedWordIds(): string[] {
   if (typeof window === "undefined") return [];
@@ -89,10 +122,8 @@ export function useLearningFeed(courses: ICourse[], learnerId: string) {
           .sort((left, right) => {
             const leftProgress = progressByCourse.get(left._id);
             const rightProgress = progressByCourse.get(right._id);
-            const attempts = (summary: IProgressCourseSummary | null | undefined) =>
-              summary?.lessons.reduce((total, lesson) => total + lesson.totalAttempts, 0) ?? 0;
-            const attemptDifference = attempts(rightProgress) - attempts(leftProgress);
-            if (attemptDifference !== 0) return attemptDifference;
+            const activityDifference = getCourseActivityScore(rightProgress) - getCourseActivityScore(leftProgress);
+            if (Math.abs(activityDifference) > 0.01) return activityDifference;
             return (rightProgress?.updatedAt ?? "").localeCompare(leftProgress?.updatedAt ?? "");
           })[0] ?? courses[0]!;
       const summary = progressByCourse.get(course._id) ?? null;
@@ -103,17 +134,31 @@ export function useLearningFeed(courses: ICourse[], learnerId: string) {
 
       const lessonIndex = chooseLessonIndex(lessons, summary);
       const lesson = lessons[lessonIndex]!;
-      const [vocabulary, readings, exercises, lessonProgress, testPapers] = await Promise.all([
+      const [vocabulary, readings, grammar, exercises, testPapers] = await Promise.all([
         preloadLessonVocabulary({ lessonId: lesson._id }),
         preloadLessonReadings({ lessonId: lesson._id }),
+        preloadLessonGrammar({ lessonId: lesson._id }),
         preloadLessonExercises({ lessonId: lesson._id }),
-        learnerId
-          ? fetchFirestoreLessonProgressDetail(course._id, lesson._id, learnerId).catch(
-              () => null,
-            )
-          : Promise.resolve(null),
         fetchPublishedTestPapersByCourseId(course._id).catch(() => []),
       ]);
+
+      const activeLessons = (summary?.lessons ?? [])
+        .filter((item) => item.totalAttempts > 0)
+        .sort(
+          (left, right) =>
+            new Date(right.lastAttemptAt ?? right.updatedAt).getTime() -
+            new Date(left.lastAttemptAt ?? left.updatedAt).getTime(),
+        )
+        .slice(0, 4);
+      const activityDetails = learnerId
+        ? await Promise.all(
+            activeLessons.map((item) =>
+              fetchFirestoreLessonProgressDetail(course._id, item.lesson, learnerId).catch(
+                () => null,
+              ),
+            ),
+          )
+        : [];
 
       const supplementalCourse = courses
         .filter((item) => item._id !== course._id)
@@ -147,24 +192,52 @@ export function useLearningFeed(courses: ICourse[], learnerId: string) {
       const reviews =
         useFlashcardReviewStore.getState().reviewsByScope[reviewScope] ?? {};
       const now = Date.now();
-      const vocabularyById = new Map(vocabulary.map((item) => [item._id, item]));
-      const dueVocabularyIds = Object.entries(reviews)
-        .filter(([, review]) => new Date(review.dueAt).getTime() <= now)
-        .map(([id]) => id)
-        .filter((id) => vocabularyById.has(id));
-      const missedExerciseId = lessonProgress?.exercises
-        .filter((item) => !item.lastResult)
+      const dueVocabularyIds = vocabulary
+        .filter((item) => {
+          const review = reviews[item._id];
+          const dueAt = review ? new Date(review.dueAt).getTime() : Number.NaN;
+          return !review || !Number.isFinite(dueAt) || dueAt <= now;
+        })
+        .map((item) => item._id);
+      const mistakesById = new Map<
+        string,
+        { exerciseId: string; lessonId: string; lastSubmittedAt: string }
+      >();
+      for (const detail of activityDetails) {
+        for (const attempt of detail?.exercises ?? []) {
+          if (attempt.lastResult || mistakesById.has(attempt.exercise)) continue;
+          mistakesById.set(attempt.exercise, {
+            exerciseId: attempt.exercise,
+            lessonId: detail!.lesson,
+            lastSubmittedAt: attempt.lastSubmittedAt,
+          });
+        }
+      }
+      const recentMistakes = Array.from(mistakesById.values())
         .sort(
           (left, right) =>
             new Date(right.lastSubmittedAt).getTime() -
             new Date(left.lastSubmittedAt).getTime(),
-        )[0]?.exercise;
-      const missedExercise = exercises.find(
-        (exercise) => exercise._id === missedExerciseId,
-      ) ?? null;
+        )
+        .slice(0, 3);
+      const mistakeLessonIds = Array.from(
+        new Set(recentMistakes.map((item) => item.lessonId)),
+      ).filter((id) => id !== lesson._id);
+      const otherLessonExercises = await Promise.all(
+        mistakeLessonIds.map((id) => preloadLessonExercises({ lessonId: id }).catch(() => [])),
+      );
+      const exerciseById = new Map(
+        [...exercises, ...otherLessonExercises.flat()].map((item) => [item._id, item]),
+      );
+      const lessonById = new Map(lessons.map((item) => [item._id, item]));
+      const mistakes = recentMistakes.flatMap((item) => {
+        const exercise = exerciseById.get(item.exerciseId);
+        const mistakeLesson = lessonById.get(item.lessonId);
+        return exercise && mistakeLesson ? [{ exercise, lesson: mistakeLesson }] : [];
+      });
       const suggestedTestPaper = testPapers.find((paper) => paper.items.length > 0) ?? null;
       const suggestedExercise = exercises.find(
-        (exercise) => exercise._id !== missedExercise?._id,
+        (exercise) => !mistakes.some((mistake) => mistake.exercise._id === exercise._id),
       ) ?? null;
       const completedLessons = lessons.filter((item) =>
         summary?.lessons.some(
@@ -181,17 +254,30 @@ export function useLearningFeed(courses: ICourse[], learnerId: string) {
         lesson,
         vocabulary,
         readings,
+        grammar,
         supplementalCourse,
         supplementalLesson,
         supplementalVocabulary,
         dueVocabularyIds,
-        missedExercise,
+        mistakes,
         suggestedExercise,
         suggestedTestPaper,
         courseAttempts: summary?.lessons.reduce(
           (total, item) => total + item.totalAttempts,
           0,
         ) ?? 0,
+        recentCourseAttempts: getRecentAttemptCount(summary),
+        recentCompletedLessons: getRecentCompletedLessonCount(summary),
+        courseAccuracy: summary && summary.lessons.reduce(
+          (total, item) => total + item.totalAttempts,
+          0,
+        ) > 0
+          ? Math.round(
+              (summary.lessons.reduce((total, item) => total + item.totalCorrectAttempts, 0) /
+                summary.lessons.reduce((total, item) => total + item.totalAttempts, 0)) *
+                100,
+            )
+          : null,
         completedLessons,
         totalLessons: lessons.length,
         incompleteSections: Math.max(
