@@ -238,16 +238,16 @@ function SupportMessageBubble({ message }: { message: ISupportMessage }) {
     <div className={isAdmin ? "flex justify-start" : "flex justify-end"}>
       <div
         className={[
-          "max-w-[85%] rounded-2xl border px-3.5 py-2.5 shadow-sm sm:max-w-[75%]",
+          "support-message-bubble max-w-[85%] rounded-2xl border px-3.5 py-2.5 shadow-sm sm:max-w-[75%]",
           isAdmin
-            ? "rounded-bl-md border-stone-200 bg-white text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            : "rounded-br-md border-red-700/20 bg-red-600 text-white dark:border-red-400/30",
+            ? "rounded-bl-md border-stone-200 bg-stone-100 text-stone-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100"
+            : "rounded-br-md border-red-300/70 bg-rose-100 text-rose-950 dark:border-rose-400/30 dark:bg-rose-950/55 dark:text-rose-50",
         ].join(" ")}
       >
         <p
           className={[
             "mb-1 text-[10px] font-bold uppercase tracking-[0.1em]",
-            isAdmin ? "text-stone-500 dark:text-slate-400" : "text-red-100",
+            isAdmin ? "text-stone-500 dark:text-slate-400" : "text-rose-700 dark:text-rose-200",
           ].join(" ")}
         >
           {isAdmin ? "Support team" : "You"}
@@ -258,7 +258,7 @@ function SupportMessageBubble({ message }: { message: ISupportMessage }) {
         <p
           className={[
             "mt-1 text-right text-[10px]",
-            isAdmin ? "text-stone-400 dark:text-slate-500" : "text-red-100/90",
+            isAdmin ? "text-stone-500 dark:text-slate-400" : "text-rose-700/80 dark:text-rose-200/80",
           ].join(" ")}
         >
           {formatMessageTime(message.createdAt)}

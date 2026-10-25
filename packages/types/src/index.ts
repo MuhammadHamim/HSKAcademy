@@ -666,6 +666,15 @@ export interface IVocabGymWeakQueueItem {
   updatedAt: string;
 }
 
+export interface IVocabGymWordReview {
+  repetitions: number;
+  intervalDays: number;
+  easeFactor: number;
+  dueAt: string;
+  lastReviewedAt: string;
+  lastRating?: "again" | "hard" | "good" | "easy";
+}
+
 export interface IVocabGymStreakState {
   current: number;
   best: number;
@@ -679,6 +688,7 @@ export interface IVocabGymCloudState {
   streak: IVocabGymStreakState;
   weakQueue: IVocabGymWeakQueueItem[];
   practices: IVocabGymPracticeConfig[];
+  wordReviews: Record<ID, IVocabGymWordReview>;
 }
 
 export interface LessonCharacter {

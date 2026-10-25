@@ -37,6 +37,7 @@ import {
   fetchVocabularyByCourseIds,
 } from "@/features/vocab-gym/services/vocab-gym-deck.service";
 import { filterPracticeVocabulary } from "@/features/vocab-gym/utils/practice-deck";
+import { VOCAB_GYM_WORD_LIMIT } from "@/features/vocab-gym/services/firestore-vocab-gym-progress.service";
 import {
   buildPracticeAutoName,
   buildPracticeRouteSegment,
@@ -130,6 +131,14 @@ export default function VocabGymPage() {
   const [savedPractices, setSavedPractices] = useState<
     IVocabGymPracticeConfig[]
   >([]);
+  const savedPracticeWordCount = useMemo(
+    () =>
+      savedPractices.reduce(
+        (total, practice) => total + practice.targetCount,
+        0,
+      ),
+    [savedPractices],
+  );
   const [activePracticeId, setActivePracticeId] = useState<ID | null>(null);
   const [isPracticeBusy, setIsPracticeBusy] = useState(false);
   const [isPracticeModalOpen, setIsPracticeModalOpen] = useState(false);
@@ -757,6 +766,17 @@ export default function VocabGymPage() {
         ),
       };
 
+      if (
+        savedPracticeWordCount + nextPractice.targetCount >
+        VOCAB_GYM_WORD_LIMIT
+      ) {
+        toastError(
+          "Practice limit reached",
+          `Saved practices can include up to ${VOCAB_GYM_WORD_LIMIT.toLocaleString()} words total. Delete a practice or choose a smaller target to continue.`,
+        );
+        return;
+      }
+
       try {
         const nextPractices = [nextPractice, ...savedPractices].slice(0, 30);
         const persistedPractices = await persistPractices(nextPractices);
@@ -792,6 +812,7 @@ export default function VocabGymPage() {
       navigate,
       persistPractices,
       savedPractices,
+      savedPracticeWordCount,
       toastError,
       toastInfo,
       toastSuccess,
@@ -1319,6 +1340,10 @@ export default function VocabGymPage() {
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Choose a saved setup to open the dedicated practice page.
+              </p>
+              <p className="mt-1 text-xs font-medium text-muted-foreground">
+                {savedPracticeWordCount.toLocaleString()} / {VOCAB_GYM_WORD_LIMIT.toLocaleString()} saved practice words.
+                Delete a practice to free space.
               </p>
             </header>
 

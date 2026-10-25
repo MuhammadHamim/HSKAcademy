@@ -419,7 +419,7 @@ export function PracticeChoiceOptionCard({
     onSelect
       ? selected
         ? "hover:brightness-95"
-        : "hover:border-red-200 hover:bg-red-50 dark:hover:border-amber-500/45 dark:hover:bg-amber-500/14"
+        : "hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 hover:shadow-md hover:shadow-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 dark:hover:border-primary/55 dark:hover:bg-primary/12"
       : "",
     cardClassName,
   );

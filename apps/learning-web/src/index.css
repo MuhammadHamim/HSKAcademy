@@ -1109,6 +1109,16 @@ button:not(:disabled):active,
   font-size: 0.87rem;
 }
 
+.support-message-bubble ::selection {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.dark .support-message-bubble ::selection {
+  background: #5eead4;
+  color: #042f2e;
+}
+
 .lesson-hero-row {
   display: flex;
   justify-content: space-between;
@@ -1460,6 +1470,18 @@ button:not(:disabled):active,
   background: #ffffff;
   text-align: left;
   padding: 0.6rem;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.exercise-option:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.exercise-option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .exercise-option.correct {

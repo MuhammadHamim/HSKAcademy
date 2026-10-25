@@ -480,7 +480,7 @@ export function FillTheBlanksPractice({
                     key={`${question.id}:${option.id}`}
                     type="button"
                     className={combineClasses(
-                      "inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-xs font-bold transition",
+                    "inline-flex min-h-9 min-w-7 items-center justify-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-bold transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                       isSelected
                         ? combineClasses(
                             optionTheme.badge,
@@ -496,7 +496,8 @@ export function FillTheBlanksPractice({
                       selectOption(exerciseId, question.id, option.id);
                     }}
                   >
-                    {option.id}
+                    <span>{option.id}</span>
+                    <span className="font-medium">{resolveOptionLabel(option)}</span>
                   </button>
                 );
               })}

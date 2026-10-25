@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import type {
   IVocabGymPracticeConfig,
+  IVocabGymWordReview,
   IVocabulary,
   VocabGymFlashDirection,
 } from "@repo/types";
@@ -12,6 +13,7 @@ import {
   patchVocabGymCloudState,
   preloadVocabGymCloudState,
 } from "@/features/vocab-gym/queries";
+import { VOCAB_GYM_WORD_LIMIT } from "@/features/vocab-gym/services/firestore-vocab-gym-progress.service";
 import {
   fetchLessonsByCourseIds,
   fetchVocabularyByCourseIds,
@@ -65,6 +67,8 @@ export default function VocabGymPracticePage() {
   const [reviewFilter, setReviewFilter] = useState<FlashcardRating | null>(
     null,
   );
+  const wordReviewsRef = useRef<Record<string, IVocabGymWordReview>>({});
+  const reviewSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const reviewScopeKey = practice
     ? getFlashcardReviewScopeKey("vocab-gym", practice.id)
@@ -92,6 +96,7 @@ export default function VocabGymPracticePage() {
       const cloudState = await preloadVocabGymCloudState({
         userId,
       });
+      const cloudWordReviews = cloudState?.wordReviews ?? {};
       const practices = cloudState?.practices ?? [];
       setPracticeSnapshot(practices);
       const targetPractice =
@@ -104,6 +109,21 @@ export default function VocabGymPracticePage() {
         setDeck([]);
         setErrorMessage("This practice no longer exists.");
         return;
+      }
+
+      const reviewStore = useFlashcardReviewStore.getState();
+      reviewStore.hydrateScope("vocab-gym", targetPractice.id);
+      reviewStore.mergeReviews("vocab-gym", targetPractice.id, cloudWordReviews);
+      const mergedWordReviews =
+        useFlashcardReviewStore.getState().reviewsByScope[
+          getFlashcardReviewScopeKey("vocab-gym", targetPractice.id)
+        ] ?? cloudWordReviews;
+      wordReviewsRef.current = mergedWordReviews;
+      if (JSON.stringify(mergedWordReviews) !== JSON.stringify(cloudWordReviews)) {
+        await patchVocabGymCloudState({
+          userId,
+          patch: { wordReviews: mergedWordReviews },
+        });
       }
 
       const requiresLessons = targetPractice.lessonSelectionMode === "range";
@@ -151,6 +171,37 @@ export default function VocabGymPracticePage() {
   useEffect(() => {
     void loadPractice();
   }, [loadPractice]);
+
+  const persistWordReview = useCallback(
+    (vocabularyId: string, review: IVocabGymWordReview) => {
+      const nextReviews = { ...wordReviewsRef.current, [vocabularyId]: review };
+      const boundedReviews = Object.fromEntries(
+        Object.entries(nextReviews)
+          .sort((left, right) =>
+            right[1].lastReviewedAt.localeCompare(left[1].lastReviewedAt),
+          )
+          .slice(0, VOCAB_GYM_WORD_LIMIT),
+      );
+      wordReviewsRef.current = boundedReviews;
+      reviewSaveQueueRef.current = reviewSaveQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          await patchVocabGymCloudState({
+            userId,
+            patch: { wordReviews: boundedReviews },
+          });
+        })
+        .catch((caughtError: unknown) => {
+          toastError(
+            "Rating sync failed",
+            caughtError instanceof Error
+              ? caughtError.message
+              : "Your rating is saved on this device and will sync after retrying.",
+          );
+        });
+    },
+    [toastError, userId],
+  );
 
   const ratingCounts = useMemo(() => {
     const counts: Record<FlashcardRating, number> = {
@@ -470,6 +521,7 @@ export default function VocabGymPracticePage() {
               direction={direction}
               reviewFilter={reviewFilter}
               defaultDueOnly={false}
+              onReviewChange={persistWordReview}
               onDeckOrderChange={persistDeckOrder}
             />
           </article>

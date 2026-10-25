@@ -5,6 +5,7 @@
   IVocabGymPracticeConfig,
   IVocabGymSettings,
   IVocabGymTodayState,
+  IVocabGymWordReview,
   IVocabGymWeakQueueItem,
   VocabGymLessonSelectionMode,
 } from "@repo/types";
@@ -28,6 +29,7 @@ const WEAK_QUEUE_LIMIT = 200;
 const TODAY_WORD_LIMIT = 80;
 const SOURCE_COURSE_LIMIT = 9;
 const PRACTICES_LIMIT = 30;
+export const VOCAB_GYM_WORD_LIMIT = 1_000;
 const PRACTICE_TARGET_COUNT_MIN = 1;
 const PRACTICE_TARGET_COUNT_MAX = 10_000;
 const DAILY_LIMIT_MIN = 1;
@@ -343,6 +345,7 @@ export const DEFAULT_VOCAB_GYM_STATE: IVocabGymCloudState = {
   },
   weakQueue: [],
   practices: [],
+  wordReviews: {},
 };
 
 function normalizeOrderMode(value: unknown): IVocabGymSettings["orderMode"] {
@@ -569,6 +572,41 @@ function normalizePractices(value: unknown): IVocabGymPracticeConfig[] {
     .slice(0, PRACTICES_LIMIT);
 }
 
+function normalizeWordReviews(
+  value: unknown,
+): Record<ID, IVocabGymWordReview> {
+  if (!isRecord(value)) return {};
+  const entries = Object.entries(value).flatMap(([wordId, raw]) => {
+    if (!wordId || !isRecord(raw)) return [];
+    const rating = raw.lastRating;
+    if (
+      rating !== undefined &&
+      !["again", "hard", "good", "easy"].includes(String(rating))
+    ) {
+      return [];
+    }
+    const review: IVocabGymWordReview = {
+      repetitions: Math.max(0, normalizeInteger(raw.repetitions, 0)),
+      intervalDays: Math.max(0, normalizeNumber(raw.intervalDays, 0)),
+      easeFactor: Math.max(1.3, normalizeNumber(raw.easeFactor, 2.5)),
+      dueAt: normalizeString(raw.dueAt, ""),
+      lastReviewedAt: normalizeString(raw.lastReviewedAt, ""),
+      ...(rating
+        ? { lastRating: rating as IVocabGymWordReview["lastRating"] }
+        : {}),
+    };
+    if (!review.dueAt || !review.lastReviewedAt) return [];
+    return [[wordId, review] as const];
+  });
+  return Object.fromEntries(
+    entries
+      .sort((left, right) =>
+        right[1].lastReviewedAt.localeCompare(left[1].lastReviewedAt),
+      )
+      .slice(0, VOCAB_GYM_WORD_LIMIT),
+  );
+}
+
 function normalizeCloudState(value: unknown): IVocabGymCloudState {
   if (!isRecord(value)) {
     return DEFAULT_VOCAB_GYM_STATE;
@@ -593,6 +631,7 @@ function normalizeCloudState(value: unknown): IVocabGymCloudState {
     },
     weakQueue: normalizeWeakQueue(value.weakQueue),
     practices: normalizePractices(value.practices),
+    wordReviews: normalizeWordReviews(value.wordReviews),
   };
 }
 
@@ -616,6 +655,7 @@ function mergeState(
     },
     weakQueue: patch.weakQueue ?? current.weakQueue,
     practices: patch.practices ?? current.practices,
+    wordReviews: patch.wordReviews ?? current.wordReviews,
   };
 
   return normalizeCloudState(merged);
@@ -652,6 +692,7 @@ function serializeCloudState(state: IVocabGymCloudState): JsonRecord {
     streak: state.streak,
     weakQueue: state.weakQueue,
     practices: state.practices,
+    wordReviews: state.wordReviews,
   };
 }
 

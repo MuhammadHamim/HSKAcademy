@@ -21,6 +21,7 @@ type FlashcardsTabProps = {
   defaultDueOnly?: boolean;
   onCreatePractice?: () => void;
   onDeckOrderChange?: (orderedVocabulary: IVocabulary[]) => Promise<void>;
+  onReviewChange?: (vocabularyId: string, review: FlashcardReview) => void;
 };
 
 type Difficulty = FlashcardRating;
@@ -168,6 +169,7 @@ export function FlashcardsTab({
   defaultDueOnly = true,
   onCreatePractice,
   onDeckOrderChange: _onDeckOrderChange,
+  onReviewChange,
 }: FlashcardsTabProps) {
   const [richMotionEnabled, setRichMotionEnabled] = useState(() => {
     if (typeof window === "undefined") {
@@ -566,6 +568,7 @@ export function FlashcardsTab({
       lastRating: difficulty,
     } satisfies FlashcardReview;
     setReview(courseId, lessonId, current._id, nextReview);
+    onReviewChange?.(current._id, nextReview);
 
     moveToNextCard();
   };

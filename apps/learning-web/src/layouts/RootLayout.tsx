@@ -118,6 +118,31 @@ const TOP_LEVEL_ROUTE_ORDER = [
   "/account",
 ];
 const MOBILE_BREAKPOINT_QUERY = "(max-width: 767px)";
+const BREADCRUMB_LABELS: Record<string, string> = {
+  courses: "Courses", course: "Courses", lesson: "Lessons", profile: "Profile",
+  feedback: "Feedback", account: "Account", "vocab-gym": "Vocab Gym",
+  practice: "Practice", realtime: "Vocabulary",
+};
+
+function Breadcrumbs({ pathname }: { pathname: string }) {
+  const segments = pathname.split("/").filter(Boolean);
+  if (segments.length === 0 || segments.includes("test-paper")) return null;
+  const items = segments.map((segment, index) => ({
+    label: BREADCRUMB_LABELS[segment] ?? decodeURIComponent(segment).replaceAll("-", " "),
+    to: `/${segments.slice(0, index + 1).join("/")}`,
+  }));
+
+  return (
+    <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      {items.map((item, index) => <span key={item.to} className="flex items-center gap-2">
+        {index > 0 ? <span aria-hidden="true">/</span> : null}
+        {index === items.length - 1
+          ? <span aria-current="page" className="font-semibold capitalize text-foreground">{item.label}</span>
+          : <Link className="capitalize transition-colors hover:text-primary hover:underline" to={item.to}>{item.label}</Link>}
+      </span>)}
+    </nav>
+  );
+}
 
 function getPathDepth(pathname: string): number {
   return pathname.split("/").filter(Boolean).length;
@@ -1249,6 +1274,7 @@ export function RootLayout() {
         </div>
 
         <main className="relative mx-auto w-full px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:pb-8">
+          <Breadcrumbs pathname={location.pathname} />
           <div
             ref={outletTransitionRef}
             key={isLoading ? `loading:${loadingTargetPath}` : location.pathname}

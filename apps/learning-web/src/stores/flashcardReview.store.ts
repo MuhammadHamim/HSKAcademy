@@ -23,6 +23,11 @@ type FlashcardReviewStore = {
     vocabularyId: string,
     review: FlashcardReview,
   ) => void;
+  mergeReviews: (
+    courseId: string,
+    lessonId: string,
+    reviews: FlashcardReviewMap,
+  ) => void;
 };
 
 function getScopeKey(courseId: string, lessonId: string): string {
@@ -139,6 +144,22 @@ export const useFlashcardReviewStore = create<FlashcardReviewStore>(
           ...state.hydratedScopes,
           [scopeKey]: true,
         },
+      }));
+    },
+    mergeReviews: (courseId, lessonId, incomingReviews) => {
+      const scopeKey = getScopeKey(courseId, lessonId);
+      const merged = { ...(get().reviewsByScope[scopeKey] ?? {}) };
+      for (const [vocabularyId, review] of Object.entries(incomingReviews)) {
+        if (!isValidReview(review)) continue;
+        const existing = merged[vocabularyId];
+        if (!existing || review.lastReviewedAt > existing.lastReviewedAt) {
+          merged[vocabularyId] = review;
+        }
+      }
+      writeLocalReviews(courseId, lessonId, merged);
+      set((state) => ({
+        reviewsByScope: { ...state.reviewsByScope, [scopeKey]: merged },
+        hydratedScopes: { ...state.hydratedScopes, [scopeKey]: true },
       }));
     },
   }),

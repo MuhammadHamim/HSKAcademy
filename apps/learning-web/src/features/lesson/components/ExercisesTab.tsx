@@ -8,6 +8,7 @@ import {
 import { gsap } from "gsap";
 import { CheckCircle2, LogOut, Play, Timer } from "lucide-react";
 import { createPortal } from "react-dom";
+import { useBlocker } from "react-router";
 import type { ExerciseType, IExercise } from "@repo/types";
 import { ExerciseRenderer } from "./ExerciseRenderer";
 import { ListeningStickyAudioPlayer } from "./ListeningStickyAudioPlayer";
@@ -425,6 +426,38 @@ export function ExercisesTab({
   const sectionTopRef = useRef<HTMLDivElement | null>(null);
   const sectionPanelRef = useRef<HTMLDivElement | null>(null);
   const answerReviewRef = useRef<HTMLDetailsElement | null>(null);
+  const routeBlocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (examStatus !== "countdown" && examStatus !== "running") return false;
+    const testPaperBase = (pathname: string) => {
+      const parts = pathname.split("/").filter(Boolean);
+      const marker = parts.indexOf("test-paper");
+      return marker < 0 ? pathname : `/${parts.slice(0, marker + 2).join("/")}`;
+    };
+    return testPaperBase(currentLocation.pathname) !== testPaperBase(nextLocation.pathname);
+  });
+
+  useEffect(() => {
+    if (routeBlocker.state !== "blocked") return;
+    const shouldLeave = window.confirm(
+      "You are leaving this test. If you leave now, you will lose all progress from your current test. Do you want to leave?",
+    );
+    if (shouldLeave) {
+      resetExerciseSessions();
+      setExamModeActive(false);
+      routeBlocker.proceed();
+    }
+    else routeBlocker.reset();
+  }, [routeBlocker.state, routeBlocker.proceed, routeBlocker.reset, resetExerciseSessions, setExamModeActive]);
+
+  useEffect(() => {
+    if (examStatus !== "countdown" && examStatus !== "running") return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "You will lose all progress from this test if you leave.";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [examStatus]);
 
   useEffect(() => {
     if (examStatus !== "submitted" || !examResult) return;
