@@ -109,7 +109,6 @@ export function GrammarTab({ grammar, courseId, lessonId }: GrammarTabProps) {
 
           <RichTextContent
             html={point.explanation}
-            minimumFontSizePx={18}
             className="rounded-md border border-stone-200/85 bg-white/75 px-3 py-2 text-stone-600 dark:border-border dark:bg-card/75 dark:text-muted-foreground [&_h1]:text-stone-700 [&_h2]:text-stone-700 [&_h3]:text-stone-700 [&_p]:text-stone-600 [&_li]:text-stone-600 dark:[&_h1]:text-muted-foreground dark:[&_h2]:text-muted-foreground dark:[&_h3]:text-muted-foreground dark:[&_p]:text-muted-foreground dark:[&_li]:text-muted-foreground"
           />
 

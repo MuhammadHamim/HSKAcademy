@@ -37,10 +37,10 @@ interface RichTextEditorProps {
 }
 
 const FONT_SIZES = [
-  { label: "Small", value: "12px" },
-  { label: "Normal", value: "14px" },
-  { label: "Large", value: "18px" },
-  { label: "XL", value: "24px" },
+  { label: "12px", value: "12px" },
+  { label: "14px", value: "14px" },
+  { label: "18px", value: "18px" },
+  { label: "24px", value: "24px" },
 ] as const;
 
 export function isRichTextEmpty(value: string): boolean {
@@ -590,7 +590,7 @@ export function RichTextEditor({
               }
             }}
             className="h-7 w-22.5 rounded border border-border/40 bg-card px-1.5 text-[11px] text-foreground outline-none focus:border-primary/60 cursor-pointer"
-            title="Font Size"
+            title="Font Size (px)"
           >
             <option value="">Default</option>
             {FONT_SIZES.map((font) => (
