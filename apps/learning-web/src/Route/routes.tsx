@@ -29,6 +29,7 @@ import {
   VocabGymPage,
   VocabGymPracticePage,
   UpdatesPage,
+  MyWordsPage,
 } from "@/Route/lazy-pages";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 
@@ -165,6 +166,15 @@ export const routes: RouteObject[] = [
         element: (
           <SuspenseWrapper variant="home">
             <ProfilePage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "my-words",
+        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="home" />,
+        element: (
+          <SuspenseWrapper variant="home">
+            <MyWordsPage />
           </SuspenseWrapper>
         ),
       },

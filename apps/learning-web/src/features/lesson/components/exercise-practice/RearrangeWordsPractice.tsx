@@ -228,13 +228,15 @@ function renderTokenLocalizedTextStack(args: {
   }
 
   return (
-    <LocalizedTextStack className="space-y-0">
-      <LocalizedTextStack.Chinese className={tokenPrimaryClassName}>
-        {token.textZh}
-      </LocalizedTextStack.Chinese>
-      <LocalizedTextStack.Pinyin>{pinyinLine}</LocalizedTextStack.Pinyin>
-      <LocalizedTextStack.English>{englishLine}</LocalizedTextStack.English>
-    </LocalizedTextStack>
+    <div className="select-text">
+      <LocalizedTextStack className="space-y-0">
+        <LocalizedTextStack.Chinese className={tokenPrimaryClassName}>
+          {token.textZh}
+        </LocalizedTextStack.Chinese>
+        <LocalizedTextStack.Pinyin>{pinyinLine}</LocalizedTextStack.Pinyin>
+        <LocalizedTextStack.English>{englishLine}</LocalizedTextStack.English>
+      </LocalizedTextStack>
+    </div>
   );
 }
 

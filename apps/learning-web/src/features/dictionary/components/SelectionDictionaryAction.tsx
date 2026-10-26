@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { BookText, Languages } from "lucide-react";
+import { BookText, Languages, BookmarkPlus } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import { addMyWord } from "@/features/my-words/my-words.service";
 import { requestDictionaryModalOpen } from "./dictionary-modal-events";
 import { SelectionPinyinModal } from "./SelectionPinyinModal";
 
@@ -48,7 +51,6 @@ function isSelectionIgnored(container: HTMLElement | null): boolean {
         "input",
         "textarea",
         "select",
-        "button",
         "a",
         "[contenteditable='true']",
         "[role='textbox']",
@@ -149,6 +151,7 @@ export function SelectionDictionaryAction({
     useState<SelectionDictionaryState | null>(null);
   const [pinyinText, setPinyinText] = useState<string | null>(null);
   const [animateIn, setAnimateIn] = useState(false);
+  const { firebaseUser } = useAuth();
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") {
@@ -240,6 +243,28 @@ export function SelectionDictionaryAction({
         aria-live="polite"
         data-selection-dictionary-action="true"
       >
+        {selectionState.prefersChinese ? (
+          <button
+            type="button"
+            className="group pointer-events-auto inline-flex h-8 items-center gap-1 rounded-md border border-border/75 bg-card/95 px-2 text-xs font-semibold text-muted-foreground shadow-[0_1px_2px_rgba(15,23,42,0.08)] backdrop-blur transition-colors hover:border-primary/50 hover:text-primary"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onClick={() => {
+              void addMyWord(firebaseUser?.uid ?? null, selectionState.text)
+                .then((added) => toast[added ? "success" : "info"](added ? "Added to My Words" : "That word is already in My Words"))
+                .catch(() => toast.error("Could not add this word. Try again when you are online."));
+              setSelectionState(null);
+              clearSelection();
+            }}
+            title={`Add ${selectionState.text} to My Words`}
+            aria-label={`Add ${selectionState.text} to My Words`}
+          >
+            <BookmarkPlus size={14} aria-hidden />
+            <span className="hidden sm:inline">Add word</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className="group pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/75 bg-card/95 text-muted-foreground shadow-[0_1px_2px_rgba(15,23,42,0.08)] backdrop-blur transition-colors duration-200 hover:border-border hover:bg-muted/70 hover:text-foreground dark:hover:bg-muted/45"

@@ -1,0 +1,215 @@
+import { pinyin } from "pinyin-pro";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocFromCache,
+  getDocs,
+  getDocsFromCache,
+  onSnapshot,
+  query,
+  setDoc,
+  where,
+  type Unsubscribe,
+} from "firebase/firestore";
+import { firestoreDb } from "@/lib/firebase/client";
+
+export type MyWord = {
+  id: string;
+  chinese: string;
+  pinyin: string;
+  meaning: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const LOCAL_WORDS_KEY = "hsk-academy:my-words:v1";
+const CHINESE_PATTERN = /[\u3400-\u9fff]/;
+
+function normalizeChinese(value: string): string {
+  return value.replace(/\s+/g, "").trim();
+}
+
+function wordId(chinese: string): string {
+  return encodeURIComponent(normalizeChinese(chinese));
+}
+
+export function generateWordPinyin(chinese: string): string {
+  return pinyin(chinese, { toneType: "symbol" }).trim().toLowerCase();
+}
+
+function readLocalWords(): MyWord[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(LOCAL_WORDS_KEY) ?? "[]");
+    return Array.isArray(value)
+      ? value.filter((entry): entry is MyWord =>
+          Boolean(entry && typeof entry === "object" && "chinese" in entry),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalWords(words: MyWord[]): void {
+  localStorage.setItem(LOCAL_WORDS_KEY, JSON.stringify(words));
+  window.dispatchEvent(new CustomEvent("my-words-changed"));
+}
+
+export function subscribeToMyWords(
+  userId: string | null,
+  onChange: (words: MyWord[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  if (!userId) {
+    const update = () => onChange(readLocalWords());
+    update();
+    window.addEventListener("my-words-changed", update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener("my-words-changed", update);
+      window.removeEventListener("storage", update);
+    };
+  }
+
+  return onSnapshot(
+    collection(firestoreDb, "users", userId, "myWords"),
+    (snapshot) => {
+      onChange(snapshot.docs.map((entry) => ({
+        id: entry.id,
+        chinese: String(entry.data().chinese ?? ""),
+        pinyin: String(entry.data().pinyin ?? ""),
+        meaning: String(entry.data().meaning ?? ""),
+        createdAt: String(entry.data().createdAt ?? ""),
+        updatedAt: String(entry.data().updatedAt ?? ""),
+      })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+    },
+    (error) => onError?.(error),
+  );
+}
+
+async function findCourseVocabulary(chinese: string): Promise<{
+  pinyin: string;
+  meaning: string;
+} | null> {
+  const vocabularyQuery = query(
+    collection(firestoreDb, "vocabularies"),
+    where("titleZh", "==", chinese),
+  );
+
+  try {
+    const cached = await getDocsFromCache(vocabularyQuery);
+    const cachedMatch = cached.docs[0]?.data();
+    if (cachedMatch) {
+      return {
+        pinyin: String(cachedMatch.pinyin ?? ""),
+        meaning: String(cachedMatch.titleEn ?? ""),
+      };
+    }
+  } catch {
+    // The exact vocabulary query may not exist in the local Firestore cache yet.
+  }
+
+  try {
+    const snapshot = await getDocs(vocabularyQuery);
+    const match = snapshot.docs[0]?.data();
+    return match
+      ? { pinyin: String(match.pinyin ?? ""), meaning: String(match.titleEn ?? "") }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function addMyWord(userId: string | null, rawChinese: string): Promise<boolean> {
+  const chinese = normalizeChinese(rawChinese);
+  if (!chinese || !CHINESE_PATTERN.test(chinese)) return false;
+  const id = wordId(chinese);
+  const vocabulary = await findCourseVocabulary(chinese);
+  const now = new Date().toISOString();
+
+  if (!userId) {
+    const words = readLocalWords();
+    if (words.some((word) => normalizeChinese(word.chinese) === chinese)) return false;
+    writeLocalWords([{
+      id,
+      chinese,
+      pinyin: vocabulary?.pinyin || generateWordPinyin(chinese),
+      meaning: vocabulary?.meaning ?? "",
+      createdAt: now,
+      updatedAt: now,
+    }, ...words]);
+    return true;
+  }
+
+  const wordRef = doc(firestoreDb, "users", userId, "myWords", id);
+  try {
+    if ((await getDoc(wordRef)).exists()) return false;
+  } catch {
+    try {
+      if ((await getDocFromCache(wordRef)).exists()) return false;
+    } catch {
+      // Offline cache misses are expected for new words.
+    }
+  }
+  await setDoc(wordRef, {
+    chinese,
+    pinyin: vocabulary?.pinyin || generateWordPinyin(chinese),
+    meaning: vocabulary?.meaning ?? "",
+    createdAt: now,
+    updatedAt: now,
+  }, { merge: true });
+  return true;
+}
+
+export async function updateMyWord(
+  userId: string | null,
+  word: MyWord,
+  changes: Pick<MyWord, "chinese" | "meaning">,
+): Promise<void> {
+  const chinese = normalizeChinese(changes.chinese);
+  if (!chinese || !CHINESE_PATTERN.test(chinese)) throw new Error("Enter Chinese characters for the word.");
+  const now = new Date().toISOString();
+  const vocabulary = await findCourseVocabulary(chinese);
+  const updated = {
+    ...word,
+    id: wordId(chinese),
+    chinese,
+    pinyin: vocabulary?.pinyin || generateWordPinyin(chinese),
+    meaning: changes.meaning.trim() || vocabulary?.meaning || "",
+    updatedAt: now,
+  };
+
+  if (!userId) {
+    const words = readLocalWords();
+    const duplicate = words.some((entry) => entry.id !== word.id && normalizeChinese(entry.chinese) === chinese);
+    if (duplicate) throw new Error("That word is already in My Words.");
+    writeLocalWords(words.map((entry) => entry.id === word.id ? updated : entry));
+    return;
+  }
+
+  if (updated.id !== word.id) {
+    const nextRef = doc(firestoreDb, "users", userId, "myWords", updated.id);
+    try {
+      if ((await getDoc(nextRef)).exists()) throw new Error("That word is already in My Words.");
+    } catch (error) {
+      if (error instanceof Error && error.message === "That word is already in My Words.") throw error;
+      try {
+        if ((await getDocFromCache(nextRef)).exists()) throw new Error("That word is already in My Words.");
+      } catch (cacheError) {
+        if (cacheError instanceof Error && cacheError.message === "That word is already in My Words.") throw cacheError;
+      }
+    }
+    await deleteDoc(doc(firestoreDb, "users", userId, "myWords", word.id));
+  }
+  await setDoc(doc(firestoreDb, "users", userId, "myWords", updated.id), updated);
+}
+
+export async function deleteMyWord(userId: string | null, word: MyWord): Promise<void> {
+  if (!userId) {
+    writeLocalWords(readLocalWords().filter((entry) => entry.id !== word.id));
+    return;
+  }
+  await deleteDoc(doc(firestoreDb, "users", userId, "myWords", word.id));
+}

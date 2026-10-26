@@ -229,6 +229,10 @@ service cloud.firestore {
         );
         allow delete: if isAdmin();
       }
+
+      match /myWords/{wordId} {
+        allow read, write: if isOwner(userId);
+      }
     }
 
     // Keep admin identities in a dedicated collection, separate from learners.

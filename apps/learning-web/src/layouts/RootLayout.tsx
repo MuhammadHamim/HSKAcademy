@@ -14,6 +14,7 @@ import {
   GraduationCap,
   Home,
   LibraryBig,
+  BookmarkPlus,
   LogOut,
   MessageSquare,
   BellRing,
@@ -98,6 +99,13 @@ const RAIL_LINKS = [
     icon: BookText,
   },
   {
+    to: "/my-words",
+    label: "My Words",
+    mobileLabel: "My Words",
+    hint: "Saved Chinese vocabulary",
+    icon: BookmarkPlus,
+  },
+  {
     to: "/profile",
     label: "Profile",
     mobileLabel: "Profile",
@@ -144,7 +152,7 @@ const MOBILE_BREAKPOINT_QUERY = "(max-width: 767px)";
 const BREADCRUMB_LABELS: Record<string, string> = {
   courses: "Courses", course: "Courses", lesson: "Lessons", profile: "Profile",
   feedback: "Feedback", account: "Account", "vocab-gym": "Vocab Gym",
-  practice: "Practice", realtime: "Vocabulary",
+  practice: "Practice", realtime: "Vocabulary", "my-words": "My Words",
 };
 
 function Breadcrumbs({ pathname }: { pathname: string }) {
