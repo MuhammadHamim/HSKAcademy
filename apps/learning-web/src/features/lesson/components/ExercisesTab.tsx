@@ -1001,7 +1001,7 @@ export function ExercisesTab({
   }, [activeSection, currentSectionExercises.length, retryAnimationVersion]);
 
   return (
-    <div className="grid gap-2.5">
+    <div className="grid min-w-0 w-full gap-2.5">
       <div ref={sectionTopRef} />
       {examStatus === "idle" ? (
         <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-lime-300/80 bg-lime-50/70 px-2.5 py-1.5 shadow-sm sm:px-3 dark:border-lime-400/30 dark:bg-lime-500/10">
@@ -1532,7 +1532,7 @@ export function ExercisesTab({
         />
       ) : null}
 
-      <div className={["grid gap-2.5"].join(" ")}>
+      <div className="grid min-w-0 gap-2.5">
         <div
           ref={(node) => {
             sectionPanelRef.current = node;
@@ -1561,7 +1561,7 @@ export function ExercisesTab({
             }
           }}
           className={[
-            "grid gap-2 rounded-md border border-slate-300 bg-white/95 p-2.5 shadow-sm sm:p-3 dark:border-slate-700 dark:bg-slate-900/75",
+            "grid min-w-0 gap-2 rounded-md border border-slate-300 bg-white/95 p-2.5 shadow-sm sm:p-3 dark:border-slate-700 dark:bg-slate-900/75",
             activeSection === "Listening" ? "order-2" : "",
           ].join(" ")}
         >
@@ -1620,8 +1620,8 @@ export function ExercisesTab({
                 key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
                 className={
                   examStatus === "submitted"
-                    ? "pointer-events-none grid gap-1"
-                    : "grid gap-1"
+                    ? "pointer-events-none grid min-w-0 gap-1"
+                    : "grid min-w-0 gap-1"
                 }
                 style={
                   {

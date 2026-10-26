@@ -866,7 +866,7 @@ export function LessonPage() {
   };
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <div data-motion-item>
         <LessonHeader
           course={data.course}
@@ -975,7 +975,7 @@ export function LessonPage() {
       <div
         ref={tabContentRef}
         key={`${data.lesson._id}:${activeStandardTab}`}
-        className="grid gap-4"
+        className="grid min-w-0 gap-4"
         data-motion-item
       >
         {activeStandardTab === "vocabulary" ? (
@@ -1053,7 +1053,7 @@ export function LessonPage() {
           </div>
         ) : null}
         {activeStandardTab === "exercises" ? (
-          <div data-tab-motion-item>
+          <div className="min-w-0" data-tab-motion-item>
             <Suspense fallback={<TabLoadingFallback label="exercises" />}>
               {exercisesQuery.isFetching && exercises.length === 0 ? (
                 <TabLoadingFallback label="exercises" />
