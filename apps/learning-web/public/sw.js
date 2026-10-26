@@ -1,5 +1,5 @@
-const SHELL_CACHE = "hsk-learning-shell-v2";
-const ASSET_CACHE = "hsk-learning-assets-v1";
+const SHELL_CACHE = "hsk-learning-shell-v3";
+const ASSET_CACHE = "hsk-learning-assets-v2";
 const MEDIA_CACHE = "hsk-learning-media-v1";
 const APP_SHELL_URLS = [
   "/",
@@ -9,28 +9,54 @@ const APP_SHELL_URLS = [
   "/icons/icon-512.png",
 ];
 
+async function cacheSuccessfulResponse(cache, url) {
+  try {
+    const response = await fetch(url, { cache: "no-store" });
+    if (response.ok && response.type !== "opaque") {
+      await cache.put(url, response);
+    }
+  } catch {
+    // Keep installing with the app shell and assets that are available.
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then(async (cache) => {
-      await cache.addAll(APP_SHELL_URLS);
-      let assets = [];
+    (async () => {
+      const [shellCache, assetCache] = await Promise.all([
+        caches.open(SHELL_CACHE),
+        caches.open(ASSET_CACHE),
+      ]);
+
+      await Promise.all(
+        APP_SHELL_URLS.map((url) => cacheSuccessfulResponse(shellCache, url)),
+      );
+
       try {
         const response = await fetch("/offline-assets.json", {
           cache: "no-store",
         });
         if (response.ok) {
-          await cache.put("/offline-assets.json", response.clone());
-          assets = await response.json();
+          await shellCache.put("/offline-assets.json", response.clone());
+          const assets = await response.json();
+          if (Array.isArray(assets)) {
+            await Promise.all(
+              assets
+                .filter(
+                  (asset) =>
+                    typeof asset === "string" && asset.startsWith("/"),
+                )
+                .map((asset) => cacheSuccessfulResponse(assetCache, asset)),
+            );
+          }
         }
       } catch {
         // Development and older deployments may not expose the build manifest.
       }
-      if (Array.isArray(assets) && assets.length > 0) {
-        await cache.addAll(assets);
-      }
-    }),
+
+      await self.skipWaiting();
+    })(),
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -69,7 +95,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request).catch(async () => {
         const cache = await caches.open(SHELL_CACHE);
-        return (await cache.match("/index.html")) ?? Response.error();
+        return (
+          (await cache.match(request)) ??
+          (await cache.match("/index.html")) ??
+          Response.error()
+        );
       }),
     );
     return;
@@ -83,17 +113,22 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.open(ASSET_CACHE).then(async (cache) => {
-      const cached = await cache.match(request);
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === "basic") {
-            void cache.put(request, response.clone());
-          }
-          return response;
-        })
-        .catch(() => cached ?? Response.error());
-      return cached ?? network;
-    }),
+    (async () => {
+      const assetCache = await caches.open(ASSET_CACHE);
+      const shellCache = await caches.open(SHELL_CACHE);
+      const cached =
+        (await assetCache.match(request)) ?? (await shellCache.match(request));
+      if (cached) return cached;
+
+      try {
+        const response = await fetch(request);
+        if (response.ok && response.type === "basic") {
+          await assetCache.put(request, response.clone());
+        }
+        return response;
+      } catch {
+        return Response.error();
+      }
+    })(),
   );
 });
