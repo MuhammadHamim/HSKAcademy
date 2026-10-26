@@ -31,6 +31,7 @@ export function createRichTextExtensions() {
     Link.configure({
       openOnClick: false,
       HTMLAttributes: {
+        class: "rich-text-link",
         target: "_blank",
         rel: "noopener noreferrer",
       },

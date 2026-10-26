@@ -1,5 +1,6 @@
 import {
   createDirectMediaUploadSignature,
+  deleteAnnouncementMedia,
   findUploadedAudio,
   synthesizeAudio,
   uploadMedia,
@@ -140,6 +141,25 @@ export async function uploadAdminMediaData(
     resourceId: result.publicId,
   });
   return result;
+}
+
+export async function deleteAdminAnnouncementMediaData(
+  publicIds: string[],
+  accessToken?: string,
+): Promise<void> {
+  for (let offset = 0; offset < publicIds.length; offset += 50) {
+    const batch = publicIds.slice(offset, offset + 50);
+    const result = await withFirebaseTokenRetry(accessToken, (token) =>
+      deleteAnnouncementMedia(batch, token),
+    );
+    for (const publicId of result.deletedPublicIds) {
+      await recordManagerActivity({
+        action: "delete",
+        resource: "media",
+        resourceId: publicId,
+      });
+    }
+  }
 }
 
 export async function uploadAdminLargeListeningAudioData(

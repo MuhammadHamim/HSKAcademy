@@ -1,10 +1,12 @@
 import { Link, useSearchParams } from "react-router";
+import { MessageSquarePlus } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LearnerFeedbackHistory } from "@/features/feedback/components/LearnerFeedbackHistory";
 import { isLearnerFeedbackUnread } from "@/features/feedback/services/firestore-feedback.service";
 import { useLearnerFeedbackStore } from "@/features/feedback/stores/learner-feedback.store";
 import { SupportMessagesPanel } from "@/features/support/components/SupportMessagesPanel";
 import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
+import { requestLearnerFeedbackOpen } from "@/features/feedback/components/feedback-modal-events";
 
 type FeedbackTab = "feedback" | "messages";
 
@@ -54,12 +56,21 @@ export default function FeedbackPage() {
                 directly with support. Direct messages arrive here instantly.
               </p>
             </div>
-            <Link
-              to="/"
-              className="inline-flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 hover:border-red-200 hover:text-red-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-red-400/60 dark:hover:text-red-300"
-            >
-              Back to learning
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={requestLearnerFeedbackOpen}
+                className="inline-flex h-9 items-center gap-2 rounded-md bg-red-600 px-3 text-sm font-semibold text-white transition hover:bg-red-700"
+              >
+                <MessageSquarePlus size={15} />Send feedback
+              </button>
+              <Link
+                to="/"
+                className="inline-flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 hover:border-red-200 hover:text-red-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-red-400/60 dark:hover:text-red-300"
+              >
+                Back to learning
+              </Link>
+            </div>
           </div>
 
           <TabsList className="mt-5">

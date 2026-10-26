@@ -44,8 +44,11 @@ const FONT_SIZES = [
 ] as const;
 
 export function isRichTextEmpty(value: string): boolean {
-  if (typeof DOMParser === "undefined") return !value.replace(/<[^>]*>/g, "").trim();
-  return !new DOMParser().parseFromString(value, "text/html").body.textContent?.trim();
+  if (typeof DOMParser === "undefined") {
+    return !value.replace(/<[^>]*>/g, "").trim() && !/<img\b/i.test(value);
+  }
+  const document = new DOMParser().parseFromString(value, "text/html");
+  return !document.body.textContent?.trim() && !document.body.querySelector("img");
 }
 
 function ToolbarButton({

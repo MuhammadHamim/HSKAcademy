@@ -51,6 +51,7 @@ import { requestDictionaryModalOpen } from "@/features/dictionary/components/dic
 import { SelectionDictionaryAction } from "@/features/dictionary/components/SelectionDictionaryAction";
 import { preloadLearningRoute } from "@/Route/route-preload";
 import { LearnerFeedbackModal } from "@/features/feedback/components/LearnerFeedbackModal";
+import { subscribeToLearnerFeedbackOpen } from "@/features/feedback/components/feedback-modal-events";
 import { LearnerFeedbackBridge } from "@/features/feedback/components/LearnerFeedbackBridge";
 import { ActivityTrackingProvider } from "@/features/activity/ActivityTrackingProvider";
 import { isLearnerFeedbackUnread } from "@/features/feedback/services/firestore-feedback.service";
@@ -1007,6 +1008,11 @@ export function RootLayout() {
 
     setIsFeedbackModalOpen(true);
   }, [isAuthenticated, location.pathname, navigate]);
+
+  useEffect(
+    () => subscribeToLearnerFeedbackOpen(handleOpenFeedback),
+    [handleOpenFeedback],
+  );
 
   async function onLogout() {
     try {

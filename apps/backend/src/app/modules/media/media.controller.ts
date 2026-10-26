@@ -414,6 +414,53 @@ export class MediaController {
     });
   }
 
+  @Post("/announcements/delete", [requireAuth, requireContentManager])
+  async deleteAnnouncementImages(req: Request, res: Response) {
+    const requestedIds = req.body?.publicIds;
+    if (
+      !Array.isArray(requestedIds) ||
+      requestedIds.length === 0 ||
+      requestedIds.length > 50 ||
+      requestedIds.some(
+        (value) => typeof value !== "string" || value.trim().length === 0 || value.length > 512,
+      )
+    ) {
+      throw new AppError(400, "publicIds must contain between 1 and 50 media IDs");
+    }
+
+    configureCloudinary();
+    const deletedPublicIds: string[] = [];
+    for (const publicId of [...new Set(requestedIds as string[])]) {
+      const resource = await cloudinary.api.resource(publicId, {
+        resource_type: "image",
+      }) as { tags?: unknown[]; resource_type?: string };
+      const tags = new Set(
+        (resource.tags ?? []).filter((tag): tag is string => typeof tag === "string"),
+      );
+      const belongsToAnnouncement =
+        resource.resource_type === "image" &&
+        tags.has("HSKAcademy") &&
+        tags.has("image") &&
+        tags.has("admin-panel") &&
+        tags.has("announcement-body");
+      if (!belongsToAnnouncement) {
+        throw new AppError(403, "Only announcement images can be deleted here");
+      }
+
+      const result = await cloudinary.uploader.destroy(publicId, {
+        resource_type: "image",
+        invalidate: true,
+      });
+      if (result.result === "ok") deletedPublicIds.push(publicId);
+    }
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Announcement images deleted",
+      data: { deletedPublicIds },
+    });
+  }
+
   @Post("/upload-signature", [requireAuth, requireContentManager])
   async createUploadSignature(req: Request, res: Response) {
     const originalFileName =

@@ -2427,6 +2427,20 @@ export async function uploadMedia(
   return unwrap(response);
 }
 
+export async function deleteAnnouncementMedia(
+  publicIds: string[],
+  accessToken?: string,
+): Promise<{ deletedPublicIds: string[] }> {
+  const response = await apiClient.post<
+    ApiResponse<{ deletedPublicIds: string[] }>
+  >(
+    "/media/announcements/delete",
+    { publicIds },
+    { headers: authHeaders(accessToken) },
+  );
+  return unwrap(response);
+}
+
 export async function createDirectMediaUploadSignature(
   fileName: string,
   accessToken?: string,

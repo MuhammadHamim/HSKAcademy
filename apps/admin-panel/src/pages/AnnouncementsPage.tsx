@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BellRing,
   Eye,
@@ -13,8 +13,16 @@ import {
 } from "lucide-react";
 import { isRichTextEmpty, RichTextContent, RichTextEditor } from "@repo/ui";
 import { toast } from "sonner";
-import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
+import {
+  deleteAdminAnnouncementMediaData,
+  uploadAdminMediaData,
+} from "@/features/content/services/admin-media-data.service";
 import { useAdminAuthStore } from "@/stores/auth-store";
+import {
+  clearPendingAnnouncementImages,
+  getAnnouncementMediaIds,
+  prepareAnnouncementBody,
+} from "@/features/announcements/announcement-media";
 import {
   Announcement,
   AnnouncementKind,
@@ -55,6 +63,9 @@ export default function AnnouncementsPage() {
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<unknown>(null);
   const [readerError, setReaderError] = useState(false);
+  const pendingImageFiles = useRef(new Map<string, File>());
+
+  useEffect(() => () => clearPendingAnnouncementImages(pendingImageFiles.current), []);
 
   const refresh = async () => {
     setLoadState("loading");
@@ -96,6 +107,7 @@ export default function AnnouncementsPage() {
   }, [selected]);
 
   const resetComposer = () => {
+    clearPendingAnnouncementImages(pendingImageFiles.current);
     setTitle("");
     setBody("");
     setKind("feature");
@@ -111,19 +123,46 @@ export default function AnnouncementsPage() {
   };
 
   const save = async () => {
-    if (!title.trim() || isRichTextEmpty(body)) return;
+    if (imageUploading || !title.trim() || isRichTextEmpty(body)) return;
     setBusy(true);
+    let uploadedPublicIds: string[] = [];
+    let removedMediaCleanupFailed = false;
     try {
+      const prepared = await prepareAnnouncementBody(
+        body,
+        pendingImageFiles.current,
+        async (file) => {
+          const uploaded = await uploadAnnouncementImage(file);
+          uploadedPublicIds.push(uploaded.publicId);
+          return uploaded;
+        },
+      );
       if (editing) {
-        await updateAnnouncement(editing.id, { title: title.trim(), body, kind });
-        toast.success("Announcement updated.");
+        const retainedMediaIds = new Set(getAnnouncementMediaIds(prepared.body));
+        const removedMediaIds = getAnnouncementMediaIds(editing.body).filter((id) => !retainedMediaIds.has(id));
+        await updateAnnouncement(editing.id, { title: title.trim(), body: prepared.body, kind });
+        if (removedMediaIds.length) {
+          try {
+            await deleteAdminAnnouncementMediaData(removedMediaIds, accessToken);
+          } catch {
+            removedMediaCleanupFailed = true;
+          }
+        }
+        if (removedMediaCleanupFailed) {
+          toast.warning("Update saved, but one or more removed images could not be deleted from media storage.");
+        } else {
+          toast.success("Announcement updated.");
+        }
       } else {
-        await publishAnnouncement({ title: title.trim(), body, kind });
+        await publishAnnouncement({ title: title.trim(), body: prepared.body, kind });
         toast.success("Published to all learners.");
       }
       resetComposer();
       await refresh();
     } catch {
+      if (uploadedPublicIds.length) {
+        await deleteAdminAnnouncementMediaData(uploadedPublicIds, accessToken).catch(() => undefined);
+      }
       toast.error(editing ? "Could not update announcement." : "Could not publish. Please try again.");
     } finally {
       setBusy(false);
@@ -134,23 +173,55 @@ export default function AnnouncementsPage() {
     if (!window.confirm(`Delete “${item.title}” from learner updates? Readership history will be retained.`)) return;
     try {
       await deleteAnnouncement(item.id);
+      const mediaIds = getAnnouncementMediaIds(item.body);
+      let mediaCleanupFailed = false;
+      if (mediaIds.length) {
+        try {
+          await deleteAdminAnnouncementMediaData(mediaIds, accessToken);
+        } catch {
+          mediaCleanupFailed = true;
+        }
+      }
       if (selected === item.id) setSelected(null);
       if (editing?.id === item.id) resetComposer();
       await refresh();
-      toast.success("Post removed from learner updates.");
+      if (mediaCleanupFailed) {
+        toast.warning("Post deleted, but one or more images could not be deleted from media storage.");
+      } else {
+        toast.success("Post and its images deleted.");
+      }
     } catch {
       toast.error("Could not delete announcement.");
     }
   };
 
-  const uploadPastedImage = async (file: File) => {
+  const stagePastedImage = async (file: File) => {
+    const objectUrl = URL.createObjectURL(file);
+    pendingImageFiles.current.set(objectUrl, file);
+    return objectUrl;
+  };
+
+  const updateBody = (nextBody: string) => {
+    const document = new DOMParser().parseFromString(nextBody, "text/html");
+    const currentObjectUrls = new Set(
+      Array.from(document.querySelectorAll("img[src^='blob:']"), (image) => image.getAttribute("src") ?? ""),
+    );
+    for (const objectUrl of pendingImageFiles.current.keys()) {
+      if (!currentObjectUrls.has(objectUrl)) {
+        URL.revokeObjectURL(objectUrl);
+        pendingImageFiles.current.delete(objectUrl);
+      }
+    }
+    setBody(nextBody);
+  };
+
+  const uploadAnnouncementImage = async (file: File) => {
     const uploaded = await uploadAdminMediaData(file, accessToken, {
       mediaType: "image",
       source: "admin-panel",
       purpose: "announcement-body",
     });
-    toast.success("Image added to update.");
-    return uploaded.url;
+    return { url: uploaded.url, publicId: uploaded.publicId };
   };
 
   return (
@@ -166,9 +237,9 @@ export default function AnnouncementsPage() {
       <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center gap-3"><BellRing size={19} className="text-primary" /><div><h2 className="font-bold">{editing ? "Edit update" : "Compose an update"}</h2><p className="text-xs text-muted-foreground">{editing ? "Changes are reflected in the learner update." : "Publishing makes it visible to every learner."}</p></div></div>
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_190px]"><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="A clear, helpful title" className="h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/10" /><select value={kind} onChange={(event) => setKind(event.target.value as AnnouncementKind)} className="h-11 rounded-xl border border-border bg-background px-3 text-sm"><option value="feature">New feature</option><option value="guide">How-to guide</option><option value="notice">Notice</option></select></div>
-        <RichTextEditor value={body} onChange={setBody} onPasteImage={uploadPastedImage} onImagePasteStateChange={setImageUploading} onImagePasteError={(error) => toast.error(error instanceof Error ? error.message : "Could not upload pasted image.")} placeholder="Tell learners what’s new and how to use it…" />
-        <p className="mt-2 text-xs text-muted-foreground">Paste an image from your clipboard directly into the editor. It will upload and appear in the post.</p>
-        <div className="mt-4 flex flex-wrap justify-end gap-2">{editing ? <button type="button" onClick={resetComposer} disabled={busy || imageUploading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-accent">Cancel edit</button> : null}<button type="button" onClick={() => void save()} disabled={busy || imageUploading || !title.trim() || isRichTextEmpty(body)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50">{busy || imageUploading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{imageUploading ? "Uploading image…" : editing ? "Save changes" : "Publish to learners"}</button></div>
+        <RichTextEditor value={body} onChange={updateBody} onPasteImage={stagePastedImage} onImagePasteStateChange={setImageUploading} onImagePasteError={(error) => toast.error(error instanceof Error ? error.message : "Could not prepare pasted image.")} placeholder="Tell learners what’s new and how to use it…" />
+        <p className="mt-2 text-xs text-muted-foreground">Paste an image from your clipboard. It stays local until you publish or save the update.</p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">{editing ? <button type="button" onClick={resetComposer} disabled={busy || imageUploading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-accent">Cancel edit</button> : null}<button type="button" onClick={() => void save()} disabled={busy || imageUploading || !title.trim() || isRichTextEmpty(body)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50">{busy || imageUploading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{imageUploading ? "Adding image…" : busy ? editing ? "Saving…" : "Publishing…" : editing ? "Save changes" : "Publish to learners"}</button></div>
       </section>
 
       <section className="grid gap-3">
