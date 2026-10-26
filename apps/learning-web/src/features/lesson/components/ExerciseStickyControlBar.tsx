@@ -128,7 +128,7 @@ export function ExerciseStickyControlBar({
   return (
     <div className="sticky top-17 z-50 sm:top-18">
       <div className="mx-auto w-fit max-w-[calc(100vw-1rem)] overflow-x-auto overscroll-x-contain rounded-full [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border border-stone-300/80 bg-white/90 p-1 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl supports-backdrop-filter:bg-white/78 touch-pan-x dark:border-white/15 dark:bg-stone-950/85 dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] dark:supports-backdrop-filter:bg-stone-950/72 sm:gap-1.5 sm:p-1.5">
+        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border border-lime-500 bg-white/90 p-1 shadow-[0_8px_24px_-12px_rgba(101,163,13,0.42),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl supports-backdrop-filter:bg-white/78 touch-pan-x dark:border-lime-400 dark:bg-stone-950/85 dark:shadow-[0_8px_24px_-12px_rgba(132,204,22,0.22),inset_0_1px_0_rgba(255,255,255,0.12)] dark:supports-backdrop-filter:bg-stone-950/72 sm:gap-1.5 sm:p-1.5">
           {showAudioControl ? (
             <button
               type="button"

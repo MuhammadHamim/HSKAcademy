@@ -6,7 +6,15 @@ import {
   type CSSProperties,
 } from "react";
 import { gsap } from "gsap";
-import { CheckCircle2, LogOut, Play, Timer } from "lucide-react";
+import {
+  BookOpen,
+  CheckCircle2,
+  Headphones,
+  LogOut,
+  PenLine,
+  Play,
+  Timer,
+} from "lucide-react";
 import { createPortal } from "react-dom";
 import { useBlocker } from "react-router";
 import type { ExerciseType, IExercise } from "@repo/types";
@@ -1004,12 +1012,19 @@ export function ExercisesTab({
     <div className="grid gap-2.5">
       <div ref={sectionTopRef} />
       {examStatus === "idle" ? (
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-lg border border-lime-200/90 bg-linear-to-r from-lime-50 via-amber-50/70 to-white px-3 py-2 dark:border-lime-400/25 dark:from-lime-500/10 dark:via-amber-500/5 dark:to-slate-900/40">
-          <div className="flex items-center gap-2 text-xs font-medium text-stone-700 dark:text-slate-200">
-            <span className="grid size-6 shrink-0 place-items-center rounded-md bg-lime-100 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300">
-              <Timer size={14} aria-hidden />
+        <div className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-lime-300/80 bg-linear-to-br from-white via-lime-50/80 to-amber-50/70 p-3 shadow-[0_8px_24px_-18px_rgba(101,163,13,0.55),inset_0_1px_0_rgba(255,255,255,0.95)] sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-4 sm:py-3 dark:border-lime-400/30 dark:from-slate-900 dark:via-lime-950/30 dark:to-slate-900">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-lime-300/70 bg-white/80 text-lime-700 shadow-sm dark:border-lime-300/25 dark:bg-lime-400/10 dark:text-lime-300">
+              <Timer size={18} aria-hidden />
             </span>
-            <span>Practice freely or start a timed exam.</span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-lime-800 dark:text-lime-300">
+                Practice mode
+              </span>
+              <span className="mt-0.5 block text-sm font-medium text-stone-700 dark:text-slate-200">
+                Practice freely or start a timed exam.
+              </span>
+            </span>
           </div>
           <button
             type="button"
@@ -1017,7 +1032,7 @@ export function ExercisesTab({
               setExamDuration(examTimeLimitMinutes ?? 30);
               setShowExamSetup(true);
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-lime-600/70 bg-linear-to-r from-lime-400 via-lime-400 to-amber-300 px-3 text-xs font-black text-lime-950 shadow-sm shadow-lime-600/20 transition hover:from-lime-300 hover:via-lime-300 hover:to-amber-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:border-lime-300/50 dark:focus-visible:ring-offset-slate-900"
+            className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-lime-500 bg-linear-to-r from-lime-300 via-lime-300 to-amber-300 px-4 text-sm font-extrabold text-lime-950 shadow-[0_5px_14px_-8px_rgba(77,124,15,0.75),inset_0_1px_0_rgba(255,255,255,0.8)] transition duration-200 hover:-translate-y-0.5 hover:from-lime-200 hover:via-lime-200 hover:to-amber-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white active:translate-y-0 sm:w-auto sm:px-5 dark:border-lime-300/70 dark:from-lime-400 dark:via-lime-400 dark:to-amber-400 dark:focus-visible:ring-offset-slate-900"
           >
             <Timer size={14} aria-hidden />
             Test Mode
@@ -1478,71 +1493,45 @@ export function ExercisesTab({
       ) : null}
 
       <div
+        role="group"
+        aria-label="Exercise sections"
         className={
           examIsActive || examStatus === "submitted"
             ? "hidden"
-            : "grid gap-2 rounded-md border border-slate-300/80 bg-white/95 p-2 shadow-sm sm:grid-cols-3 dark:border-slate-700 dark:bg-slate-900/75"
+            : "grid grid-cols-3 gap-1.5 rounded-2xl border border-stone-200/90 bg-stone-100/75 p-1.5 shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] sm:gap-2 sm:p-2 dark:border-white/10 dark:bg-slate-900/70 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)]"
         }
       >
         {EXERCISE_SECTIONS.map((section) => {
           const isActive = section === activeSection;
           const count = sectionExercises[section].length;
-          const darkSectionTone =
+          const SectionIcon =
             section === "Listening"
-              ? {
-                  active:
-                    "dark:border-[#3366FF]/60 dark:bg-[#3366FF]/20 dark:text-[#1DA1F2] dark:ring-[#3366FF]/40",
-                  inactive:
-                    "dark:hover:border-[#1DA1F2]/55 dark:hover:bg-[#3366FF]/12 dark:hover:text-[#1DA1F2]",
-                  activeCount:
-                    "dark:border-[#1DA1F2]/55 dark:bg-[#3366FF]/24 dark:text-[#1DA1F2]",
-                }
+              ? Headphones
               : section === "Reading"
-                ? {
-                    active:
-                      "dark:border-[#67E8F9]/60 dark:bg-[#00A676]/22 dark:text-[#67E8F9] dark:ring-[#00A676]/45",
-                    inactive:
-                      "dark:hover:border-[#67E8F9]/55 dark:hover:bg-[#00A676]/14 dark:hover:text-[#67E8F9]",
-                    activeCount:
-                      "dark:border-[#67E8F9]/55 dark:bg-[#00A676]/25 dark:text-[#67E8F9]",
-                  }
-                : {
-                    active:
-                      "dark:border-[#FFBB00]/60 dark:bg-[#FFBB00]/20 dark:text-[#BFDBFE] dark:ring-[#FFBB00]/42",
-                    inactive:
-                      "dark:hover:border-[#FFBB00]/55 dark:hover:bg-[#FFBB00]/14 dark:hover:text-[#BFDBFE]",
-                    activeCount:
-                      "dark:border-[#FFBB00]/55 dark:bg-[#FFBB00]/25 dark:text-[#BFDBFE]",
-                  };
+                ? BookOpen
+                : PenLine;
 
           return (
             <button
               key={section}
               type="button"
+              aria-pressed={isActive}
               className={[
-                "inline-flex cursor-pointer items-center justify-between rounded-md border px-3 py-1.5 text-sm font-semibold transition-all duration-200",
+                "inline-flex min-h-12 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 active:scale-[0.98] sm:gap-2 sm:px-4 sm:text-sm dark:focus-visible:ring-offset-slate-950",
                 isActive
-                  ? [
-                      "border-sky-300 bg-sky-100 text-sky-900 ring-2 ring-sky-200",
-                      darkSectionTone.active,
-                    ].join(" ")
-                  : [
-                      "border-slate-200 bg-white text-slate-700 hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-800 dark:border-slate-700 dark:bg-slate-900/65 dark:text-slate-100",
-                      darkSectionTone.inactive,
-                    ].join(" "),
+                  ? "border-lime-500 bg-linear-to-b from-lime-50 to-white text-lime-950 shadow-[0_3px_10px_-5px_rgba(101,163,13,0.55),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-lime-400/30 dark:border-lime-300 dark:from-lime-400/25 dark:to-lime-500/10 dark:text-lime-100 dark:ring-lime-300/25"
+                  : "border-transparent bg-transparent text-stone-600 hover:border-stone-200 hover:bg-white/90 hover:text-stone-950 hover:shadow-sm dark:text-slate-300 dark:hover:border-white/10 dark:hover:bg-white/8 dark:hover:text-white",
               ].join(" ")}
               onClick={() => handleSectionChange(section)}
             >
-              <span>{section}</span>
+              <SectionIcon className="size-4 shrink-0 max-[380px]:hidden" aria-hidden />
+              <span className="truncate">{section}</span>
               <span
                 className={[
-                  "inline-flex min-w-6 items-center justify-center rounded-md border px-1.5 py-0.5 text-xs",
+                  "inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border px-1 py-0.5 text-[10px] tabular-nums sm:min-w-6 sm:px-1.5 sm:text-[11px]",
                   isActive
-                    ? [
-                        "border-sky-300 bg-white text-sky-800",
-                        darkSectionTone.activeCount,
-                      ].join(" ")
-                    : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200",
+                    ? "border-lime-500/45 bg-white/90 text-lime-900 dark:border-lime-200/35 dark:bg-slate-950/35 dark:text-lime-100"
+                    : "border-stone-200/80 bg-white/70 text-stone-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400",
                 ].join(" ")}
               >
                 {count}
