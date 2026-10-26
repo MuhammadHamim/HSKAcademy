@@ -1,7 +1,8 @@
 ﻿import { Suspense, type ReactNode } from "react";
-import type {
-  RouteObject,
-  ShouldRevalidateFunctionArgs,
+import {
+  Navigate,
+  type RouteObject,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { RootLayout } from "@/layouts/RootLayout";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -29,7 +30,6 @@ import {
   VocabGymPage,
   VocabGymPracticePage,
   UpdatesPage,
-  MyWordsPage,
 } from "@/Route/lazy-pages";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 
@@ -171,12 +171,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "my-words",
-        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="home" />,
-        element: (
-          <SuspenseWrapper variant="home">
-            <MyWordsPage />
-          </SuspenseWrapper>
-        ),
+        element: <Navigate to="/vocab-gym/my-words" replace />,
       },
       {
         path: "feedback",

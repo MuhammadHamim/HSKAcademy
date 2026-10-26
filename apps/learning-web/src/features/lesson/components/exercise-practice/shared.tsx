@@ -86,7 +86,7 @@ function enforceExerciseChineseTypography(className?: string): string {
   const hasColorToken = HAS_TEXT_COLOR_TOKEN_PATTERN.test(resolved);
 
   return joinClasses(
-    "hanzi-text",
+    "hanzi-text select-text",
     resolved,
     "font-medium",
     hasColorToken ? undefined : "text-stone-900 dark:text-foreground",

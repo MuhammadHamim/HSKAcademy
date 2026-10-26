@@ -212,7 +212,7 @@ function renderTokenLocalizedTextStack(args: {
 
   if (showOrderLabel) {
     return (
-      <div className="inline-flex items-start gap-1.5">
+      <div className="inline-flex select-text items-start gap-1.5">
         <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-current/45 bg-white/70 px-1 text-[10px] font-semibold leading-none dark:bg-card/80">
           {resolveTokenOrderLabel(token)}
         </span>

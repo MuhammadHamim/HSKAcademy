@@ -14,7 +14,6 @@ import {
   GraduationCap,
   Home,
   LibraryBig,
-  BookmarkPlus,
   LogOut,
   MessageSquare,
   BellRing,
@@ -97,13 +96,6 @@ const RAIL_LINKS = [
     mobileLabel: "Vocab",
     hint: "Daily Practice",
     icon: BookText,
-  },
-  {
-    to: "/my-words",
-    label: "My Words",
-    mobileLabel: "My Words",
-    hint: "Saved Chinese vocabulary",
-    icon: BookmarkPlus,
   },
   {
     to: "/profile",

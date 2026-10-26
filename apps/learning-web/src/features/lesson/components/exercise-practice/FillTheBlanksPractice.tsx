@@ -497,7 +497,7 @@ export function FillTheBlanksPractice({
                     }}
                   >
                     <span>{option.id}</span>
-                    <span className="font-medium">{resolveOptionLabel(option)}</span>
+                    <span className="select-text font-medium">{resolveOptionLabel(option)}</span>
                   </button>
                 );
               })}

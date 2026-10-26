@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, BookOpenText, ListChecks, Plus } from "lucide-react";
+import { ArrowRight, BookOpenText, BookmarkPlus, ListChecks, Plus } from "lucide-react";
 import { gsap } from "gsap";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
@@ -53,6 +53,7 @@ import {
 } from "@/stores/learnerAuth.store";
 import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import { useActivityTracking } from "@/features/activity/ActivityTrackingProvider";
+import MyWordsPage from "@/pages/MyWordsPage";
 
 function normalizeLessonCourseId(lesson: ILesson): ID {
   return typeof lesson.course === "string" ? lesson.course : lesson.course._id;
@@ -143,16 +144,21 @@ export default function VocabGymPage() {
   const [activePracticeId, setActivePracticeId] = useState<ID | null>(null);
   const [isPracticeBusy, setIsPracticeBusy] = useState(false);
   const [isPracticeModalOpen, setIsPracticeModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState(() =>
-    typeof window !== "undefined" && window.location.pathname.endsWith("/practices")
-      ? "practices"
-      : "vocabulary",
-  );
+  const [activeTab, setActiveTab] = useState(() => {
+    const requestedTab = typeof window !== "undefined"
+      ? window.location.pathname.split("/")[2]
+      : "";
+    return requestedTab === "practices" || requestedTab === "my-words"
+      ? requestedTab
+      : "vocabulary";
+  });
   const [guideStep, setGuideStep] = useState(0);
   const { updateContext } = useActivityTracking();
 
   useEffect(() => {
-    const tabLabel = activeTab === "practices" ? "Practices" : "Vocabulary";
+    const tabLabel = activeTab === "practices"
+      ? "Practices"
+      : activeTab === "my-words" ? "My Words" : "Vocabulary";
     updateContext({
       routePath: `/vocab-gym/${activeTab}`,
       section: activeTab === "vocabulary" ? "vocabulary" : "other",
@@ -1226,6 +1232,10 @@ export default function VocabGymPage() {
               {savedPractices.length}
             </span>
           </TabsTrigger>
+          <TabsTrigger value="my-words" className="gap-2">
+            <BookmarkPlus size={15} aria-hidden />
+            My Words
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="vocabulary" className="min-w-0">
@@ -1358,6 +1368,10 @@ export default function VocabGymPage() {
               onRename={renamePractice}
             />
           </aside>
+        </TabsContent>
+
+        <TabsContent value="my-words" className="min-w-0">
+          <MyWordsPage />
         </TabsContent>
       </Tabs>
 
