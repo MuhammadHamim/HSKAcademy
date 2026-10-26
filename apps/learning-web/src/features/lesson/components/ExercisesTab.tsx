@@ -1004,7 +1004,7 @@ export function ExercisesTab({
     <div className="grid gap-2.5">
       <div ref={sectionTopRef} />
       {examStatus === "idle" ? (
-        <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-lime-300/80 bg-lime-50/70 px-2.5 py-1.5 shadow-sm sm:px-3 dark:border-lime-400/30 dark:bg-lime-500/8">
+        <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl border border-lime-300/80 bg-lime-50/70 px-2.5 py-1.5 shadow-sm sm:px-3 dark:border-lime-400/30 dark:bg-lime-500/10">
           <div className="flex min-w-0 items-center gap-2 text-[11px] font-medium text-stone-700 sm:text-xs dark:text-slate-200">
             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-lime-100 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300">
               <Timer size={15} aria-hidden />
