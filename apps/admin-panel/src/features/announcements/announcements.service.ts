@@ -11,6 +11,13 @@ export async function listAnnouncements(): Promise<Announcement[]> {
   return snapshot.docs.map((entry) => ({ id: entry.id, ...(entry.data() as Omit<Announcement, "id">) }));
 }
 
+export function isAnnouncementPermissionError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { code?: unknown; message?: unknown };
+  return candidate.code === "permission-denied"
+    || (typeof candidate.message === "string" && candidate.message.toLowerCase().includes("missing or insufficient permissions"));
+}
+
 export async function publishAnnouncement(input: Pick<Announcement, "title" | "body" | "kind">): Promise<void> {
   await addDoc(announcements, { ...input, published: true, createdAt: serverTimestamp(), publishedAt: serverTimestamp() });
 }

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "HSK Academy",
-  "short_name": "HSK Academy",
+  "name": "HSKAcademy",
+  "short_name": "HSKAcademy",
   "description": "Learn Chinese with interactive HSK lessons, vocabulary, and exercises.",
   "start_url": "/",
   "scope": "/",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -6,9 +6,6 @@ import {
   GraduationCap,
   Layers3,
   LogOut,
-  MessageSquare,
-  Activity,
-  BellRing,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAdminAuthStore } from "@/stores/auth-store";
@@ -97,40 +94,15 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    id: "feedback",
-    label: "Feedback",
-    icon: MessageSquare,
-    items: [{ to: "/feedback", label: "Learner Feedback" }],
+    id: "learners",
+    label: "Learners",
+    icon: GraduationCap,
+    items: [
+      { to: "/feedback", label: "Learner Feedback" },
+      { to: "/activity", label: "Learner Activity" },
+      { to: "/announcements", label: "Updates & Guides" },
+    ],
   },
-  {
-    id: "insights",
-    label: "Insights",
-    icon: Activity,
-    items: [{ to: "/activity", label: "Learner Activity" }],
-  },
-  {
-    id: "communications",
-    label: "Communications",
-    icon: BellRing,
-    items: [{ to: "/announcements", label: "Updates & Guides" }],
-  },
-];
-
-const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
-  { to: "/curriculum", label: "Curriculum" },
-  { to: "/courses", label: "Courses" },
-  { to: "/lessons", label: "Lessons" },
-  { to: "/lessons/audio", label: "Lesson Audio" },
-  { to: "/readings", label: "Readings" },
-  { to: "/readings/audio", label: "Reading Audio" },
-  { to: "/vocabulary", label: "Vocabulary" },
-  { to: "/grammar", label: "Grammar" },
-  { to: "/exercises", label: "Exercises" },
-  { to: "/test-papers", label: "Test Papers" },
-  { to: "/users", label: "Users" },
-  { to: "/feedback", label: "Feedback" },
-  { to: "/activity", label: "Activity" },
-  { to: "/announcements", label: "Updates" },
 ];
 
 const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
@@ -147,6 +119,7 @@ const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
   "/users": () => import("@/pages/UsersPage"),
   "/feedback": () => import("@/pages/FeedbackPage"),
   "/activity": () => import("@/pages/ActivityPage"),
+  "/announcements": () => import("@/pages/AnnouncementsPage"),
 };
 
 function preloadAdminRoute(to: string): void {
@@ -201,6 +174,7 @@ function isNavRouteActive(pathname: string, search: string, to: string) {
 
 export function AdminLayout() {
   const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const accessLevel = useAdminAuthStore((state) => state.accessLevel);
   const clear = useAdminAuthStore((state) => state.clear);
   const expandedSections = useAdminNavigationStore(
@@ -230,12 +204,16 @@ export function AdminLayout() {
           ),
         })).filter((section) => section.items.length > 0)
       : NAV_SECTIONS;
-  const visibleMobileNavLinks =
-    accessLevel === "manager"
-      ? MOBILE_NAV_LINKS.filter(
-          (item) => !managerHiddenRoutes.includes(item.to),
-        )
-      : MOBILE_NAV_LINKS;
+  const mobileNavigationSections = visibleNavSections.map((section) => ({
+    ...section,
+    links: section.items.flatMap((item) =>
+      item.children?.length ? item.children : [{ to: item.to, label: item.label }],
+    ),
+  }));
+  const activeMobileLabel = mobileNavigationSections
+    .flatMap((section) => section.links)
+    .find((item) => isNavRouteActive(location.pathname, location.search, item.to))
+    ?.label ?? "Choose a page";
   const activeSectionIds = useMemo(
     () =>
       visibleNavSections
@@ -321,7 +299,7 @@ export function AdminLayout() {
   }
 
   return (
-    <div className="relative h-screen overflow-hidden bg-background text-foreground">
+    <div className="relative h-dvh overflow-hidden bg-background text-foreground">
       <aside className="custom-scrollbar fixed inset-y-0 left-0 z-30 hidden w-60 overflow-y-auto border-r border-border/60 bg-card/80 px-3 py-4 backdrop-blur-sm lg:flex lg:flex-col xl:w-64">
         <div className="mb-6 flex items-center gap-3 rounded-md border border-border/50 bg-card px-3 py-3 shadow-sm">
           <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -515,7 +493,7 @@ export function AdminLayout() {
 
       <div className="flex h-full min-w-0 flex-col lg:pl-60 xl:pl-64">
         <header className="sticky top-0 z-20 border-b border-border/60 bg-card/80 backdrop-blur-sm">
-          <div className="flex h-16 items-center justify-between gap-3 px-3 sm:px-4 md:px-6 lg:px-8">
+          <div className="flex h-16 items-center justify-between gap-3 px-3 pt-[env(safe-area-inset-top)] sm:px-4 md:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-2">
               <BookOpen size={18} className="shrink-0 text-primary" />
               <h1 className="truncate text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground sm:text-sm sm:tracking-widest">
@@ -526,44 +504,65 @@ export function AdminLayout() {
             <ThemeToggle className="shrink-0" />
           </div>
 
-          <nav
-            className="custom-scrollbar border-t border-border/60 lg:hidden"
-            aria-label="Admin Navigation"
-          >
-            <div className="flex items-center gap-2 overflow-x-auto px-2.5 py-2 sm:px-3 md:px-6">
-              {visibleMobileNavLinks.map((item) => {
-                const isActive = isNavRouteActive(
-                  location.pathname,
-                  location.search,
-                  item.to,
-                );
-
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onMouseEnter={() => {
-                      preloadAdminRoute(item.to);
-                    }}
-                    onFocus={() => {
-                      preloadAdminRoute(item.to);
-                    }}
-                    className={[
-                      "shrink-0 rounded-md border px-3 py-1.5 text-xs font-semibold transition-all",
-                      isActive
-                        ? "border-primary/30 bg-primary/10 text-primary"
-                        : "border-border/60 bg-card text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
-                    ].join(" ")}
-                  >
-                    {item.label}
-                  </NavLink>
-                );
-              })}
-            </div>
+          <nav className="border-t border-border/60 lg:hidden" aria-label="Admin Navigation">
+            <button
+              type="button"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="admin-mobile-navigation"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="flex h-11 w-full items-center justify-between gap-3 px-3 text-sm font-semibold"
+            >
+              <span className="text-muted-foreground">Navigation</span>
+              <span className="min-w-0 flex-1 truncate text-right text-foreground">{activeMobileLabel}</span>
+              <ChevronDown size={16} className={`shrink-0 transition-transform ${mobileMenuOpen ? "rotate-180" : ""}`} />
+            </button>
+            {mobileMenuOpen ? (
+              <div id="admin-mobile-navigation" className="custom-scrollbar max-h-[70dvh] overflow-y-auto border-t border-border/60 bg-card/95 p-3 shadow-lg backdrop-blur-sm">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {mobileNavigationSections.map((section) => {
+                    const Icon = section.icon;
+                    return (
+                      <section key={section.id} className="rounded-xl border border-border/60 bg-background/70 p-3">
+                        <h2 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                          <Icon size={14} />{section.label}
+                        </h2>
+                        <div className="grid gap-1">
+                          {section.items.map((item) => {
+                            const links = item.children?.length
+                              ? item.children
+                              : [{ to: item.to, label: item.label }];
+                            return (
+                              <div key={`${section.id}:${item.to}`}>
+                                {item.children?.length ? <p className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">{item.label}</p> : null}
+                                {links.map((link) => {
+                                  const isActive = isNavRouteActive(location.pathname, location.search, link.to);
+                                  return (
+                                    <NavLink
+                                      key={link.to}
+                                      to={link.to}
+                                      onClick={() => setMobileMenuOpen(false)}
+                                      onMouseEnter={() => preloadAdminRoute(link.to)}
+                                      onFocus={() => preloadAdminRoute(link.to)}
+                                      className={`flex min-h-10 items-center rounded-lg px-2.5 text-sm font-medium transition-colors ${isActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-accent"}`}
+                                    >
+                                      {link.label}
+                                    </NavLink>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </nav>
         </header>
 
-        <main data-admin-scroll-container className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-4 md:p-6 lg:p-8">
+        <main data-admin-scroll-container className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto w-full min-w-0">
             <Outlet />
           </div>
