@@ -256,13 +256,12 @@ export function ListeningStickyAudioPlayer({
       return;
     }
 
-    const upperBound = Number.isFinite(audio.duration)
-      ? audio.duration
-      : duration;
+    const upperBound =
+      Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : duration;
 
     if (!Number.isFinite(upperBound) || upperBound <= 0) {
-      audio.currentTime = 0;
-      setCurrentTime(0);
       return;
     }
 

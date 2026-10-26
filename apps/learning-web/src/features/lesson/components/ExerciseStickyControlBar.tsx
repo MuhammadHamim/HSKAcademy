@@ -128,7 +128,7 @@ export function ExerciseStickyControlBar({
   return (
     <div className="sticky top-19 z-50 w-full sm:top-20">
       <div className="mx-auto w-fit max-w-[calc(100vw-1rem)] overflow-x-auto overscroll-x-contain rounded-full [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border-[0.5px] border-lime-600 bg-gradient-to-br from-primary/20 via-card/65 to-card/45 p-1 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl touch-pan-x dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] sm:gap-1.5 sm:p-1.5">
+        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border border-border/60 bg-gradient-to-br from-primary/20 via-card/65 to-card/45 p-1 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl touch-pan-x dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] sm:gap-1.5 sm:p-1.5">
           {showAudioControl ? (
             <button
               type="button"
