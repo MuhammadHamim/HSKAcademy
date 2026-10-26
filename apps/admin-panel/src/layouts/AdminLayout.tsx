@@ -516,6 +516,16 @@ export function AdminLayout() {
               <span className="min-w-0 flex-1 truncate text-right text-foreground">{activeMobileLabel}</span>
               <ChevronDown size={16} className={`shrink-0 transition-transform ${mobileMenuOpen ? "rotate-180" : ""}`} />
             </button>
+            <div className="flex justify-end px-3 pb-2">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-destructive/25 px-3 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10"
+              >
+                <LogOut size={14} />
+                Sign out
+              </button>
+            </div>
             {mobileMenuOpen ? (
               <div id="admin-mobile-navigation" className="custom-scrollbar max-h-[70dvh] overflow-y-auto border-t border-border/60 bg-card/95 p-3 shadow-lg backdrop-blur-sm">
                 <div className="grid gap-3 sm:grid-cols-2">

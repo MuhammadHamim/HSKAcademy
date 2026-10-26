@@ -12,6 +12,7 @@ import {
 } from "@tiptap/extension-table";
 import { FontSize } from "./extensions/FontSize";
 import { VideoEmbed } from "./extensions/VideoEmbed";
+import { RichTextImage } from "./extensions/RichTextImage";
 
 /** Keep the editor, learner view, and admin preview on the same document schema. */
 export function createRichTextExtensions() {
@@ -39,5 +40,6 @@ export function createRichTextExtensions() {
     TableHeader,
     TableCell,
     VideoEmbed,
+    RichTextImage,
   ];
 }

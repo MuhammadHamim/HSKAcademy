@@ -29,6 +29,9 @@ import {
 interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
+  onPasteImage?: (file: File) => Promise<string>;
+  onImagePasteStateChange?: (uploading: boolean) => void;
+  onImagePasteError?: (error: unknown) => void;
   placeholder?: string;
   className?: string;
 }
@@ -281,6 +284,9 @@ function EmptyLineMenu({
 export function RichTextEditor({
   value,
   onChange,
+  onPasteImage,
+  onImagePasteStateChange,
+  onImagePasteError,
   placeholder = "Describe the product in detail...",
   className,
 }: RichTextEditorProps) {
@@ -299,6 +305,8 @@ export function RichTextEditor({
 
   const textColorInputRef = useRef<HTMLInputElement>(null);
   const highlightColorInputRef = useRef<HTMLInputElement>(null);
+  const editorRef = useRef<ReturnType<typeof useEditor>>(null);
+  const [pastingImages, setPastingImages] = useState(false);
 
   const suppressNextUpdate = useRef(false);
   const isInternalChange = useRef(false);
@@ -353,8 +361,43 @@ export function RichTextEditor({
 
         return element.innerHTML;
       },
+      handlePaste: (_view, event) => {
+        if (!onPasteImage || pastingImages) return false;
+        const clipboardItems = Array.from(event.clipboardData?.items ?? []);
+        const imageFiles = clipboardItems
+          .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+          .map((item) => item.getAsFile())
+          .filter((file): file is File => file instanceof File);
+        if (imageFiles.length === 0) return false;
+
+        event.preventDefault();
+        const currentEditor = editorRef.current;
+        if (!currentEditor) return true;
+
+        setPastingImages(true);
+        onImagePasteStateChange?.(true);
+        currentEditor.setEditable(false);
+        void (async () => {
+          try {
+            for (const [index, file] of imageFiles.entries()) {
+              const name = file.name || `pasted-image-${Date.now()}-${index + 1}.png`;
+              const uploadFile = file.name ? file : new File([file], name, { type: file.type || "image/png" });
+              const src = await onPasteImage(uploadFile);
+              currentEditor.chain().focus().setRichTextImage({ src, alt: name }).run();
+            }
+          } catch (error) {
+            onImagePasteError?.(error);
+          } finally {
+            currentEditor.setEditable(true);
+            setPastingImages(false);
+            onImagePasteStateChange?.(false);
+          }
+        })();
+        return true;
+      },
     },
   });
+  editorRef.current = editor;
 
   useEffect(() => {
     if (!editor) return;
@@ -867,7 +910,9 @@ export function RichTextEditor({
 
         <div className="flex items-center justify-end border-t border-border/30 px-4 py-1.5">
           <span className="text-[10px] text-muted-foreground/40">
-            {editor.getText().trim().length > 0
+            {pastingImages
+              ? "Uploading pasted image…"
+              : editor.getText().trim().length > 0
               ? `${editor.getText().trim().split(/\s+/).length} words`
               : "Start writing..."}
           </span>

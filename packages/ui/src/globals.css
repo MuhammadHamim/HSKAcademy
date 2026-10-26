@@ -519,4 +519,5 @@
 .rich-text-prose a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .rich-text-prose mark { border-radius: 0.2em; background: color-mix(in oklch, var(--primary) 22%, transparent); padding: 0.05em 0.15em; }
 .rich-text-prose hr { margin: 1.4em 0; border-color: var(--border); }
+.rich-text-prose .rich-text-image { display: inline-block; max-width: min(100%, 48rem); height: auto; margin: 0.75rem 0; border-radius: 0.75rem; object-fit: contain; vertical-align: middle; }
 .rich-text-prose p.is-editor-empty:first-child::before { float: left; height: 0; color: var(--muted-foreground); opacity: 0.6; content: attr(data-placeholder); pointer-events: none; }

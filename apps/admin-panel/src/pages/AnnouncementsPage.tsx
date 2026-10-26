@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { isRichTextEmpty, RichTextContent, RichTextEditor } from "@repo/ui";
 import { toast } from "sonner";
+import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
+import { useAdminAuthStore } from "@/stores/auth-store";
 import {
   Announcement,
   AnnouncementKind,
@@ -34,8 +36,11 @@ const dateLabel = (value?: { toDate: () => Date }) =>
   value
     ? value.toDate().toLocaleDateString(undefined, { dateStyle: "medium" })
     : "Just now";
+const readDateTimeLabel = (value?: { toDate: () => Date }) =>
+  value?.toDate().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) ?? "Time unavailable";
 
 export default function AnnouncementsPage() {
+  const accessToken = useAdminAuthStore((state) => state.accessToken);
   const [items, setItems] = useState<Announcement[]>([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -46,6 +51,7 @@ export default function AnnouncementsPage() {
   const [readers, setReaders] = useState<AnnouncementReader[]>([]);
   const [readerCount, setReaderCount] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState<unknown>(null);
   const [readerError, setReaderError] = useState(false);
@@ -137,21 +143,32 @@ export default function AnnouncementsPage() {
     }
   };
 
+  const uploadPastedImage = async (file: File) => {
+    const uploaded = await uploadAdminMediaData(file, accessToken, {
+      mediaType: "image",
+      source: "admin-panel",
+      purpose: "announcement-body",
+    });
+    toast.success("Image added to update.");
+    return uploaded.url;
+  };
+
   return (
     <div className="mx-auto grid max-w-6xl gap-7">
       <header className="relative overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-sm sm:p-8">
         <div className="absolute -right-8 -top-16 size-56 rounded-full bg-primary/10 blur-3xl" />
-        <div className="relative flex items-start gap-4">
+        <div className="relative flex min-w-0 items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><Megaphone size={22} /></span>
-          <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Learner communications</p><h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Updates &amp; guides</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">Share product news, learning guides, and important notices. Learners see new posts in their Updates inbox.</p></div>
+          <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Learner communications</p><h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Updates &amp; guides</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">Share product news, learning guides, and important notices. Learners see new posts in their Updates inbox.</p></div>
         </div>
       </header>
 
       <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center gap-3"><BellRing size={19} className="text-primary" /><div><h2 className="font-bold">{editing ? "Edit update" : "Compose an update"}</h2><p className="text-xs text-muted-foreground">{editing ? "Changes are reflected in the learner update." : "Publishing makes it visible to every learner."}</p></div></div>
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_190px]"><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="A clear, helpful title" className="h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/10" /><select value={kind} onChange={(event) => setKind(event.target.value as AnnouncementKind)} className="h-11 rounded-xl border border-border bg-background px-3 text-sm"><option value="feature">New feature</option><option value="guide">How-to guide</option><option value="notice">Notice</option></select></div>
-        <RichTextEditor value={body} onChange={setBody} placeholder="Tell learners what’s new and how to use it…" />
-        <div className="mt-4 flex flex-wrap justify-end gap-2">{editing ? <button type="button" onClick={resetComposer} disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-accent">Cancel edit</button> : null}<button type="button" onClick={() => void save()} disabled={busy || !title.trim() || isRichTextEmpty(body)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50">{busy ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{editing ? "Save changes" : "Publish to learners"}</button></div>
+        <RichTextEditor value={body} onChange={setBody} onPasteImage={uploadPastedImage} onImagePasteStateChange={setImageUploading} onImagePasteError={(error) => toast.error(error instanceof Error ? error.message : "Could not upload pasted image.")} placeholder="Tell learners what’s new and how to use it…" />
+        <p className="mt-2 text-xs text-muted-foreground">Paste an image from your clipboard directly into the editor. It will upload and appear in the post.</p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">{editing ? <button type="button" onClick={resetComposer} disabled={busy || imageUploading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-accent">Cancel edit</button> : null}<button type="button" onClick={() => void save()} disabled={busy || imageUploading || !title.trim() || isRichTextEmpty(body)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50">{busy || imageUploading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{imageUploading ? "Uploading image…" : editing ? "Save changes" : "Publish to learners"}</button></div>
       </section>
 
       <section className="grid gap-3">
@@ -162,18 +179,18 @@ export default function AnnouncementsPage() {
         {loadState === "ready" ? items.map((item) => (
           <article key={item.id} className="grid gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-center">
             <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[item.kind]}</span><span className="text-xs text-muted-foreground">{dateLabel(item.publishedAt ?? item.createdAt)}</span>{item.deleted ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Deleted</span> : !item.published ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Archived</span> : null}</div><h3 className="mt-2 truncate font-bold">{item.title}</h3></div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setPreview(item)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-accent"><Eye size={14} />Preview</button>
-              <button type="button" onClick={() => startEditing(item)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-accent"><Pencil size={14} />Edit</button>
-              <button type="button" onClick={() => setSelected(selected === item.id ? null : item.id)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-accent"><Users size={14} /><span>{selected === item.id ? "Hide readers" : "Who read this?"}</span></button>
-              {!item.deleted ? <button type="button" onClick={() => void remove(item)} title="Delete from learner updates" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 size={15} /></button> : null}
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+              <button type="button" onClick={() => setPreview(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Eye size={14} className="shrink-0" />Preview</button>
+              <button type="button" onClick={() => startEditing(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Pencil size={14} className="shrink-0" />Edit</button>
+              <button type="button" onClick={() => setSelected(selected === item.id ? null : item.id)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Users size={14} className="shrink-0" /><span className="truncate">{selected === item.id ? "Hide readers" : "Who read this?"}</span></button>
+              {!item.deleted ? <button type="button" onClick={() => void remove(item)} title="Delete from learner updates" aria-label="Delete from learner updates" className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-destructive/20 px-2 text-xs font-semibold text-destructive hover:bg-destructive/10 sm:size-9 sm:border-0 sm:px-0"><Trash2 size={15} /><span className="sm:hidden">Delete</span></button> : null}
             </div>
-            {selected === item.id ? <div className="rounded-xl bg-muted/35 p-3 sm:col-span-2"><p className="mb-2 flex items-center gap-2 text-xs font-bold"><Eye size={14} />{readerError ? "Could not load readership." : `Read by ${readerCount} learner${readerCount === 1 ? "" : "s"}`}</p>{!readerError && readers.length ? <ul className="grid gap-1 sm:grid-cols-2">{readers.map((reader) => <li key={reader.id} className="flex min-w-0 justify-between gap-3 rounded-lg bg-card px-3 py-2 text-xs"><span className="truncate font-semibold">{reader.name || reader.email || reader.id}</span><span className="shrink-0 text-muted-foreground">{dateLabel(reader.readAt)}</span></li>)}</ul> : null}{!readerError && readerCount === 0 ? <p className="text-xs text-muted-foreground">No learners have opened this post yet.</p> : null}{readerCount > readers.length ? <p className="mt-2 text-[11px] text-muted-foreground">Showing the {readers.length} most recent readers.</p> : null}</div> : null}
+            {selected === item.id ? <div className="rounded-xl bg-muted/35 p-3 sm:col-span-2"><p className="mb-2 flex items-center gap-2 text-xs font-bold"><Eye size={14} />{readerError ? "Could not load readership." : `Read by ${readerCount} learner${readerCount === 1 ? "" : "s"}`}</p>{!readerError && readers.length ? <ul className="grid gap-1 sm:grid-cols-2">{readers.map((reader) => <li key={reader.id} className="flex min-w-0 flex-wrap justify-between gap-1 rounded-lg bg-card px-3 py-2 text-xs"><span className="min-w-0 truncate font-semibold">{reader.name || reader.email || reader.id}</span><time className="shrink-0 text-muted-foreground">{readDateTimeLabel(reader.readAt)}</time></li>)}</ul> : null}{!readerError && readerCount === 0 ? <p className="text-xs text-muted-foreground">No learners have opened this post yet.</p> : null}{readerCount > readers.length ? <p className="mt-2 text-[11px] text-muted-foreground">Showing the {readers.length} most recent readers.</p> : null}</div> : null}
           </article>
         )) : null}
       </section>
 
-      {preview ? <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(null); }}><section role="dialog" aria-modal="true" aria-labelledby="announcement-preview-title" className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl"><header className="sticky top-0 z-10 flex items-center justify-between border-b border-border/70 bg-card/95 p-4 backdrop-blur sm:px-6"><div><p className="text-xs font-bold uppercase tracking-wider text-primary">Learner preview</p><h2 id="announcement-preview-title" className="font-bold">{preview.title}</h2></div><button type="button" onClick={() => setPreview(null)} aria-label="Close preview" className="grid size-9 place-items-center rounded-lg hover:bg-accent"><X size={18} /></button></header><div className="border-b border-border/60 bg-muted/20 p-5 sm:p-7"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[preview.kind]}</span><span className="text-xs text-muted-foreground">{dateLabel(preview.publishedAt ?? preview.createdAt)}</span></div><h3 className="mt-3 text-2xl font-black tracking-tight">{preview.title}</h3></div><div className="p-5 sm:p-7"><RichTextContent value={preview.body} /></div></section></div> : null}
+      {preview ? <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(null); }}><section role="dialog" aria-modal="true" aria-labelledby="announcement-preview-title" className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl"><header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border/70 bg-card/95 p-4 backdrop-blur sm:px-6"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-primary">Learner preview</p><h2 id="announcement-preview-title" className="truncate font-bold">{preview.title}</h2></div><button type="button" onClick={() => setPreview(null)} aria-label="Close preview" className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-accent"><X size={18} /></button></header><div className="border-b border-border/60 bg-muted/20 p-4 sm:p-7"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[preview.kind]}</span><span className="text-xs text-muted-foreground">{dateLabel(preview.publishedAt ?? preview.createdAt)}</span></div><h3 className="mt-3 break-words text-xl font-black tracking-tight sm:text-2xl">{preview.title}</h3></div><div className="overflow-x-auto p-4 sm:p-7"><RichTextContent value={preview.body} /></div></section></div> : null}
     </div>
   );
 }
