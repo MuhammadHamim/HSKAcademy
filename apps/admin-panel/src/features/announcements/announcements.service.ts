@@ -2,13 +2,16 @@ import { addDoc, collection, doc, getCountFromServer, getDocs, limit, orderBy, q
 import { firestoreDb } from "@/lib/firebase/client";
 
 export type AnnouncementKind = "notice" | "feature" | "guide";
-export type Announcement = { id: string; title: string; body: string; kind: AnnouncementKind; published: boolean; deleted?: boolean; createdAt?: { toDate: () => Date }; publishedAt?: { toDate: () => Date } };
+export type Announcement = { id: string; title: string; body: string; kind: AnnouncementKind; published: boolean; pinned?: boolean; deleted?: boolean; createdAt?: { toDate: () => Date }; publishedAt?: { toDate: () => Date } };
 export type AnnouncementReader = { id: string; name: string; email: string; readAt?: { toDate: () => Date } };
 const announcements = collection(firestoreDb, "announcements");
 
 export async function listAnnouncements(): Promise<Announcement[]> {
   const snapshot = await getDocs(query(announcements, orderBy("createdAt", "desc"), limit(50)));
-  return snapshot.docs.map((entry) => ({ id: entry.id, ...(entry.data() as Omit<Announcement, "id">) }));
+  return snapshot.docs
+    .map((entry) => ({ id: entry.id, ...(entry.data() as Omit<Announcement, "id">) }))
+    .sort((left, right) => Number(Boolean(right.pinned)) - Number(Boolean(left.pinned))
+      || (right.createdAt?.toDate().getTime() ?? 0) - (left.createdAt?.toDate().getTime() ?? 0));
 }
 
 export function isAnnouncementPermissionError(error: unknown): boolean {
@@ -28,6 +31,10 @@ export async function archiveAnnouncement(id: string): Promise<void> {
 
 export async function updateAnnouncement(id: string, input: Pick<Announcement, "title" | "body" | "kind">): Promise<void> {
   await updateDoc(doc(firestoreDb, "announcements", id), { ...input, updatedAt: serverTimestamp() });
+}
+
+export async function setAnnouncementPinned(id: string, pinned: boolean): Promise<void> {
+  await updateDoc(doc(firestoreDb, "announcements", id), { pinned, updatedAt: serverTimestamp() });
 }
 
 /** Remove a post from learner feeds while retaining readership analytics. */

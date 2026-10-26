@@ -309,14 +309,14 @@ function MobileRailLink({
       }
     >
       <Icon size={19} strokeWidth={1.8} aria-hidden />
-      <span className="flex max-w-full items-center gap-1 truncate text-[10px] font-semibold leading-none min-[390px]:text-[11px]">
+      <span className="max-w-full truncate text-[10px] font-semibold leading-none min-[390px]:text-[11px]">
         {item.mobileLabel}
-        {unreadCount > 0 ? (
-          <span aria-label={`${unreadCount} unread`} className="grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">
-            {unreadCount > 9 ? "9+" : unreadCount}
-          </span>
-        ) : null}
       </span>
+      {unreadCount > 0 ? (
+        <span aria-label={`${unreadCount} unread`} className="absolute right-1 top-0.5 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-4 text-white shadow-sm ring-2 ring-card">
+          {unreadCount > 9 ? "9+" : unreadCount}
+        </span>
+      ) : null}
     </NavLink>
   );
 }
@@ -1369,7 +1369,7 @@ export function RootLayout() {
           </header>
         </div>
 
-        <main className="relative mx-auto w-full px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:pb-8">
+        <main className="relative mx-auto min-w-0 w-full px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:pb-8">
           <Breadcrumbs pathname={location.pathname} />
           <div
             ref={outletTransitionRef}

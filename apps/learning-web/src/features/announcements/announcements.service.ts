@@ -1,8 +1,8 @@
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, Timestamp, where, type Unsubscribe } from "firebase/firestore";
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, Timestamp, where, type QueryDocumentSnapshot, type Unsubscribe } from "firebase/firestore";
 import { firestoreDb } from "@/lib/firebase/client";
 
 export type AnnouncementKind = "notice" | "feature" | "guide";
-export type LearnerAnnouncement = { id: string; title: string; body: string; kind: AnnouncementKind; publishedAt?: Timestamp; readAt?: Timestamp; isRead: boolean };
+export type LearnerAnnouncement = { id: string; title: string; body: string; kind: AnnouncementKind; pinned?: boolean; publishedAt?: Timestamp; readAt?: Timestamp; isRead: boolean };
 
 export function getLearnerAnnouncementLoadMessage(error: unknown): string {
   const firestoreError = error as { code?: unknown; message?: unknown } | null;
@@ -22,18 +22,45 @@ export function getLearnerAnnouncementLoadMessage(error: unknown): string {
 }
 
 export function watchLearnerAnnouncements(userId: string, onItems: (items: LearnerAnnouncement[]) => void, onError: (error: Error) => void): Unsubscribe {
-  return onSnapshot(query(
+  let latestDocs: QueryDocumentSnapshot[] | null = null;
+  let pinnedDocs: QueryDocumentSnapshot[] | null = null;
+  let emission = 0;
+  let stopped = false;
+
+  const emit = () => {
+    if (!latestDocs || !pinnedDocs || stopped) return;
+    const documents = new Map([...latestDocs, ...pinnedDocs].map((entry) => [entry.id, entry]));
+    const currentEmission = ++emission;
+    void Promise.all([...documents.values()].map(async (entry) => {
+      const read = await getDoc(doc(firestoreDb, "announcements", entry.id, "reads", userId));
+      const readAt = read.exists() ? read.data().readAt as Timestamp | undefined : undefined;
+      return { id: entry.id, ...(entry.data() as Omit<LearnerAnnouncement, "id" | "isRead" | "readAt">), isRead: read.exists(), readAt };
+    })).then((items) => {
+      if (stopped || currentEmission !== emission) return;
+      items.sort((left, right) => Number(Boolean(right.pinned)) - Number(Boolean(left.pinned))
+        || (right.publishedAt?.toMillis() ?? 0) - (left.publishedAt?.toMillis() ?? 0));
+      onItems(items);
+    }).catch((error: unknown) => onError(error instanceof Error ? error : new Error("Could not load update status.")));
+  };
+
+  const unsubscribeLatest = onSnapshot(query(
     collection(firestoreDb, "announcements"),
     where("published", "==", true),
     orderBy("publishedAt", "desc"),
     limit(50),
-  ), (snapshot) => {
-    void Promise.all(snapshot.docs.map(async (entry) => {
-      const read = await getDoc(doc(firestoreDb, "announcements", entry.id, "reads", userId));
-      const readAt = read.exists() ? read.data().readAt as Timestamp | undefined : undefined;
-      return { id: entry.id, ...(entry.data() as Omit<LearnerAnnouncement, "id" | "isRead" | "readAt">), isRead: read.exists(), readAt };
-    })).then(onItems).catch((error: unknown) => onError(error instanceof Error ? error : new Error("Could not load update status.")));
-  }, onError);
+  ), (snapshot) => { latestDocs = snapshot.docs; emit(); }, onError);
+  const unsubscribePinned = onSnapshot(query(
+    collection(firestoreDb, "announcements"),
+    where("published", "==", true),
+    where("pinned", "==", true),
+    limit(50),
+  ), (snapshot) => { pinnedDocs = snapshot.docs; emit(); }, onError);
+
+  return () => {
+    stopped = true;
+    unsubscribeLatest();
+    unsubscribePinned();
+  };
 }
 
 export async function markAnnouncementRead(item: LearnerAnnouncement, userId: string, name: string, email: string): Promise<Timestamp> {

@@ -5,6 +5,8 @@ import {
   LoaderCircle,
   Megaphone,
   Pencil,
+  Pin,
+  PinOff,
   RotateCw,
   Send,
   Trash2,
@@ -32,6 +34,7 @@ import {
   listAnnouncementReaders,
   listAnnouncements,
   publishAnnouncement,
+  setAnnouncementPinned,
   updateAnnouncement,
 } from "@/features/announcements/announcements.service";
 
@@ -195,6 +198,17 @@ export default function AnnouncementsPage() {
     }
   };
 
+  const togglePinned = async (item: Announcement) => {
+    const pinned = !item.pinned;
+    try {
+      await setAnnouncementPinned(item.id, pinned);
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, pinned } : entry));
+      toast.success(pinned ? "Notice pinned for all learners." : "Notice unpinned.");
+    } catch {
+      toast.error("Could not change the pinned status.");
+    }
+  };
+
   const stagePastedImage = async (file: File) => {
     const objectUrl = URL.createObjectURL(file);
     pendingImageFiles.current.set(objectUrl, file);
@@ -251,8 +265,9 @@ export default function AnnouncementsPage() {
         {loadState === "ready" && items.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No updates yet. Publish your first notice, feature release, or guide above.</div> : null}
         {loadState === "ready" ? items.map((item) => (
           <article key={item.id} className="grid min-w-0 gap-3 rounded-2xl border border-border/70 bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4">
-            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[item.kind]}</span><span className="text-xs text-muted-foreground">{dateLabel(item.publishedAt ?? item.createdAt)}</span>{item.deleted ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Deleted</span> : !item.published ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Archived</span> : null}</div><h3 className="mt-2 truncate font-bold">{item.title}</h3></div>
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[item.kind]}</span>{item.pinned ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-700 dark:text-amber-300"><Pin size={11} />Pinned</span> : null}<span className="text-xs text-muted-foreground">{dateLabel(item.publishedAt ?? item.createdAt)}</span>{item.deleted ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Deleted</span> : !item.published ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Archived</span> : null}</div><h3 className="mt-2 break-words font-bold">{item.title}</h3></div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+              {!item.deleted && item.published ? <button type="button" onClick={() => void togglePinned(item)} aria-pressed={Boolean(item.pinned)} className={`inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold sm:px-3 ${item.pinned ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-accent"}`}><>{item.pinned ? <PinOff size={14} className="shrink-0" /> : <Pin size={14} className="shrink-0" />}{item.pinned ? "Unpin" : "Pin notice"}</></button> : null}
               <button type="button" onClick={() => setPreview(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Eye size={14} className="shrink-0" />Preview</button>
               <button type="button" onClick={() => startEditing(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Pencil size={14} className="shrink-0" />Edit</button>
               <button type="button" onClick={() => setSelected(selected === item.id ? null : item.id)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Users size={14} className="shrink-0" /><span className="truncate">{selected === item.id ? "Hide readers" : "Who read this?"}</span></button>
