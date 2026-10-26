@@ -277,7 +277,13 @@ export function ListeningStickyAudioPlayer({
       return null;
     }
 
-    const upperBound = Number.isFinite(duration) ? duration : 0;
+    const audioDuration = audioRef.current?.duration;
+    const upperBound =
+      typeof audioDuration === "number" &&
+      Number.isFinite(audioDuration) &&
+      audioDuration > 0
+        ? audioDuration
+        : duration;
     if (upperBound <= 0) {
       return null;
     }
@@ -321,6 +327,9 @@ export function ListeningStickyAudioPlayer({
   };
 
   const seekFromTimelineClick = (event: MouseEvent<HTMLButtonElement>) => {
+    // Pointer interactions are handled during pointerdown so dragging stays
+    // responsive. A click with detail 0 is keyboard-generated and has no
+    // meaningful clientX to map onto the timeline.
     if (event.detail === 0) {
       return;
     }
