@@ -5,6 +5,7 @@ import {
   LoaderCircle,
   Megaphone,
   Pencil,
+  EyeOff,
   Pin,
   PinOff,
   RotateCw,
@@ -33,7 +34,8 @@ import {
   isAnnouncementPermissionError,
   listAnnouncementReaders,
   listAnnouncements,
-  publishAnnouncement,
+  createAnnouncement,
+  setAnnouncementPublished,
   setAnnouncementPinned,
   updateAnnouncement,
 } from "@/features/announcements/announcements.service";
@@ -56,6 +58,7 @@ export default function AnnouncementsPage() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [kind, setKind] = useState<AnnouncementKind>("feature");
+  const [publishOnSave, setPublishOnSave] = useState(false);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [preview, setPreview] = useState<Announcement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -114,6 +117,7 @@ export default function AnnouncementsPage() {
     setTitle("");
     setBody("");
     setKind("feature");
+    setPublishOnSave(false);
     setEditing(null);
   };
 
@@ -157,8 +161,8 @@ export default function AnnouncementsPage() {
           toast.success("Announcement updated.");
         }
       } else {
-        await publishAnnouncement({ title: title.trim(), body: prepared.body, kind });
-        toast.success("Published to all learners.");
+        await createAnnouncement({ title: title.trim(), body: prepared.body, kind }, publishOnSave);
+        toast.success(publishOnSave ? "Published to all learners." : "Saved as a draft. Only admins can see it.");
       }
       resetComposer();
       await refresh();
@@ -209,6 +213,17 @@ export default function AnnouncementsPage() {
     }
   };
 
+  const togglePublished = async (item: Announcement) => {
+    const published = !item.published;
+    try {
+      await setAnnouncementPublished(item.id, published);
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, published } : entry));
+      toast.success(published ? "Published to all learners." : "Unpublished. Learners can no longer see this post.");
+    } catch {
+      toast.error(published ? "Could not publish this post." : "Could not unpublish this post.");
+    }
+  };
+
   const stagePastedImage = async (file: File) => {
     const objectUrl = URL.createObjectURL(file);
     pendingImageFiles.current.set(objectUrl, file);
@@ -249,13 +264,13 @@ export default function AnnouncementsPage() {
       </header>
 
       <section className="min-w-0 rounded-2xl border border-border/70 bg-card p-3 shadow-sm sm:p-6">
-        <div className="mb-5 flex items-center gap-3"><BellRing size={19} className="text-primary" /><div><h2 className="font-bold">{editing ? "Edit update" : "Compose an update"}</h2><p className="text-xs text-muted-foreground">{editing ? "Changes are reflected in the learner update." : "Publishing makes it visible to every learner."}</p></div></div>
+        <div className="mb-5 flex items-center gap-3"><BellRing size={19} className="text-primary" /><div><h2 className="font-bold">{editing ? "Edit update" : "Compose an update"}</h2><p className="text-xs text-muted-foreground">{editing ? "Changes are reflected in the learner update." : "Save as a draft to keep this hidden, or publish it for every learner."}</p></div></div>
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_190px]"><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="A clear, helpful title" className="h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/10" /><select value={kind} onChange={(event) => setKind(event.target.value as AnnouncementKind)} className="h-11 rounded-xl border border-border bg-background px-3 text-sm"><option value="feature">New feature</option><option value="guide">How-to guide</option><option value="notice">Notice</option></select></div>
         <div className="min-w-0 max-w-full rounded-xl">
           <RichTextEditor value={body} onChange={updateBody} onPasteImage={stagePastedImage} onImagePasteStateChange={setImageUploading} onImagePasteError={(error) => toast.error(error instanceof Error ? error.message : "Could not prepare pasted image.")} placeholder="Tell learners what’s new and how to use it…" className="min-w-0 max-w-full" />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Paste an image from your clipboard. It stays local until you publish or save the update.</p>
-        <div className="mt-4 flex flex-wrap justify-end gap-2">{editing ? <button type="button" onClick={resetComposer} disabled={busy || imageUploading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-accent">Cancel edit</button> : null}<button type="button" onClick={() => void save()} disabled={busy || imageUploading || !title.trim() || isRichTextEmpty(body)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50">{busy || imageUploading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{imageUploading ? "Adding image…" : busy ? editing ? "Saving…" : "Publishing…" : editing ? "Save changes" : "Publish to learners"}</button></div>
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">{!editing ? <label className="mr-auto inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={publishOnSave} onChange={(event) => setPublishOnSave(event.target.checked)} className="size-4 accent-primary" />Publish immediately</label> : null}{editing ? <button type="button" onClick={resetComposer} disabled={busy || imageUploading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-accent">Cancel edit</button> : null}<button type="button" onClick={() => void save()} disabled={busy || imageUploading || !title.trim() || isRichTextEmpty(body)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50">{busy || imageUploading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{imageUploading ? "Adding image…" : busy ? editing ? "Saving…" : publishOnSave ? "Publishing…" : "Saving draft…" : editing ? "Save changes" : publishOnSave ? "Publish to learners" : "Save draft"}</button></div>
       </section>
 
       <section className="grid gap-3">
@@ -265,11 +280,12 @@ export default function AnnouncementsPage() {
         {loadState === "ready" && items.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No updates yet. Publish your first notice, feature release, or guide above.</div> : null}
         {loadState === "ready" ? items.map((item) => (
           <article key={item.id} className="grid min-w-0 gap-3 rounded-2xl border border-border/70 bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4">
-            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[item.kind]}</span>{item.pinned ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-700 dark:text-amber-300"><Pin size={11} />Pinned</span> : null}<span className="text-xs text-muted-foreground">{dateLabel(item.publishedAt ?? item.createdAt)}</span>{item.deleted ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Deleted</span> : !item.published ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Archived</span> : null}</div><h3 className="mt-2 break-words font-bold">{item.title}</h3></div>
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[item.kind]}</span>{item.pinned ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-700 dark:text-amber-300"><Pin size={11} />Pinned</span> : null}<span className="text-xs text-muted-foreground">{dateLabel(item.publishedAt ?? item.createdAt)}</span>{item.deleted ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Deleted</span> : !item.published ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Draft · hidden from learners</span> : <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">Published</span>}</div><h3 className="mt-2 break-words font-bold">{item.title}</h3></div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
               {!item.deleted && item.published ? <button type="button" onClick={() => void togglePinned(item)} aria-pressed={Boolean(item.pinned)} className={`inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold sm:px-3 ${item.pinned ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-accent"}`}><>{item.pinned ? <PinOff size={14} className="shrink-0" /> : <Pin size={14} className="shrink-0" />}{item.pinned ? "Unpin" : "Pin notice"}</></button> : null}
               <button type="button" onClick={() => setPreview(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Eye size={14} className="shrink-0" />Preview</button>
               <button type="button" onClick={() => startEditing(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Pencil size={14} className="shrink-0" />Edit</button>
+              {!item.deleted ? <button type="button" onClick={() => void togglePublished(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3">{item.published ? <><EyeOff size={14} className="shrink-0" />Unpublish</> : <><Send size={14} className="shrink-0" />Publish</>}</button> : null}
               <button type="button" onClick={() => setSelected(selected === item.id ? null : item.id)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Users size={14} className="shrink-0" /><span className="truncate">{selected === item.id ? "Hide readers" : "Who read this?"}</span></button>
               {!item.deleted ? <button type="button" onClick={() => void remove(item)} title="Delete from learner updates" aria-label="Delete from learner updates" className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-destructive/20 px-2 text-xs font-semibold text-destructive hover:bg-destructive/10 sm:size-9 sm:border-0 sm:px-0"><Trash2 size={15} /><span className="sm:hidden">Delete</span></button> : null}
             </div>

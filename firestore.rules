@@ -388,7 +388,7 @@ service cloud.firestore {
         && request.resource.data.body is string
         && request.resource.data.body.size() > 0
         && request.resource.data.kind in ['notice', 'feature', 'guide']
-        && request.resource.data.published == true;
+        && request.resource.data.published is bool;
       allow update, delete: if isAdmin();
 
       match /reads/{userId} {

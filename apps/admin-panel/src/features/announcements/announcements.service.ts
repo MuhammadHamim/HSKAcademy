@@ -21,12 +21,21 @@ export function isAnnouncementPermissionError(error: unknown): boolean {
     || (typeof candidate.message === "string" && candidate.message.toLowerCase().includes("missing or insufficient permissions"));
 }
 
-export async function publishAnnouncement(input: Pick<Announcement, "title" | "body" | "kind">): Promise<void> {
-  await addDoc(announcements, { ...input, published: true, createdAt: serverTimestamp(), publishedAt: serverTimestamp() });
+export async function createAnnouncement(input: Pick<Announcement, "title" | "body" | "kind">, published: boolean): Promise<void> {
+  await addDoc(announcements, {
+    ...input,
+    published,
+    createdAt: serverTimestamp(),
+    ...(published ? { publishedAt: serverTimestamp() } : {}),
+  });
 }
 
-export async function archiveAnnouncement(id: string): Promise<void> {
-  await updateDoc(doc(firestoreDb, "announcements", id), { published: false });
+export async function setAnnouncementPublished(id: string, published: boolean): Promise<void> {
+  await updateDoc(doc(firestoreDb, "announcements", id), {
+    published,
+    ...(published ? { publishedAt: serverTimestamp() } : {}),
+    updatedAt: serverTimestamp(),
+  });
 }
 
 export async function updateAnnouncement(id: string, input: Pick<Announcement, "title" | "body" | "kind">): Promise<void> {
