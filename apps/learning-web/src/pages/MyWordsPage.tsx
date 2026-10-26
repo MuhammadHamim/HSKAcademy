@@ -51,12 +51,12 @@ export default function MyWordsPage() {
   };
 
   return (
-    <section className="mx-auto max-w-4xl space-y-5">
-      <header className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-7" data-motion-item>
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Your vocabulary</p>
-        <h1 className="mt-1 text-3xl font-black tracking-tight text-foreground">My Words</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Save Chinese words while you read or practice, then review them here.</p>
-        <p className="mt-3 text-xs text-muted-foreground">{userId ? "Your words sync with your account and are available offline." : "Saved on this device. Sign in to sync your words across devices."}</p>
+    <section className="min-w-0 space-y-3">
+      <header className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2 shadow-sm">
+        <h1 className="text-lg font-bold tracking-tight text-foreground">My Words</h1>
+        <p className="text-right text-xs text-muted-foreground">
+          {userId ? "Synced · available offline" : "Saved on this device"}
+        </p>
       </header>
 
       {editing ? (
