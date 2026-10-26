@@ -60,37 +60,35 @@ void setupFirebaseAuth()
   });
 
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    let isReloadingForWorkerUpdate = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || isReloadingForWorkerUpdate) return;
-      isReloadingForWorkerUpdate = true;
-      window.location.reload();
-    });
-
-    // Legacy dictionary service worker proxied backend API paths; remove it after Firebase migration.
-    void navigator.serviceWorker
-      .getRegistrations()
-      .then((registrations) =>
-        Promise.all(
-          registrations
-            .filter((registration) =>
-              registration.active?.scriptURL.includes("/dictionary-sw.js"),
-            )
-            .map((registration) => registration.unregister()),
-        ),
-      )
-      .catch(() => {
-        // Cleanup is best effort.
-      });
-    void navigator.serviceWorker
-      .register("/sw.js", { updateViaCache: "none" })
-      .then((registration) => registration.update().catch(() => undefined))
-      .catch((error) => {
-        console.warn("The offline app worker could not be registered.", error);
-      });
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let isReloadingForWorkerUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || isReloadingForWorkerUpdate) return;
+    isReloadingForWorkerUpdate = true;
+    window.location.reload();
   });
+
+  // Legacy dictionary service worker proxied backend API paths; remove it after Firebase migration.
+  void navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) =>
+      Promise.all(
+        registrations
+          .filter((registration) =>
+            registration.active?.scriptURL.includes("/dictionary-sw.js"),
+          )
+          .map((registration) => registration.unregister()),
+      ),
+    )
+    .catch(() => {
+      // Cleanup is best effort.
+    });
+  void navigator.serviceWorker
+    .register("/sw.js", { updateViaCache: "none" })
+    .then((registration) => registration.update().catch(() => undefined))
+    .catch((error) => {
+      console.warn("The offline app worker could not be registered.", error);
+    });
 }
 
 if (typeof window !== "undefined") {

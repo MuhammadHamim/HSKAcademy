@@ -1,5 +1,5 @@
-const SHELL_CACHE = "hsk-learning-shell-v4";
-const ASSET_CACHE = "hsk-learning-assets-v3";
+const SHELL_CACHE = "hsk-learning-shell-v5";
+const ASSET_CACHE = "hsk-learning-assets-v4";
 const MEDIA_CACHE = "hsk-learning-media-v1";
 const APP_SHELL_URLS = [
   "/",
@@ -101,15 +101,28 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
+    const shellUpdate = fetch(request)
+      .then(async (response) => {
+        if (response.ok && response.type === "basic") {
+          const cache = await caches.open(SHELL_CACHE);
+          await Promise.all([
+            cache.put("/", response.clone()),
+            cache.put("/index.html", response.clone()),
+          ]);
+        }
+        return response;
+      })
+      .catch(() => null);
+
+    event.waitUntil(shellUpdate.then(() => undefined));
     event.respondWith(
-      fetch(request).catch(async () => {
+      (async () => {
         const cache = await caches.open(SHELL_CACHE);
-        return (
+        const cached =
           (await cache.match(request)) ??
-          (await cache.match("/index.html")) ??
-          Response.error()
-        );
-      }),
+          (await cache.match("/index.html"));
+        return cached ?? (await shellUpdate) ?? Response.error();
+      })(),
     );
     return;
   }
