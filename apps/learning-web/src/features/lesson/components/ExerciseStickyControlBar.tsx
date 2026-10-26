@@ -50,12 +50,12 @@ function ToggleIndicator({
     <span
       aria-hidden="true"
       className={[
-        "inline-flex h-3 w-3 items-center justify-center rounded-full border text-[9px] leading-none sm:h-3.5 sm:w-3.5 sm:text-[10px]",
+        "inline-flex h-3 w-3 items-center justify-center rounded-sm border text-[9px] leading-none sm:h-3.5 sm:w-3.5 sm:text-[10px]",
         checked
-          ? "border-white bg-white text-stone-950 dark:border-stone-950 dark:bg-stone-950 dark:text-white"
+          ? "border-primary bg-primary text-primary-foreground"
           : mixed
-            ? "border-current/60 bg-current/10 text-current"
-            : "border-current/30 bg-transparent text-transparent",
+            ? "border-primary/55 bg-primary/15 text-primary"
+            : "border-stone-400 bg-white text-transparent dark:border-stone-500 dark:bg-stone-900",
       ].join(" ")}
     >
       {checked ? "✓" : mixed ? "−" : ""}
@@ -127,12 +127,12 @@ export function ExerciseStickyControlBar({
 
   return (
     <div className="sticky top-17 z-50 sm:top-18">
-      <div className="mx-auto w-fit max-w-[calc(100vw-1rem)] overflow-x-auto overscroll-x-contain rounded-full [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border border-lime-500 bg-white/90 p-1 shadow-[0_8px_24px_-12px_rgba(101,163,13,0.42),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl supports-backdrop-filter:bg-white/78 touch-pan-x dark:border-lime-400 dark:bg-stone-950/85 dark:shadow-[0_8px_24px_-12px_rgba(132,204,22,0.22),inset_0_1px_0_rgba(255,255,255,0.12)] dark:supports-backdrop-filter:bg-stone-950/72 sm:gap-1.5 sm:p-1.5">
+      <div className="mx-auto w-fit max-w-[calc(100vw-0.5rem)] overflow-x-auto overscroll-x-contain rounded-md [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-md border border-stone-200/90 bg-white/95 px-1 py-1 shadow-sm backdrop-blur supports-backdrop-filter:bg-white/88 touch-pan-x dark:border-border dark:bg-card/95 dark:supports-backdrop-filter:bg-card/88 sm:px-1.5">
           {showAudioControl ? (
             <button
               type="button"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-300/80 bg-sky-50 text-sky-800 shadow-sm transition duration-200 hover:-translate-y-px hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/20 dark:focus-visible:ring-offset-stone-950 sm:h-9 sm:w-9"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-sky-300 bg-sky-50 text-sky-800 transition-colors hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-500/45 dark:bg-sky-500/16 dark:text-sky-200 dark:hover:bg-sky-500/25 sm:h-7 sm:w-7"
               onClick={() => {
                 onToggleAudio?.();
               }}
@@ -157,7 +157,7 @@ export function ExerciseStickyControlBar({
               <button
                 type="button"
                 ref={textSizeButtonRef}
-                className="inline-flex h-9 shrink-0 select-none items-center gap-1.5 rounded-full border border-stone-200/90 bg-stone-100/90 px-3 text-xs font-semibold text-stone-700 shadow-sm transition duration-200 hover:-translate-y-px hover:border-stone-300 hover:bg-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/8 dark:text-stone-100 dark:hover:border-white/20 dark:hover:bg-white/12 dark:focus-visible:ring-offset-stone-950"
+                className="inline-flex h-6 select-none items-center gap-1 rounded-md border border-stone-200 bg-stone-100 px-1.5 text-[9px] font-bold text-stone-700 transition-colors hover:border-primary/35 hover:bg-primary/10 hover:text-primary dark:border-border dark:bg-muted dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16 sm:h-7 sm:px-2 sm:text-[10px]"
                 onClick={toggleTextSizeSlider}
                 aria-expanded={showTextSizeSlider}
                 aria-controls="exercise-text-size-slider"
@@ -170,7 +170,7 @@ export function ExerciseStickyControlBar({
                     <div
                       id="exercise-text-size-slider"
                       className={[
-                        "fixed z-[60] origin-top-right rounded-2xl border border-stone-200/90 bg-white/95 p-2.5 shadow-xl backdrop-blur-xl transition-all dark:border-white/15 dark:bg-stone-950/95",
+                        "fixed z-[60] origin-top-right rounded-md border border-stone-200 bg-white p-2 shadow-md transition-all dark:border-border dark:bg-card",
                         showTextSizeSlider && textSizePopoverPosition
                           ? "translate-y-0 scale-100 opacity-100"
                           : "pointer-events-none -translate-y-1 scale-95 opacity-0",
@@ -217,10 +217,10 @@ export function ExerciseStickyControlBar({
               type="button"
               key={toggle.id}
               className={[
-                "inline-flex h-9 shrink-0 select-none items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tracking-[-0.01em] transition duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 active:scale-[0.97] dark:focus-visible:ring-offset-stone-950",
+                "inline-flex h-6 select-none items-center gap-0.5 rounded-md border px-1.5 text-[9px] font-medium transition-colors sm:h-7 sm:gap-1 sm:px-2 sm:text-[10px]",
                 toggle.checked
-                  ? "border-stone-950 bg-stone-950 text-white shadow-[0_3px_10px_-4px_rgba(15,23,42,0.65),inset_0_1px_0_rgba(255,255,255,0.18)] hover:-translate-y-px hover:bg-stone-800 dark:border-white dark:bg-white dark:text-stone-950 dark:shadow-[0_3px_12px_-4px_rgba(255,255,255,0.35)] dark:hover:bg-stone-200"
-                  : "border-transparent bg-transparent text-stone-600 hover:border-stone-200/80 hover:bg-white/90 hover:text-stone-950 hover:shadow-sm dark:text-stone-300 dark:hover:border-white/10 dark:hover:bg-white/10 dark:hover:text-white",
+                  ? "border-primary/45 bg-primary/12 text-primary dark:border-primary/55 dark:bg-primary/22 dark:text-primary-foreground"
+                  : "border-stone-200 bg-stone-100 text-stone-700 hover:border-primary/35 hover:bg-primary/10 hover:text-primary dark:border-border dark:bg-muted dark:text-foreground dark:hover:border-primary/45 dark:hover:bg-primary/16",
               ].join(" ")}
               aria-pressed={toggle.checked}
               onClick={toggle.onToggle}
@@ -229,8 +229,8 @@ export function ExerciseStickyControlBar({
                 checked={toggle.checked}
                 mixed={Boolean(toggle.mixed)}
               />
-              <span className="hidden min-[360px]:inline">{toggle.label}</span>
-              <span className="min-[360px]:hidden">
+              <span className="max-[429px]:hidden">{toggle.label}</span>
+              <span className="hidden max-[429px]:inline">
                 {resolveCompactToggleLabel(toggle.label)}
               </span>
             </button>
