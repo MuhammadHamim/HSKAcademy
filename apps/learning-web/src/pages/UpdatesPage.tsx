@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, BellRing, Check, ChevronRight, Sparkles } from "lucide-react";
+import { ArrowLeft, BellRing, Check, ChevronRight, RotateCw, Sparkles } from "lucide-react";
 import { Link } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
-import { AnnouncementKind, LearnerAnnouncement, markAnnouncementRead, watchLearnerAnnouncements } from "@/features/announcements/announcements.service";
+import { AnnouncementKind, getLearnerAnnouncementLoadMessage, LearnerAnnouncement, markAnnouncementRead, watchLearnerAnnouncements } from "@/features/announcements/announcements.service";
 import { MarkdownContent } from "@/components/MarkdownContent";
 
 const labels: Record<AnnouncementKind, string> = { notice: "Notice", feature: "New feature", guide: "How-to guide" };
@@ -14,14 +14,21 @@ export default function UpdatesPage() {
   const [active, setActive] = useState<LearnerAnnouncement | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [retryToken, setRetryToken] = useState(0);
   useEffect(() => {
-    if (!firebaseUser) return;
+    setLoading(true);
+    setError("");
+    if (!firebaseUser) {
+      setLoading(false);
+      setError("Your learner session is not ready. Refresh the page or sign in again.");
+      return;
+    }
     return watchLearnerAnnouncements(
       firebaseUser.uid,
       (nextItems) => { setItems(nextItems); setError(""); setLoading(false); },
-      () => { setError("We couldn’t load updates right now. Please try again in a moment."); setLoading(false); },
+      (cause) => { setError(getLearnerAnnouncementLoadMessage(cause)); setLoading(false); },
     );
-  }, [firebaseUser]);
+  }, [firebaseUser, retryToken]);
   const unread = items.filter((item) => !item.isRead).length;
   const open = async (item: LearnerAnnouncement) => {
     setActive(item);
@@ -35,7 +42,7 @@ export default function UpdatesPage() {
   return <div className="mx-auto max-w-4xl space-y-6">
     <Link to="/" className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={15}/>Back to learning</Link>
     <header className="relative overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-sm sm:p-8"><div className="absolute -right-6 -top-16 size-52 rounded-full bg-primary/10 blur-3xl"/><div className="relative flex items-center gap-4"><span className="grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20"><BellRing size={22}/></span><div><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">From HSK Academy</p><h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Updates & guides</h1><p className="mt-1 text-sm text-muted-foreground">Product news, helpful walkthroughs, and important notices.</p></div>{unread > 0 ? <span className="ml-auto rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">{unread} new</span> : null}</div></header>
-    {error ? <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p> : null}
+    {error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><p>{error}</p><button type="button" onClick={() => setRetryToken((token) => token + 1)} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-current/20 px-3 text-xs font-bold hover:bg-destructive/5"><RotateCw size={14}/>Retry</button></div> : null}
     {loading && !error ? <div className="rounded-2xl border border-border/70 bg-card p-8 text-center text-sm text-muted-foreground">Loading updates…</div> : null}
     {active ? <article className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm"><div className="border-b border-border/60 bg-muted/20 p-5 sm:p-7"><button type="button" onClick={() => setActive(null)} className="mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={14}/>All updates</button><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{labels[active.kind]}</span><span className="text-xs text-muted-foreground">{readableDate(active)}</span><span className="ml-auto inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"><Check size={12}/>Read</span></div><h2 className="mt-3 text-2xl font-black tracking-tight">{active.title}</h2></div><div className="px-5 py-4 sm:px-7 sm:py-6"><MarkdownContent markdown={active.body}/></div></article> : error || loading ? null : items.length ? <div className="grid gap-3">{items.map((item) => <button key={item.id} type="button" onClick={() => void open(item)} className="group flex w-full items-center gap-4 rounded-2xl border border-border/70 bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md sm:p-5"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.isRead ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>{item.kind === "feature" ? <Sparkles size={18}/> : <BellRing size={18}/>}</span><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><span className="text-[10px] font-bold uppercase tracking-wider text-primary">{labels[item.kind]}</span><span className="text-[11px] text-muted-foreground">{readableDate(item)}</span>{!item.isRead ? <span className="size-1.5 rounded-full bg-primary" aria-label="Unread"/> : null}</span><span className="mt-1 block truncate text-sm font-bold group-hover:text-primary">{item.title}</span></span><ChevronRight size={17} className="shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary"/></button>)}</div> : <div className="rounded-2xl border border-dashed border-border bg-card/50 px-6 py-14 text-center"><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><BellRing size={21}/></span><h2 className="mt-4 font-bold">You’re all caught up</h2><p className="mt-1 text-sm text-muted-foreground">New updates and guides will show up here.</p></div>}
   </div>;
