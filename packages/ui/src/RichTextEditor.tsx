@@ -534,9 +534,9 @@ export function RichTextEditor({
       <SelectionBubble editor={editor} onLinkClick={openLinkPopover} />
 
       <div
-        className={`rounded-md border border-border/40 bg-card shadow-sm transition-all focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10 ${className ?? ""}`}
+        className={`w-full min-w-0 max-w-full overflow-hidden rounded-md border border-border/40 bg-card shadow-sm transition-all focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10 ${className ?? ""}`}
       >
-        <div className="flex flex-wrap items-center gap-0.5 border-b border-border/40 bg-muted/30 px-2 py-1.5">
+        <div className="flex max-w-full flex-wrap items-center gap-0.5 border-b border-border/40 bg-muted/30 px-2 py-1.5">
           <ToolbarButton
             onClick={() => editor.chain().focus().undo().run()}
             disabled={!editor.can().undo()}

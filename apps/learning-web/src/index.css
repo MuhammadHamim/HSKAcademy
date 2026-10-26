@@ -229,6 +229,24 @@ button:not(:disabled):active,
   will-change: background-position, box-shadow;
 }
 
+@keyframes vocab-practice-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vocab-practice-panel-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.vocab-practice-backdrop {
+  animation: vocab-practice-backdrop-in 180ms ease-out both;
+}
+
+.vocab-practice-panel {
+  animation: vocab-practice-panel-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .dark .test-paper-tab,
 .dark .test-paper-feature {
   background-image: linear-gradient(
@@ -245,7 +263,9 @@ button:not(:disabled):active,
 @media (prefers-reduced-motion: reduce) {
   .attention-glow,
   .test-paper-tab,
-  .test-paper-feature {
+  .test-paper-feature,
+  .vocab-practice-backdrop,
+  .vocab-practice-panel {
     animation: none;
     background-position: 50% 50%;
   }

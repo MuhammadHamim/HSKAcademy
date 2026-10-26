@@ -1,11 +1,11 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Plus } from "lucide-react";
 import type { IVocabulary } from "@repo/types";
 import { Accordion } from "@repo/ui";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 import { VocabularyAccordionItem } from "./VocabularyAccordionItem";
+import { CreatePracticeButton } from "@/features/vocab-gym/components/CreatePracticeButton";
 
 type VocabularyTabProps = {
   vocabulary: IVocabulary[];
@@ -56,15 +56,7 @@ export function VocabularyTab({ vocabulary, onCreatePractice }: VocabularyTabPro
 
         <ContentVisibilityToggles className="lg:justify-end" />
 
-        <button
-          type="button"
-          onClick={onCreatePractice}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground transition hover:opacity-95"
-          aria-label="Create practice"
-          title="Create practice"
-        >
-          <Plus size={14} aria-hidden />
-        </button>
+        <CreatePracticeButton onClick={onCreatePractice} className="w-full lg:w-auto" />
       </div>
 
       <p className="text-xs text-stone-500">

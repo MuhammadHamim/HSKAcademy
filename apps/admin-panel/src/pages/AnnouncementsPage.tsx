@@ -225,7 +225,7 @@ export default function AnnouncementsPage() {
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-7">
+    <div className="mx-auto grid w-full min-w-0 max-w-6xl gap-5 sm:gap-7">
       <header className="relative overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-sm sm:p-8">
         <div className="absolute -right-8 -top-16 size-56 rounded-full bg-primary/10 blur-3xl" />
         <div className="relative flex min-w-0 items-start gap-4">
@@ -234,10 +234,12 @@ export default function AnnouncementsPage() {
         </div>
       </header>
 
-      <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-6">
+      <section className="min-w-0 rounded-2xl border border-border/70 bg-card p-3 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center gap-3"><BellRing size={19} className="text-primary" /><div><h2 className="font-bold">{editing ? "Edit update" : "Compose an update"}</h2><p className="text-xs text-muted-foreground">{editing ? "Changes are reflected in the learner update." : "Publishing makes it visible to every learner."}</p></div></div>
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_190px]"><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="A clear, helpful title" className="h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/10" /><select value={kind} onChange={(event) => setKind(event.target.value as AnnouncementKind)} className="h-11 rounded-xl border border-border bg-background px-3 text-sm"><option value="feature">New feature</option><option value="guide">How-to guide</option><option value="notice">Notice</option></select></div>
-        <RichTextEditor value={body} onChange={updateBody} onPasteImage={stagePastedImage} onImagePasteStateChange={setImageUploading} onImagePasteError={(error) => toast.error(error instanceof Error ? error.message : "Could not prepare pasted image.")} placeholder="Tell learners what’s new and how to use it…" />
+        <div className="min-w-0 max-w-full overflow-hidden rounded-xl">
+          <RichTextEditor value={body} onChange={updateBody} onPasteImage={stagePastedImage} onImagePasteStateChange={setImageUploading} onImagePasteError={(error) => toast.error(error instanceof Error ? error.message : "Could not prepare pasted image.")} placeholder="Tell learners what’s new and how to use it…" className="min-w-0 max-w-full" />
+        </div>
         <p className="mt-2 text-xs text-muted-foreground">Paste an image from your clipboard. It stays local until you publish or save the update.</p>
         <div className="mt-4 flex flex-wrap justify-end gap-2">{editing ? <button type="button" onClick={resetComposer} disabled={busy || imageUploading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-accent">Cancel edit</button> : null}<button type="button" onClick={() => void save()} disabled={busy || imageUploading || !title.trim() || isRichTextEmpty(body)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50">{busy || imageUploading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{imageUploading ? "Adding image…" : busy ? editing ? "Saving…" : "Publishing…" : editing ? "Save changes" : "Publish to learners"}</button></div>
       </section>
@@ -248,7 +250,7 @@ export default function AnnouncementsPage() {
         {loadState === "error" ? <div role="alert" className="rounded-2xl border border-amber-300/70 bg-amber-50 p-5 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"><p className="font-bold">{isAnnouncementPermissionError(loadError) ? "Firestore denied access to announcements." : "Announcements could not be loaded."}</p><p className="mt-1 leading-relaxed">{isAnnouncementPermissionError(loadError) ? "Deploy the latest firestore.rules to your Firebase project and confirm this account has admin access." : "Check your connection, then try again."}</p><button type="button" onClick={() => void refresh()} className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg border border-current/20 px-3 text-xs font-bold"><RotateCw size={14} />Try again</button></div> : null}
         {loadState === "ready" && items.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No updates yet. Publish your first notice, feature release, or guide above.</div> : null}
         {loadState === "ready" ? items.map((item) => (
-          <article key={item.id} className="grid gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+          <article key={item.id} className="grid min-w-0 gap-3 rounded-2xl border border-border/70 bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4">
             <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[item.kind]}</span><span className="text-xs text-muted-foreground">{dateLabel(item.publishedAt ?? item.createdAt)}</span>{item.deleted ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Deleted</span> : !item.published ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Archived</span> : null}</div><h3 className="mt-2 truncate font-bold">{item.title}</h3></div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
               <button type="button" onClick={() => setPreview(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Eye size={14} className="shrink-0" />Preview</button>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
-import { Plus, RotateCw, Sparkles, Volume2 } from "lucide-react";
+import { RotateCw, Sparkles, Volume2 } from "lucide-react";
 import type { IVocabulary, VocabGymFlashDirection } from "@repo/types";
 import { playAudioOrTts, preloadAudioUrls } from "@/lib/audio";
 import { prefersReducedMotion, smoothScrollToElement } from "@/lib/motion";
 import { toLowercasePinyin } from "@/lib/pinyin";
+import { CreatePracticeButton } from "@/features/vocab-gym/components/CreatePracticeButton";
 import {
   type FlashcardReview,
   type FlashcardRating,
@@ -679,17 +680,9 @@ export function FlashcardsTab({
         </div>
 
         {/* Keep the flashcard actions together across narrow viewports. */}
-        <div className="flex w-full min-w-0 flex-nowrap items-center justify-end gap-2 sm:w-auto">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
           {onCreatePractice ? (
-            <button
-              type="button"
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground transition-opacity hover:opacity-95"
-              onClick={onCreatePractice}
-              aria-label="Create practice"
-              title="Create practice"
-            >
-              <Plus size={12} aria-hidden />
-            </button>
+            <CreatePracticeButton onClick={onCreatePractice} className="w-full sm:w-auto" />
           ) : null}
 
           <label className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 transition-colors hover:border-sky-300 hover:bg-sky-50 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 sm:flex-none">

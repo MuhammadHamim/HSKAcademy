@@ -493,15 +493,29 @@ export function AdminLayout() {
 
       <div className="flex h-full min-w-0 flex-col lg:pl-60 xl:pl-64">
         <header className="sticky top-0 z-20 border-b border-border/60 bg-card/80 backdrop-blur-sm">
-          <div className="flex h-16 items-center justify-between gap-3 px-3 pt-[env(safe-area-inset-top)] sm:px-4 md:px-6 lg:px-8">
+          <div className="flex h-16 items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-3 sm:px-4 md:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-2">
               <BookOpen size={18} className="shrink-0 text-primary" />
-              <h1 className="truncate text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground sm:text-sm sm:tracking-widest">
+              <h1 className="truncate text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground sm:text-sm sm:tracking-widest">
+                <span className="sm:hidden">Admin Console</span>
+                <span className="hidden sm:inline">
                 HSK Content Management
+                </span>
               </h1>
             </div>
 
-            <ThemeToggle className="shrink-0" />
+            <div className="flex shrink-0 items-center gap-2">
+              <ThemeToggle />
+              <button
+                type="button"
+                onClick={handleSignOut}
+                aria-label="Sign out of admin console"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-sm transition hover:border-destructive/35 hover:bg-destructive/5 hover:text-destructive sm:px-3 lg:hidden"
+              >
+                <LogOut size={14} />
+                <span>Sign out</span>
+              </button>
+            </div>
           </div>
 
           <nav className="border-t border-border/60 lg:hidden" aria-label="Admin Navigation">
@@ -516,16 +530,6 @@ export function AdminLayout() {
               <span className="min-w-0 flex-1 truncate text-right text-foreground">{activeMobileLabel}</span>
               <ChevronDown size={16} className={`shrink-0 transition-transform ${mobileMenuOpen ? "rotate-180" : ""}`} />
             </button>
-            <div className="flex justify-end px-3 pb-2">
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-destructive/25 px-3 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10"
-              >
-                <LogOut size={14} />
-                Sign out
-              </button>
-            </div>
             {mobileMenuOpen ? (
               <div id="admin-mobile-navigation" className="custom-scrollbar max-h-[70dvh] overflow-y-auto border-t border-border/60 bg-card/95 p-3 shadow-lg backdrop-blur-sm">
                 <div className="grid gap-3 sm:grid-cols-2">

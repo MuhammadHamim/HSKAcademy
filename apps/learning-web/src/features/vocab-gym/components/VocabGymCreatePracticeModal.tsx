@@ -119,11 +119,16 @@ export function VocabGymCreatePracticeModal({
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open]);
+  }, [busy, onClose, open]);
 
   const selectedCourses = normalizeIdList(draft.courseIds);
 
@@ -297,19 +302,26 @@ export function VocabGymCreatePracticeModal({
   }
 
   const modalContent = (
-    <div className="fixed inset-0 z-500 flex items-center justify-center bg-black/55 p-2 backdrop-blur-[1px] sm:p-4 md:p-6">
+    <div
+      className="vocab-practice-backdrop fixed inset-0 z-500 flex items-center justify-center bg-black/55 p-2 backdrop-blur-sm sm:p-4 md:p-6"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
       <article
         role="dialog"
         aria-modal="true"
-        aria-label="Create practice"
-        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-md border border-border bg-card p-3 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-4 md:max-h-[calc(100dvh-3rem)] md:p-5"
+        aria-labelledby="create-vocab-practice-title"
+        className="vocab-practice-panel flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border/70 bg-card p-3 shadow-2xl sm:p-5 md:p-6"
+        style={{ maxHeight: "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem)" }}
+        onMouseDown={(event) => event.stopPropagation()}
       >
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border pb-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border/70 pb-3 sm:pb-4">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary sm:text-xs">
               Vocab Gym
             </p>
-            <h2 className="text-lg font-semibold text-foreground">
+            <h2 id="create-vocab-practice-title" className="text-lg font-bold text-foreground sm:text-xl">
               Create practice
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -595,19 +607,19 @@ export function VocabGymCreatePracticeModal({
             ) : null}
           </div>
 
-          <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border pt-3 pb-[max(0px,env(safe-area-inset-bottom))]">
+          <footer className="grid shrink-0 grid-cols-2 gap-2 border-t border-border/70 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:flex sm:justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={createDisabled}
-              className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-24"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex h-9 items-center rounded-md border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+              className="test-paper-tab inline-flex min-h-10 items-center justify-center rounded-xl border border-primary px-3 text-xs font-black uppercase tracking-wide transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-36"
             >
               {busy ? "Saving..." : "Create practice"}
             </button>

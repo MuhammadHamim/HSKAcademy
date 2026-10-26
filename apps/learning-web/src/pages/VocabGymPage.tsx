@@ -26,6 +26,7 @@ import {
 import { VocabGymPracticeList } from "@/features/vocab-gym/components/VocabGymPracticeList";
 import { VocabGymVocabularyList } from "@/features/vocab-gym/components/VocabGymVocabularyList";
 import { VocabGymFilterBar } from "@/features/vocab-gym/components/VocabGymFilterBar";
+import { CreatePracticeButton } from "@/features/vocab-gym/components/CreatePracticeButton";
 import { useVocabGymVocabularyBrowse } from "@/features/vocab-gym/hooks/useVocabGymVocabularyBrowse";
 import {
   patchVocabGymCloudState,
@@ -1104,17 +1105,10 @@ export default function VocabGymPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsPracticeModalOpen(true);
-            }}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground transition hover:opacity-95"
-            aria-label="Create practice"
-            title="Create practice"
-          >
-            <Plus size={14} aria-hidden />
-          </button>
+          <CreatePracticeButton
+            onClick={() => setIsPracticeModalOpen(true)}
+            className="w-full sm:w-auto"
+          />
         </div>
       </article>
 
@@ -1331,20 +1325,26 @@ export default function VocabGymPage() {
             className="min-w-0 rounded-md border border-border bg-card p-4 shadow-sm sm:p-5"
             data-vocab-gym-animate
           >
-            <header className="mb-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Saved practice
-              </p>
-              <h2 className="text-lg font-semibold text-foreground">
-                Run a practice deck
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Choose a saved setup to open the dedicated practice page.
-              </p>
-              <p className="mt-1 text-xs font-medium text-muted-foreground">
-                {savedPracticeWordCount.toLocaleString()} / {VOCAB_GYM_WORD_LIMIT.toLocaleString()} saved practice words.
-                Delete a practice to free space.
-              </p>
+            <header className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Saved practice
+                </p>
+                <h2 className="text-lg font-semibold text-foreground">
+                  Run a practice deck
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Choose a saved setup to open the dedicated practice page.
+                </p>
+                <p className="mt-1 text-xs font-medium text-muted-foreground">
+                  {savedPracticeWordCount.toLocaleString()} / {VOCAB_GYM_WORD_LIMIT.toLocaleString()} saved practice words.
+                  Delete a practice to free space.
+                </p>
+              </div>
+              <CreatePracticeButton
+                onClick={() => setIsPracticeModalOpen(true)}
+                className="w-full shrink-0 sm:w-auto"
+              />
             </header>
 
             <VocabGymPracticeList
