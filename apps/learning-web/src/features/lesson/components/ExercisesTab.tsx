@@ -1539,7 +1539,12 @@ export function ExercisesTab({
             panelRef.current = node;
           }}
           onPointerDownCapture={(event) => {
-            if (examStatus === "countdown") {
+            if (
+              examStatus === "countdown" ||
+              examStatus === "submitted"
+            ) {
+              const target = event.target instanceof Element ? event.target : null;
+              if (target?.closest(".select-text, .hanzi-text")) return;
               event.preventDefault();
               event.stopPropagation();
             }
@@ -1552,9 +1557,11 @@ export function ExercisesTab({
                 : null;
             if (
               target &&
-              /^(submit|submit answers|check answers|check)$/i.test(
-                target.textContent?.trim() ?? "",
-              )
+              (examStatus === "countdown" ||
+                examStatus === "submitted" ||
+                /^(submit|submit answers|check answers|check)$/i.test(
+                  target.textContent?.trim() ?? "",
+                ))
             ) {
               event.preventDefault();
               event.stopPropagation();
@@ -1618,11 +1625,7 @@ export function ExercisesTab({
             return (
               <div
                 key={`${exercise._id}:${retryVersion[exercise._id] ?? 0}`}
-                className={
-                  examStatus === "submitted"
-                    ? "pointer-events-none grid min-w-0 gap-1"
-                    : "grid min-w-0 gap-1"
-                }
+                className="grid min-w-0 gap-1"
                 style={
                   {
                     "--exercise-hanzi-size": `${exerciseTextSize}px`,

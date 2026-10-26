@@ -82,7 +82,9 @@ export default function MyWordsPage() {
         {filteredWords.map((word) => (
           <article key={word.id} className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-sm" data-motion-item>
             <div className="min-w-0">
-              <p className="text-2xl font-bold text-foreground">{word.chinese}</p>
+              <div className="learning-zh-contrast hanzi-text text-5xl font-normal leading-none text-foreground">
+                {word.chinese}
+              </div>
               <p className="mt-1 text-sm text-primary">{word.pinyin}</p>
               <p className="mt-1 text-sm text-muted-foreground">{word.meaning || "Meaning not added yet"}</p>
             </div>
