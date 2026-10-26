@@ -61,6 +61,14 @@ void setupFirebaseAuth()
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let isReloadingForWorkerUpdate = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || isReloadingForWorkerUpdate) return;
+      isReloadingForWorkerUpdate = true;
+      window.location.reload();
+    });
+
     // Legacy dictionary service worker proxied backend API paths; remove it after Firebase migration.
     void navigator.serviceWorker
       .getRegistrations()
@@ -76,9 +84,12 @@ if ("serviceWorker" in navigator) {
       .catch(() => {
         // Cleanup is best effort.
       });
-    void navigator.serviceWorker.register("/sw.js").catch((error) => {
-      console.warn("The offline app worker could not be registered.", error);
-    });
+    void navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((registration) => registration.update().catch(() => undefined))
+      .catch((error) => {
+        console.warn("The offline app worker could not be registered.", error);
+      });
   });
 }
 

@@ -1,5 +1,5 @@
-const SHELL_CACHE = "hsk-learning-shell-v3";
-const ASSET_CACHE = "hsk-learning-assets-v2";
+const SHELL_CACHE = "hsk-learning-shell-v4";
+const ASSET_CACHE = "hsk-learning-assets-v3";
 const MEDIA_CACHE = "hsk-learning-media-v1";
 const APP_SHELL_URLS = [
   "/",
@@ -83,10 +83,19 @@ self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== self.location.origin) {
     event.respondWith(
-      caches.open(MEDIA_CACHE).then(async (cache) => {
+      (async () => {
+        const cache = await caches.open(MEDIA_CACHE);
         const cached = await cache.match(request.url);
-        return cached ?? fetch(request);
-      }),
+        if (cached) return cached;
+        try {
+          return await fetch(request);
+        } catch {
+          return new Response(null, {
+            status: 504,
+            statusText: "Offline",
+          });
+        }
+      })(),
     );
     return;
   }
