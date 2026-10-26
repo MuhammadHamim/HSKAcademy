@@ -87,6 +87,15 @@ function buildTokenTextById(
   return mapped;
 }
 
+function hasSelectionWithin(element: HTMLElement): boolean {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+    return false;
+  }
+
+  return selection.getRangeAt(0).intersectsNode(element);
+}
+
 function buildSentenceFromIds(
   tokenTextById: Map<string, string>,
   orderedIds: string[],
@@ -626,7 +635,12 @@ export function RearrangeWordsPractice({
                             ? resolveSentenceTokenTheme(token)
                             : theme.badge,
                         )}
-                        onClick={() => {
+                        onClick={(event) => {
+                          if (hasSelectionWithin(event.currentTarget)) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            return;
+                          }
                           setSubmitted(false);
 
                           setArrangedByQuestion((current) => {
@@ -679,7 +693,12 @@ export function RearrangeWordsPractice({
                         ? resolveSentenceTokenTheme(token)
                         : theme.option,
                     )}
-                    onClick={() => {
+                    onClick={(event) => {
+                      if (hasSelectionWithin(event.currentTarget)) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        return;
+                      }
                       setSubmitted(false);
 
                       setArrangedByQuestion((current) => {
