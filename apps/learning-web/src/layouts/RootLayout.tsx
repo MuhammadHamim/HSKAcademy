@@ -16,6 +16,7 @@ import {
   LibraryBig,
   LogOut,
   MessageSquare,
+  BellRing,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -57,6 +58,7 @@ import { useLearnerFeedbackStore } from "@/features/feedback/stores/learner-feed
 import { SupportInboxBridge } from "@/features/support/components/SupportInboxBridge";
 import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
 import { useAuth } from "@/hooks/useAuth";
+import { watchLearnerAnnouncements } from "@/features/announcements/announcements.service";
 import {
   OFFLINE_CONTENT_UPDATED_EVENT,
   OFFLINE_COURSE_DOWNLOADS_CHANGED_EVENT,
@@ -107,6 +109,13 @@ const RAIL_LINKS = [
     mobileLabel: "Inbox",
     hint: "Support inbox",
     icon: MessageSquare,
+  },
+  {
+    to: "/updates",
+    label: "Updates & guides",
+    mobileLabel: "Updates",
+    hint: "New from HSK Academy",
+    icon: BellRing,
   },
 ] as const;
 
@@ -334,6 +343,8 @@ export function RootLayout() {
   const navigationType = useNavigationType();
   const navigation = useNavigation();
   const [isDictionaryMounted, setIsDictionaryMounted] = useState(false);
+  const [unreadAnnouncementCount, setUnreadAnnouncementCount] = useState(0);
+  const knownAnnouncementIdsRef = useRef<Set<string> | null>(null);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isDesktopAccountMenuOpen, setIsDesktopAccountMenuOpen] =
     useState(false);
@@ -368,6 +379,33 @@ export function RootLayout() {
   ).length;
   const unreadSupportCount = useSupportInboxStore((state) => state.unreadCount);
   const unreadInboxCount = unreadFeedbackCount + unreadSupportCount;
+
+  useEffect(() => {
+    if (!firebaseUser || !isAuthenticated) {
+      setUnreadAnnouncementCount(0);
+      knownAnnouncementIdsRef.current = null;
+      return;
+    }
+    return watchLearnerAnnouncements(
+      firebaseUser.uid,
+      (items) => {
+        const ids = new Set(items.map((item) => item.id));
+        const previouslyKnown = knownAnnouncementIdsRef.current;
+        if (previouslyKnown) {
+          const latest = items.find((item) => !previouslyKnown.has(item.id));
+          if (latest) {
+            toast.info("A new update from HSK Academy", {
+              description: latest.title,
+              action: { label: "Read update", onClick: () => navigate("/updates") },
+            });
+          }
+        }
+        knownAnnouncementIdsRef.current = ids;
+        setUnreadAnnouncementCount(items.filter((item) => !item.isRead).length);
+      },
+      () => setUnreadAnnouncementCount(0),
+    );
+  }, [firebaseUser?.uid, isAuthenticated, navigate]);
 
   useEffect(() => {
     let stopWatching: () => void = () => {};
@@ -1024,7 +1062,7 @@ export function RootLayout() {
               ) : null}
               <RailLink
                 item={item}
-                unreadCount={item.to === "/feedback" ? unreadInboxCount : 0}
+                unreadCount={item.to === "/feedback" ? unreadInboxCount : item.to === "/updates" ? unreadAnnouncementCount : 0}
               />
             </Fragment>
           ))}
@@ -1362,12 +1400,12 @@ export function RootLayout() {
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-card/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-xl lg:hidden"
           aria-label="Primary Navigation"
         >
-          <div className="mx-auto grid w-full max-w-xl grid-cols-5 gap-1">
+          <div className="mx-auto grid w-full max-w-xl grid-cols-6 gap-1">
             {RAIL_LINKS.map((item) => (
               <MobileRailLink
                 key={item.to}
                 item={item}
-                unreadCount={item.to === "/feedback" ? unreadInboxCount : 0}
+                unreadCount={item.to === "/feedback" ? unreadInboxCount : item.to === "/updates" ? unreadAnnouncementCount : 0}
               />
             ))}
           </div>

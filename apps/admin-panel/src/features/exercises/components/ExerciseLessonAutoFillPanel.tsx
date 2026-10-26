@@ -94,14 +94,15 @@ export function ExerciseLessonAutoFillPanel({
       let appliedRows = 0;
 
       const rowsForAutoFill = autoExpandRows
-        ? sortedItems.map((item, index) =>
-            currentRows[index] ?? {
-              ...emptyExerciseItem,
-              type: item.type,
-              section: getDefaultExerciseSection(item.type),
-              order: item.order || index + 1,
-              payloadJson: getExercisePayloadTemplate(item.type),
-            },
+        ? sortedItems.map(
+            (item, index) =>
+              currentRows[index] ?? {
+                ...emptyExerciseItem,
+                type: item.type,
+                section: getDefaultExerciseSection(item.type),
+                order: item.order || index + 1,
+                payloadJson: getExercisePayloadTemplate(item.type),
+              },
           )
         : currentRows;
 

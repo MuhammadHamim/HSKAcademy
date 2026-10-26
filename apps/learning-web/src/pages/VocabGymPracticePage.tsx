@@ -528,22 +528,29 @@ export default function VocabGymPracticePage() {
                     Practice queues
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Rate cards while studying, then return to a queue for focused review.
+                    Rate cards while studying, then return to a queue for
+                    focused review.
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {Object.values(ratingCounts).reduce((total, count) => total + count, 0)} rated
+                  {Object.values(ratingCounts).reduce(
+                    (total, count) => total + count,
+                    0,
+                  )}{" "}
+                  rated
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {([
-                  [null, "All cards", deck.length],
-                  ["again", "Again", ratingCounts.again],
-                  ["hard", "Hard", ratingCounts.hard],
-                  ["good", "Good", ratingCounts.good],
-                  ["easy", "Easy", ratingCounts.easy],
-                ] as const).map(([value, label, count]) => (
+                {(
+                  [
+                    [null, "All cards", deck.length],
+                    ["again", "Again", ratingCounts.again],
+                    ["hard", "Hard", ratingCounts.hard],
+                    ["good", "Good", ratingCounts.good],
+                    ["easy", "Easy", ratingCounts.easy],
+                  ] as const
+                ).map(([value, label, count]) => (
                   <button
                     key={label}
                     type="button"

@@ -1,5 +1,8 @@
 import mongoose, { Schema } from "mongoose";
-import type { ActivityContext, IActivityUserDocument } from "./activity.interface.js";
+import type {
+  ActivityContext,
+  IActivityUserDocument,
+} from "./activity.interface.js";
 
 const ActivityContextSchema = new Schema<ActivityContext>(
   {

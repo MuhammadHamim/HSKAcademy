@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { NotebookPen, PencilLine, Plus, Trash2 } from "lucide-react";
+import { isRichTextEmpty } from "@repo/ui";
 import { MarkdownContent } from "@/components/MarkdownContent";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
+import { grammarNoteToEditorHtml } from "../utils/grammar-note-format";
 import { useGrammarNote } from "../hooks/useGrammarNote";
 
 type GrammarNotePanelProps = {
@@ -49,7 +51,7 @@ export function GrammarNotePanel({
   const [storageError, setStorageError] = useState<string | null>(null);
 
   const startEditing = () => {
-    setDraft(note?.markdown ?? "");
+    setDraft(note ? grammarNoteToEditorHtml(note.markdown) : "");
     setStorageError(null);
     setIsConfirmingDelete(false);
     setIsEditing(true);
@@ -63,7 +65,7 @@ export function GrammarNotePanel({
 
   const handleSave = () => {
     const markdown = draft.trim();
-    if (!markdown) {
+    if (!markdown || isRichTextEmpty(markdown)) {
       return;
     }
 

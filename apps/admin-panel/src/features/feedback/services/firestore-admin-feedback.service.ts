@@ -40,7 +40,9 @@ export function isAdminFeedbackUnread(item: ILearnerFeedback): boolean {
     return true;
   }
 
-  return Date.parse(item.lastLearnerActivityAt) > Date.parse(item.adminLastReadAt);
+  return (
+    Date.parse(item.lastLearnerActivityAt) > Date.parse(item.adminLastReadAt)
+  );
 }
 
 type FirestoreFeedback = {
@@ -138,13 +140,18 @@ function normalizeMessages(value: unknown): IFeedbackMessage[] {
       return [];
     }
 
-    return [{
-      id: normalizeString(message.id),
-      author: message.author === "admin" ? "admin" : "learner",
-      authorName: normalizeString(message.authorName) || "Learner",
-      body,
-      createdAt: normalizeTimestamp(message.createdAt, new Date().toISOString()),
-    }];
+    return [
+      {
+        id: normalizeString(message.id),
+        author: message.author === "admin" ? "admin" : "learner",
+        authorName: normalizeString(message.authorName) || "Learner",
+        body,
+        createdAt: normalizeTimestamp(
+          message.createdAt,
+          new Date().toISOString(),
+        ),
+      },
+    ];
   });
 }
 
@@ -202,10 +209,20 @@ function mapFeedbackDoc(
       ? { deletedBy: raw.deletedBy }
       : {}),
     ...(normalizeTimestamp(raw.lastLearnerActivityAt, "")
-      ? { lastLearnerActivityAt: normalizeTimestamp(raw.lastLearnerActivityAt, nowIso) }
+      ? {
+          lastLearnerActivityAt: normalizeTimestamp(
+            raw.lastLearnerActivityAt,
+            nowIso,
+          ),
+        }
       : {}),
     ...(normalizeTimestamp(raw.lastAdminActivityAt, "")
-      ? { lastAdminActivityAt: normalizeTimestamp(raw.lastAdminActivityAt, nowIso) }
+      ? {
+          lastAdminActivityAt: normalizeTimestamp(
+            raw.lastAdminActivityAt,
+            nowIso,
+          ),
+        }
       : {}),
     ...(normalizeTimestamp(raw.learnerLastReadAt, "")
       ? { learnerLastReadAt: normalizeTimestamp(raw.learnerLastReadAt, nowIso) }
@@ -344,9 +361,7 @@ export async function updateFeedbackInFirestore(
 
   await updateDoc(feedbackRef, {
     ...(nextStatus ? { status: nextStatus } : {}),
-    ...(payload.adminNote !== undefined
-      ? { adminNote: nextAdminNote }
-      : {}),
+    ...(payload.adminNote !== undefined ? { adminNote: nextAdminNote } : {}),
     ...(reply
       ? {
           messages: arrayUnion({
@@ -395,7 +410,9 @@ export async function updateFeedbackStatusInFirestore(
   return updateFeedbackInFirestore(feedbackId, payload);
 }
 
-export async function deleteFeedbackInFirestore(feedbackId: string): Promise<void> {
+export async function deleteFeedbackInFirestore(
+  feedbackId: string,
+): Promise<void> {
   await ensureFirebaseAdminAccess();
   const normalizedFeedbackId = normalizeString(feedbackId);
   if (!normalizedFeedbackId) {

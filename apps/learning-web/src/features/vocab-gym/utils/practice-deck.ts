@@ -26,11 +26,7 @@ function resolveLessonCourseRank(lesson: ILesson): [number, number, string] {
     return [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, lesson.course];
   }
 
-  return [
-    lesson.course.level,
-    lesson.course.order,
-    lesson.course._id,
-  ];
+  return [lesson.course.level, lesson.course.order, lesson.course._id];
 }
 
 function orderByPractice(
@@ -46,10 +42,13 @@ function orderByPractice(
     const savedIds = new Set(savedOrder);
     const remaining = items.filter((item) => !savedIds.has(item._id));
 
-    return [...ordered, ...orderByPractice(remaining, {
-      ...practice,
-      vocabularyOrder: undefined,
-    })];
+    return [
+      ...ordered,
+      ...orderByPractice(remaining, {
+        ...practice,
+        vocabularyOrder: undefined,
+      }),
+    ];
   }
 
   if (practice.orderMode !== "random") {

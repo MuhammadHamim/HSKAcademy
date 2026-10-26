@@ -75,10 +75,18 @@ export class AdminActivityController {
     @inject(ActivityService) private readonly activityService: ActivityService,
   ) {}
 
-  @Get("/", [requireAuth, requireAdmin, validateRequest(AdminActivityQuerySchema)])
+  @Get("/", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(AdminActivityQuerySchema),
+  ])
   async list(req: AuthRequest, res: Response) {
     const result = await this.activityService.list(req.query);
-    sendResponse(res, { statusCode: 200, data: result.data, meta: result.meta });
+    sendResponse(res, {
+      statusCode: 200,
+      data: result.data,
+      meta: result.meta,
+    });
   }
 
   @Get("/:userId", [
@@ -88,7 +96,10 @@ export class AdminActivityController {
     validateRequest(AdminActivityQuerySchema),
   ])
   async listUser(req: AuthRequest, res: Response) {
-    const data = await this.activityService.listUser(String(req.params.userId), req.query);
+    const data = await this.activityService.listUser(
+      String(req.params.userId),
+      req.query,
+    );
     sendResponse(res, { statusCode: 200, data });
   }
 }

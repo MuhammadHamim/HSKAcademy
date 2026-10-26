@@ -25,3 +25,4 @@ export const VocabGymPage = lazy(() => import("@/pages/VocabGymPage"));
 export const VocabGymPracticePage = lazy(
   () => import("@/pages/VocabGymPracticePage"),
 );
+export const UpdatesPage = lazy(() => import("@/pages/UpdatesPage"));

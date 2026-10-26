@@ -28,7 +28,10 @@ function stringValue(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export function testPaperSlugFromTitle(titleEn: string, titleZh: string): string {
+export function testPaperSlugFromTitle(
+  titleEn: string,
+  titleZh: string,
+): string {
   const source = titleEn.trim() || titleZh.trim();
   const asciiSlug = source
     .normalize("NFKD")

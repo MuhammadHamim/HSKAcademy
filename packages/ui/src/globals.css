@@ -508,3 +508,15 @@
 .editor-content.product-description {
   --foreground: var(--card-foreground);
 }
+.rich-text-prose p { margin: 0.7em 0; line-height: 1.8; }
+.rich-text-prose h1 { margin: 1.1em 0 0.5em; font-size: 1.65em; font-weight: 750; line-height: 1.25; letter-spacing: -0.025em; }
+.rich-text-prose h2 { margin: 1.1em 0 0.45em; font-size: 1.35em; font-weight: 700; line-height: 1.3; }
+.rich-text-prose ul, .rich-text-prose ol { margin: 0.75em 0; padding-left: 1.6em; }
+.rich-text-prose ul { list-style: disc; }
+.rich-text-prose ol { list-style: decimal; }
+.rich-text-prose li { margin: 0.25em 0; }
+.rich-text-prose blockquote { margin: 1em 0; border-left: 3px solid var(--primary); padding-left: 1em; color: var(--muted-foreground); }
+.rich-text-prose a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.rich-text-prose mark { border-radius: 0.2em; background: color-mix(in oklch, var(--primary) 22%, transparent); padding: 0.05em 0.15em; }
+.rich-text-prose hr { margin: 1.4em 0; border-color: var(--border); }
+.rich-text-prose p.is-editor-empty:first-child::before { float: left; height: 0; color: var(--muted-foreground); opacity: 0.6; content: attr(data-placeholder); pointer-events: none; }

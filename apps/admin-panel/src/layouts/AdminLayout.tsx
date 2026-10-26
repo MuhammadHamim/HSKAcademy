@@ -8,6 +8,7 @@ import {
   LogOut,
   MessageSquare,
   Activity,
+  BellRing,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAdminAuthStore } from "@/stores/auth-store";
@@ -107,6 +108,12 @@ const NAV_SECTIONS: NavSection[] = [
     icon: Activity,
     items: [{ to: "/activity", label: "Learner Activity" }],
   },
+  {
+    id: "communications",
+    label: "Communications",
+    icon: BellRing,
+    items: [{ to: "/announcements", label: "Updates & Guides" }],
+  },
 ];
 
 const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
@@ -123,6 +130,7 @@ const MOBILE_NAV_LINKS: Array<{ to: string; label: string }> = [
   { to: "/users", label: "Users" },
   { to: "/feedback", label: "Feedback" },
   { to: "/activity", label: "Activity" },
+  { to: "/announcements", label: "Updates" },
 ];
 
 const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
@@ -212,7 +220,7 @@ export function AdminLayout() {
     clear();
     void clearAdminFirebaseSession();
   };
-  const managerHiddenRoutes = ["/users", "/feedback", "/activity"];
+  const managerHiddenRoutes = ["/users", "/feedback", "/activity", "/announcements"];
   const visibleNavSections =
     accessLevel === "manager"
       ? NAV_SECTIONS.map((section) => ({
@@ -304,7 +312,7 @@ export function AdminLayout() {
 
   const managerRestricted =
     accessLevel === "manager" &&
-    ["/users", "/feedback", "/activity"].some((path) =>
+    ["/users", "/feedback", "/activity", "/announcements"].some((path) =>
       location.pathname.startsWith(path),
     );
 

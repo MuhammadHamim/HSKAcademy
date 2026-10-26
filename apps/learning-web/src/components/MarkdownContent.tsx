@@ -4,7 +4,8 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { cn } from "@repo/utils";
-import { noteSanitizeSchema } from "./markdown/sanitize-schema";
+import { noteSanitizeSchema, rehypeNoteStyleClasses } from "./markdown/sanitize-schema";
+import { toEmbedUrl } from "@repo/ui";
 
 type MarkdownContentProps = {
   markdown: string;
@@ -49,11 +50,32 @@ export function MarkdownContent({
     <div className={cn(MARKDOWN_STYLES, className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeRaw, [rehypeSanitize, noteSanitizeSchema]]}
+        rehypePlugins={[rehypeRaw, rehypeNoteStyleClasses, [rehypeSanitize, noteSanitizeSchema]]}
         components={{
           a: ({ node: _node, ...props }) => (
             <a {...props} target="_blank" rel="noreferrer noopener" />
           ),
+          iframe: ({ node: _node, src, ...props }) => {
+            const safeSrc = typeof src === "string" ? toEmbedUrl(src) : null;
+            return safeSrc ? (
+              <iframe
+                {...props}
+                src={safeSrc}
+                title="Embedded video"
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                className="my-4 aspect-video w-full rounded-xl border border-border"
+              />
+            ) : null;
+          },
+          span: ({ node: _node, className, children }) => {
+            const classes = typeof className === "string" ? className.split(/\s+/) : [];
+            const color = classes.find((value) => /^hsk-note-color-[\da-f]{6}$/i.test(value))?.slice(-6);
+            const backgroundColor = classes.find((value) => /^hsk-note-bg-[\da-f]{6}$/i.test(value))?.slice(-6);
+            const fontSize = classes.find((value) => /^hsk-note-size-(12|14|18|24)px$/.test(value))?.match(/\d+/)?.[0];
+            return <span className={className} style={{ color: color ? `#${color}` : undefined, backgroundColor: backgroundColor ? `#${backgroundColor}` : undefined, fontSize: fontSize ? `${fontSize}px` : undefined }}>{children}</span>;
+          },
         }}
       >
         {value}

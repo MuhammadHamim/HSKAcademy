@@ -1,0 +1,32 @@
+import { addDoc, collection, doc, getCountFromServer, getDocs, limit, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
+import { firestoreDb } from "@/lib/firebase/client";
+
+export type AnnouncementKind = "notice" | "feature" | "guide";
+export type Announcement = { id: string; title: string; body: string; kind: AnnouncementKind; published: boolean; createdAt?: { toDate: () => Date }; publishedAt?: { toDate: () => Date } };
+export type AnnouncementReader = { id: string; name: string; email: string; readAt?: { toDate: () => Date } };
+const announcements = collection(firestoreDb, "announcements");
+
+export async function listAnnouncements(): Promise<Announcement[]> {
+  const snapshot = await getDocs(query(announcements, orderBy("createdAt", "desc"), limit(50)));
+  return snapshot.docs.map((entry) => ({ id: entry.id, ...(entry.data() as Omit<Announcement, "id">) }));
+}
+
+export async function publishAnnouncement(input: Pick<Announcement, "title" | "body" | "kind">): Promise<void> {
+  await addDoc(announcements, { ...input, published: true, createdAt: serverTimestamp(), publishedAt: serverTimestamp() });
+}
+
+export async function archiveAnnouncement(id: string): Promise<void> {
+  await updateDoc(doc(firestoreDb, "announcements", id), { published: false });
+}
+
+export async function listAnnouncementReaders(id: string): Promise<{ readers: AnnouncementReader[]; totalCount: number }> {
+  const reads = collection(firestoreDb, "announcements", id, "reads");
+  const [snapshot, count] = await Promise.all([
+    getDocs(query(reads, orderBy("readAt", "desc"), limit(500))),
+    getCountFromServer(reads),
+  ]);
+  return {
+    readers: snapshot.docs.map((entry) => ({ id: entry.id, ...(entry.data() as Omit<AnnouncementReader, "id">) })),
+    totalCount: count.data().count,
+  };
+}

@@ -54,9 +54,10 @@ export const FontSize = Extension.create({
         ({ chain }) => {
           return chain()
             .setMark("textStyle", { fontSize: null })
-            .removeEmptyTextStyle()
+            
             .run();
         },
     };
   },
 });
+

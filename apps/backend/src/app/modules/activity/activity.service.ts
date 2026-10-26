@@ -262,7 +262,8 @@ export class ActivityService {
         sessionCount: row.sessionCount,
         lastActivityAt: row.lastActivityAt.toISOString(),
         isActive:
-          row.isActive && now - row.lastActivityAt.getTime() <= ACTIVE_WINDOW_MS,
+          row.isActive &&
+          now - row.lastActivityAt.getTime() <= ACTIVE_WINDOW_MS,
         currentContext: row.currentContext,
       })),
       meta: {

@@ -147,7 +147,8 @@ function compareLessons(
   right: VocabGymPracticeLessonOption,
   courseRankById: Map<ID, number>,
 ): number {
-  const leftCourseRank = courseRankById.get(left.courseId) ?? Number.MAX_SAFE_INTEGER;
+  const leftCourseRank =
+    courseRankById.get(left.courseId) ?? Number.MAX_SAFE_INTEGER;
   const rightCourseRank =
     courseRankById.get(right.courseId) ?? Number.MAX_SAFE_INTEGER;
 
@@ -252,12 +253,12 @@ function buildLessonSelectionLabel(options: {
 }
 
 export function normalizeIdList(values: ID[]): ID[] {
-  return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+  return Array.from(
+    new Set(values.map((value) => value.trim()).filter(Boolean)),
+  );
 }
 
-export function sanitizePracticeName(
-  value: string | null | undefined,
-): string {
+export function sanitizePracticeName(value: string | null | undefined): string {
   const cleaned = normalizeWhitespace(value ?? "");
   if (!cleaned) {
     return "";
@@ -332,7 +333,8 @@ export function validatePracticeLessonSelection(
     if (hasOutOfScopeLesson) {
       return {
         valid: false,
-        message: "One or more selected lessons are outside the selected courses.",
+        message:
+          "One or more selected lessons are outside the selected courses.",
       };
     }
 
@@ -364,7 +366,9 @@ export function validatePracticeLessonSelection(
   const orderedLessons = [...availableLessons].sort((left, right) => {
     return compareLessons(left, right, courseRankById);
   });
-  const startIndex = orderedLessons.findIndex((lesson) => lesson.id === startId);
+  const startIndex = orderedLessons.findIndex(
+    (lesson) => lesson.id === startId,
+  );
   const endIndex = orderedLessons.findIndex((lesson) => lesson.id === endId);
 
   if (startIndex < 0 || endIndex < 0) {

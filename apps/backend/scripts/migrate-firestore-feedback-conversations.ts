@@ -50,7 +50,11 @@ async function migrateFeedback() {
     const data = document.data();
     const patch: Record<string, unknown> = {};
 
-    if (data.status !== "new" && data.status !== "reviewed" && data.status !== "resolved") {
+    if (
+      data.status !== "new" &&
+      data.status !== "reviewed" &&
+      data.status !== "resolved"
+    ) {
       patch.status = "new";
     }
 

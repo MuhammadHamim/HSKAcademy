@@ -38,7 +38,10 @@ function stringValue(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export function testPaperSlugFromTitle(titleEn: string, titleZh: string): string {
+export function testPaperSlugFromTitle(
+  titleEn: string,
+  titleZh: string,
+): string {
   const source = titleEn.trim() || titleZh.trim();
   const asciiSlug = source
     .normalize("NFKD")
@@ -140,8 +143,7 @@ function mapPaper(id: string, raw: RawRecord): IAdminTestPaper | null {
   return {
     _id: id,
     course,
-    slug:
-      stringValue(raw.slug) || testPaperSlugFromTitle(titleEn, titleZh),
+    slug: stringValue(raw.slug) || testPaperSlugFromTitle(titleEn, titleZh),
     titleZh: titleZh || titleEn,
     titleEn: titleEn || titleZh,
     audioUrls: stringArray(raw.audioUrls),
@@ -215,12 +217,16 @@ export async function createAdminTestPaperData(
   const existing = await fetchAdminTestPaperData(normalized.course as string);
   const duplicate = existing.find(
     (paper) =>
-      normalizedTitle(paper.titleEn) === normalizedTitle(normalized.titleEn as string) ||
-      normalizedTitle(paper.titleZh) === normalizedTitle(normalized.titleZh as string) ||
+      normalizedTitle(paper.titleEn) ===
+        normalizedTitle(normalized.titleEn as string) ||
+      normalizedTitle(paper.titleZh) ===
+        normalizedTitle(normalized.titleZh as string) ||
       paper.slug === normalized.slug,
   );
   if (duplicate) {
-    throw new Error("A test paper with this title already exists in this course.");
+    throw new Error(
+      "A test paper with this title already exists in this course.",
+    );
   }
   const paperRef = doc(collection(firestoreDb, TEST_PAPER_COLLECTION));
   const items = (normalized.items as RawRecord[]).map((item, index) => ({
@@ -250,12 +256,16 @@ export async function updateAdminTestPaperData(
     (paper) =>
       paper._id !== normalizedId &&
       paper.course === normalized.course &&
-      (normalizedTitle(paper.titleEn) === normalizedTitle(normalized.titleEn as string) ||
-        normalizedTitle(paper.titleZh) === normalizedTitle(normalized.titleZh as string) ||
+      (normalizedTitle(paper.titleEn) ===
+        normalizedTitle(normalized.titleEn as string) ||
+        normalizedTitle(paper.titleZh) ===
+          normalizedTitle(normalized.titleZh as string) ||
         paper.slug === normalized.slug),
   );
   if (duplicate) {
-    throw new Error("A test paper with this title already exists in this course.");
+    throw new Error(
+      "A test paper with this title already exists in this course.",
+    );
   }
   const items = (normalized.items as RawRecord[]).map((item, index) => ({
     ...item,

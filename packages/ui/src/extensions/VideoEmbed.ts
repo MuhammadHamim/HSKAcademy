@@ -33,10 +33,20 @@ export function toEmbedUrl(rawUrl: string): string | null {
       return `https://www.youtube-nocookie.com/embed/${videoId}`;
     }
 
+    if (url.hostname === "www.youtube-nocookie.com") {
+      const videoId = url.pathname.match(/^\/embed\/([\w-]+)$/)?.[1];
+      return videoId ? `https://www.youtube-nocookie.com/embed/${videoId}` : null;
+    }
+
     if (url.hostname === "vimeo.com" || url.hostname === "www.vimeo.com") {
       const videoId = url.pathname.replace(/^\//, "");
       if (!videoId) return null;
       return `https://player.vimeo.com/video/${videoId}`;
+    }
+
+    if (url.hostname === "player.vimeo.com") {
+      const videoId = url.pathname.match(/^\/video\/(\d+)$/)?.[1];
+      return videoId ? `https://player.vimeo.com/video/${videoId}` : null;
     }
 
     return null;

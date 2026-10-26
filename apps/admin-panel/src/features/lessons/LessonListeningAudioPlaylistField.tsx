@@ -190,11 +190,15 @@ export function LessonListeningAudioPlaylistField<TValues extends FieldValues>({
 
     for (const file of filesToUpload) {
       try {
-        const response = await uploadAdminLargeListeningAudioData(file, accessToken, {
-          mediaType: "audio",
-          source: "admin-panel",
-          purpose: LESSON_LISTENING_UPLOAD_PURPOSE,
-        });
+        const response = await uploadAdminLargeListeningAudioData(
+          file,
+          accessToken,
+          {
+            mediaType: "audio",
+            source: "admin-panel",
+            purpose: LESSON_LISTENING_UPLOAD_PURPOSE,
+          },
+        );
 
         uploadedUrls.push(response.url);
       } catch (error) {
