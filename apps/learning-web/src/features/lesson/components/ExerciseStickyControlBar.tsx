@@ -126,13 +126,13 @@ export function ExerciseStickyControlBar({
   }
 
   return (
-    <div className="sticky top-18 z-50 sm:top-19">
+    <div className="sticky top-19 z-50 w-full sm:top-20">
       <div className="mx-auto w-fit max-w-[calc(100vw-1rem)] overflow-x-auto overscroll-x-contain rounded-full [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-1 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl touch-pan-x dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] sm:gap-1.5 sm:p-1.5">
+        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border-[0.5px] border-lime-600 bg-gradient-to-br from-primary/20 via-card/65 to-card/45 p-1 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl touch-pan-x dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] sm:gap-1.5 sm:p-1.5">
           {showAudioControl ? (
             <button
               type="button"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sky-300/80 bg-sky-50 text-sky-800 shadow-sm transition duration-200 hover:-translate-y-px hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/20 dark:focus-visible:ring-offset-stone-950 sm:h-8 sm:w-8"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-sky-300/80 bg-sky-50 text-sky-800 shadow-sm transition duration-200 hover:-translate-y-px hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/20 dark:focus-visible:ring-offset-stone-950 sm:h-7 sm:w-7"
               onClick={() => {
                 onToggleAudio?.();
               }}
@@ -157,7 +157,7 @@ export function ExerciseStickyControlBar({
               <button
                 type="button"
                 ref={textSizeButtonRef}
-                className="inline-flex h-8 shrink-0 select-none items-center gap-1.5 rounded-full border border-stone-200/90 bg-stone-100/90 px-3 text-xs font-semibold text-stone-700 shadow-sm transition duration-200 hover:-translate-y-px hover:border-stone-300 hover:bg-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/8 dark:text-stone-100 dark:hover:border-white/20 dark:hover:bg-white/12 dark:focus-visible:ring-offset-stone-950"
+                className="inline-flex h-7 shrink-0 select-none items-center gap-1.5 rounded-full border border-stone-200/90 bg-stone-100/90 px-3 text-xs font-semibold text-stone-700 shadow-sm transition duration-200 hover:-translate-y-px hover:border-stone-300 hover:bg-white hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/8 dark:text-stone-100 dark:hover:border-white/20 dark:hover:bg-white/12 dark:focus-visible:ring-offset-stone-950"
                 onClick={toggleTextSizeSlider}
                 aria-expanded={showTextSizeSlider}
                 aria-controls="exercise-text-size-slider"
@@ -217,7 +217,7 @@ export function ExerciseStickyControlBar({
               type="button"
               key={toggle.id}
               className={[
-                "inline-flex h-8 shrink-0 select-none items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tracking-[-0.01em] transition duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 active:scale-[0.97] dark:focus-visible:ring-offset-stone-950",
+                "inline-flex h-7 shrink-0 select-none items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tracking-[-0.01em] transition duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 active:scale-[0.97] dark:focus-visible:ring-offset-stone-950",
                 toggle.checked
                   ? "border-stone-950 bg-stone-950 text-white shadow-[0_3px_10px_-4px_rgba(15,23,42,0.65),inset_0_1px_0_rgba(255,255,255,0.18)] hover:-translate-y-px hover:bg-stone-800 dark:border-white dark:bg-white dark:text-stone-950 dark:shadow-[0_3px_12px_-4px_rgba(255,255,255,0.35)] dark:hover:bg-stone-200"
                   : "border-transparent bg-transparent text-stone-600 hover:border-stone-200/80 hover:bg-white/90 hover:text-stone-950 hover:shadow-sm dark:text-stone-300 dark:hover:border-white/10 dark:hover:bg-white/10 dark:hover:text-white",
