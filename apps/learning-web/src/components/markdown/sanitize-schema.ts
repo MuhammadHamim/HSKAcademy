@@ -49,7 +49,7 @@ function applySafeNoteStyles(node: unknown): void {
       : [];
     const color = style.match(/(?:^|;)\s*color\s*:\s*(#[\da-f]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i)?.[1];
     const background = style.match(/(?:^|;)\s*background-color\s*:\s*(#[\da-f]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i)?.[1];
-    const fontSize = style.match(/(?:^|;)\s*font-size\s*:\s*(12|14|18|24)px/i)?.[1];
+    const fontSize = style.match(/(?:^|;)\s*font-size\s*:\s*(12|14|18|24|30|36|48|60)px/i)?.[1];
     const colorToken = color ? toSafeColorToken(color) : null;
     const backgroundToken = background ? toSafeColorToken(background) : null;
     if (colorToken) classes.push(`hsk-note-color-${colorToken}`);

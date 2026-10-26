@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NotebookPen, PencilLine, Plus, Trash2 } from "lucide-react";
-import { isRichTextEmpty } from "@repo/ui";
+import { isRichTextEmpty, RichTextContent } from "@repo/ui";
 import { MarkdownContent } from "@/components/MarkdownContent";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { grammarNoteToEditorHtml } from "../utils/grammar-note-format";
@@ -14,13 +14,13 @@ type GrammarNotePanelProps = {
 };
 
 const ACTION_BUTTON_CLASS =
-  "inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-amber-300/90 bg-white px-2 text-[11px] font-semibold text-amber-900 transition-colors hover:border-amber-400 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50 dark:border-amber-500/40 dark:bg-card dark:text-amber-100 dark:hover:bg-amber-500/15";
+  "inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
 const DANGER_BUTTON_CLASS =
-  "inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-red-300 bg-white px-2 text-[11px] font-semibold text-red-700 transition-colors hover:border-red-400 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 dark:border-red-500/40 dark:bg-card dark:text-red-200 dark:hover:bg-red-500/15";
+  "inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-destructive/25 bg-card px-2.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40";
 
 const ADD_BUTTON_CLASS =
-  "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber-800 bg-amber-700 px-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50 dark:border-amber-400/60 dark:bg-amber-600 dark:text-amber-50 dark:hover:bg-amber-500";
+  "inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50";
 
 function formatUpdatedAt(value: string): string {
   const date = new Date(value);
@@ -102,19 +102,19 @@ export function GrammarNotePanel({
   return (
     <section
       aria-label={`Note for ${grammarPointTitle}`}
-      className="grid gap-2.5 rounded-md border border-amber-200/90 bg-linear-to-br from-amber-50/80 via-white to-amber-50/40 p-3 shadow-sm dark:border-amber-500/30 dark:from-amber-950/30 dark:via-card dark:to-amber-950/15"
+      className="grid min-w-0 gap-2.5 rounded-xl border border-border/50 bg-card/75 p-3 shadow-sm sm:p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-amber-300/90 bg-white/90 text-amber-800 shadow-sm dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary shadow-sm">
             <NotebookPen className="h-4 w-4" aria-hidden />
           </span>
 
           <div className="grid min-w-0 gap-0.5">
-            <h4 className="text-sm font-black tracking-tight text-amber-950 dark:text-amber-100">
+            <h4 className="text-sm font-black tracking-tight text-foreground">
               My note
             </h4>
-            <p className="text-[11px] leading-tight text-stone-500 dark:text-muted-foreground">
+            <p className="text-[11px] leading-tight text-muted-foreground">
               {note
                 ? `Saved ${formatUpdatedAt(note.updatedAt)} · stored in this browser`
                 : "Saved locally in this browser only"}
@@ -144,7 +144,7 @@ export function GrammarNotePanel({
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={startEditing}
@@ -181,15 +181,17 @@ export function GrammarNotePanel({
           onChange={setDraft}
           onSave={handleSave}
           onCancel={cancelEditing}
-          placeholder="Write a note in Markdown — examples, formulas, or a memory trick…"
+          placeholder="Add examples, formulas, or a memory trick…"
         />
       ) : note ? (
-        <div className="rounded-md border border-amber-200/80 bg-white/85 px-3 py-2 dark:border-amber-500/25 dark:bg-card/80">
-          <MarkdownContent markdown={note.markdown} />
+        <div className="min-w-0 overflow-x-auto rounded-xl border border-border/50 bg-card p-3 shadow-sm sm:p-4">
+          {/^\s*</.test(note.markdown) && !note.markdown.includes("hsk-note-")
+            ? <RichTextContent value={note.markdown} className="break-words [overflow-wrap:anywhere]" />
+            : <MarkdownContent markdown={note.markdown} />}
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-amber-300/90 bg-white/55 px-3 py-2.5 dark:border-amber-500/35 dark:bg-card/50">
-          <p className="text-xs leading-relaxed text-stone-600 dark:text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             Add a Markdown note to remember this grammar point.
           </p>
           <button

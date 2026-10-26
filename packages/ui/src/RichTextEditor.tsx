@@ -41,6 +41,10 @@ const FONT_SIZES = [
   { label: "14px", value: "14px" },
   { label: "18px", value: "18px" },
   { label: "24px", value: "24px" },
+  { label: "30px", value: "30px" },
+  { label: "36px", value: "36px" },
+  { label: "48px", value: "48px" },
+  { label: "60px", value: "60px" },
 ] as const;
 
 export function isRichTextEmpty(value: string): boolean {
@@ -75,7 +79,7 @@ function ToolbarButton({
       }}
       disabled={disabled}
       title={title}
-      className={`flex h-7 w-7 items-center justify-center rounded text-xs transition-all ${
+      className={`flex h-8 w-8 items-center justify-center rounded text-xs transition-all sm:h-7 sm:w-7 ${
         active
           ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -328,7 +332,7 @@ export function RichTextEditor({
     editorProps: {
       attributes: {
         class:
-          "min-h-[320px] max-h-[600px] overflow-y-auto px-6 py-5 text-sm outline-none product-description editor-content rich-text-prose",
+          "min-h-[240px] max-h-[60vh] overflow-x-auto overflow-y-auto break-words [overflow-wrap:anywhere] px-3 py-4 text-sm outline-none product-description editor-content rich-text-prose sm:min-h-[320px] sm:max-h-[600px] sm:px-6 sm:py-5",
       },
       transformPastedHTML(html: string): string {
         const element = document.createElement("div");
@@ -534,9 +538,9 @@ export function RichTextEditor({
       <SelectionBubble editor={editor} onLinkClick={openLinkPopover} />
 
       <div
-        className={`w-full min-w-0 max-w-full overflow-hidden rounded-md border border-border/40 bg-card shadow-sm transition-all focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10 ${className ?? ""}`}
+        className={`w-full min-w-0 max-w-full overflow-visible rounded-xl border border-border/50 bg-card shadow-sm transition-all focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10 ${className ?? ""}`}
       >
-        <div className="flex max-w-full flex-wrap items-center gap-0.5 border-b border-border/40 bg-muted/30 px-2 py-1.5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 border-b border-border/50 bg-muted/30 px-2 py-2 sm:gap-0.5 sm:py-1.5">
           <ToolbarButton
             onClick={() => editor.chain().focus().undo().run()}
             disabled={!editor.can().undo()}
@@ -568,7 +572,7 @@ export function RichTextEditor({
                   .run();
               }
             }}
-            className="h-7 rounded border border-border/40 bg-card px-1.5 text-[11px] font-semibold text-foreground outline-none focus:border-primary/60 cursor-pointer"
+            className="h-8 max-w-full rounded border border-border/40 bg-card px-1.5 text-[11px] font-semibold text-foreground outline-none focus:border-primary/60 cursor-pointer sm:h-7"
             title="Block Type"
           >
             <option value="">Paragraph</option>
@@ -589,7 +593,7 @@ export function RichTextEditor({
                 editor.chain().focus().unsetFontSize().run();
               }
             }}
-            className="h-7 w-22.5 rounded border border-border/40 bg-card px-1.5 text-[11px] text-foreground outline-none focus:border-primary/60 cursor-pointer"
+            className="h-8 w-[4.5rem] rounded border border-border/40 bg-card px-1.5 text-[11px] text-foreground outline-none focus:border-primary/60 cursor-pointer sm:h-7 sm:w-[5.5rem]"
             title="Font Size (px)"
           >
             <option value="">Default</option>
@@ -821,7 +825,7 @@ export function RichTextEditor({
         </div>
 
         {linkOpen && (
-          <div className="flex items-center gap-2 border-b border-border/40 bg-muted/20 px-3 py-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border/40 bg-muted/20 px-3 py-2">
             <LinkIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <input
               ref={linkInputRef}
@@ -833,12 +837,12 @@ export function RichTextEditor({
                 if (e.key === "Escape") setLinkOpen(false);
               }}
               placeholder="https://example.com"
-              className="flex-1 rounded border border-border/40 bg-background px-2.5 py-1 text-xs outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
+              className="min-w-[10rem] flex-1 rounded border border-border/40 bg-background px-2.5 py-2 text-xs outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
             />
             <button
               type="button"
               onClick={applyLink}
-              className="flex h-6 shrink-0 items-center gap-1 rounded bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground hover:opacity-90"
+              className="flex h-8 shrink-0 items-center gap-1 rounded bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground hover:opacity-90"
             >
               <Check className="h-3 w-3" /> Apply
             </button>
@@ -846,7 +850,7 @@ export function RichTextEditor({
               <button
                 type="button"
                 onClick={removeLink}
-                className="flex h-6 shrink-0 items-center gap-1 rounded bg-destructive/10 px-2.5 text-[11px] font-semibold text-destructive hover:bg-destructive/20"
+              className="flex h-8 shrink-0 items-center gap-1 rounded bg-destructive/10 px-2.5 text-[11px] font-semibold text-destructive hover:bg-destructive/20"
               >
                 <Trash2 className="h-3 w-3" /> Remove
               </button>
@@ -862,7 +866,7 @@ export function RichTextEditor({
         )}
 
         {videoOpen && (
-          <div className="flex items-center gap-2 border-b border-border/40 bg-muted/20 px-3 py-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border/40 bg-muted/20 px-3 py-2">
             <Video className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <input
               ref={videoInputRef}
@@ -874,12 +878,12 @@ export function RichTextEditor({
                 if (e.key === "Escape") setVideoOpen(false);
               }}
               placeholder="YouTube or Vimeo URL..."
-              className="flex-1 rounded border border-border/40 bg-background px-2.5 py-1 text-xs outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
+              className="min-w-[10rem] flex-1 rounded border border-border/40 bg-background px-2.5 py-2 text-xs outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/20"
             />
             <button
               type="button"
               onClick={insertVideo}
-              className="flex h-6 shrink-0 items-center gap-1 rounded bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground hover:opacity-90"
+              className="flex h-8 shrink-0 items-center gap-1 rounded bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground hover:opacity-90"
             >
               <Check className="h-3 w-3" /> Embed
             </button>

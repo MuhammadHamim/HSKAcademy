@@ -32,12 +32,14 @@ export const NOTE_CLASS_GROUPS = {
 } as const;
 
 export const NOTE_FONT_SIZES: readonly NoteFontSizeOption[] = [
-  { id: "sm", label: "Small", className: "hsk-note-size-sm" },
-  { id: "base", label: "Normal", className: null },
-  { id: "lg", label: "Large", className: "hsk-note-size-lg" },
-  { id: "xl", label: "Extra large", className: "hsk-note-size-xl" },
-  { id: "2xl", label: "Huge", className: "hsk-note-size-2xl" },
-  { id: "3xl", label: "Giant", className: "hsk-note-size-3xl" },
+  { id: "12px", label: "12px", className: "hsk-note-size-12px" },
+  { id: "14px", label: "14px", className: "hsk-note-size-14px" },
+  { id: "18px", label: "18px", className: "hsk-note-size-18px" },
+  { id: "24px", label: "24px", className: "hsk-note-size-24px" },
+  { id: "30px", label: "30px", className: "hsk-note-size-30px" },
+  { id: "36px", label: "36px", className: "hsk-note-size-36px" },
+  { id: "48px", label: "48px", className: "hsk-note-size-48px" },
+  { id: "60px", label: "60px", className: "hsk-note-size-60px" },
 ];
 
 export const NOTE_FONT_FAMILIES: readonly NoteFontFamilyOption[] = [

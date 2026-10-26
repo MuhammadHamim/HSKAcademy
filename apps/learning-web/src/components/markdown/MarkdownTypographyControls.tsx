@@ -34,7 +34,7 @@ export function MarkdownTypographyControls({
   onFormat,
 }: MarkdownTypographyControlsProps) {
   const [blockStyle, setBlockStyle] = useState<MarkdownBlockStyle>("paragraph");
-  const [fontSizeId, setFontSizeId] = useState("base");
+  const [fontSizeId, setFontSizeId] = useState("14px");
   const [fontFamilyId, setFontFamilyId] = useState("default");
 
   const handleBlockStyleChange = (value: string) => {

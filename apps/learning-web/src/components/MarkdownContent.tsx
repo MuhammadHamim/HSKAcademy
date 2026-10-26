@@ -73,7 +73,7 @@ export function MarkdownContent({
             const classes = typeof className === "string" ? className.split(/\s+/) : [];
             const color = classes.find((value) => /^hsk-note-color-[\da-f]{6}$/i.test(value))?.slice(-6);
             const backgroundColor = classes.find((value) => /^hsk-note-bg-[\da-f]{6}$/i.test(value))?.slice(-6);
-            const fontSize = classes.find((value) => /^hsk-note-size-(12|14|18|24)px$/.test(value))?.match(/\d+/)?.[0];
+            const fontSize = classes.find((value) => /^hsk-note-size-(12|14|18|24|30|36|48|60)px$/.test(value))?.match(/\d+/)?.[0];
             return <span className={className} style={{ color: color ? `#${color}` : undefined, backgroundColor: backgroundColor ? `#${backgroundColor}` : undefined, fontSize: fontSize ? `${fontSize}px` : undefined }}>{children}</span>;
           },
         }}
