@@ -65,8 +65,13 @@ export const VideoEmbed = Node.create({
     return {
       src: {
         default: null,
-        parseHTML: (element) => element.getAttribute("src"),
-        renderHTML: (attributes) => ({ src: attributes.src }),
+        parseHTML: (element) => {
+          const src = element.getAttribute("src");
+          return src ? toEmbedUrl(src) : null;
+        },
+        renderHTML: (attributes) => ({
+          src: typeof attributes.src === "string" ? toEmbedUrl(attributes.src) : null,
+        }),
       },
     };
   },

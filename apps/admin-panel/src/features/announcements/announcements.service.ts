@@ -2,7 +2,7 @@ import { addDoc, collection, doc, getCountFromServer, getDocs, limit, orderBy, q
 import { firestoreDb } from "@/lib/firebase/client";
 
 export type AnnouncementKind = "notice" | "feature" | "guide";
-export type Announcement = { id: string; title: string; body: string; kind: AnnouncementKind; published: boolean; createdAt?: { toDate: () => Date }; publishedAt?: { toDate: () => Date } };
+export type Announcement = { id: string; title: string; body: string; kind: AnnouncementKind; published: boolean; deleted?: boolean; createdAt?: { toDate: () => Date }; publishedAt?: { toDate: () => Date } };
 export type AnnouncementReader = { id: string; name: string; email: string; readAt?: { toDate: () => Date } };
 const announcements = collection(firestoreDb, "announcements");
 
@@ -24,6 +24,19 @@ export async function publishAnnouncement(input: Pick<Announcement, "title" | "b
 
 export async function archiveAnnouncement(id: string): Promise<void> {
   await updateDoc(doc(firestoreDb, "announcements", id), { published: false });
+}
+
+export async function updateAnnouncement(id: string, input: Pick<Announcement, "title" | "body" | "kind">): Promise<void> {
+  await updateDoc(doc(firestoreDb, "announcements", id), { ...input, updatedAt: serverTimestamp() });
+}
+
+/** Remove a post from learner feeds while retaining readership analytics. */
+export async function deleteAnnouncement(id: string): Promise<void> {
+  await updateDoc(doc(firestoreDb, "announcements", id), {
+    published: false,
+    deleted: true,
+    deletedAt: serverTimestamp(),
+  });
 }
 
 export async function listAnnouncementReaders(id: string): Promise<{ readers: AnnouncementReader[]; totalCount: number }> {
