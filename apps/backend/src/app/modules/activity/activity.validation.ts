@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const ContextSchema = z
   .object({
+    deviceCategory: z
+      .enum(["mobile", "tablet", "desktop", "unknown"])
+      .optional(),
+    clientType: z.enum(["app", "browser"]).optional(),
     routePath: z.string().trim().max(240).optional(),
     courseId: z.string().trim().max(120).optional(),
     courseSlug: z.string().trim().max(160).optional(),

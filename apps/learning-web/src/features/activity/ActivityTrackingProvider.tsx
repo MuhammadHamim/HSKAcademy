@@ -15,6 +15,7 @@ import {
   startLearnerActivity,
   syncQueuedLearnerActivity,
 } from "./activity.service";
+import { getActivityClientContext } from "./activity-client-context";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const IDLE_TIMEOUT_MS = 6 * 60 * 1000;
@@ -37,7 +38,11 @@ export function ActivityTrackingProvider({
   const { firebaseUser, isAdmin, isAuthenticated, refreshIdToken } = useAuth();
   const sessionIdRef = useRef<string | null>(null);
   const sessionStartedRef = useRef(false);
-  const contextRef = useRef<LearnerActivityContext>({ routePath });
+  const clientContextRef = useRef(getActivityClientContext());
+  const contextRef = useRef<LearnerActivityContext>({
+    ...clientContextRef.current,
+    routePath,
+  });
   const tokenRef = useRef<string | null>(null);
   const lastInteractionAtRef = useRef(Date.now());
 
@@ -72,7 +77,7 @@ export function ActivityTrackingProvider({
   );
 
   useEffect(() => {
-    contextRef.current = { routePath };
+    contextRef.current = { ...clientContextRef.current, routePath };
   }, [routePath]);
 
   useEffect(() => {

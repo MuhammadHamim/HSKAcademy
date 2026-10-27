@@ -7,6 +7,11 @@ import type {
 
 const ActivityContextSchema = new Schema<ActivityContext>(
   {
+    deviceCategory: {
+      type: String,
+      enum: ["mobile", "tablet", "desktop", "unknown"],
+    },
+    clientType: { type: String, enum: ["app", "browser"] },
     routePath: { type: String, trim: true, maxlength: 240 },
     courseId: { type: String, trim: true, maxlength: 120 },
     courseSlug: { type: String, trim: true, maxlength: 160 },

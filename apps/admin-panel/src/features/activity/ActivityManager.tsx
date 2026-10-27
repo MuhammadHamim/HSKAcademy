@@ -79,6 +79,20 @@ function currentContextLabel(
     : context.routePath || "General visit";
 }
 
+function clientLabel(
+  context?: AdminActivitySummary["currentContext"],
+): string | null {
+  if (!context?.deviceCategory || !context.clientType) return null;
+  const device = {
+    mobile: "Mobile",
+    tablet: "Tablet",
+    desktop: "Desktop",
+    unknown: "Unknown device",
+  }[context.deviceCategory];
+  const client = context.clientType === "app" ? "Installed app" : "Browser";
+  return `${device} · ${client}`;
+}
+
 export function ActivityManager({ accessToken }: ActivityManagerProps) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -230,6 +244,11 @@ export function ActivityManager({ accessToken }: ActivityManagerProps) {
                         <span className="block truncate text-xs text-muted-foreground">
                           {summary.userEmail}
                         </span>
+                        {clientLabel(summary.currentContext) ? (
+                          <span className="mt-1 inline-flex rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                            {clientLabel(summary.currentContext)}
+                          </span>
+                        ) : null}
                         <span className="block truncate text-xs text-muted-foreground">
                           {currentContextLabel(summary.currentContext)}
                         </span>

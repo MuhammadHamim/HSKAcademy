@@ -9,7 +9,16 @@ export type ActivitySection =
   | "exercises"
   | "other";
 
+export type ActivityDeviceCategory =
+  | "mobile"
+  | "tablet"
+  | "desktop"
+  | "unknown";
+export type ActivityClientType = "app" | "browser";
+
 export interface ActivityContext {
+  deviceCategory?: ActivityDeviceCategory;
+  clientType?: ActivityClientType;
   routePath?: string;
   courseId?: string;
   courseSlug?: string;
