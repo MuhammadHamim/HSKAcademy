@@ -389,6 +389,11 @@ function ActivityDetails({
               {formatDate(session.startedAt)} to{" "}
               {formatDate(session.endedAt ?? session.lastActivityAt)}
             </span>
+            {clientLabel(session.currentContext ?? session.segments[0]) ? (
+              <span className="rounded-full border border-border px-2 py-0.5">
+                {clientLabel(session.currentContext ?? session.segments[0])}
+              </span>
+            ) : null}
             <strong className="text-foreground">
               {formatDuration(session.durationSeconds)}
             </strong>
