@@ -118,6 +118,9 @@ export class ActivityService {
     input: ActivityWriteInput,
   ) {
     const now = new Date();
+    const userEmail =
+      user.email.trim().toLowerCase() || `${user._id}@learner.invalid`;
+    const userName = user.name.trim() || userEmail;
     const existing = await ActivitySessionModel.findOne({
       sessionId: input.sessionId,
       userId: user._id,
@@ -127,8 +130,8 @@ export class ActivityService {
     const session = await ActivitySessionModel.create({
       sessionId: input.sessionId,
       userId: user._id,
-      userName: user.name,
-      userEmail: user.email,
+      userName,
+      userEmail,
       startedAt: now,
       lastActivityAt: now,
       durationSeconds: 0,
@@ -148,8 +151,8 @@ export class ActivityService {
       {
         $setOnInsert: { totalSeconds: 0, sessionCount: 0, isActive: true },
         $set: {
-          userName: user.name,
-          userEmail: user.email,
+          userName,
+          userEmail,
           lastActivityAt: now,
           isActive: true,
           currentContext: cleanContext(input.context),

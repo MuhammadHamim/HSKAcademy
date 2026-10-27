@@ -36,6 +36,7 @@ export function ActivityTrackingProvider({
 }) {
   const { firebaseUser, isAdmin, isAuthenticated, refreshIdToken } = useAuth();
   const sessionIdRef = useRef<string | null>(null);
+  const sessionStartedRef = useRef(false);
   const contextRef = useRef<LearnerActivityContext>({ routePath });
   const tokenRef = useRef<string | null>(null);
   const lastInteractionAtRef = useRef(Date.now());
@@ -44,21 +45,31 @@ export function ActivityTrackingProvider({
     lastInteractionAtRef.current = Date.now();
   }, []);
 
-  const updateContext = useCallback((context: LearnerActivityContext) => {
-    markInteraction();
-    contextRef.current = { ...contextRef.current, ...context };
-    if (
-      document.visibilityState === "visible" &&
-      sessionIdRef.current
-    ) {
-      void heartbeatLearnerActivity(
-        sessionIdRef.current,
-        contextRef.current,
-        tokenRef.current ?? "",
-        firebaseUser?.uid ?? "",
-      ).catch(() => undefined);
-    }
-  }, [firebaseUser?.uid, markInteraction]);
+  const updateContext = useCallback(
+    (context: LearnerActivityContext) => {
+      markInteraction();
+      contextRef.current = { ...contextRef.current, ...context };
+      if (
+        document.visibilityState === "visible" &&
+        sessionIdRef.current &&
+        sessionStartedRef.current
+      ) {
+        void heartbeatLearnerActivity(
+          sessionIdRef.current,
+          contextRef.current,
+          tokenRef.current ?? "",
+          firebaseUser?.uid ?? "",
+        )
+          .then((succeeded) => {
+            if (!succeeded) sessionStartedRef.current = false;
+          })
+          .catch(() => {
+            sessionStartedRef.current = false;
+          });
+      }
+    },
+    [firebaseUser?.uid, markInteraction],
+  );
 
   useEffect(() => {
     contextRef.current = { routePath };
@@ -67,11 +78,13 @@ export function ActivityTrackingProvider({
   useEffect(() => {
     if (!isAuthenticated || isAdmin || !firebaseUser) {
       sessionIdRef.current = null;
+      sessionStartedRef.current = false;
       tokenRef.current = null;
       return;
     }
 
     let disposed = false;
+    sessionStartedRef.current = false;
     const sessionId = crypto.randomUUID();
     sessionIdRef.current = sessionId;
 
@@ -93,26 +106,39 @@ export function ActivityTrackingProvider({
       if (!isVisible || !isRecentlyActive) return;
       const token = await resolveToken();
       if (!sessionIdRef.current) return;
-      await heartbeatLearnerActivity(
+      if (!sessionStartedRef.current && token) {
+        sessionStartedRef.current = await startLearnerActivity(
+          sessionId,
+          contextRef.current,
+          token,
+          firebaseUser.uid,
+        );
+      }
+      if (!sessionStartedRef.current) return;
+      const heartbeatSucceeded = await heartbeatLearnerActivity(
         sessionId,
         contextRef.current,
         token ?? "",
         firebaseUser.uid,
         resume,
-      ).catch(() => undefined);
+      ).catch(() => false);
+      if (!heartbeatSucceeded) sessionStartedRef.current = false;
     };
 
     void resolveToken().then((token) => {
       if (disposed) return;
       if (token) void syncQueuedLearnerActivity(token, firebaseUser.uid);
+      if (!token) return;
       void startLearnerActivity(
         sessionId,
         contextRef.current,
-        token ?? "",
+        token,
         firebaseUser.uid,
-      ).catch(
-        () => undefined,
-      );
+      )
+        .then((started) => {
+          if (!disposed) sessionStartedRef.current = started;
+        })
+        .catch(() => undefined);
     });
 
     const intervalId = window.setInterval(() => {
@@ -134,7 +160,7 @@ export function ActivityTrackingProvider({
 
     const end = () => {
       const token = tokenRef.current;
-      if (disposed) return;
+      if (disposed || !sessionStartedRef.current) return;
       void endLearnerActivity(
         sessionId,
         contextRef.current,
@@ -164,6 +190,7 @@ export function ActivityTrackingProvider({
       window.removeEventListener("pagehide", end);
       end();
       disposed = true;
+      sessionStartedRef.current = false;
       if (sessionIdRef.current === sessionId) sessionIdRef.current = null;
     };
   }, [

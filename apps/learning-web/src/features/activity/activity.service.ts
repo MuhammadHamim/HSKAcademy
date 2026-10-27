@@ -41,12 +41,12 @@ async function sendActivityRequest(
     context: LearnerActivityContext;
     resume?: boolean;
   },
-): Promise<void> {
+): Promise<boolean> {
   const baseUrl = resolveActivityApiBaseUrl();
-  if (!baseUrl) return;
+  if (!baseUrl) return false;
   if (!token) {
     await enqueueActivityRequest(path, ownerId, payload);
-    return;
+    return false;
   }
 
   try {
@@ -59,12 +59,13 @@ async function sendActivityRequest(
       },
       body: JSON.stringify(payload),
     });
-    if (response.ok) return;
+    if (response.ok) return true;
   } catch {
     // Keep the event locally and retry when connectivity returns.
   }
 
   await enqueueActivityRequest(path, ownerId, payload);
+  return false;
 }
 
 type QueuedActivityRequest = {
@@ -142,7 +143,8 @@ export async function syncQueuedLearnerActivity(
       .transaction(ACTIVITY_STORE_NAME, "readonly")
       .objectStore(ACTIVITY_STORE_NAME)
       .getAll();
-    request.onsuccess = () => resolve(request.result as QueuedActivityRequest[]);
+    request.onsuccess = () =>
+      resolve(request.result as QueuedActivityRequest[]);
     request.onerror = () => resolve([]);
   });
   const ownedRecords = records
@@ -176,7 +178,7 @@ export function startLearnerActivity(
   context: LearnerActivityContext,
   token: string,
   ownerId: string,
-): Promise<void> {
+): Promise<boolean> {
   return sendActivityRequest("/activity/sessions", token, ownerId, {
     sessionId,
     context,
@@ -189,7 +191,7 @@ export function heartbeatLearnerActivity(
   token: string,
   ownerId: string,
   resume = false,
-): Promise<void> {
+): Promise<boolean> {
   return sendActivityRequest(
     `/activity/sessions/${sessionId}/heartbeat`,
     token,
@@ -207,9 +209,14 @@ export function endLearnerActivity(
   context: LearnerActivityContext,
   token: string,
   ownerId: string,
-): Promise<void> {
-  return sendActivityRequest(`/activity/sessions/${sessionId}/end`, token, ownerId, {
-    sessionId,
-    context,
-  });
+): Promise<boolean> {
+  return sendActivityRequest(
+    `/activity/sessions/${sessionId}/end`,
+    token,
+    ownerId,
+    {
+      sessionId,
+      context,
+    },
+  );
 }
