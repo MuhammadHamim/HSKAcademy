@@ -44,7 +44,7 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
         <span aria-hidden> / </span>
         <Link
           className="hover:text-teal-700 dark:hover:text-teal-200"
-          to={`/course/${course.slug}`}
+          to={`/course/${encodeURIComponent(course.slug.trim())}`}
         >
           {course.titleEn}
         </Link>
@@ -61,7 +61,7 @@ export function LessonHeader({ course, lesson, progress }: LessonHeaderProps) {
             {lesson.titleEn}
           </h1>
           {showLessonZh ? (
-          <div className="hanzi-text mt-2 text-3xl font-semibold tracking-tight text-teal-800 sm:text-4xl dark:text-teal-100">
+            <div className="hanzi-text mt-2 text-3xl font-semibold tracking-tight text-teal-800 sm:text-4xl dark:text-teal-100">
               {lesson.titleZh}
             </div>
           ) : null}

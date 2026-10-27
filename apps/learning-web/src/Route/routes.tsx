@@ -5,7 +5,10 @@ import {
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { RootLayout } from "@/layouts/RootLayout";
-import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import {
+  NotFoundPage,
+  RouteErrorBoundary,
+} from "@/components/RouteErrorBoundary";
 import {
   PageSkeleton,
   type SkeletonVariant,
@@ -188,7 +191,9 @@ export const routes: RouteObject[] = [
       },
       {
         path: "updates",
-        hydrateFallbackElement: <PageSkeleton className="mt-4" variant="home" />,
+        hydrateFallbackElement: (
+          <PageSkeleton className="mt-4" variant="home" />
+        ),
         element: (
           <ProtectedRoute>
             <SuspenseWrapper variant="home">
@@ -290,6 +295,10 @@ export const routes: RouteObject[] = [
             </SuspenseWrapper>
           </ProtectedRoute>
         ),
+      },
+      {
+        path: "*",
+        element: <NotFoundPage />,
       },
     ],
   },

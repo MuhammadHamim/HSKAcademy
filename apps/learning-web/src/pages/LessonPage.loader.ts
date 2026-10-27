@@ -23,12 +23,23 @@ export async function lessonLoader({ params }: LoaderFunctionArgs) {
     throw new Response("Invalid lesson order", { status: 400 });
   }
 
-  const lessonBootstrap = await preloadLessonBootstrap({
-    courseSlug,
-    lessonOrder,
-    include: "entry",
-    staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
-  });
+  let lessonBootstrap: Awaited<ReturnType<typeof preloadLessonBootstrap>>;
+  try {
+    lessonBootstrap = await preloadLessonBootstrap({
+      courseSlug,
+      lessonOrder,
+      include: "entry",
+      staleTimeMs: LESSON_CONTENT_QUERY_STALE_TIME_MS,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "Lesson not found.") {
+      throw new Response("This lesson is no longer available.", {
+        status: 404,
+        statusText: "Lesson not found",
+      });
+    }
+    throw error;
+  }
 
   const lessonId = lessonBootstrap.lesson._id;
 

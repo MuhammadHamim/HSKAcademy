@@ -1,4 +1,5 @@
 ﻿import { PageSkeleton } from "@/components/loading/PageSkeleton";
+import { ContentLoadError } from "@/components/ContentLoadError";
 import { usePublishedCoursesQuery } from "@/features/course/queries/firestore-course.queries";
 import { CourseGrid } from "@/features/course/components/CourseGrid";
 import { LearnerHero } from "@/features/course/components/LearnerHero";
@@ -11,6 +12,7 @@ export default function HomePage() {
     isPending,
     isError,
     isFetching,
+    refetch,
   } = usePublishedCoursesQuery({
     staleTimeMs: CATALOG_QUERY_STALE_TIME_MS,
   });
@@ -78,9 +80,10 @@ export default function HomePage() {
             </span>
           </div>
           {isError && courses.length === 0 ? (
-            <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              Could not load courses. Please refresh the page.
-            </p>
+            <ContentLoadError
+              onRetry={() => void refetch()}
+              isRetrying={isFetching}
+            />
           ) : isPending ? (
             <PageSkeleton compact variant="courses" />
           ) : (

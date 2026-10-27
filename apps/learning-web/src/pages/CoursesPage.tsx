@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo } from "react";
 import type { ICourse } from "@repo/types";
 import { PageSkeleton } from "@/components/loading/PageSkeleton";
+import { ContentLoadError } from "@/components/ContentLoadError";
 import { CourseGrid } from "@/features/course/components/CourseGrid";
 import { usePublishedCoursesInfiniteQuery } from "@/features/course/queries/firestore-course.queries";
 import { useInViewport } from "@/hooks/useInViewport";
@@ -19,6 +20,8 @@ export default function CoursesPage() {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
+    refetch,
+    isFetching,
   } = usePublishedCoursesInfiniteQuery({ pageSize: 24 });
 
   const courses = useMemo<ICourse[]>(() => {
@@ -67,9 +70,10 @@ export default function CoursesPage() {
         </p>
       </article>
       {isError ? (
-        <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          Could not load courses. Please refresh the page.
-        </p>
+        <ContentLoadError
+          onRetry={() => void refetch()}
+          isRetrying={isFetching}
+        />
       ) : (
         <div data-motion-item>
           {isPending ? (

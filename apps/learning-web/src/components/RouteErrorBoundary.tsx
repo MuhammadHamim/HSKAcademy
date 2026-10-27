@@ -1,5 +1,11 @@
-﻿import { useEffect, useMemo, useState } from "react";
-import { isRouteErrorResponse, useRouteError } from "react-router";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  Link,
+  isRouteErrorResponse,
+  useNavigate,
+  useRouteError,
+} from "react-router";
+import { ArrowLeft, BookOpen, RefreshCw, WifiOff } from "lucide-react";
 
 type HeaderBag = {
   get?: (name: string) => unknown;
@@ -187,6 +193,7 @@ function formatDurationLabel(totalSeconds: number): string {
 
 export function RouteErrorBoundary() {
   const error = useRouteError();
+  const navigate = useNavigate();
   const rateLimitInfo = useMemo(() => extractRateLimitInfo(error), [error]);
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<
     number | undefined
@@ -265,29 +272,215 @@ export function RouteErrorBoundary() {
     );
   }
 
-  if (isRouteErrorResponse(error)) {
+  const status = isRouteErrorResponse(error) ? error.status : undefined;
+  const rawMessage = isRouteErrorResponse(error)
+    ? `${error.statusText} ${typeof error.data === "string" ? error.data : ""}`
+    : error instanceof Error
+      ? `${error.name} ${error.message}`
+      : String(error ?? "");
+  const isConnectionError =
+    /failed to fetch|network|unavailable|deadline-exceeded|offline|firebase.*(timeout|error)/i.test(
+      rawMessage,
+    );
+  const isUnauthenticatedError = /unauthenticated|auth\/user-not-found/i.test(
+    rawMessage,
+  );
+  const isPermissionError = /permission-denied|insufficient permissions/i.test(
+    rawMessage,
+  );
+
+  if (status === 404) {
     return (
-      <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
-        <div className="rounded-md border border-red-200 bg-red-50/70 p-5 shadow-sm sm:p-6">
-          <h2 className="text-2xl font-black tracking-tight text-red-800">
-            Route Error {error.status}
-          </h2>
-          <p className="mt-2 text-sm text-red-700/90">{error.statusText}</p>
-        </div>
-      </div>
+      <ErrorScreen
+        icon={<BookOpen size={22} aria-hidden />}
+        eyebrow="404 · Page not found"
+        title="We couldn’t find that page"
+        description="The link may be out of date, or this course or page may no longer be available. Go back to where you came from or browse the course catalog."
+        primaryLabel="Go back"
+        onPrimary={() => navigate(-1)}
+        secondary={
+          <Link to="/courses" className={secondaryButtonClass}>
+            <BookOpen size={15} aria-hidden /> Browse courses
+          </Link>
+        }
+      />
     );
   }
 
-  const message = error instanceof Error ? error.message : "Unknown error";
+  if (isConnectionError) {
+    return (
+      <ErrorScreen
+        icon={<WifiOff size={22} aria-hidden />}
+        eyebrow="Connection problem"
+        title="We couldn’t reach the learning service"
+        description="Your internet connection may be offline or temporarily unstable. Firebase services can also be unreachable on some networks, including networks in mainland China. Reconnect and retry; if your network requires a VPN or proxy to reach Firebase, connect it first. Previously downloaded lessons may still be available offline."
+        primaryLabel="Reload and try again"
+        onPrimary={() => window.location.reload()}
+        secondary={
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            onClick={() => navigate(-1)}
+          >
+            <ArrowLeft size={15} aria-hidden /> Go back
+          </button>
+        }
+      />
+    );
+  }
 
+  if (
+    status === 401 ||
+    status === 403 ||
+    isUnauthenticatedError ||
+    isPermissionError
+  ) {
+    const needsSignIn = status === 401 || isUnauthenticatedError;
+    return (
+      <ErrorScreen
+        icon={<BookOpen size={22} aria-hidden />}
+        eyebrow={`Access issue${status ? ` · ${status}` : ""}`}
+        title={
+          needsSignIn
+            ? "Please sign in to continue"
+            : "You can’t open this page"
+        }
+        description={
+          needsSignIn
+            ? "Your sign-in may have expired. Sign in again, then reopen this page."
+            : "Your account may not have access to this content. Go back and choose another lesson, or return to the course catalog."
+        }
+        primaryLabel="Go back"
+        onPrimary={() => navigate(-1)}
+        secondary={
+          <Link
+            to={needsSignIn ? "/login" : "/courses"}
+            className={secondaryButtonClass}
+          >
+            {needsSignIn ? "Sign in" : "Browse courses"}
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (status === 400) {
+    return (
+      <ErrorScreen
+        icon={<BookOpen size={22} aria-hidden />}
+        eyebrow="Invalid link · 400"
+        title="This link doesn’t look right"
+        description="The page address is incomplete or invalid. Go back and open the page again from your course."
+        primaryLabel="Go back"
+        onPrimary={() => navigate(-1)}
+        secondary={
+          <Link to="/courses" className={secondaryButtonClass}>
+            Browse courses
+          </Link>
+        }
+      />
+    );
+  }
+
+  const isServerError = status !== undefined && status >= 500;
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
-      <div className="rounded-md border border-red-200 bg-red-50/70 p-5 shadow-sm sm:p-6">
-        <h2 className="text-2xl font-black tracking-tight text-red-800">
-          Something went wrong
-        </h2>
-        <p className="mt-2 text-sm text-red-700/90">{message}</p>
-      </div>
-    </div>
+    <ErrorScreen
+      icon={<RefreshCw size={22} aria-hidden />}
+      eyebrow={
+        isServerError ? `Service problem · ${status}` : "Unexpected problem"
+      }
+      title={
+        isServerError
+          ? "The service is having a temporary problem"
+          : "Something didn’t load correctly"
+      }
+      description={
+        isServerError
+          ? "Please reload in a moment. If the problem continues, go back and try a different page."
+          : "Please reload this page. If it still does not work, go back to the previous page."
+      }
+      primaryLabel="Reload page"
+      onPrimary={() => window.location.reload()}
+      secondary={
+        <button
+          type="button"
+          className={secondaryButtonClass}
+          onClick={() => navigate(-1)}
+        >
+          <ArrowLeft size={15} aria-hidden /> Go back
+        </button>
+      }
+    />
+  );
+}
+
+const primaryButtonClass =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-teal-700 bg-teal-700 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700";
+const secondaryButtonClass =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700";
+
+function ErrorScreen({
+  icon,
+  eyebrow,
+  title,
+  description,
+  primaryLabel,
+  onPrimary,
+  secondary,
+}: {
+  icon: ReactNode;
+  eyebrow: string;
+  title: string;
+  description: string;
+  primaryLabel: string;
+  onPrimary: () => void;
+  secondary: ReactNode;
+}) {
+  return (
+    <main className="mx-auto grid min-h-[55vh] w-full max-w-4xl place-items-center px-4 py-10 sm:px-6">
+      <section className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-lg shadow-slate-900/5 sm:p-9 dark:border-slate-700 dark:bg-slate-900">
+        <div className="mb-5 grid h-12 w-12 place-items-center rounded-lg border border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-950 dark:text-teal-200">
+          {icon}
+        </div>
+        <p className="text-xs font-black uppercase tracking-[0.14em] text-teal-700 dark:text-teal-300">
+          {eyebrow}
+        </p>
+        <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+          {title}
+        </h1>
+        <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+          {description}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button
+            type="button"
+            className={primaryButtonClass}
+            onClick={onPrimary}
+          >
+            {primaryLabel}
+          </button>
+          {secondary}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export function NotFoundPage() {
+  const navigate = useNavigate();
+  return (
+    <ErrorScreen
+      icon={<BookOpen size={22} aria-hidden />}
+      eyebrow="404 · Page not found"
+      title="This page isn’t here"
+      description="The address may be incorrect or the page may have moved. Return to the course catalog to find what you need."
+      primaryLabel="Browse courses"
+      onPrimary={() => navigate("/courses", { replace: true })}
+      secondary={
+        <Link to="/" className={secondaryButtonClass}>
+          Go to home
+        </Link>
+      }
+    />
   );
 }

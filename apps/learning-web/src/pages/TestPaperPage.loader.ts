@@ -6,11 +6,27 @@ export async function testPaperLoader({ params }: LoaderFunctionArgs) {
   if (!params.courseSlug || !params.testPaperKey) {
     throw new Response("Missing test paper route parameters", { status: 400 });
   }
-  const course = await fetchPublishedCourseBySlug(params.courseSlug);
-  const testPaper = await fetchPublishedTestPaperByRouteKey(
-    course._id,
-    params.testPaperKey,
-  );
+  let course: Awaited<ReturnType<typeof fetchPublishedCourseBySlug>>;
+  let testPaper: Awaited<ReturnType<typeof fetchPublishedTestPaperByRouteKey>>;
+  try {
+    course = await fetchPublishedCourseBySlug(params.courseSlug);
+    testPaper = await fetchPublishedTestPaperByRouteKey(
+      course._id,
+      params.testPaperKey,
+    );
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message === "Course not found." ||
+        error.message === "Test paper not found.")
+    ) {
+      throw new Response("This test paper or course is no longer available.", {
+        status: 404,
+        statusText: "Test paper not found",
+      });
+    }
+    throw error;
+  }
   if (testPaper.course !== course._id) {
     throw new Response("Test paper does not belong to this course", {
       status: 404,
