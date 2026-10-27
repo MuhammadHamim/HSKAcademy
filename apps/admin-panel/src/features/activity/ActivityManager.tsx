@@ -82,14 +82,19 @@ function currentContextLabel(
 function clientLabel(
   context?: AdminActivitySummary["currentContext"],
 ): string | null {
-  if (!context?.deviceCategory || !context.clientType) return null;
+  if (!context) return null;
   const device = {
     mobile: "Mobile",
     tablet: "Tablet",
     desktop: "Desktop",
     unknown: "Unknown device",
-  }[context.deviceCategory];
-  const client = context.clientType === "app" ? "Installed app" : "Browser";
+  }[context.deviceCategory ?? "unknown"];
+  const client =
+    context.clientType === "app"
+      ? "Installed app"
+      : context.clientType === "browser"
+        ? "Browser"
+        : "Client not recorded";
   return `${device} · ${client}`;
 }
 
@@ -389,11 +394,12 @@ function ActivityDetails({
               {formatDate(session.startedAt)} to{" "}
               {formatDate(session.endedAt ?? session.lastActivityAt)}
             </span>
-            {clientLabel(session.currentContext ?? session.segments[0]) ? (
-              <span className="rounded-full border border-border px-2 py-0.5">
-                {clientLabel(session.currentContext ?? session.segments[0])}
-              </span>
-            ) : null}
+            <span className="rounded-full border border-border px-2 py-0.5">
+              {clientLabel({
+                ...session.segments[0],
+                ...session.currentContext,
+              })}
+            </span>
             <strong className="text-foreground">
               {formatDuration(session.durationSeconds)}
             </strong>
