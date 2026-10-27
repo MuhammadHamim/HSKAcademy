@@ -834,7 +834,11 @@ export function LessonPage() {
     navigate(
       `/course/${data.course.slug}/lesson/${data.lesson.order}/${nextTab}`,
     );
-    scrollToLessonContentTop();
+    if (nextTab === "flashcards") {
+      smoothScrollToElement(tabContentRef.current, { offsetTop: 80 });
+    } else {
+      scrollToLessonContentTop();
+    }
   };
 
   const markFlowStepProgress = () => {

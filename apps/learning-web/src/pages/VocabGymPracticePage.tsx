@@ -521,7 +521,18 @@ export default function VocabGymPracticePage() {
               className="mb-3"
             />
 
-            <div className="mb-3 grid gap-2 rounded-md border border-border bg-muted/20 p-3">
+            <FlashcardsTab
+              vocabulary={deck}
+              courseId="vocab-gym"
+              lessonId={practice.id}
+              direction={direction}
+              reviewFilter={reviewFilter}
+              defaultDueOnly={false}
+              onReviewChange={persistWordReview}
+              onDeckOrderChange={persistDeckOrder}
+            />
+
+            <div className="mt-3 grid gap-2 rounded-md border border-border bg-muted/20 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -570,17 +581,6 @@ export default function VocabGymPracticePage() {
                 ))}
               </div>
             </div>
-
-            <FlashcardsTab
-              vocabulary={deck}
-              courseId="vocab-gym"
-              lessonId={practice.id}
-              direction={direction}
-              reviewFilter={reviewFilter}
-              defaultDueOnly={false}
-              onReviewChange={persistWordReview}
-              onDeckOrderChange={persistDeckOrder}
-            />
           </article>
         )
       ) : null}

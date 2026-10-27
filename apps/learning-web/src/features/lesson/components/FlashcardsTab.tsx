@@ -784,14 +784,15 @@ export function FlashcardsTab({
       </div>
 
       {/* Rating buttons - compact grid */}
-      {flipped ? (
-        <div
-          ref={ratingButtonsRef}
-          className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2"
-        >
+      <div
+        ref={ratingButtonsRef}
+        aria-hidden={!flipped}
+        className={`grid grid-cols-2 gap-1.5 transition-opacity duration-200 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2 ${flipped ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      >
           <button
             type="button"
             className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5 sm:w-auto dark:border-red-400/45 dark:bg-red-950/45 dark:text-red-200 dark:hover:border-red-300/60 dark:hover:bg-red-500/18 dark:hover:text-red-100"
+            disabled={!flipped}
             onClick={() => applyReview("again")}
           >
             Again
@@ -799,6 +800,7 @@ export function FlashcardsTab({
           <button
             type="button"
             className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 active:translate-y-0.5 sm:w-auto dark:border-amber-400/45 dark:bg-amber-950/45 dark:text-amber-200 dark:hover:border-amber-300/60 dark:hover:bg-amber-500/18 dark:hover:text-amber-100"
+            disabled={!flipped}
             onClick={() => applyReview("hard")}
           >
             Hard
@@ -806,6 +808,7 @@ export function FlashcardsTab({
           <button
             type="button"
             className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-700 shadow-sm transition-all duration-200 hover:bg-amber-100 active:translate-y-0.5 sm:w-auto dark:border-blue-400/50 dark:bg-blue-950/55 dark:text-blue-200 dark:hover:border-blue-300/65 dark:hover:bg-blue-500/20 dark:hover:text-blue-100"
+            disabled={!flipped}
             onClick={() => applyReview("good")}
           >
             Good
@@ -813,12 +816,12 @@ export function FlashcardsTab({
           <button
             type="button"
             className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-2.5 text-[11px] font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5 sm:w-auto dark:border-emerald-400/50 dark:bg-emerald-950/45 dark:text-emerald-200 dark:hover:border-emerald-300/65 dark:hover:bg-emerald-500/18 dark:hover:text-emerald-100"
+            disabled={!flipped}
             onClick={() => applyReview("easy")}
           >
             Easy
           </button>
-        </div>
-      ) : null}
+      </div>
 
       {/* Navigation buttons - compact */}
       <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2">
