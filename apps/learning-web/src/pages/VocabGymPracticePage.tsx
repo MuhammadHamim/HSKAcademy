@@ -5,6 +5,7 @@ import type {
   IVocabGymPracticeConfig,
   IVocabGymWordReview,
   IVocabulary,
+  VocabGymWordRating,
   VocabGymFlashDirection,
 } from "@repo/types";
 import { FlashcardsTab } from "@/features/lesson/components/FlashcardsTab";
@@ -177,50 +178,14 @@ export default function VocabGymPracticePage() {
           }
         : cloudPractice;
       latestPracticeRef.current = targetPractice;
-
-      const emptyReview: IVocabGymWordReview = {
-        repetitions: 0,
-        intervalDays: 0,
-        easeFactor: 2.5,
-        dueAt: new Date(0).toISOString(),
-        lastReviewedAt: new Date(0).toISOString(),
-      };
-      const practiceReviews = Object.fromEntries(
-        Object.entries(targetPractice.wordRatings ?? {}).map(
-          ([vocabularyId, rating]) => [
-            vocabularyId,
-            {
-              ...(cloudWordReviews[vocabularyId] ?? emptyReview),
-              lastRating: rating,
-            },
-          ],
-        ),
-      );
       const reviewStore = useFlashcardReviewStore.getState();
-      reviewStore.hydrateScope(`vocab-gym:${userId}`, targetPractice.id);
-      reviewStore.mergeReviews(
-        `vocab-gym:${userId}`,
-        targetPractice.id,
-        practiceReviews,
-      );
-      const mergedWordReviews =
+      reviewStore.hydrateScope("vocab-gym", targetPractice.id);
+      const legacyLocalReviews =
         useFlashcardReviewStore.getState().reviewsByScope[
-          getFlashcardReviewScopeKey(`vocab-gym:${userId}`, targetPractice.id)
-        ] ?? cloudWordReviews;
+          getFlashcardReviewScopeKey("vocab-gym", targetPractice.id)
+        ] ?? {};
+      reviewStore.hydrateScope(`vocab-gym:${userId}`, targetPractice.id);
       wordReviewsRef.current = cloudWordReviews;
-      if (
-        localPracticeState &&
-        localPracticeState.updatedAt > cloudPractice.updatedAt
-      ) {
-        await patchVocabGymCloudState({
-          userId,
-          patch: {
-            practices: practices.map((entry) =>
-              entry.id === targetPractice.id ? targetPractice : entry,
-            ),
-          },
-        });
-      }
 
       const requiresLessons = targetPractice.lessonSelectionMode === "range";
 
@@ -245,8 +210,81 @@ export default function VocabGymPracticePage() {
         lessonsPool,
       }).length;
 
-      setPractice(targetPractice);
-      latestPracticeRef.current = targetPractice;
+      const practiceRatings: Record<string, VocabGymWordRating> = {
+        ...(targetPractice.wordRatings ?? {}),
+      };
+      const practiceReviews: Record<string, IVocabGymWordReview> = {};
+      const emptyReview: IVocabGymWordReview = {
+        repetitions: 0,
+        intervalDays: 0,
+        easeFactor: 2.5,
+        dueAt: new Date(0).toISOString(),
+        lastReviewedAt: new Date(0).toISOString(),
+      };
+
+      for (const vocabulary of nextDeck) {
+        const cloudReview = cloudWordReviews[vocabulary._id];
+        const localReview = legacyLocalReviews[vocabulary._id];
+        const legacyReview =
+          localReview &&
+          (!cloudReview ||
+            localReview.lastReviewedAt > cloudReview.lastReviewedAt)
+            ? localReview
+            : cloudReview;
+        const rating =
+          practiceRatings[vocabulary._id] ?? legacyReview?.lastRating;
+        if (!rating) continue;
+
+        practiceRatings[vocabulary._id] = rating;
+        practiceReviews[vocabulary._id] = {
+          ...(legacyReview ?? emptyReview),
+          lastRating: rating,
+        };
+      }
+
+      const ratingsChanged =
+        JSON.stringify(practiceRatings) !==
+        JSON.stringify(targetPractice.wordRatings ?? {});
+      const practiceWithMigratedRatings = ratingsChanged
+        ? {
+            ...targetPractice,
+            wordRatings: practiceRatings,
+            updatedAt: new Date().toISOString(),
+          }
+        : targetPractice;
+
+      reviewStore.mergeReviews(
+        `vocab-gym:${userId}`,
+        targetPractice.id,
+        practiceReviews,
+      );
+
+      const localPracticeIsNewer = Boolean(
+        localPracticeState &&
+        localPracticeState.updatedAt > cloudPractice.updatedAt,
+      );
+      if (ratingsChanged || localPracticeIsNewer) {
+        latestPracticeRef.current = practiceWithMigratedRatings;
+        writeLocalPracticeState(userId, targetPractice.id, {
+          vocabularyOrder: practiceWithMigratedRatings.vocabularyOrder,
+          currentVocabularyId: practiceWithMigratedRatings.currentVocabularyId,
+          wordRatings: practiceWithMigratedRatings.wordRatings,
+          updatedAt: practiceWithMigratedRatings.updatedAt,
+        });
+        await patchVocabGymCloudState({
+          userId,
+          patch: {
+            practices: practices.map((entry) =>
+              entry.id === targetPractice.id
+                ? practiceWithMigratedRatings
+                : entry,
+            ),
+          },
+        });
+      }
+
+      setPractice(practiceWithMigratedRatings);
+      latestPracticeRef.current = practiceWithMigratedRatings;
       const savedPracticeUi = readPracticeUi(userId, targetPractice.id);
       setDirection(savedPracticeUi.direction ?? targetPractice.direction);
       setReviewFilter(savedPracticeUi.reviewFilter ?? null);

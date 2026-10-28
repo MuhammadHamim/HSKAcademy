@@ -58,9 +58,13 @@ function readFlashcardProgress(
 ): PersistedFlashcardProgress | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(
-      getFlashcardProgressKey(courseId, lessonId),
-    );
+    const currentKey = getFlashcardProgressKey(courseId, lessonId);
+    let raw = window.localStorage.getItem(currentKey);
+    if (!raw && courseId.startsWith("vocab-gym:")) {
+      raw = window.localStorage.getItem(
+        getFlashcardProgressKey("vocab-gym", lessonId),
+      );
+    }
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<PersistedFlashcardProgress>;
     if (!Number.isFinite(value.index) || !Number.isFinite(value.deckSeed))

@@ -204,6 +204,25 @@ function isRecord(value: unknown): value is JsonRecord {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+function removeUndefinedFields(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((entry) =>
+      entry === undefined ? null : removeUndefinedFields(entry),
+    );
+  }
+
+  if (!isRecord(value)) return value;
+
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, entry]) => entry !== undefined)
+      .map(([key, entry]) => [key, removeUndefinedFields(entry)]),
+  );
+}
+
 function normalizeString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value.trim() : fallback;
 }
@@ -572,7 +591,7 @@ function normalizePracticeItem(value: unknown): IVocabGymPracticeConfig | null {
     lessonRangeEndId: lessonRangeEndId ?? null,
     orderMode,
     ...(vocabularyOrder.length > 0 ? { vocabularyOrder } : {}),
-    currentVocabularyId,
+    currentVocabularyId: currentVocabularyId ?? null,
     ...(Object.keys(wordRatings).length > 0 ? { wordRatings } : {}),
     direction,
     completedAt,
@@ -880,7 +899,8 @@ async function writeVocabGymCloudStatePatch(options: {
 
   setCachedCloudState(normalizedUserId, nextState);
 
-  const writePromise = setDoc(progressRef, writePayload, { merge: true });
+  const safeWritePayload = removeUndefinedFields(writePayload) as JsonRecord;
+  const writePromise = setDoc(progressRef, safeWritePayload, { merge: true });
   void writePromise.catch((error: unknown) => {
     // Firestore queues offline writes. If a queued write later fails for a
     // permanent reason, discard its optimistic local snapshot when it is still
