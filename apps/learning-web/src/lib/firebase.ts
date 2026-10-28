@@ -7,9 +7,10 @@ import {
 import { getAuth } from "firebase/auth";
 import {
   connectFirestoreEmulator,
-  enableIndexedDbPersistence,
-  enableMultiTabIndexedDbPersistence,
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
 } from "firebase/firestore";
 
 const FIREBASE_REGION = "asia-east2";
@@ -63,7 +64,29 @@ export const firebaseApp =
   getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 export const firebaseAuth = getAuth(firebaseApp);
-export const firestoreDb = getFirestore(firebaseApp);
+
+function createFirestoreClient() {
+  if (typeof window === "undefined") {
+    return getFirestore(firebaseApp);
+  }
+
+  try {
+    return initializeFirestore(firebaseApp, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch (error) {
+    // Hot reload or a browser without usable IndexedDB may already have a
+    // Firestore instance. Keep the app usable with the SDK's memory cache.
+    if (!isFirestoreErrorCode(error, "failed-precondition")) {
+      console.warn("Persistent Firestore cache is unavailable.", error);
+    }
+    return getFirestore(firebaseApp);
+  }
+}
+
+export const firestoreDb = createFirestoreClient();
 
 let firebaseInitializationPromise: Promise<void> | null = null;
 
@@ -171,36 +194,6 @@ function connectFirestoreEmulatorIfEnabled(): void {
   scope.__hskFirestoreEmulatorConnected = true;
 }
 
-async function enableFirestoreOfflinePersistence(): Promise<void> {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    await enableIndexedDbPersistence(firestoreDb);
-    return;
-  } catch (error) {
-    if (isFirestoreErrorCode(error, "failed-precondition")) {
-      try {
-        await enableMultiTabIndexedDbPersistence(firestoreDb);
-        return;
-      } catch {
-        // Another tab already controls persistence. Continue with memory cache.
-        return;
-      }
-    }
-
-    if (isFirestoreErrorCode(error, "unimplemented")) {
-      console.warn(
-        "IndexedDB persistence is not supported in this browser environment.",
-      );
-      return;
-    }
-
-    console.warn("Unable to enable Firestore persistence.", error);
-  }
-}
-
 export async function initializeFirebaseServices(): Promise<void> {
   if (firebaseInitializationPromise) {
     return firebaseInitializationPromise;
@@ -208,7 +201,6 @@ export async function initializeFirebaseServices(): Promise<void> {
 
   firebaseInitializationPromise = (async () => {
     connectFirestoreEmulatorIfEnabled();
-    await enableFirestoreOfflinePersistence();
   })();
 
   return firebaseInitializationPromise;

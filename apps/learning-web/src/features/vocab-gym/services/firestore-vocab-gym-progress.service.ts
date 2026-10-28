@@ -121,6 +121,27 @@ function buildTimeoutError(operation: string): Error {
   );
 }
 
+function isTransientFirestoreWriteError(error: unknown): boolean {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return true;
+  }
+
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const code = (error as { code?: unknown }).code;
+  if (code === "unavailable" || code === "deadline-exceeded") {
+    return true;
+  }
+
+  const message = (error as { message?: unknown }).message;
+  return (
+    typeof message === "string" &&
+    /timed out while trying to save vocab gym progress/i.test(message)
+  );
+}
+
 function isFresh(updatedAt: number, staleTimeMs: number): boolean {
   return Date.now() - updatedAt <= staleTimeMs;
 }
@@ -840,12 +861,34 @@ async function writeVocabGymCloudStatePatch(options: {
     writePayload.createdAt = serverTimestamp();
   }
 
-  await withFirestoreTimeout(
-    setDoc(progressRef, writePayload, { merge: true }),
-    "save Vocab Gym progress",
-  );
-
   setCachedCloudState(normalizedUserId, nextState);
+
+  const writePromise = setDoc(progressRef, writePayload, { merge: true });
+  void writePromise.catch((error: unknown) => {
+    // Firestore queues offline writes. If a queued write later fails for a
+    // permanent reason, discard its optimistic local snapshot when it is still
+    // the newest state for this learner.
+    if (
+      !isTransientFirestoreWriteError(error) &&
+      cloudStateCache.get(normalizedUserId)?.data === nextState
+    ) {
+      setCachedCloudState(normalizedUserId, safeCurrentState);
+    }
+  });
+
+  try {
+    await withFirestoreTimeout(writePromise, "save Vocab Gym progress");
+  } catch (error) {
+    if (!isTransientFirestoreWriteError(error)) {
+      if (cloudStateCache.get(normalizedUserId)?.data === nextState) {
+        setCachedCloudState(normalizedUserId, safeCurrentState);
+      }
+      throw error;
+    }
+    // Treat offline/timeouts as a local save. Firestore's persistent cache will
+    // synchronize the queued write automatically when the connection returns.
+  }
+
   return nextState;
 }
 

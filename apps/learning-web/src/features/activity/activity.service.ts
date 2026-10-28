@@ -1,4 +1,5 @@
 import type { LearnerActivityContext } from "@repo/types";
+import { firebaseAuth } from "@/lib/firebase/client";
 
 declare global {
   interface Window {
@@ -44,28 +45,68 @@ async function sendActivityRequest(
 ): Promise<boolean> {
   const baseUrl = resolveActivityApiBaseUrl();
   if (!baseUrl) return false;
+  const retryAfter = activityAuthRetryAfter.get(ownerId) ?? 0;
+  if (retryAfter > Date.now()) return false;
+  activityAuthRetryAfter.delete(ownerId);
   if (!token) {
     await enqueueActivityRequest(path, ownerId, payload);
     return false;
   }
 
   try {
-    const response = await fetch(`${baseUrl}${path}`, {
-      method: "POST",
-      keepalive: path.endsWith("/end"),
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    if (response.ok) return true;
+    const response = await postActivityWithTokenRefresh(
+      `${baseUrl}${path}`,
+      token,
+      ownerId,
+      payload,
+      path.endsWith("/end"),
+    );
+    if (response.ok) {
+      activityAuthRetryAfter.delete(ownerId);
+      return true;
+    }
+
+    // Authentication failures cannot be repaired by replaying an old queued
+    // activity event. Avoid retrying it every time the device comes online.
+    if (response.status === 401) {
+      activityAuthRetryAfter.set(ownerId, Date.now() + AUTH_RETRY_COOLDOWN_MS);
+      return false;
+    }
   } catch {
     // Keep the event locally and retry when connectivity returns.
   }
 
   await enqueueActivityRequest(path, ownerId, payload);
   return false;
+}
+
+async function postActivityWithTokenRefresh(
+  url: string,
+  token: string,
+  ownerId: string,
+  payload: QueuedActivityRequest["payload"],
+  keepalive = false,
+): Promise<Response> {
+  const post = (accessToken: string) =>
+    fetch(url, {
+      method: "POST",
+      keepalive,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+  const response = await post(token);
+  if (response.status !== 401) return response;
+
+  const user = firebaseAuth.currentUser;
+  if (!user || user.uid !== ownerId) return response;
+
+  const refreshedToken = await user.getIdToken(true).catch(() => null);
+  if (!refreshedToken || refreshedToken === token) return response;
+  return post(refreshedToken);
 }
 
 type QueuedActivityRequest = {
@@ -82,6 +123,8 @@ type QueuedActivityRequest = {
 
 const ACTIVITY_DB_NAME = "hsk-learning-offline";
 const ACTIVITY_STORE_NAME = "activity-outbox";
+const AUTH_RETRY_COOLDOWN_MS = 60_000;
+const activityAuthRetryAfter = new Map<string, number>();
 let activityDbPromise: Promise<IDBDatabase | null> | null = null;
 
 function openActivityDb(): Promise<IDBDatabase | null> {
@@ -138,6 +181,7 @@ export async function syncQueuedLearnerActivity(
   const baseUrl = resolveActivityApiBaseUrl();
   const db = await openActivityDb();
   if (!baseUrl || !token || !db) return;
+  if ((activityAuthRetryAfter.get(ownerId) ?? 0) > Date.now()) return;
   const records = await new Promise<QueuedActivityRequest[]>((resolve) => {
     const request = db
       .transaction(ACTIVITY_STORE_NAME, "readonly")
@@ -152,14 +196,28 @@ export async function syncQueuedLearnerActivity(
     .sort((left, right) => left.createdAt - right.createdAt);
   for (const record of ownedRecords) {
     try {
-      const response = await fetch(`${baseUrl}${record.path}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(record.payload),
-      });
+      const response = await postActivityWithTokenRefresh(
+        `${baseUrl}${record.path}`,
+        token,
+        ownerId,
+        record.payload,
+      );
+      if (response.status === 401) {
+        activityAuthRetryAfter.set(ownerId, Date.now() + AUTH_RETRY_COOLDOWN_MS);
+        const currentUser = firebaseAuth.currentUser;
+        if (currentUser?.uid === ownerId) {
+          await new Promise<void>((resolve) => {
+            const transaction = db.transaction(ACTIVITY_STORE_NAME, "readwrite");
+            const store = transaction.objectStore(ACTIVITY_STORE_NAME);
+            for (const ownedRecord of ownedRecords) {
+              store.delete(ownedRecord.id);
+            }
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => resolve();
+          });
+        }
+        break;
+      }
       if (!response.ok) break;
       await new Promise<void>((resolve) => {
         const transaction = db.transaction(ACTIVITY_STORE_NAME, "readwrite");
