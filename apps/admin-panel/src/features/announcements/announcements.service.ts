@@ -2,7 +2,7 @@ import { addDoc, collection, doc, getCountFromServer, getDocs, limit, orderBy, q
 import { firestoreDb } from "@/lib/firebase/client";
 
 export type AnnouncementKind = "notice" | "feature" | "guide";
-export type Announcement = { id: string; title: string; body: string; kind: AnnouncementKind; published: boolean; pinned?: boolean; deleted?: boolean; createdAt?: { toDate: () => Date }; publishedAt?: { toDate: () => Date } };
+export type Announcement = { id: string; title: string; body: string; kind: AnnouncementKind; published: boolean; showOnEntry?: boolean; pinned?: boolean; deleted?: boolean; createdAt?: { toDate: () => Date }; publishedAt?: { toDate: () => Date } };
 export type AnnouncementReader = { id: string; name: string; email: string; readAt?: { toDate: () => Date } };
 const announcements = collection(firestoreDb, "announcements");
 
@@ -21,10 +21,11 @@ export function isAnnouncementPermissionError(error: unknown): boolean {
     || (typeof candidate.message === "string" && candidate.message.toLowerCase().includes("missing or insufficient permissions"));
 }
 
-export async function createAnnouncement(input: Pick<Announcement, "title" | "body" | "kind">, published: boolean): Promise<void> {
+export async function createAnnouncement(input: Pick<Announcement, "title" | "body" | "kind">, published: boolean, showOnEntry = false): Promise<void> {
   await addDoc(announcements, {
     ...input,
     published,
+    showOnEntry,
     createdAt: serverTimestamp(),
     ...(published ? { publishedAt: serverTimestamp() } : {}),
   });
@@ -38,8 +39,12 @@ export async function setAnnouncementPublished(id: string, published: boolean): 
   });
 }
 
-export async function updateAnnouncement(id: string, input: Pick<Announcement, "title" | "body" | "kind">): Promise<void> {
-  await updateDoc(doc(firestoreDb, "announcements", id), { ...input, updatedAt: serverTimestamp() });
+export async function updateAnnouncement(id: string, input: Pick<Announcement, "title" | "body" | "kind">, showOnEntry?: boolean): Promise<void> {
+  await updateDoc(doc(firestoreDb, "announcements", id), { ...input, ...(showOnEntry !== undefined ? { showOnEntry } : {}), updatedAt: serverTimestamp() });
+}
+
+export async function setAnnouncementShowOnEntry(id: string, showOnEntry: boolean): Promise<void> {
+  await updateDoc(doc(firestoreDb, "announcements", id), { showOnEntry, updatedAt: serverTimestamp() });
 }
 
 export async function setAnnouncementPinned(id: string, pinned: boolean): Promise<void> {

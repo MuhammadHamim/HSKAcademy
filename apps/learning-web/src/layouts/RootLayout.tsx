@@ -59,7 +59,8 @@ import { useLearnerFeedbackStore } from "@/features/feedback/stores/learner-feed
 import { SupportInboxBridge } from "@/features/support/components/SupportInboxBridge";
 import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
 import { useAuth } from "@/hooks/useAuth";
-import { watchLearnerAnnouncements } from "@/features/announcements/announcements.service";
+import { markAnnouncementRead, watchLearnerAnnouncements, type LearnerAnnouncement } from "@/features/announcements/announcements.service";
+import { RichTextContent } from "@repo/ui";
 import {
   OFFLINE_CONTENT_UPDATED_EVENT,
   OFFLINE_COURSE_DOWNLOADS_CHANGED_EVENT,
@@ -345,6 +346,9 @@ export function RootLayout() {
   const navigation = useNavigation();
   const [isDictionaryMounted, setIsDictionaryMounted] = useState(false);
   const [unreadAnnouncementCount, setUnreadAnnouncementCount] = useState(0);
+  const [entryAnnouncementCandidates, setEntryAnnouncementCandidates] = useState<LearnerAnnouncement[]>([]);
+  const [entryAnnouncementDismissed, setEntryAnnouncementDismissed] = useState<Set<string>>(() => new Set());
+  const [entryAnnouncement, setEntryAnnouncement] = useState<LearnerAnnouncement | null>(null);
   const knownAnnouncementIdsRef = useRef<Set<string> | null>(null);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isDesktopAccountMenuOpen, setIsDesktopAccountMenuOpen] =
@@ -382,6 +386,9 @@ export function RootLayout() {
   const unreadInboxCount = unreadFeedbackCount + unreadSupportCount;
 
   useEffect(() => {
+    setEntryAnnouncementDismissed(new Set());
+    setEntryAnnouncementCandidates([]);
+    setEntryAnnouncement(null);
     if (!firebaseUser || !isAuthenticated) {
       setUnreadAnnouncementCount(0);
       knownAnnouncementIdsRef.current = null;
@@ -402,11 +409,41 @@ export function RootLayout() {
           }
         }
         knownAnnouncementIdsRef.current = ids;
+        setEntryAnnouncementCandidates(items.filter((item) => item.showOnEntry));
         setUnreadAnnouncementCount(items.filter((item) => !item.isRead).length);
       },
       () => setUnreadAnnouncementCount(0),
     );
   }, [firebaseUser?.uid, isAuthenticated, navigate]);
+
+  useEffect(() => {
+    if (!firebaseUser || !isAuthenticated) {
+      setEntryAnnouncement(null);
+      setEntryAnnouncementCandidates([]);
+      return;
+    }
+    const candidate = entryAnnouncementCandidates.find((item) => {
+      const key = `hsk-entry-announcement:${firebaseUser.uid}:${item.id}`;
+      try {
+        return !entryAnnouncementDismissed.has(item.id) && sessionStorage.getItem(key) !== "1";
+      } catch {
+        return !entryAnnouncementDismissed.has(item.id);
+      }
+    });
+    setEntryAnnouncement(candidate ?? null);
+  }, [entryAnnouncementCandidates, entryAnnouncementDismissed, firebaseUser?.uid, isAuthenticated]);
+
+  const acknowledgeEntryAnnouncement = (item: LearnerAnnouncement) => {
+    if (!firebaseUser) return;
+    try {
+      sessionStorage.setItem(`hsk-entry-announcement:${firebaseUser.uid}:${item.id}`, "1");
+    } catch {
+      // In-memory dismissal still prevents reopening during this app session.
+    }
+    setEntryAnnouncementDismissed((current) => new Set(current).add(item.id));
+    setEntryAnnouncement(null);
+    void markAnnouncementRead(item, firebaseUser.uid, learner?.name ?? "Learner", learner?.email ?? "").catch(() => undefined);
+  };
 
   useEffect(() => {
     let stopWatching: () => void = () => {};
@@ -1421,6 +1458,21 @@ export function RootLayout() {
           <Suspense fallback={null}>
             <LazyFloatingDictionarySearch hideTriggerButton />
           </Suspense>
+        ) : null}
+
+        {entryAnnouncement ? (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="presentation">
+            <section role="dialog" aria-modal="true" aria-labelledby="entry-announcement-title" className="max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl">
+              <div className="border-b border-border/70 bg-primary/5 p-5 sm:p-7">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Announcement</p>
+                <h2 id="entry-announcement-title" className="mt-2 break-words text-xl font-black leading-tight tracking-tight sm:text-2xl">{entryAnnouncement.title}</h2>
+              </div>
+              <div className="min-w-0 overflow-x-auto p-5 sm:p-7"><RichTextContent value={entryAnnouncement.body} /></div>
+              <div className="flex justify-end border-t border-border/70 p-4 sm:px-7">
+                <button type="button" autoFocus onClick={() => acknowledgeEntryAnnouncement(entryAnnouncement)} className="inline-flex min-h-11 min-w-28 items-center justify-center rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90">Okay</button>
+              </div>
+            </section>
+          </div>
         ) : null}
 
         <LearnerFeedbackModal

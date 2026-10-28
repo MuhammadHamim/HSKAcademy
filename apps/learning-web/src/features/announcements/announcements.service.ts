@@ -2,7 +2,7 @@ import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, Tim
 import { firestoreDb } from "@/lib/firebase/client";
 
 export type AnnouncementKind = "notice" | "feature" | "guide";
-export type LearnerAnnouncement = { id: string; title: string; body: string; kind: AnnouncementKind; pinned?: boolean; publishedAt?: Timestamp; readAt?: Timestamp; isRead: boolean };
+export type LearnerAnnouncement = { id: string; title: string; body: string; kind: AnnouncementKind; showOnEntry?: boolean; pinned?: boolean; publishedAt?: Timestamp; readAt?: Timestamp; isRead: boolean };
 
 export function getLearnerAnnouncementLoadMessage(error: unknown): string {
   const firestoreError = error as { code?: unknown; message?: unknown } | null;

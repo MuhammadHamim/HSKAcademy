@@ -37,6 +37,7 @@ import {
   createAnnouncement,
   setAnnouncementPublished,
   setAnnouncementPinned,
+  setAnnouncementShowOnEntry,
   updateAnnouncement,
 } from "@/features/announcements/announcements.service";
 
@@ -59,6 +60,7 @@ export default function AnnouncementsPage() {
   const [body, setBody] = useState("");
   const [kind, setKind] = useState<AnnouncementKind>("feature");
   const [publishOnSave, setPublishOnSave] = useState(false);
+  const [showOnEntry, setShowOnEntry] = useState(false);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [preview, setPreview] = useState<Announcement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export default function AnnouncementsPage() {
     setBody("");
     setKind("feature");
     setPublishOnSave(false);
+    setShowOnEntry(false);
     setEditing(null);
   };
 
@@ -126,6 +129,7 @@ export default function AnnouncementsPage() {
     setTitle(item.title);
     setBody(item.body);
     setKind(item.kind);
+    setShowOnEntry(Boolean(item.showOnEntry));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -147,7 +151,7 @@ export default function AnnouncementsPage() {
       if (editing) {
         const retainedMediaIds = new Set(getAnnouncementMediaIds(prepared.body));
         const removedMediaIds = getAnnouncementMediaIds(editing.body).filter((id) => !retainedMediaIds.has(id));
-        await updateAnnouncement(editing.id, { title: title.trim(), body: prepared.body, kind });
+        await updateAnnouncement(editing.id, { title: title.trim(), body: prepared.body, kind }, kind === "notice" && showOnEntry);
         if (removedMediaIds.length) {
           try {
             await deleteAdminAnnouncementMediaData(removedMediaIds, accessToken);
@@ -161,7 +165,7 @@ export default function AnnouncementsPage() {
           toast.success("Announcement updated.");
         }
       } else {
-        await createAnnouncement({ title: title.trim(), body: prepared.body, kind }, publishOnSave);
+        await createAnnouncement({ title: title.trim(), body: prepared.body, kind }, publishOnSave, kind === "notice" && showOnEntry);
         toast.success(publishOnSave ? "Published to all learners." : "Saved as a draft. Only admins can see it.");
       }
       resetComposer();
@@ -224,6 +228,17 @@ export default function AnnouncementsPage() {
     }
   };
 
+  const toggleShowOnEntry = async (item: Announcement) => {
+    const enabled = !item.showOnEntry;
+    try {
+      await setAnnouncementShowOnEntry(item.id, enabled);
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, showOnEntry: enabled } : entry));
+      toast.success(enabled ? "Shown to learners on app entry." : "App entry popup turned off.");
+    } catch {
+      toast.error("Could not change the app entry popup setting.");
+    }
+  };
+
   const stagePastedImage = async (file: File) => {
     const objectUrl = URL.createObjectURL(file);
     pendingImageFiles.current.set(objectUrl, file);
@@ -270,6 +285,7 @@ export default function AnnouncementsPage() {
           <RichTextEditor value={body} onChange={updateBody} onPasteImage={stagePastedImage} onImagePasteStateChange={setImageUploading} onImagePasteError={(error) => toast.error(error instanceof Error ? error.message : "Could not prepare pasted image.")} placeholder="Tell learners what’s new and how to use it…" className="min-w-0 max-w-full" />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Paste an image from your clipboard. It stays local until you publish or save the update.</p>
+        {kind === "notice" ? <label className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={showOnEntry} onChange={(event) => setShowOnEntry(event.target.checked)} className="size-4 accent-primary" />Show as popup on app entry</label> : null}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2">{!editing ? <label className="mr-auto inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={publishOnSave} onChange={(event) => setPublishOnSave(event.target.checked)} className="size-4 accent-primary" />Publish immediately</label> : null}{editing ? <button type="button" onClick={resetComposer} disabled={busy || imageUploading} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-accent">Cancel edit</button> : null}<button type="button" onClick={() => void save()} disabled={busy || imageUploading || !title.trim() || isRichTextEmpty(body)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50">{busy || imageUploading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{imageUploading ? "Adding image…" : busy ? editing ? "Saving…" : publishOnSave ? "Publishing…" : "Saving draft…" : editing ? "Save changes" : publishOnSave ? "Publish to learners" : "Save draft"}</button></div>
       </section>
 
@@ -282,6 +298,7 @@ export default function AnnouncementsPage() {
           <article key={item.id} className="grid min-w-0 gap-3 rounded-2xl border border-border/70 bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4">
             <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{KIND_LABEL[item.kind]}</span>{item.pinned ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-700 dark:text-amber-300"><Pin size={11} />Pinned</span> : null}<span className="text-xs text-muted-foreground">{dateLabel(item.publishedAt ?? item.createdAt)}</span>{item.deleted ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Deleted</span> : !item.published ? <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">Draft · hidden from learners</span> : <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">Published</span>}</div><h3 className="mt-2 break-words font-bold">{item.title}</h3></div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+              {!item.deleted && item.kind === "notice" ? <button type="button" onClick={() => void toggleShowOnEntry(item)} aria-pressed={Boolean(item.showOnEntry)} className={`inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold sm:px-3 ${item.showOnEntry ? "border-primary/30 bg-primary/10 text-primary" : "border-border hover:bg-accent"}`}><BellRing size={14} />{item.showOnEntry ? "Entry popup on" : "Entry popup off"}</button> : null}
               {!item.deleted && item.published ? <button type="button" onClick={() => void togglePinned(item)} aria-pressed={Boolean(item.pinned)} className={`inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold sm:px-3 ${item.pinned ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-border hover:bg-accent"}`}><>{item.pinned ? <PinOff size={14} className="shrink-0" /> : <Pin size={14} className="shrink-0" />}{item.pinned ? "Unpin" : "Pin notice"}</></button> : null}
               <button type="button" onClick={() => setPreview(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Eye size={14} className="shrink-0" />Preview</button>
               <button type="button" onClick={() => startEditing(item)} className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-accent sm:px-3"><Pencil size={14} className="shrink-0" />Edit</button>
