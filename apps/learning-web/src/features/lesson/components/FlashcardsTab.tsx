@@ -19,6 +19,8 @@ type FlashcardsTabProps = {
   lessonId: string;
   direction?: VocabGymFlashDirection;
   reviewFilter?: FlashcardRating | null;
+  unratedOnly?: boolean;
+  fixedPracticeDeck?: boolean;
   defaultDueOnly?: boolean;
   onCreatePractice?: () => void;
   onDeckOrderChange?: (orderedVocabulary: IVocabulary[]) => Promise<void>;
@@ -206,6 +208,8 @@ export function FlashcardsTab({
   lessonId,
   direction = "zh-en",
   reviewFilter = null,
+  unratedOnly = false,
+  fixedPracticeDeck = false,
   defaultDueOnly = true,
   onCreatePractice,
   onDeckOrderChange: _onDeckOrderChange,
@@ -233,7 +237,7 @@ export function FlashcardsTab({
     initialProgress?.viewsByFilter ?? {},
   );
   const pendingRestoreVocabularyIdRef = useRef(initialProgress?.currentVocabularyId);
-  const reviewFilterKey = reviewFilter ?? "all";
+  const reviewFilterKey = unratedOnly ? "unrated" : (reviewFilter ?? "all");
   const previousReviewFilterKeyRef = useRef(reviewFilterKey);
   const isReviewFilterChanging =
     previousReviewFilterKeyRef.current !== reviewFilterKey;
@@ -319,20 +323,40 @@ export function FlashcardsTab({
     return due;
   }, [reviews, vocabulary]);
 
+  // Keep a shuffled practice order stable when a rating updates the review
+  // store; ratings should filter this order, never reshuffle its cards.
+  const orderedVocabulary = useMemo(
+    () => (deckSeed === 0 ? vocabulary : shuffle(vocabulary)),
+    [deckSeed, vocabulary],
+  );
+
   const deck = useMemo(() => {
     if (!vocabulary.length) return [];
-    const source = deckSeed === 0 ? vocabulary : shuffle(vocabulary);
+    const source = orderedVocabulary;
+    if (unratedOnly) {
+      return source.filter((item) => !reviews[item._id]?.lastRating);
+    }
+
     if (reviewFilter) {
       return source.filter(
         (item) => reviews[item._id]?.lastRating === reviewFilter,
       );
     }
 
-    if (!dueOnly) return source;
+    if (fixedPracticeDeck || !dueOnly) return source;
 
     const filtered = source.filter((item) => dueCardIds.has(item._id));
     return filtered.length ? filtered : source;
-  }, [deckSeed, dueCardIds, dueOnly, reviewFilter, reviews, vocabulary]);
+  }, [
+    dueCardIds,
+    dueOnly,
+    fixedPracticeDeck,
+    orderedVocabulary,
+    reviewFilter,
+    reviews,
+    unratedOnly,
+    vocabulary.length,
+  ]);
 
   useEffect(() => {
     if (isReviewFilterChanging) {
@@ -340,9 +364,17 @@ export function FlashcardsTab({
     }
 
     if (index < deck.length) return;
+    if (fixedPracticeDeck && index === deck.length && !unratedOnly) return;
     ensureFrontFace();
     setIndex(0);
-  }, [deck.length, ensureFrontFace, index, isReviewFilterChanging]);
+  }, [
+    deck.length,
+    ensureFrontFace,
+    fixedPracticeDeck,
+    index,
+    isReviewFilterChanging,
+    unratedOnly,
+  ]);
 
   const current = deck[index];
   const nextCard = deck.length > 1 ? deck[(index + 1) % deck.length] : undefined;
@@ -588,9 +620,11 @@ export function FlashcardsTab({
       return;
     }
 
-    const nextIndex = (index + 1) % deck.length;
+    const nextIndex = fixedPracticeDeck
+      ? Math.min(index + 1, deck.length)
+      : (index + 1) % deck.length;
     moveToCard(() => nextIndex);
-  }, [deck, index, moveToCard]);
+  }, [deck, fixedPracticeDeck, index, moveToCard]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -649,13 +683,25 @@ export function FlashcardsTab({
     setReview(courseId, lessonId, current._id, nextReview);
     onReviewChange?.(current._id, nextReview);
 
-    moveToNextCard();
+    const staysInCurrentQueue =
+      !unratedOnly && (!reviewFilter || reviewFilter === difficulty);
+    if (staysInCurrentQueue) {
+      moveToNextCard();
+    } else if (reviewFilter && index === deck.length - 1 && deck.length > 1) {
+      moveToCard(() => 0);
+    }
   };
 
   if (!current) {
     return (
       <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm text-stone-600 shadow-sm dark:border-border dark:bg-card/90 dark:text-muted-foreground">
-        No vocabulary in this lesson yet.
+        {unratedOnly
+          ? "All cards in this practice have been rated. Choose a rating category to review those words."
+          : fixedPracticeDeck && deck.length > 0
+            ? `You've reviewed all ${deck.length} cards in this queue.`
+            : reviewFilter
+              ? `No ${reviewFilter} cards in this practice yet.`
+              : "No vocabulary in this lesson yet."}
       </div>
     );
   }
@@ -685,19 +731,21 @@ export function FlashcardsTab({
             <CreatePracticeButton onClick={onCreatePractice} className="w-full sm:w-auto" />
           ) : null}
 
-          <label className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 transition-colors hover:border-sky-300 hover:bg-sky-50 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 sm:flex-none">
-            <input
-              className="accent-sky-600"
-              type="checkbox"
-              checked={dueOnly}
-              onChange={(event) => {
-                setDueOnly(event.target.checked);
-                moveToCard(() => 0);
-              }}
-            />
-            <span className="min-[420px]:hidden">Due</span>
-            <span className="hidden min-[420px]:inline">Due ({dueCount})</span>
-          </label>
+          {!fixedPracticeDeck ? (
+            <label className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 transition-colors hover:border-sky-300 hover:bg-sky-50 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 sm:flex-none">
+              <input
+                className="accent-sky-600"
+                type="checkbox"
+                checked={dueOnly}
+                onChange={(event) => {
+                  setDueOnly(event.target.checked);
+                  moveToCard(() => 0);
+                }}
+              />
+              <span className="min-[420px]:hidden">Due</span>
+              <span className="hidden min-[420px]:inline">Due ({dueCount})</span>
+            </label>
+          ) : null}
 
           <button
             type="button"

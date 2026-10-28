@@ -40,6 +40,7 @@ const PRACTICE_UI_STORAGE_PREFIX = "hsk.vocabGym.practiceUi.";
 type PersistedPracticeUi = {
   direction?: VocabGymFlashDirection;
   reviewFilter?: FlashcardRating | null;
+  unratedOnly?: boolean;
 };
 
 function readPracticeUi(userId: string, practiceId: string): PersistedPracticeUi {
@@ -65,6 +66,7 @@ function readPracticeUi(userId: string, practiceId: string): PersistedPracticeUi
         value.reviewFilter === "easy"
           ? value.reviewFilter
           : undefined,
+      unratedOnly: value.unratedOnly === true,
     };
   } catch {
     return {};
@@ -103,6 +105,9 @@ export default function VocabGymPracticePage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [reviewFilter, setReviewFilter] = useState<FlashcardRating | null>(
     () => readPracticeUi(userId, practiceId).reviewFilter ?? null,
+  );
+  const [unratedOnly, setUnratedOnly] = useState(
+    () => readPracticeUi(userId, practiceId).unratedOnly ?? false,
   );
   const wordReviewsRef = useRef<Record<string, IVocabGymWordReview>>({});
   const reviewSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -190,6 +195,7 @@ export default function VocabGymPracticePage() {
       const savedPracticeUi = readPracticeUi(userId, targetPractice.id);
       setDirection(savedPracticeUi.direction ?? targetPractice.direction);
       setReviewFilter(savedPracticeUi.reviewFilter ?? null);
+      setUnratedOnly(savedPracticeUi.unratedOnly ?? false);
       setAvailableCount(nextAvailableCount);
       setDeck(nextDeck);
     } catch (caughtError) {
@@ -215,12 +221,12 @@ export default function VocabGymPracticePage() {
     try {
       window.localStorage.setItem(
         `${PRACTICE_UI_STORAGE_PREFIX}${encodeURIComponent(userId)}.${encodeURIComponent(practice.id)}`,
-        JSON.stringify({ direction, reviewFilter } satisfies PersistedPracticeUi),
+        JSON.stringify({ direction, reviewFilter, unratedOnly } satisfies PersistedPracticeUi),
       );
     } catch {
       // Keep current practice controls usable when local storage is unavailable.
     }
-  }, [direction, practice, reviewFilter, userId]);
+  }, [direction, practice, reviewFilter, unratedOnly, userId]);
 
   const persistWordReview = useCallback(
     (vocabularyId: string, review: IVocabGymWordReview) => {
@@ -527,6 +533,8 @@ export default function VocabGymPracticePage() {
               lessonId={practice.id}
               direction={direction}
               reviewFilter={reviewFilter}
+              unratedOnly={unratedOnly}
+              fixedPracticeDeck
               defaultDueOnly={false}
               onReviewChange={persistWordReview}
               onDeckOrderChange={persistDeckOrder}
@@ -552,25 +560,47 @@ export default function VocabGymPracticePage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                 {(
                   [
-                    [null, "All cards", deck.length],
-                    ["again", "Again", ratingCounts.again],
-                    ["hard", "Hard", ratingCounts.hard],
-                    ["good", "Good", ratingCounts.good],
-                    ["easy", "Easy", ratingCounts.easy],
+                    { key: "all", label: "All cards", count: deck.length },
+                    {
+                      key: "unrated",
+                      label: "Unrated",
+                      count: Math.max(
+                        0,
+                        deck.length -
+                          Object.values(ratingCounts).reduce(
+                            (total, count) => total + count,
+                            0,
+                          ),
+                      ),
+                    },
+                    { key: "again", label: "Again", count: ratingCounts.again },
+                    { key: "hard", label: "Hard", count: ratingCounts.hard },
+                    { key: "good", label: "Good", count: ratingCounts.good },
+                    { key: "easy", label: "Easy", count: ratingCounts.easy },
                   ] as const
-                ).map(([value, label, count]) => (
+                ).map(({ key, label, count }) => (
                   <button
                     key={label}
                     type="button"
                     onClick={() => {
-                      setReviewFilter(value);
+                      if (key === "unrated") {
+                        setReviewFilter(null);
+                        setUnratedOnly(true);
+                      } else {
+                        setUnratedOnly(false);
+                        setReviewFilter(key === "all" ? null : key);
+                      }
                     }}
                     className={[
                       "inline-flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs font-semibold transition",
-                      reviewFilter === value
+                      (key === "unrated"
+                        ? unratedOnly
+                        : key === "all"
+                          ? !unratedOnly && reviewFilter === null
+                          : !unratedOnly && reviewFilter === key)
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5",
                     ].join(" ")}
