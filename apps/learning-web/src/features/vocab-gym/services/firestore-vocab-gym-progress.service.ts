@@ -29,7 +29,7 @@ const WEAK_QUEUE_LIMIT = 200;
 const TODAY_WORD_LIMIT = 80;
 const SOURCE_COURSE_LIMIT = 9;
 const PRACTICES_LIMIT = 30;
-export const VOCAB_GYM_WORD_LIMIT = 1_000;
+export const VOCAB_GYM_WORD_LIMIT = 1_500;
 const PRACTICE_TARGET_COUNT_MIN = 1;
 const PRACTICE_TARGET_COUNT_MAX = 10_000;
 const DAILY_LIMIT_MIN = 1;
@@ -49,6 +49,7 @@ type CachedCloudState = {
 
 const cloudStateCache = new Map<ID, CachedCloudState>();
 const cloudStateInflight = new Map<ID, Promise<IVocabGymCloudState | null>>();
+const cloudStateSaveQueue = new Map<ID, Promise<IVocabGymCloudState>>();
 
 function getLocalStateStorageKey(userId: ID): string {
   return `${LOCAL_STATE_STORAGE_PREFIX}${userId}`;
@@ -809,7 +810,7 @@ export async function fetchVocabGymCloudState(
   }
 }
 
-export async function saveVocabGymCloudStatePatch(options: {
+async function writeVocabGymCloudStatePatch(options: {
   userId: string;
   patch: Partial<IVocabGymCloudState>;
 }): Promise<IVocabGymCloudState> {
@@ -846,6 +847,37 @@ export async function saveVocabGymCloudStatePatch(options: {
 
   setCachedCloudState(normalizedUserId, nextState);
   return nextState;
+}
+
+/**
+ * Serialize whole-document updates per learner. Rating actions can arrive in
+ * quick succession; without this queue each write may merge against the same
+ * stale snapshot and silently overwrite a newer rating or practice change.
+ */
+export function saveVocabGymCloudStatePatch(options: {
+  userId: string;
+  patch: Partial<IVocabGymCloudState>;
+}): Promise<IVocabGymCloudState> {
+  const userId = normalizeString(options.userId, "");
+  if (!userId) {
+    return Promise.reject(new Error("User is required."));
+  }
+
+  const previous = cloudStateSaveQueue.get(userId) ?? Promise.resolve(null);
+  const queued = previous
+    .catch(() => null)
+    .then(() => writeVocabGymCloudStatePatch({ ...options, userId }));
+  cloudStateSaveQueue.set(userId, queued);
+
+  void queued.finally(() => {
+    if (cloudStateSaveQueue.get(userId) === queued) {
+      cloudStateSaveQueue.delete(userId);
+    }
+  }).catch(() => {
+    // The caller receives the write error; avoid an unhandled cleanup promise.
+  });
+
+  return queued;
 }
 
 export function getVocabGymProgressDocumentId(): ID {

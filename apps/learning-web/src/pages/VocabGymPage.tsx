@@ -776,9 +776,12 @@ export default function VocabGymPage() {
         savedPracticeWordCount + nextPractice.targetCount >
         VOCAB_GYM_WORD_LIMIT
       ) {
+        const wordsToFree =
+          savedPracticeWordCount + nextPractice.targetCount -
+          VOCAB_GYM_WORD_LIMIT;
         toastError(
           "Practice limit reached",
-          `Saved practices can include up to ${VOCAB_GYM_WORD_LIMIT.toLocaleString()} words total. Delete a practice or choose a smaller target to continue.`,
+          `Your saved practices can include up to ${VOCAB_GYM_WORD_LIMIT.toLocaleString()} words total. Delete a practice with at least ${wordsToFree.toLocaleString()} words, or reduce this practice by ${wordsToFree.toLocaleString()} words.`,
         );
         return;
       }
