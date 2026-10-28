@@ -19,6 +19,10 @@ import {
   fetchVocabularyByCourseIds,
 } from "@/features/vocab-gym/services/vocab-gym-deck.service";
 import {
+  readLocalPracticeState,
+  writeLocalPracticeState,
+} from "@/features/vocab-gym/services/vocab-gym-practice-local-state.service";
+import {
   buildPracticeDeck,
   filterPracticeVocabulary,
 } from "@/features/vocab-gym/utils/practice-deck";
@@ -43,7 +47,10 @@ type PersistedPracticeUi = {
   unratedOnly?: boolean;
 };
 
-function readPracticeUi(userId: string, practiceId: string): PersistedPracticeUi {
+function readPracticeUi(
+  userId: string,
+  practiceId: string,
+): PersistedPracticeUi {
   if (typeof window === "undefined") return {};
   try {
     const raw = window.localStorage.getItem(
@@ -110,10 +117,13 @@ export default function VocabGymPracticePage() {
     () => readPracticeUi(userId, practiceId).unratedOnly ?? false,
   );
   const wordReviewsRef = useRef<Record<string, IVocabGymWordReview>>({});
-  const reviewSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const latestPracticeRef = useRef<IVocabGymPracticeConfig | null>(null);
+  const shuffleSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   const reviewScopeKey = practice
-    ? getFlashcardReviewScopeKey("vocab-gym", practice.id)
+    ? getFlashcardReviewScopeKey(`vocab-gym:${userId}`, practice.id)
     : "";
   const reviews = useFlashcardReviewStore(
     (state) => state.reviewsByScope[reviewScopeKey] ?? EMPTY_REVIEWS,
@@ -133,6 +143,7 @@ export default function VocabGymPracticePage() {
 
     setIsLoading(true);
     setErrorMessage("");
+    latestPracticeRef.current = null;
 
     try {
       const cloudState = await preloadVocabGymCloudState({
@@ -141,30 +152,73 @@ export default function VocabGymPracticePage() {
       const cloudWordReviews = cloudState?.wordReviews ?? {};
       const practices = cloudState?.practices ?? [];
       setPracticeSnapshot(practices);
-      const targetPractice =
+      const cloudPractice =
         practices.find((entry) => {
           return entry.id === practiceId || practiceId.endsWith(`-${entry.id}`);
         }) ?? null;
 
-      if (!targetPractice) {
+      if (!cloudPractice) {
         setPractice(null);
         setDeck([]);
         setErrorMessage("This practice no longer exists.");
         return;
       }
 
+      const localPracticeState = readLocalPracticeState(
+        userId,
+        cloudPractice.id,
+      );
+      const targetPractice = localPracticeState
+        ? {
+            ...cloudPractice,
+            ...(localPracticeState.updatedAt > cloudPractice.updatedAt
+              ? localPracticeState
+              : {}),
+          }
+        : cloudPractice;
+      latestPracticeRef.current = targetPractice;
+
+      const emptyReview: IVocabGymWordReview = {
+        repetitions: 0,
+        intervalDays: 0,
+        easeFactor: 2.5,
+        dueAt: new Date(0).toISOString(),
+        lastReviewedAt: new Date(0).toISOString(),
+      };
+      const practiceReviews = Object.fromEntries(
+        Object.entries(targetPractice.wordRatings ?? {}).map(
+          ([vocabularyId, rating]) => [
+            vocabularyId,
+            {
+              ...(cloudWordReviews[vocabularyId] ?? emptyReview),
+              lastRating: rating,
+            },
+          ],
+        ),
+      );
       const reviewStore = useFlashcardReviewStore.getState();
-      reviewStore.hydrateScope("vocab-gym", targetPractice.id);
-      reviewStore.mergeReviews("vocab-gym", targetPractice.id, cloudWordReviews);
+      reviewStore.hydrateScope(`vocab-gym:${userId}`, targetPractice.id);
+      reviewStore.mergeReviews(
+        `vocab-gym:${userId}`,
+        targetPractice.id,
+        practiceReviews,
+      );
       const mergedWordReviews =
         useFlashcardReviewStore.getState().reviewsByScope[
-          getFlashcardReviewScopeKey("vocab-gym", targetPractice.id)
+          getFlashcardReviewScopeKey(`vocab-gym:${userId}`, targetPractice.id)
         ] ?? cloudWordReviews;
-      wordReviewsRef.current = mergedWordReviews;
-      if (JSON.stringify(mergedWordReviews) !== JSON.stringify(cloudWordReviews)) {
+      wordReviewsRef.current = cloudWordReviews;
+      if (
+        localPracticeState &&
+        localPracticeState.updatedAt > cloudPractice.updatedAt
+      ) {
         await patchVocabGymCloudState({
           userId,
-          patch: { wordReviews: mergedWordReviews },
+          patch: {
+            practices: practices.map((entry) =>
+              entry.id === targetPractice.id ? targetPractice : entry,
+            ),
+          },
         });
       }
 
@@ -192,6 +246,7 @@ export default function VocabGymPracticePage() {
       }).length;
 
       setPractice(targetPractice);
+      latestPracticeRef.current = targetPractice;
       const savedPracticeUi = readPracticeUi(userId, targetPractice.id);
       setDirection(savedPracticeUi.direction ?? targetPractice.direction);
       setReviewFilter(savedPracticeUi.reviewFilter ?? null);
@@ -221,12 +276,81 @@ export default function VocabGymPracticePage() {
     try {
       window.localStorage.setItem(
         `${PRACTICE_UI_STORAGE_PREFIX}${encodeURIComponent(userId)}.${encodeURIComponent(practice.id)}`,
-        JSON.stringify({ direction, reviewFilter, unratedOnly } satisfies PersistedPracticeUi),
+        JSON.stringify({
+          direction,
+          reviewFilter,
+          unratedOnly,
+        } satisfies PersistedPracticeUi),
       );
     } catch {
       // Keep current practice controls usable when local storage is unavailable.
     }
   }, [direction, practice, reviewFilter, unratedOnly, userId]);
+
+  const persistPracticeState = useCallback(
+    (updates: Partial<IVocabGymPracticeConfig>) => {
+      const current = latestPracticeRef.current;
+      if (!current || !isAuthenticated) return;
+
+      const nextPractice = {
+        ...current,
+        ...updates,
+        updatedAt: new Date().toISOString(),
+      };
+      latestPracticeRef.current = nextPractice;
+      setPractice(nextPractice);
+      setPracticeSnapshot((snapshot) =>
+        snapshot.map((entry) =>
+          entry.id === nextPractice.id ? nextPractice : entry,
+        ),
+      );
+      writeLocalPracticeState(userId, nextPractice.id, {
+        vocabularyOrder: nextPractice.vocabularyOrder,
+        currentVocabularyId: nextPractice.currentVocabularyId,
+        wordRatings: nextPractice.wordRatings,
+        updatedAt: nextPractice.updatedAt,
+      });
+
+      if (shuffleSaveTimeoutRef.current) {
+        clearTimeout(shuffleSaveTimeoutRef.current);
+      }
+      shuffleSaveTimeoutRef.current = setTimeout(() => {
+        const latestPractice = latestPracticeRef.current;
+        if (!latestPractice) return;
+
+        void (async () => {
+          try {
+            const cloudPractices =
+              (await preloadVocabGymCloudState({ userId, force: true }))
+                ?.practices ?? [];
+            const nextPractices = cloudPractices.some(
+              (entry) => entry.id === latestPractice.id,
+            )
+              ? cloudPractices.map((entry) =>
+                  entry.id === latestPractice.id ? latestPractice : entry,
+                )
+              : [...cloudPractices, latestPractice];
+            await patchVocabGymCloudState({
+              userId,
+              patch: {
+                practices: nextPractices,
+                wordReviews: wordReviewsRef.current,
+              },
+            });
+            setPracticeSnapshot(nextPractices);
+          } catch (caughtError) {
+            toastError(
+              "Practice sync failed",
+              caughtError instanceof Error
+                ? caughtError.message
+                : "Your changes are saved on this device and will sync after retrying.",
+            );
+          }
+        })();
+      }, 350);
+    },
+    [isAuthenticated, toastError, userId],
+  );
 
   const persistWordReview = useCallback(
     (vocabularyId: string, review: IVocabGymWordReview) => {
@@ -239,24 +363,15 @@ export default function VocabGymPracticePage() {
           .slice(0, VOCAB_GYM_WORD_LIMIT),
       );
       wordReviewsRef.current = boundedReviews;
-      reviewSaveQueueRef.current = reviewSaveQueueRef.current
-        .catch(() => undefined)
-        .then(async () => {
-          await patchVocabGymCloudState({
-            userId,
-            patch: { wordReviews: boundedReviews },
-          });
-        })
-        .catch((caughtError: unknown) => {
-          toastError(
-            "Rating sync failed",
-            caughtError instanceof Error
-              ? caughtError.message
-              : "Your rating is saved on this device and will sync after retrying.",
-          );
-        });
+      const currentPractice = latestPracticeRef.current;
+      if (!currentPractice || !review.lastRating) return;
+      const practiceRatings = {
+        ...(currentPractice.wordRatings ?? {}),
+        [vocabularyId]: review.lastRating,
+      };
+      persistPracticeState({ wordRatings: practiceRatings });
     },
-    [toastError, userId],
+    [persistPracticeState],
   );
 
   const ratingCounts = useMemo(() => {
@@ -286,39 +401,54 @@ export default function VocabGymPracticePage() {
     setIsCompleting(true);
 
     try {
+      if (shuffleSaveTimeoutRef.current) {
+        clearTimeout(shuffleSaveTimeoutRef.current);
+        shuffleSaveTimeoutRef.current = null;
+      }
+      const latestPractice = latestPracticeRef.current ?? practice;
       const currentPractices =
-        practiceSnapshot.length > 0
-          ? practiceSnapshot
-          : ((
-              await preloadVocabGymCloudState({
-                userId,
-                force: true,
-              })
-            )?.practices ?? []);
+        (await preloadVocabGymCloudState({ userId, force: true }))?.practices ??
+        practiceSnapshot;
       const nowIso = new Date().toISOString();
 
       const nextPractices = currentPractices.map((entry) => {
-        if (entry.id !== practice.id) {
+        if (entry.id !== latestPractice.id) {
           return entry;
         }
 
-        return {
+        const nextPractice = {
           ...entry,
+          ...latestPractice,
           completedAt: nowIso,
           updatedAt: nowIso,
         };
+        latestPracticeRef.current = nextPractice;
+        return nextPractice;
       });
+
+      if (!nextPractices.some((entry) => entry.id === latestPractice.id)) {
+        nextPractices.push({
+          ...latestPractice,
+          completedAt: nowIso,
+          updatedAt: nowIso,
+        });
+      }
 
       await patchVocabGymCloudState({
         userId,
         patch: {
           practices: nextPractices,
+          wordReviews: wordReviewsRef.current,
         },
       });
 
       setPracticeSnapshot(nextPractices);
+      setPractice(
+        nextPractices.find((entry) => entry.id === latestPractice.id) ??
+          latestPractice,
+      );
 
-      toastSuccess("Practice completed", `${practice.name} completed.`);
+      toastSuccess("Practice completed", `${latestPractice.name} completed.`);
       navigate("/vocab-gym");
     } catch (caughtError) {
       toastError(
@@ -342,60 +472,21 @@ export default function VocabGymPracticePage() {
 
   const persistDeckOrder = useCallback(
     async (orderedVocabulary: IVocabulary[]) => {
-      if (!practice || !isAuthenticated) {
-        return;
-      }
-
-      try {
-        const currentPractices =
-          practiceSnapshot.length > 0
-            ? practiceSnapshot
-            : ((
-                await preloadVocabGymCloudState({
-                  userId,
-                  force: true,
-                })
-              )?.practices ?? []);
-        const nowIso = new Date().toISOString();
-        const vocabularyOrder = orderedVocabulary.map((item) => item._id);
-        const nextPractices = currentPractices.map((entry) => {
-          if (entry.id !== practice.id) {
-            return entry;
-          }
-
-          return {
-            ...entry,
-            vocabularyOrder,
-            updatedAt: nowIso,
-          };
-        });
-
-        await patchVocabGymCloudState({
-          userId,
-          patch: { practices: nextPractices },
-        });
-        setPracticeSnapshot(nextPractices);
-        setPractice((current) => {
-          if (!current || current.id !== practice.id) {
-            return current;
-          }
-
-          return {
-            ...current,
-            vocabularyOrder,
-            updatedAt: nowIso,
-          };
-        });
-      } catch (caughtError) {
-        toastError(
-          "Order save failed",
-          caughtError instanceof Error
-            ? caughtError.message
-            : "Could not save the shuffled vocabulary order.",
-        );
-      }
+      persistPracticeState({
+        vocabularyOrder: orderedVocabulary.map((item) => item._id),
+        currentVocabularyId: orderedVocabulary[0]?._id ?? null,
+      });
     },
-    [isAuthenticated, practice, practiceSnapshot, toastError, userId],
+    [persistPracticeState],
+  );
+
+  const persistCurrentVocabulary = useCallback(
+    (vocabularyId: string) => {
+      if (latestPracticeRef.current?.currentVocabularyId === vocabularyId)
+        return;
+      persistPracticeState({ currentVocabularyId: vocabularyId });
+    },
+    [persistPracticeState],
   );
 
   if (!isAuthenticated) {
@@ -529,13 +620,15 @@ export default function VocabGymPracticePage() {
 
             <FlashcardsTab
               vocabulary={deck}
-              courseId="vocab-gym"
+              courseId={`vocab-gym:${userId}`}
               lessonId={practice.id}
               direction={direction}
               reviewFilter={reviewFilter}
               unratedOnly={unratedOnly}
               fixedPracticeDeck
               defaultDueOnly={false}
+              currentVocabularyId={practice.currentVocabularyId}
+              onCurrentVocabularyChange={persistCurrentVocabulary}
               onReviewChange={persistWordReview}
               onDeckOrderChange={persistDeckOrder}
             />
@@ -596,11 +689,13 @@ export default function VocabGymPracticePage() {
                     }}
                     className={[
                       "inline-flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs font-semibold transition",
-                      (key === "unrated"
-                        ? unratedOnly
-                        : key === "all"
-                          ? !unratedOnly && reviewFilter === null
-                          : !unratedOnly && reviewFilter === key)
+                      (
+                        key === "unrated"
+                          ? unratedOnly
+                          : key === "all"
+                            ? !unratedOnly && reviewFilter === null
+                            : !unratedOnly && reviewFilter === key
+                      )
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5",
                     ].join(" ")}

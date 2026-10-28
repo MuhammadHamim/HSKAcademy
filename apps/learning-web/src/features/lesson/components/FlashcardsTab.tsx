@@ -24,6 +24,8 @@ type FlashcardsTabProps = {
   defaultDueOnly?: boolean;
   onCreatePractice?: () => void;
   onDeckOrderChange?: (orderedVocabulary: IVocabulary[]) => Promise<void>;
+  currentVocabularyId?: string | null;
+  onCurrentVocabularyChange?: (vocabularyId: string) => void;
   onReviewChange?: (vocabularyId: string, review: FlashcardReview) => void;
 };
 
@@ -56,19 +58,26 @@ function readFlashcardProgress(
 ): PersistedFlashcardProgress | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(getFlashcardProgressKey(courseId, lessonId));
+    const raw = window.localStorage.getItem(
+      getFlashcardProgressKey(courseId, lessonId),
+    );
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<PersistedFlashcardProgress>;
-    if (!Number.isFinite(value.index) || !Number.isFinite(value.deckSeed)) return null;
+    if (!Number.isFinite(value.index) || !Number.isFinite(value.deckSeed))
+      return null;
     return {
       index: Math.max(0, Math.trunc(value.index ?? 0)),
-      currentVocabularyId: typeof value.currentVocabularyId === "string" ? value.currentVocabularyId : undefined,
+      currentVocabularyId:
+        typeof value.currentVocabularyId === "string"
+          ? value.currentVocabularyId
+          : undefined,
       flipped: value.flipped === true,
       deckSeed: Math.max(0, Math.trunc(value.deckSeed ?? 0)),
       dueOnly: value.dueOnly === true,
-      viewsByFilter: value.viewsByFilter && typeof value.viewsByFilter === "object"
-        ? value.viewsByFilter
-        : {},
+      viewsByFilter:
+        value.viewsByFilter && typeof value.viewsByFilter === "object"
+          ? value.viewsByFilter
+          : {},
     };
   } catch {
     return null;
@@ -76,7 +85,22 @@ function readFlashcardProgress(
 }
 
 function shuffle<T>(items: T[]): T[] {
-  return [...items].sort(() => Math.random() - 0.5);
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [
+      shuffled[swapIndex]!,
+      shuffled[index]!,
+    ];
+  }
+
+  if (
+    shuffled.length > 1 &&
+    shuffled.every((item, index) => item === items[index])
+  ) {
+    shuffled.push(shuffled.shift()!);
+  }
+  return shuffled;
 }
 
 function computeNextReview(
@@ -212,7 +236,9 @@ export function FlashcardsTab({
   fixedPracticeDeck = false,
   defaultDueOnly = true,
   onCreatePractice,
-  onDeckOrderChange: _onDeckOrderChange,
+  onDeckOrderChange,
+  currentVocabularyId,
+  onCurrentVocabularyChange,
   onReviewChange,
 }: FlashcardsTabProps) {
   const initialProgress = useMemo(
@@ -231,12 +257,19 @@ export function FlashcardsTab({
   const [index, setIndex] = useState(initialProgress?.index ?? 0);
   const [flipped, setFlipped] = useState(initialProgress?.flipped ?? false);
   const [deckSeed, setDeckSeed] = useState(initialProgress?.deckSeed ?? 0);
-  const [dueOnly, setDueOnly] = useState(initialProgress?.dueOnly ?? defaultDueOnly);
+  const [dueOnly, setDueOnly] = useState(
+    initialProgress?.dueOnly ?? defaultDueOnly,
+  );
   const previousDirectionRef = useRef(direction);
   const viewStateByFilterRef = useRef<Record<string, FlashcardViewState>>(
     initialProgress?.viewsByFilter ?? {},
   );
-  const pendingRestoreVocabularyIdRef = useRef(initialProgress?.currentVocabularyId);
+  const pendingRestoreVocabularyIdRef = useRef(
+    currentVocabularyId ?? initialProgress?.currentVocabularyId,
+  );
+  const [shuffledVocabulary, setShuffledVocabulary] = useState<
+    IVocabulary[] | null
+  >(null);
   const reviewFilterKey = unratedOnly ? "unrated" : (reviewFilter ?? "all");
   const previousReviewFilterKeyRef = useRef(reviewFilterKey);
   const isReviewFilterChanging =
@@ -289,12 +322,17 @@ export function FlashcardsTab({
     setFlipped(savedProgress?.flipped ?? false);
     setDeckSeed(savedProgress?.deckSeed ?? 0);
     setDueOnly(savedProgress?.dueOnly ?? defaultDueOnly);
-  }, [
-    courseId,
-    defaultDueOnly,
-    hydrateScope,
-    lessonId,
-  ]);
+  }, [courseId, defaultDueOnly, hydrateScope, lessonId]);
+
+  useEffect(() => {
+    if (currentVocabularyId) {
+      pendingRestoreVocabularyIdRef.current = currentVocabularyId;
+    }
+  }, [currentVocabularyId]);
+
+  useEffect(() => {
+    setShuffledVocabulary(null);
+  }, [vocabulary]);
 
   useEffect(() => {
     if (previousDirectionRef.current !== direction) {
@@ -326,8 +364,9 @@ export function FlashcardsTab({
   // Keep a shuffled practice order stable when a rating updates the review
   // store; ratings should filter this order, never reshuffle its cards.
   const orderedVocabulary = useMemo(
-    () => (deckSeed === 0 ? vocabulary : shuffle(vocabulary)),
-    [deckSeed, vocabulary],
+    () =>
+      shuffledVocabulary ?? (deckSeed === 0 ? vocabulary : shuffle(vocabulary)),
+    [deckSeed, shuffledVocabulary, vocabulary],
   );
 
   const deck = useMemo(() => {
@@ -364,20 +403,19 @@ export function FlashcardsTab({
     }
 
     if (index < deck.length) return;
-    if (fixedPracticeDeck && index === deck.length && !unratedOnly) return;
     ensureFrontFace();
     setIndex(0);
   }, [
     deck.length,
     ensureFrontFace,
-    fixedPracticeDeck,
     index,
     isReviewFilterChanging,
     unratedOnly,
   ]);
 
   const current = deck[index];
-  const nextCard = deck.length > 1 ? deck[(index + 1) % deck.length] : undefined;
+  const nextCard =
+    deck.length > 1 ? deck[(index + 1) % deck.length] : undefined;
   const dueCount = dueCardIds.size;
   const deckProgressPercent =
     deck.length > 0 ? ((index + 1) / deck.length) * 100 : 0;
@@ -385,7 +423,9 @@ export function FlashcardsTab({
   useEffect(() => {
     const savedVocabularyId = pendingRestoreVocabularyIdRef.current;
     if (!savedVocabularyId || deck.length === 0) return;
-    const restoredIndex = deck.findIndex((item) => item._id === savedVocabularyId);
+    const restoredIndex = deck.findIndex(
+      (item) => item._id === savedVocabularyId,
+    );
     pendingRestoreVocabularyIdRef.current = undefined;
     if (restoredIndex >= 0) setIndex(restoredIndex);
   }, [deck]);
@@ -403,12 +443,26 @@ export function FlashcardsTab({
     try {
       window.localStorage.setItem(
         getFlashcardProgressKey(courseId, lessonId),
-        JSON.stringify({ ...currentView, viewsByFilter: viewStateByFilterRef.current }),
+        JSON.stringify({
+          ...currentView,
+          viewsByFilter: viewStateByFilterRef.current,
+        }),
       );
     } catch {
       // Local progress is best effort when storage is unavailable or full.
     }
-  }, [courseId, current?._id, deckSeed, dueOnly, flipped, index, lessonId, reviewFilterKey]);
+    if (current?._id) onCurrentVocabularyChange?.(current._id);
+  }, [
+    courseId,
+    current?._id,
+    deckSeed,
+    dueOnly,
+    flipped,
+    index,
+    lessonId,
+    onCurrentVocabularyChange,
+    reviewFilterKey,
+  ]);
 
   useEffect(() => {
     preloadAudioUrls([current?.audioUrl, nextCard?.audioUrl]);
@@ -620,11 +674,9 @@ export function FlashcardsTab({
       return;
     }
 
-    const nextIndex = fixedPracticeDeck
-      ? Math.min(index + 1, deck.length)
-      : (index + 1) % deck.length;
+    const nextIndex = (index + 1) % deck.length;
     moveToCard(() => nextIndex);
-  }, [deck, fixedPracticeDeck, index, moveToCard]);
+  }, [deck, index, moveToCard]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -662,7 +714,8 @@ export function FlashcardsTab({
       if (event.key === "ArrowLeft") {
         event.preventDefault();
         moveToCard(
-          (value) => (value - 1 + Math.max(deck.length, 1)) % Math.max(deck.length, 1),
+          (value) =>
+            (value - 1 + Math.max(deck.length, 1)) % Math.max(deck.length, 1),
         );
       }
     };
@@ -728,7 +781,10 @@ export function FlashcardsTab({
         {/* Keep the flashcard actions together across narrow viewports. */}
         <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
           {onCreatePractice ? (
-            <CreatePracticeButton onClick={onCreatePractice} className="w-full sm:w-auto" />
+            <CreatePracticeButton
+              onClick={onCreatePractice}
+              className="w-full sm:w-auto"
+            />
           ) : null}
 
           {!fixedPracticeDeck ? (
@@ -743,7 +799,9 @@ export function FlashcardsTab({
                 }}
               />
               <span className="min-[420px]:hidden">Due</span>
-              <span className="hidden min-[420px]:inline">Due ({dueCount})</span>
+              <span className="hidden min-[420px]:inline">
+                Due ({dueCount})
+              </span>
             </label>
           ) : null}
 
@@ -751,7 +809,10 @@ export function FlashcardsTab({
             type="button"
             className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 active:translate-y-0.5 dark:border-slate-600 dark:bg-slate-900/75 dark:text-slate-100 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/15 dark:hover:text-blue-200"
             onClick={() => {
+              const nextOrder = shuffle(orderedVocabulary);
+              setShuffledVocabulary(nextOrder);
               setDeckSeed((seed) => seed + 1);
+              void onDeckOrderChange?.(nextOrder);
               moveToCard(() => 0);
             }}
           >
@@ -837,38 +898,38 @@ export function FlashcardsTab({
         aria-hidden={!flipped}
         className={`grid grid-cols-2 gap-1.5 transition-opacity duration-200 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2 ${flipped ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
-          <button
-            type="button"
-            className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5 sm:w-auto dark:border-red-400/45 dark:bg-red-950/45 dark:text-red-200 dark:hover:border-red-300/60 dark:hover:bg-red-500/18 dark:hover:text-red-100"
-            disabled={!flipped}
-            onClick={() => applyReview("again")}
-          >
-            Again
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 active:translate-y-0.5 sm:w-auto dark:border-amber-400/45 dark:bg-amber-950/45 dark:text-amber-200 dark:hover:border-amber-300/60 dark:hover:bg-amber-500/18 dark:hover:text-amber-100"
-            disabled={!flipped}
-            onClick={() => applyReview("hard")}
-          >
-            Hard
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-700 shadow-sm transition-all duration-200 hover:bg-amber-100 active:translate-y-0.5 sm:w-auto dark:border-blue-400/50 dark:bg-blue-950/55 dark:text-blue-200 dark:hover:border-blue-300/65 dark:hover:bg-blue-500/20 dark:hover:text-blue-100"
-            disabled={!flipped}
-            onClick={() => applyReview("good")}
-          >
-            Good
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-2.5 text-[11px] font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5 sm:w-auto dark:border-emerald-400/50 dark:bg-emerald-950/45 dark:text-emerald-200 dark:hover:border-emerald-300/65 dark:hover:bg-emerald-500/18 dark:hover:text-emerald-100"
-            disabled={!flipped}
-            onClick={() => applyReview("easy")}
-          >
-            Easy
-          </button>
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:translate-y-0.5 sm:w-auto dark:border-red-400/45 dark:bg-red-950/45 dark:text-red-200 dark:hover:border-red-300/60 dark:hover:bg-red-500/18 dark:hover:text-red-100"
+          disabled={!flipped}
+          onClick={() => applyReview("again")}
+        >
+          Again
+        </button>
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 shadow-sm transition-all duration-200 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 active:translate-y-0.5 sm:w-auto dark:border-amber-400/45 dark:bg-amber-950/45 dark:text-amber-200 dark:hover:border-amber-300/60 dark:hover:bg-amber-500/18 dark:hover:text-amber-100"
+          disabled={!flipped}
+          onClick={() => applyReview("hard")}
+        >
+          Hard
+        </button>
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-700 shadow-sm transition-all duration-200 hover:bg-amber-100 active:translate-y-0.5 sm:w-auto dark:border-blue-400/50 dark:bg-blue-950/55 dark:text-blue-200 dark:hover:border-blue-300/65 dark:hover:bg-blue-500/20 dark:hover:text-blue-100"
+          disabled={!flipped}
+          onClick={() => applyReview("good")}
+        >
+          Good
+        </button>
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-red-700 bg-red-600 px-2.5 text-[11px] font-semibold text-white shadow-sm transition-all duration-200 hover:bg-red-700 active:translate-y-0.5 sm:w-auto dark:border-emerald-400/50 dark:bg-emerald-950/45 dark:text-emerald-200 dark:hover:border-emerald-300/65 dark:hover:bg-emerald-500/18 dark:hover:text-emerald-100"
+          disabled={!flipped}
+          onClick={() => applyReview("easy")}
+        >
+          Easy
+        </button>
       </div>
 
       {/* Navigation buttons - compact */}

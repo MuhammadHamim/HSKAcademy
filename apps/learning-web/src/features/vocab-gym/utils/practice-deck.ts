@@ -57,8 +57,8 @@ function orderByPractice(
 
   return [...items].sort((left, right) => {
     return (
-      makeDeterministicRank(`${practice.id}:${practice.updatedAt}`, left._id) -
-      makeDeterministicRank(`${practice.id}:${practice.updatedAt}`, right._id)
+      makeDeterministicRank(`${practice.id}:${practice.createdAt}`, left._id) -
+      makeDeterministicRank(`${practice.id}:${practice.createdAt}`, right._id)
     );
   });
 }

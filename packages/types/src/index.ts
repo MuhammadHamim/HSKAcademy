@@ -613,6 +613,8 @@ export type VocabGymLessonSelectionMode =
   | "multiple"
   | "range";
 
+export type VocabGymWordRating = "again" | "hard" | "good" | "easy";
+
 export interface IVocabGymPracticeConfig {
   id: ID;
   name: string;
@@ -624,6 +626,8 @@ export interface IVocabGymPracticeConfig {
   lessonRangeEndId?: ID | null;
   orderMode: VocabGymOrderMode;
   vocabularyOrder?: ID[];
+  currentVocabularyId?: ID | null;
+  wordRatings?: Record<ID, VocabGymWordRating>;
   direction: VocabGymFlashDirection;
   completedAt?: string | null;
   createdAt: string;

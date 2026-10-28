@@ -541,6 +541,10 @@ function normalizePracticeItem(value: unknown): IVocabGymPracticeConfig | null {
   const lessonRangeStartId = normalizeOptionalString(value.lessonRangeStartId);
   const lessonRangeEndId = normalizeOptionalString(value.lessonRangeEndId);
   const vocabularyOrder = normalizeStringArray(value.vocabularyOrder, 10_000);
+  const currentVocabularyId = normalizeOptionalString(
+    value.currentVocabularyId,
+  );
+  const wordRatings = normalizeWordRatings(value.wordRatings);
   const orderMode =
     value.orderMode === "random" ||
     value.orderMode === "alpha-asc" ||
@@ -568,11 +572,26 @@ function normalizePracticeItem(value: unknown): IVocabGymPracticeConfig | null {
     lessonRangeEndId: lessonRangeEndId ?? null,
     orderMode,
     ...(vocabularyOrder.length > 0 ? { vocabularyOrder } : {}),
+    currentVocabularyId,
+    ...(Object.keys(wordRatings).length > 0 ? { wordRatings } : {}),
     direction,
     completedAt,
     createdAt,
     updatedAt,
   };
+}
+
+function normalizeWordRatings(
+  value: unknown,
+): Record<ID, "again" | "hard" | "good" | "easy"> {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter((entry): entry is [string, "again" | "hard" | "good" | "easy"] =>
+        ["again", "hard", "good", "easy"].includes(String(entry[1])),
+      )
+      .slice(0, 10_000),
+  );
 }
 
 function normalizePractices(value: unknown): IVocabGymPracticeConfig[] {
@@ -594,9 +613,7 @@ function normalizePractices(value: unknown): IVocabGymPracticeConfig[] {
     .slice(0, PRACTICES_LIMIT);
 }
 
-function normalizeWordReviews(
-  value: unknown,
-): Record<ID, IVocabGymWordReview> {
+function normalizeWordReviews(value: unknown): Record<ID, IVocabGymWordReview> {
   if (!isRecord(value)) return {};
   const entries = Object.entries(value).flatMap(([wordId, raw]) => {
     if (!wordId || !isRecord(raw)) return [];
@@ -912,13 +929,15 @@ export function saveVocabGymCloudStatePatch(options: {
     .then(() => writeVocabGymCloudStatePatch({ ...options, userId }));
   cloudStateSaveQueue.set(userId, queued);
 
-  void queued.finally(() => {
-    if (cloudStateSaveQueue.get(userId) === queued) {
-      cloudStateSaveQueue.delete(userId);
-    }
-  }).catch(() => {
-    // The caller receives the write error; avoid an unhandled cleanup promise.
-  });
+  void queued
+    .finally(() => {
+      if (cloudStateSaveQueue.get(userId) === queued) {
+        cloudStateSaveQueue.delete(userId);
+      }
+    })
+    .catch(() => {
+      // The caller receives the write error; avoid an unhandled cleanup promise.
+    });
 
   return queued;
 }
