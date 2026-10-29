@@ -394,7 +394,6 @@ export default function CoursePage() {
                   key={lesson._id}
                   className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-stone-200 bg-stone-50/70 p-4 text-stone-900 transition-colors duration-300 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-blue-400/60 dark:hover:bg-blue-950/35"
                   to={`/course/${course.slug}/lesson/${lesson.order}`}
-                  reloadDocument
                   onPointerEnter={(event) => {
                     preloadLearningRoute(
                       `/course/${course.slug}/lesson/${lesson.order}`,
@@ -490,7 +489,6 @@ export default function CoursePage() {
                   key={paper._id}
                   className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-stone-200 bg-stone-50/70 p-4 text-stone-900 transition-colors duration-300 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-blue-400/60 dark:hover:bg-blue-950/35"
                   to={`/course/${course.slug}/test-paper/${paper.slug}`}
-                  reloadDocument
                   onPointerEnter={(event) => {
                     if (shouldAnimateLessonPointer(event)) {
                       engageLesson(event.currentTarget);

@@ -161,7 +161,7 @@ function Breadcrumbs({ pathname }: { pathname: string }) {
         {index > 0 ? <span aria-hidden="true">/</span> : null}
         {index === items.length - 1
           ? <span aria-current="page" className="font-semibold capitalize text-foreground">{item.label}</span>
-          : <Link reloadDocument className="capitalize transition-colors hover:text-primary hover:underline" to={item.to}>{item.label}</Link>}
+          : <Link className="capitalize transition-colors hover:text-primary hover:underline" to={item.to}>{item.label}</Link>}
       </span>)}
     </nav>
   );
@@ -236,7 +236,6 @@ function RailLink({
   return (
     <NavLink
       to={item.to}
-      reloadDocument
       end={item.to === "/"}
       title={item.hint}
       onMouseEnter={() => {
@@ -279,7 +278,6 @@ function MobileRailLink({
   return (
     <NavLink
       to={item.to}
-      reloadDocument
       end={item.to === "/"}
       onMouseEnter={() => {
         preloadLearningRoute(item.to);
@@ -373,11 +371,15 @@ export function RootLayout() {
   const unreadInboxCount = unreadFeedbackCount + unreadSupportCount;
 
   useEffect(() => {
-    setEntryAnnouncementDismissed(new Set());
-    setEntryAnnouncementCandidates([]);
-    setEntryAnnouncement(null);
+    setEntryAnnouncementDismissed((current) =>
+      current.size === 0 ? current : new Set(),
+    );
+    setEntryAnnouncementCandidates((current) =>
+      current.length === 0 ? current : [],
+    );
+    setEntryAnnouncement((current) => (current === null ? current : null));
     if (!firebaseUser || !isAuthenticated) {
-      setUnreadAnnouncementCount(0);
+      setUnreadAnnouncementCount((current) => (current === 0 ? current : 0));
       knownAnnouncementIdsRef.current = null;
       return;
     }
@@ -391,7 +393,7 @@ export function RootLayout() {
           if (latest) {
             toast.info("A new update from HSK Academy", {
               description: latest.title,
-              action: { label: "Read update", onClick: () => window.location.assign("/updates") },
+              action: { label: "Read update", onClick: () => navigate("/updates") },
             });
           }
         }
@@ -405,8 +407,6 @@ export function RootLayout() {
 
   useEffect(() => {
     if (!firebaseUser || !isAuthenticated) {
-      setEntryAnnouncement(null);
-      setEntryAnnouncementCandidates([]);
       return;
     }
     const candidate = entryAnnouncementCandidates.find((item) => {
@@ -417,7 +417,10 @@ export function RootLayout() {
         return !entryAnnouncementDismissed.has(item.id);
       }
     });
-    setEntryAnnouncement(candidate ?? null);
+    const nextAnnouncement = candidate ?? null;
+    setEntryAnnouncement((current) =>
+      current === nextAnnouncement ? current : nextAnnouncement,
+    );
   }, [entryAnnouncementCandidates, entryAnnouncementDismissed, firebaseUser?.uid, isAuthenticated]);
 
   const acknowledgeEntryAnnouncement = (item: LearnerAnnouncement) => {
@@ -1021,9 +1024,9 @@ export function RootLayout() {
         action: {
           label: "Login",
           onClick: () => {
-            window.location.assign(
-              `/login?from=${encodeURIComponent(location.pathname)}`,
-            );
+            navigate("/login", {
+              state: { from: { pathname: location.pathname } },
+            });
           },
         },
       });
@@ -1052,11 +1055,11 @@ export function RootLayout() {
         action: {
           label: "Login",
           onClick: () => {
-            window.location.assign("/login");
+            navigate("/login");
           },
         },
       });
-      window.location.replace("/");
+      navigate("/", { replace: true });
     }
   }
 
@@ -1179,7 +1182,6 @@ export function RootLayout() {
                   <>
                     <Link
                       to="/profile"
-                      reloadDocument
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
@@ -1203,7 +1205,6 @@ export function RootLayout() {
                   <>
                     <Link
                       to="/login"
-                      reloadDocument
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
@@ -1214,7 +1215,6 @@ export function RootLayout() {
                     </Link>
                     <Link
                       to="/register"
-                      reloadDocument
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
@@ -1337,7 +1337,6 @@ export function RootLayout() {
                         <>
                           <Link
                             to="/profile"
-                            reloadDocument
                             onClick={() => {
                               setIsMobileAccountMenuOpen(false);
                             }}
@@ -1369,7 +1368,6 @@ export function RootLayout() {
                         <>
                           <Link
                             to="/login"
-                            reloadDocument
                             onClick={() => {
                               setIsMobileAccountMenuOpen(false);
                             }}
@@ -1380,7 +1378,6 @@ export function RootLayout() {
                           </Link>
                           <Link
                             to="/register"
-                            reloadDocument
                             onClick={() => {
                               setIsMobileAccountMenuOpen(false);
                             }}
