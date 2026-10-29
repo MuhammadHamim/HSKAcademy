@@ -18,6 +18,21 @@ import "./index.css";
 // import Resume from "@/Resume-Job-ZH";
 // import Resume from "@/Resume-course";
 
+const CANONICAL_LEARNER_ORIGIN = "https://hskacademy.vercel.app";
+const LEGACY_LEARNER_HOSTS = new Set([
+  "hsk-academy-learning-web.vercel.app",
+  "hsk-academy.vercel.app",
+]);
+
+if (
+  typeof window !== "undefined" &&
+  LEGACY_LEARNER_HOSTS.has(window.location.hostname)
+) {
+  window.location.replace(
+    `${CANONICAL_LEARNER_ORIGIN}${window.location.pathname}${window.location.search}${window.location.hash}`,
+  );
+}
+
 function updateKaiAvailabilityClass(): void {
   if (typeof document === "undefined") {
     return;
