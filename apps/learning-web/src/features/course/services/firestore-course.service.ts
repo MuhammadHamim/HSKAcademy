@@ -68,6 +68,7 @@ type FirestoreCourse = {
   name?: unknown;
   slug?: unknown;
   level?: unknown;
+  version?: unknown;
   titleZh?: unknown;
   titleEn?: unknown;
   titlePinyin?: unknown;
@@ -271,6 +272,7 @@ function mapCourseSnapshot(
     name,
     slug,
     level,
+    version: data.version === "HSK3.0" ? "HSK3.0" : "HSK2.0",
     titleZh,
     titleEn,
     titlePinyin,

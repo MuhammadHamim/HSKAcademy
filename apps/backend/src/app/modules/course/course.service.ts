@@ -8,7 +8,7 @@ import { CourseRepository } from "./course.repository.js";
 import { ICourseDocument } from "./course.interface.js";
 
 const COURSE_LIST_DEFAULT_FIELDS =
-  "name slug level titleZh titleEn titlePinyin description isPublished order createdAt updatedAt";
+  "name slug level version titleZh titleEn titlePinyin description isPublished order createdAt updatedAt";
 const COURSE_LIST_ALLOWED_FIELDS = new Set([
   "_id",
   ...COURSE_LIST_DEFAULT_FIELDS.split(" "),

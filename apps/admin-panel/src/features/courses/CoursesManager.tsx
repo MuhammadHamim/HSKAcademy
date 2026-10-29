@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@/lib/realtime-query-client";
-import { GenericForm, TextField, TextareaField } from "@repo/forms";
+import { GenericForm, SelectField, TextField, TextareaField } from "@repo/forms";
 import { z } from "zod";
 import { toast } from "sonner";
 import { PageScaffold, AdminCard } from "@/components/admin/PageScaffold";
@@ -30,6 +30,7 @@ const courseSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
   level: z.coerce.number().int().min(1).max(9),
+  version: z.enum(["HSK2.0", "HSK3.0"]).default("HSK2.0"),
   titleZh: z.string().min(1),
   titlePinyin: z.string().default(""),
   titleEn: z.string().min(1),
@@ -95,6 +96,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
             name: editingCourse?.name ?? "",
             slug: editingCourse?.slug ?? "",
             level: editingCourse?.level ?? 1,
+            version: editingCourse?.version ?? "HSK2.0",
             titleZh: editingCourse?.titleZh ?? "",
             titlePinyin: editingCourse?.titlePinyin ?? "",
             titleEn: editingCourse?.titleEn ?? "",
@@ -166,6 +168,9 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
               <TextField name="level" label="Level" type="number" />
             </div>
             <div className="xl:col-span-2">
+              <SelectField name="version" label="Version" options={[{ value: "HSK2.0", label: "HSK 2.0" }, { value: "HSK3.0", label: "HSK 3.0" }]} />
+            </div>
+            <div className="xl:col-span-2">
               <TextField name="order" label="Order" type="number" />
             </div>
             <div className="xl:col-span-4">
@@ -231,6 +236,7 @@ export function CoursesManager({ accessToken }: CoursesManagerProps) {
                   <span className="admin-pill self-start">
                     HSK {course.level}
                   </span>
+                  <span className="admin-pill self-start">{course.version}</span>
                 </div>
                 <div className="wrap-break-word text-sm text-muted-foreground">
                   {course.slug}

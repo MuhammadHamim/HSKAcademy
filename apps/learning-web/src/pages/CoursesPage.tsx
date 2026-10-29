@@ -2,7 +2,7 @@
 import type { ICourse } from "@repo/types";
 import { PageSkeleton } from "@/components/loading/PageSkeleton";
 import { ContentLoadError } from "@/components/ContentLoadError";
-import { CourseGrid } from "@/features/course/components/CourseGrid";
+import { VersionedCourseLibrary } from "@/features/course/components/VersionedCourseLibrary";
 import { usePublishedCoursesInfiniteQuery } from "@/features/course/queries/firestore-course.queries";
 import { useInViewport } from "@/hooks/useInViewport";
 
@@ -80,7 +80,7 @@ export default function CoursesPage() {
             <PageSkeleton compact variant="courses" />
           ) : (
             <>
-              <CourseGrid courses={courses} />
+              <VersionedCourseLibrary courses={courses} />
               <div ref={loadMoreRef} className="mt-4" aria-hidden />
               {isFetchingNextPage ? (
                 <div className="mt-3 rounded-md border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-600">

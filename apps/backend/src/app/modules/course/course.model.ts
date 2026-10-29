@@ -12,6 +12,7 @@ const CourseSchema = new Schema<ICourseDocument>(
       trim: true,
     },
     level: { type: Number, required: true, min: 1, max: 9 },
+    version: { type: String, enum: ["HSK2.0", "HSK3.0"], default: "HSK2.0" },
     titleZh: { type: String, required: true },
     titleEn: { type: String, required: true },
     titlePinyin: { type: String, required: true },

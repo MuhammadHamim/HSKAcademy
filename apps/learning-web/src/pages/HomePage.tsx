@@ -1,7 +1,7 @@
 ﻿import { PageSkeleton } from "@/components/loading/PageSkeleton";
 import { ContentLoadError } from "@/components/ContentLoadError";
 import { usePublishedCoursesQuery } from "@/features/course/queries/firestore-course.queries";
-import { CourseGrid } from "@/features/course/components/CourseGrid";
+import { VersionedCourseLibrary } from "@/features/course/components/VersionedCourseLibrary";
 import { LearnerHero } from "@/features/course/components/LearnerHero";
 import { LearningAssistantPanel } from "@/features/course/components/LearningAssistantPanel";
 import { CATALOG_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
@@ -76,7 +76,7 @@ export default function HomePage() {
               Course Library
             </h2>
             <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-              HSK 1-9
+              Course versions
             </span>
           </div>
           {isError && courses.length === 0 ? (
@@ -87,7 +87,7 @@ export default function HomePage() {
           ) : isPending ? (
             <PageSkeleton compact variant="courses" />
           ) : (
-            <CourseGrid courses={courses} />
+            <VersionedCourseLibrary courses={courses} />
           )}
         </div>
         <div data-motion-item>

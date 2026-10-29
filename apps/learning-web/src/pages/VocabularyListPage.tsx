@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
+import { ComingSoon } from "@/components/ComingSoon";
 import {
   useUpdateUserProgress,
   useUserProgress,
@@ -257,9 +258,7 @@ export default function VocabularyListPage() {
             })}
 
             {vocabularyQuery.data.length === 0 && !vocabularyQuery.loading ? (
-              <p className="text-sm text-stone-600">
-                No vocabulary found for this lesson.
-              </p>
+              <ComingSoon title="Vocabulary updates are coming soon" description="Vocabulary for this lesson is being prepared." />
             ) : null}
           </div>
         </article>

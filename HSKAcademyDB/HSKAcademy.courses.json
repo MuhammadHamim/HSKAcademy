@@ -7,6 +7,7 @@
   "level": {
     "$numberInt": "3"
   },
+  "version": "HSK2.0",
   "titleZh": "HSK3",
   "titleEn": "HSK 3",
   "titlePinyin": "HSK3",
@@ -38,6 +39,7 @@
   "level": {
     "$numberInt": "2"
   },
+  "version": "HSK2.0",
   "titleZh": "HSK2",
   "titleEn": "HSK2",
   "titlePinyin": "HSK2",
@@ -69,6 +71,7 @@
   "level": {
     "$numberInt": "1"
   },
+  "version": "HSK2.0",
   "titleZh": "HSK1",
   "titleEn": "HSK1",
   "titlePinyin": "HSK1",
@@ -100,6 +103,7 @@
   "level": {
     "$numberInt": "4"
   },
+  "version": "HSK2.0",
   "titleZh": "HSK4",
   "titleEn": "HSK4",
   "titlePinyin": "HSK4",
@@ -131,6 +135,7 @@
   "level": {
     "$numberInt": "5"
   },
+  "version": "HSK2.0",
   "titleZh": "HSK5",
   "titleEn": "HSK5",
   "titlePinyin": "HSK5",

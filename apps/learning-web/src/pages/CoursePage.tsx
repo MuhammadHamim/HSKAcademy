@@ -10,6 +10,7 @@ import { useActivityTracking } from "@/features/activity/ActivityTrackingProvide
 import type { LearnerTestPaper } from "@/features/test-papers/services/firestore-test-paper.service";
 import { prefersReducedMotion } from "@/lib/motion";
 import { useAuth } from "@/hooks/useAuth";
+import { ComingSoon } from "@/components/ComingSoon";
 import {
   downloadCourseForOffline,
   getOfflineCourseDownloads,
@@ -383,7 +384,12 @@ export default function CoursePage() {
                   0 / {lessons.length} completed
                 </span>
               </div>
-              {lessons.map((lesson) => (
+              {lessons.length === 0 ? (
+                <ComingSoon
+                  title="Course updates are coming soon"
+                  description="Lessons for this course are being prepared. Please check back soon."
+                />
+              ) : lessons.map((lesson) => (
                 <Link
                   key={lesson._id}
                   className="group relative isolate grid gap-2 overflow-hidden rounded-md border border-stone-200 bg-stone-50/70 p-4 text-stone-900 transition-colors duration-300 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-blue-400/60 dark:hover:bg-blue-950/35"
@@ -531,9 +537,10 @@ export default function CoursePage() {
                 </Link>
               ))}
               {testPapers.length === 0 ? (
-                <p className="text-sm text-stone-500 dark:text-slate-400">
-                  Test papers are being prepared for this course.
-                </p>
+                <ComingSoon
+                  title="Test paper updates are coming soon"
+                  description="Test papers for this course are being prepared."
+                />
               ) : null}
             </div>
           )}

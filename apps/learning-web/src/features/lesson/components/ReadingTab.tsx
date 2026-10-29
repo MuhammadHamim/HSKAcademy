@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { IReading } from "@repo/types";
+import { ComingSoon } from "@/components/ComingSoon";
 import { gsap } from "gsap";
 import { stopAllAudioPlayback } from "@/lib/audio";
 import { toLowercasePinyin } from "@/lib/pinyin";
@@ -221,9 +222,7 @@ export function ReadingTab({
   if (sortedReadings.length === 0) {
     return (
       <div className="grid gap-3">
-        <div className="rounded-md border border-stone-200 bg-white/90 p-4 text-sm text-stone-600 shadow-sm dark:border-border dark:bg-card/90 dark:text-muted-foreground">
-          No reading entries found for this lesson.
-        </div>
+        <ComingSoon title="Reading updates are coming soon" description="Reading materials for this lesson are being prepared." />
 
         {nextSectionLabel && onAdvanceToNextSection ? (
           <LessonFlowAction

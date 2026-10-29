@@ -22,6 +22,7 @@ type FirestoreCourse = {
   name?: unknown;
   slug?: unknown;
   level?: unknown;
+  version?: unknown;
   titleZh?: unknown;
   titleEn?: unknown;
   titlePinyin?: unknown;
@@ -107,6 +108,7 @@ function ensureCoursePayload(payload: Partial<ICourse>): {
   name: string;
   slug: string;
   level: number;
+  version: "HSK2.0" | "HSK3.0";
   titleZh: string;
   titleEn: string;
   titlePinyin: string;
@@ -132,6 +134,7 @@ function ensureCoursePayload(payload: Partial<ICourse>): {
     name,
     slug,
     level,
+    version: payload.version === "HSK3.0" ? "HSK3.0" : "HSK2.0",
     titleZh,
     titleEn,
     titlePinyin,
@@ -159,6 +162,7 @@ function mapCourseDoc(docId: string, raw: FirestoreCourse): ICourse | null {
     name,
     slug,
     level,
+    version: raw.version === "HSK3.0" ? "HSK3.0" : "HSK2.0",
     titleZh,
     titleEn,
     titlePinyin: normalizeString(raw.titlePinyin) || titleZh,
@@ -239,6 +243,13 @@ async function updateCourseInFirestore(
     }
 
     updates.level = level;
+  }
+
+  if (payload.version !== undefined) {
+    if (payload.version !== "HSK2.0" && payload.version !== "HSK3.0") {
+      throw new Error("Course version must be HSK2.0 or HSK3.0.");
+    }
+    updates.version = payload.version;
   }
 
   if (payload.titleZh !== undefined) {

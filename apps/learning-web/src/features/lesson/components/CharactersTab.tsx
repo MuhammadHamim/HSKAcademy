@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import type { LessonCharacter } from "@repo/types";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { HanziWritingPractice } from "@/features/hanzi/components/HanziWritingPractice";
+import { ComingSoon } from "@/components/ComingSoon";
 
 type CharactersTabProps = {
   characters: LessonCharacter[];
@@ -113,6 +114,7 @@ export function CharactersTab({ characters }: CharactersTabProps) {
 
   return (
     <div className="grid gap-3 rounded-md border border-stone-200 bg-linear-to-br from-white to-rose-50/40 p-4 shadow-sm sm:p-5 dark:border-border dark:from-card dark:to-muted/45">
+      {uniqueChars.length === 0 ? <ComingSoon title="Character updates are coming soon" description="Character practice for this lesson is being prepared." /> : null}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {uniqueChars.map((item) => (
           <button

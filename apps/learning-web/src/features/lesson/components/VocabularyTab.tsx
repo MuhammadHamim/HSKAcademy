@@ -6,6 +6,7 @@ import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 import { VocabularyAccordionItem } from "./VocabularyAccordionItem";
 import { CreatePracticeButton } from "@/features/vocab-gym/components/CreatePracticeButton";
+import { ComingSoon } from "@/components/ComingSoon";
 
 type VocabularyTabProps = {
   vocabulary: IVocabulary[];
@@ -64,9 +65,7 @@ export function VocabularyTab({ vocabulary, onCreatePractice }: VocabularyTabPro
       </p>
 
       {filtered.length === 0 ? (
-        <div className="rounded-md border border-dashed border-stone-300 bg-white/80 px-4 py-3 text-sm text-stone-600">
-          No vocabulary matched your search.
-        </div>
+        vocabulary.length === 0 ? <ComingSoon title="Vocabulary updates are coming soon" description="Vocabulary for this lesson is being prepared." /> : <div className="rounded-md border border-dashed border-stone-300 bg-white/80 px-4 py-3 text-sm text-stone-600">No vocabulary matched your search.</div>
       ) : null}
 
       <Accordion

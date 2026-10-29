@@ -266,6 +266,7 @@ function mapCourseSnapshot(
     name: normalizeString(data.name),
     slug: normalizeString(data.slug),
     level: normalizeNumber(data.level, 1),
+    version: data.version === "HSK3.0" ? "HSK3.0" : "HSK2.0",
     titleZh: normalizeString(data.titleZh),
     titleEn: normalizeString(data.titleEn),
     titlePinyin: normalizeString(data.titlePinyin),

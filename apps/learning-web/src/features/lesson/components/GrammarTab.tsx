@@ -9,6 +9,7 @@ import { LocalizedTextStack } from "./LocalizedTextStack";
 import { AudioButton } from "./AudioButton";
 import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 import { GrammarNotePanel } from "./GrammarNotePanel";
+import { ComingSoon } from "@/components/ComingSoon";
 
 type GrammarTabProps = {
   grammar: IGrammar[];
@@ -64,6 +65,7 @@ export function GrammarTab({ grammar, courseId, lessonId }: GrammarTabProps) {
 
   return (
     <div ref={rootRef} className="grid gap-3">
+      {grammar.length === 0 ? <ComingSoon title="Grammar updates are coming soon" description="Grammar notes for this lesson are being prepared." /> : null}
       {grammar.map((point) => (
         <div
           key={point._id}
