@@ -26,15 +26,6 @@ export const RefreshSchema = z.object({
   cookies: z.object({ refreshToken: z.string() }).optional(),
 });
 
-export const RegisterSchema = z.object({
-  body: z.object({
-    email: z.string().email(),
-    name: z.string().min(2),
-    password: z.string().min(8),
-    role: z.literal("learner").default("learner"),
-  }),
-});
-
 export const ForgotPasswordSchema = z.object({
   body: z.object({
     email: z.string().email(),

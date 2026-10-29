@@ -1,7 +1,7 @@
 import { FormEvent, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { FcGoogle } from "react-icons/fc";
-import { LockKeyhole, LogIn, Mail } from "lucide-react";
+import { LogIn } from "lucide-react";
 import {
   loginLearnerWithFirebase,
   loginLearnerWithGoogleFirebase,
@@ -43,6 +43,7 @@ export function LearnerLoginForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [showEmailLogin, setShowEmailLogin] = useState(false);
 
   const redirectPath = useMemo(() => {
     return getRedirectPath(location.state);
@@ -132,11 +133,59 @@ export function LearnerLoginForm() {
           }}
         >
           <FcGoogle className="size-4" aria-hidden />
-          {googleSubmitting ? "Connecting to Google..." : "Continue with Google"}
+          {googleSubmitting
+            ? "Connecting to Google..."
+            : "Continue with Google"}
         </button>
 
+        <button
+          type="button"
+          className="text-sm font-semibold text-red-700 hover:text-red-800"
+          onClick={() => setShowEmailLogin((shown) => !shown)}
+          aria-expanded={showEmailLogin}
+        >
+          {showEmailLogin
+            ? "Hide email and password login"
+            : "Have credentials from an admin? Sign in with email"}
+        </button>
+
+        {showEmailLogin ? (
+          <form className="grid gap-3" onSubmit={onSubmit}>
+            <label className="grid gap-1 text-sm font-medium">
+              Email
+              <input
+                className="h-11 rounded-md border border-border bg-background px-3"
+                type="email"
+                autoComplete="username"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Password
+              <input
+                className="h-11 rounded-md border border-border bg-background px-3"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+            </label>
+            <button
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-foreground px-4 text-sm font-bold text-background disabled:cursor-not-allowed disabled:opacity-70"
+              type="submit"
+              disabled={submitting || googleSubmitting}
+            >
+              <LogIn className="size-4" aria-hidden />
+              {submitting ? "Signing in..." : "Sign in with email"}
+            </button>
+          </form>
+        ) : null}
+
         <div className="flex items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
-          <span>New to HSK Academy?</span>
+          <span>New to HSK Academy? Use Google to get started.</span>
           <Link
             className="font-bold text-red-700 hover:text-red-800"
             to="/register"

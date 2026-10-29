@@ -16,7 +16,6 @@ import {
   IJwtAuthPayload,
   ILoginInput,
   ILoginResult,
-  IRegisterLearnerInput,
   IRefreshResult,
   IResetPasswordInput,
   TAuthRole,
@@ -115,38 +114,6 @@ export class AuthService {
       accessToken,
       refreshToken,
       user: this.toSafeLearner(user),
-    };
-  }
-
-  async registerLearner({
-    email,
-    name,
-    password,
-  }: IRegisterLearnerInput): Promise<ILoginResult> {
-    const normalizedEmail = email.trim().toLowerCase();
-    const existing =
-      await this.authRepository.findLearnerByEmailWithPassword(normalizedEmail);
-
-    if (existing) {
-      throw new AppError(409, "Learner email already exists");
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const learner = await this.authRepository.createLearner({
-      email: normalizedEmail,
-      name,
-      passwordHash,
-    });
-
-    const accessToken = this.generateAccessToken(learner, "learner");
-    const refreshToken = this.generateRefreshToken(learner, "learner");
-
-    await this.touchLastLoginBestEffort(String(learner._id), "learner");
-
-    return {
-      accessToken,
-      refreshToken,
-      user: this.toSafeLearner(learner),
     };
   }
 

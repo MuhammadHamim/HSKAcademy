@@ -45,6 +45,14 @@ export const UpdateFirebaseAdminAccountSchema = z.object({
     ),
 });
 
+export const CreateFirebaseLearnerAccountSchema = z.object({
+  body: z.object({
+    email: z.string().trim().email(),
+    name: z.string().trim().min(2).max(120),
+    password: z.string().min(8).max(128),
+  }),
+});
+
 export const DeleteFirebaseAdminAccountSchema = z.object({
   params: z.object({
     uid: z.string().trim().min(1),

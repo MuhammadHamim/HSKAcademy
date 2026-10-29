@@ -8,6 +8,7 @@ import {
 } from "@/lib/firebase/firebase-admin.js";
 
 const ADMINS_COLLECTION = "admins";
+const USERS_COLLECTION = "users";
 
 type AdminStatus = "active" | "inactive";
 
@@ -29,6 +30,12 @@ type UpdateFirebaseAdminAccountInput = {
   name?: string;
   password?: string;
   status?: AdminStatus;
+};
+
+type CreateFirebaseLearnerInput = {
+  email: string;
+  name: string;
+  password: string;
 };
 
 type AdminProfileResult = {
@@ -152,6 +159,72 @@ function toProfileResult(params: {
 
 @injectable()
 export class FirebaseAdminAccountService {
+  async createLearnerAccount(
+    payload: CreateFirebaseLearnerInput,
+    actor?: ActingAdmin,
+  ) {
+    const auth = getFirebaseAdminAuth();
+    const firestore = getFirebaseAdminFirestore();
+    const email = normalizeEmail(payload.email);
+    const name = normalizeString(payload.name);
+    const password = payload.password;
+
+    if (!email || !name || !password) {
+      throw new AppError(400, "Email, name and password are required.");
+    }
+
+    let createdUser: UserRecord | null = null;
+    try {
+      createdUser = await auth.createUser({
+        email,
+        password,
+        displayName: name,
+      });
+      await auth.setCustomUserClaims(createdUser.uid, { role: "learner" });
+      const now = FieldValue.serverTimestamp();
+      await firestore
+        .collection(USERS_COLLECTION)
+        .doc(createdUser.uid)
+        .set({
+          email,
+          name,
+          role: "learner",
+          status: "active",
+          tokenVersion: 0,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: actor
+            ? {
+                source: "admin",
+                adminId: actor._id,
+                name: actor.name,
+                email: actor.email,
+              }
+            : { source: "admin" },
+        });
+
+      return {
+        _id: createdUser.uid,
+        email,
+        name,
+        role: "learner" as const,
+        status: "active" as const,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+    } catch (error) {
+      if (createdUser) {
+        await firestore
+          .collection(USERS_COLLECTION)
+          .doc(createdUser.uid)
+          .delete()
+          .catch(() => undefined);
+        await auth.deleteUser(createdUser.uid).catch(() => undefined);
+      }
+      throw mapFirebaseAuthError(error) ?? error;
+    }
+  }
+
   async createAdminAccount(
     payload: CreateFirebaseAdminAccountInput,
     actor?: ActingAdmin,

@@ -24,12 +24,6 @@ export interface IRefreshResult {
   role: TAuthRole;
 }
 
-export interface IRegisterLearnerInput {
-  email: string;
-  name: string;
-  password: string;
-}
-
 export interface IForgotPasswordInput {
   email: string;
 }

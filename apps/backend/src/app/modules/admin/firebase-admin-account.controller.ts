@@ -12,6 +12,7 @@ import sendResponse from "@/lib/utils/sendResponse.js";
 import { FirebaseAdminAccountService } from "./firebase-admin-account.service.js";
 import {
   CreateFirebaseAdminAccountSchema,
+  CreateFirebaseLearnerAccountSchema,
   DeleteFirebaseAdminAccountSchema,
   UpdateFirebaseAdminAccountSchema,
 } from "./firebase-admin-account.validation.js";
@@ -38,6 +39,24 @@ export class FirebaseAdminAccountController {
     sendResponse(res, {
       statusCode: 201,
       message: "Firebase admin account created",
+      data: result,
+    });
+  }
+
+  @Post("/learners", [
+    requireAuth,
+    requireAdmin,
+    validateRequest(CreateFirebaseLearnerAccountSchema),
+  ])
+  async createLearner(req: AuthRequest, res: Response) {
+    const result = await this.firebaseAdminAccountService.createLearnerAccount(
+      req.body,
+      req.user,
+    );
+
+    sendResponse(res, {
+      statusCode: 201,
+      message: "Firebase learner account created",
       data: result,
     });
   }

@@ -7,6 +7,7 @@ import type {
   ThemePreference,
   UserStatus,
 } from "@repo/types";
+import { apiClient } from "@repo/queries";
 import {
   Timestamp,
   collection,
@@ -16,11 +17,11 @@ import {
   getDocs,
   query,
   serverTimestamp,
-  setDoc,
   updateDoc,
 } from "firebase/firestore";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
+import { getAdminFirebaseAccessToken } from "@/features/auth/services/firebase-admin-auth.service";
 
 const USERS_COLLECTION = "users";
 const DEFAULT_LIMIT = 100;
@@ -336,27 +337,20 @@ export async function createAdminLearnerData(
     throw new Error("Name and email are required.");
   }
 
-  const nowIso = new Date().toISOString();
-  const userRef = doc(collection(firestoreDb, USERS_COLLECTION));
+  const password = normalizeString(payload.password);
+  if (password.length < 8) {
+    throw new Error("Password must be at least 8 characters.");
+  }
 
-  await setDoc(userRef, {
-    name,
-    email,
-    role: "learner",
-    status: "active",
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  const token =
+    normalizeString(_accessToken) || (await getAdminFirebaseAccessToken());
+  const response = await apiClient.post<{ data: IUser }>(
+    "/admin/firebase-admins/learners",
+    { name, email, password },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
 
-  return {
-    _id: userRef.id,
-    name,
-    email,
-    role: "learner",
-    status: "active",
-    createdAt: nowIso,
-    updatedAt: nowIso,
-  };
+  return response.data.data;
 }
 
 export async function updateAdminLearnerData(

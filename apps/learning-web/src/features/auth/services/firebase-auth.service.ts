@@ -7,13 +7,11 @@ import type {
 import {
   type ActionCodeSettings,
   confirmPasswordReset,
-  createUserWithEmailAndPassword,
   GoogleAuthProvider,
   sendPasswordResetEmail,
   signInWithPopup,
   signInWithEmailAndPassword,
   signOut,
-  updateProfile,
   verifyPasswordResetCode,
   type User,
 } from "firebase/auth";
@@ -29,7 +27,6 @@ import { firebaseAuth, firestoreDb } from "@/lib/firebase/client";
 const USERS_COLLECTION = "users";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOGIN_PASSWORD_MIN_LENGTH = 6;
-const REGISTER_PASSWORD_MIN_LENGTH = 8;
 const RESET_PASSWORD_MIN_LENGTH = 8;
 const NAME_MIN_LENGTH = 2;
 const DEFAULT_THEME_PREFERENCE: ThemePreference = "system";
@@ -113,15 +110,6 @@ function ensurePasswordLength(password: string, minLength: number): void {
   }
 }
 
-function ensureLearnerName(name: string): string {
-  const normalized = name.trim();
-  if (normalized.length < NAME_MIN_LENGTH) {
-    throw new Error(`Name must be at least ${NAME_MIN_LENGTH} characters.`);
-  }
-
-  return normalized;
-}
-
 function normalizeTimestamp(value: unknown, fallbackIso: string): string {
   if (value instanceof Timestamp) {
     return value.toDate().toISOString();
@@ -165,9 +153,7 @@ function normalizeThemePreference(value: unknown): ThemePreference {
   return DEFAULT_THEME_PREFERENCE;
 }
 
-function normalizeChineseFontPreference(
-  value: unknown,
-): ChineseFontPreference {
+function normalizeChineseFontPreference(value: unknown): ChineseFontPreference {
   return value === "simsun" ? "simsun" : DEFAULT_CHINESE_FONT_PREFERENCE;
 }
 
@@ -459,26 +445,6 @@ export async function resolveLearnerSession(
     accessToken,
     user: profile,
   };
-}
-
-export async function registerLearnerWithFirebase(payload: {
-  name: string;
-  email: string;
-  password: string;
-}): Promise<LearnerAuthSession> {
-  const name = ensureLearnerName(payload.name);
-  const email = ensureValidEmail(payload.email);
-  ensurePasswordLength(payload.password, REGISTER_PASSWORD_MIN_LENGTH);
-
-  const credential = await createUserWithEmailAndPassword(
-    firebaseAuth,
-    email,
-    payload.password,
-  );
-
-  await updateProfile(credential.user, { displayName: name });
-
-  return resolveLearnerSession(credential.user);
 }
 
 export async function loginLearnerWithFirebase(

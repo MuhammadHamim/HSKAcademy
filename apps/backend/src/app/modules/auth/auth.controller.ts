@@ -12,14 +12,12 @@ import {
   ForgotPasswordSchema,
   LearnerLoginSchema,
   LoginSchema,
-  RegisterSchema,
   ResetPasswordSchema,
 } from "./auth.validation.js";
 import { requireAuth, AuthRequest } from "@/lib/middlewares/auth.middleware.js";
 import {
   IForgotPasswordInput,
   ILoginInput,
-  IRegisterLearnerInput,
   IResetPasswordInput,
   TAuthRole,
 } from "./auth.interface.js";
@@ -282,31 +280,6 @@ export class AuthController {
     sendResponse(res, {
       statusCode: 200,
       message: "Learner login successful",
-      data: { accessToken: result.accessToken, user: result.user },
-    });
-  }
-
-  @Post("/register", [authLimiter, validateRequest(RegisterSchema)])
-  async register(req: Request, res: Response) {
-    const payload = req.body as IRegisterLearnerInput;
-    const result = await this.authService.registerLearner(payload);
-
-    setRefreshTokenCookies(res, "learner", result.refreshToken);
-
-    await safePrimeAuthSessionFromAccessToken({
-      accessToken: result.accessToken,
-      user: {
-        _id: result.user._id,
-        email: result.user.email,
-        name: result.user.name,
-        status: result.user.status,
-        role: "learner",
-      },
-    });
-
-    sendResponse(res, {
-      statusCode: 201,
-      message: "Registration successful",
       data: { accessToken: result.accessToken, user: result.user },
     });
   }
