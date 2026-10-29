@@ -1,8 +1,10 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { fetchPublishedCourseBySlug } from "@/features/course/services/firestore-course.service";
 import { fetchPublishedTestPaperByRouteKey } from "@/features/test-papers/services/firestore-test-paper.service";
+import { requireLearnerAuth } from "@/features/auth/services/require-learner-auth";
 
-export async function testPaperLoader({ params }: LoaderFunctionArgs) {
+export async function testPaperLoader({ params, request }: LoaderFunctionArgs) {
+  await requireLearnerAuth(request);
   if (!params.courseSlug || !params.testPaperKey) {
     throw new Response("Missing test paper route parameters", { status: 400 });
   }

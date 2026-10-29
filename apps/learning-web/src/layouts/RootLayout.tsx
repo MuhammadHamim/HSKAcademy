@@ -36,7 +36,6 @@ import {
 import { toast } from "sonner";
 import {
   PageSkeleton,
-  type SkeletonVariant,
 } from "../components/loading/PageSkeleton";
 import { prefersReducedMotion } from "@/lib/motion";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
@@ -225,19 +224,6 @@ function resolveRouteDirection(
   return 1;
 }
 
-function getSkeletonVariant(pathname: string): SkeletonVariant {
-  if (pathname.startsWith("/course/") && pathname.includes("/lesson/")) {
-    return "lesson";
-  }
-  if (pathname.startsWith("/course/")) {
-    return "course";
-  }
-  if (pathname.startsWith("/courses")) {
-    return "courses";
-  }
-  return "home";
-}
-
 function RailLink({
   item,
   unreadCount = 0,
@@ -370,7 +356,6 @@ export function RootLayout() {
   const { firebaseUser } = useAuth();
   const clearSession = useLearnerAuthStore((state) => state.clearSession);
   const isLoading = navigation.state === "loading";
-  const loadingTargetPath = navigation.location?.pathname ?? location.pathname;
   const pendingPathname = navigation.location?.pathname ?? "";
   const isAuthenticated = isAccessTokenActive(accessToken);
   const learnerName = isAuthenticated ? learner?.name.trim() || "Learner" : "";
@@ -1410,7 +1395,7 @@ export function RootLayout() {
           <Breadcrumbs pathname={location.pathname} />
           <div
             ref={outletTransitionRef}
-            key={isLoading ? `loading:${loadingTargetPath}` : location.pathname}
+            key={location.pathname}
             className="relative z-0"
           >
             <div
@@ -1428,13 +1413,9 @@ export function RootLayout() {
             </div>
 
             <div className="relative z-10">
-              {isLoading ? (
-                <PageSkeleton variant={getSkeletonVariant(loadingTargetPath)} />
-              ) : (
-                <ActivityTrackingProvider routePath={location.pathname}>
-                  <Outlet />
-                </ActivityTrackingProvider>
-              )}
+              <ActivityTrackingProvider routePath={location.pathname}>
+                <Outlet />
+              </ActivityTrackingProvider>
             </div>
           </div>
         </main>

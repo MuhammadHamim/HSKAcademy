@@ -28,6 +28,31 @@ const COURSE_ORDER_MIN = 0;
 const LESSON_ORDER_MIN = 1;
 const COURSE_SLUG_PATTERN = /^[a-z0-9-]+$/;
 const MAX_LISTENING_AUDIO_TRACKS = 5;
+const FIRESTORE_READ_TIMEOUT_MS = 20_000;
+
+async function withFirestoreReadTimeout<T>(
+  operation: Promise<T>,
+): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<T>((_, reject) => {
+        timeoutId = setTimeout(
+          () =>
+            reject(
+              new Error(
+                "Course data is taking too long to load. Check your connection and retry.",
+              ),
+            ),
+          FIRESTORE_READ_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+  }
+}
 
 export type CoursesPageCursor = {
   order: number;
@@ -333,7 +358,9 @@ async function getDocsCacheFirst(
   let cachedSnapshot: QuerySnapshot<DocumentData> | null = null;
 
   try {
-    cachedSnapshot = await getDocsFromCache(targetQuery);
+    cachedSnapshot = await withFirestoreReadTimeout(
+      getDocsFromCache(targetQuery),
+    );
     if (cachedSnapshot.docs.length > 0) {
       const minExpectedDocs = options?.minExpectedDocs;
 
@@ -347,7 +374,7 @@ async function getDocsCacheFirst(
         cachedSnapshot.docs.length < minExpectedDocs
       ) {
         try {
-          return await getDocs(targetQuery);
+          return await withFirestoreReadTimeout(getDocs(targetQuery));
         } catch {
           return cachedSnapshot;
         }
@@ -364,7 +391,7 @@ async function getDocsCacheFirst(
     // Fallback to network/default source when cache is unavailable.
   }
 
-  return getDocs(targetQuery);
+  return withFirestoreReadTimeout(getDocs(targetQuery));
 }
 
 async function fetchPublishedCoursesPageWithIndexedQuery(options: {

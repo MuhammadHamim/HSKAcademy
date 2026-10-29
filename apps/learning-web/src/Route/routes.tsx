@@ -35,6 +35,7 @@ import {
   UpdatesPage,
 } from "@/Route/lazy-pages";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { requireLearnerAuth } from "@/features/auth/services/require-learner-auth";
 
 function SuspenseWrapper({
   children,
@@ -163,6 +164,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "profile",
+        loader: ({ request }) => requireLearnerAuth(request),
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="home" />
         ),
@@ -178,6 +180,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "feedback",
+        loader: ({ request }) => requireLearnerAuth(request),
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="home" />
         ),
@@ -195,15 +198,14 @@ export const routes: RouteObject[] = [
           <PageSkeleton className="mt-4" variant="home" />
         ),
         element: (
-          <ProtectedRoute>
-            <SuspenseWrapper variant="home">
-              <UpdatesPage />
-            </SuspenseWrapper>
-          </ProtectedRoute>
+          <SuspenseWrapper variant="home">
+            <UpdatesPage />
+          </SuspenseWrapper>
         ),
       },
       {
         path: "account",
+        loader: ({ request }) => requireLearnerAuth(request),
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="home" />
         ),
@@ -217,6 +219,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "realtime/vocabulary/:lessonId",
+        loader: ({ request }) => requireLearnerAuth(request),
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="lesson" />
         ),
@@ -230,6 +233,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "vocab-gym/:gymTab?",
+        loader: ({ request }) => requireLearnerAuth(request),
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="home" />
         ),
@@ -243,6 +247,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "vocab-gym/practice/:practiceId",
+        loader: ({ request }) => requireLearnerAuth(request),
         hydrateFallbackElement: (
           <PageSkeleton className="mt-4" variant="home" />
         ),

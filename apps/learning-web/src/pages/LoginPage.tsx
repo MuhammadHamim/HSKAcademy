@@ -6,7 +6,12 @@ import {
   useLearnerAuthStore,
 } from "@/stores/learnerAuth.store";
 
-function getRedirectPath(state: unknown): string {
+function getRedirectPath(state: unknown, search: string): string {
+  const requestedPath = new URLSearchParams(search).get("from");
+  if (requestedPath?.startsWith("/") && !requestedPath.startsWith("//")) {
+    return requestedPath;
+  }
+
   if (!state || typeof state !== "object") {
     return "/profile";
   }
@@ -33,7 +38,9 @@ export default function LoginPage() {
   }, [accessToken, clearSession, hasActiveSession]);
 
   if (hasActiveSession) {
-    return <Navigate to={getRedirectPath(location.state)} replace />;
+    return (
+      <Navigate to={getRedirectPath(location.state, location.search)} replace />
+    );
   }
 
   return <LearnerLoginForm />;

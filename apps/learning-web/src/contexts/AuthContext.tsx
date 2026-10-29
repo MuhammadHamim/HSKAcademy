@@ -187,7 +187,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        setLoading(true);
+        // Authentication is resolved by onAuthStateChanged. Do not keep route
+        // guards waiting for a separate Firestore profile read to complete.
+        setLoading(false);
 
         const profileRef = doc(firestoreDb, "users", nextUser.uid);
         profileUnsubscribe = onSnapshot(
@@ -200,12 +202,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setProfile(buildFallbackProfile(nextUser));
             }
 
-            setLoading(false);
           },
           (snapshotError) => {
             setError(normalizeError(snapshotError));
             setProfile(buildFallbackProfile(nextUser));
-            setLoading(false);
           },
         );
       },

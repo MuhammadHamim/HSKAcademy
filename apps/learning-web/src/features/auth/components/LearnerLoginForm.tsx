@@ -14,7 +14,12 @@ type LocationState = {
   from?: string | { pathname?: string; search?: string; hash?: string };
 };
 
-function getRedirectPath(state: unknown): string {
+function getRedirectPath(state: unknown, search: string): string {
+  const requestedPath = new URLSearchParams(search).get("from");
+  if (requestedPath?.startsWith("/") && !requestedPath.startsWith("//")) {
+    return requestedPath;
+  }
+
   if (!state || typeof state !== "object") {
     return "/profile";
   }
@@ -46,8 +51,8 @@ export function LearnerLoginForm() {
   const [showEmailLogin, setShowEmailLogin] = useState(false);
 
   const redirectPath = useMemo(() => {
-    return getRedirectPath(location.state);
-  }, [location.state]);
+    return getRedirectPath(location.state, location.search);
+  }, [location.search, location.state]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

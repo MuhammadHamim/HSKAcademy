@@ -9,8 +9,10 @@ import {
 } from "@/features/lesson/queries/firestore-lesson-content.queries";
 import { preloadLessonBootstrap } from "@/features/lesson/queries/firestore-lesson-bootstrap.queries";
 import { LESSON_CONTENT_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
+import { requireLearnerAuth } from "@/features/auth/services/require-learner-auth";
 
-export async function lessonLoader({ params }: LoaderFunctionArgs) {
+export async function lessonLoader({ params, request }: LoaderFunctionArgs) {
+  await requireLearnerAuth(request);
   const courseSlug = params.courseSlug;
   const orderRaw = params.lessonOrder;
 
