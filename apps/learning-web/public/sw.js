@@ -9,6 +9,21 @@ const APP_SHELL_URLS = [
   "/icons/icon-512.png",
 ];
 
+function isFirebaseRequest(url) {
+  const hostname = url.hostname.toLowerCase();
+  return (
+    hostname === "googleapis.com" ||
+    hostname.endsWith(".googleapis.com") ||
+    hostname.endsWith(".firebaseapp.com") ||
+    hostname.endsWith(".firebaseio.com") ||
+    hostname.endsWith(".firebasedatabase.app")
+  );
+}
+
+function isCacheableMediaRequest(request) {
+  return ["audio", "font", "image", "video"].includes(request.destination);
+}
+
 async function cacheSuccessfulResponse(cache, url) {
   try {
     const response = await fetch(url, { cache: "no-store" });
@@ -71,6 +86,15 @@ self.addEventListener("activate", (event) => {
           )
           .map((key) => caches.delete(key)),
       );
+
+      const mediaCache = await caches.open(MEDIA_CACHE);
+      const cachedRequests = await mediaCache.keys();
+      await Promise.all(
+        cachedRequests
+          .filter((request) => isFirebaseRequest(new URL(request.url)))
+          .map((request) => mediaCache.delete(request)),
+      );
+
       await self.clients.claim();
     }),
   );
@@ -82,6 +106,12 @@ self.addEventListener("fetch", (event) => {
 
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== self.location.origin) {
+    // Firestore uses dynamic long-poll GET requests. Caching their responses
+    // can replay stale channel frames and leave queries waiting forever.
+    if (isFirebaseRequest(requestUrl) || !isCacheableMediaRequest(request)) {
+      return;
+    }
+
     event.respondWith(
       (async () => {
         const cache = await caches.open(MEDIA_CACHE);
