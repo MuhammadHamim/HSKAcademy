@@ -23,7 +23,7 @@ export function VersionedCourseLibrary({
           role="tab"
           aria-selected={activeVersion === "HSK2.0"}
           onClick={() => setActiveVersion("HSK2.0")}
-          className={`min-h-11 rounded-md border px-4 py-2 text-sm font-bold transition-colors ${activeVersion === "HSK2.0" ? "border-red-300 bg-red-50 text-red-800 shadow-sm" : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"}`}
+          className="course-version-tab course-version-tab-hsk2 min-h-11 rounded-md border px-4 py-2 text-sm font-bold transition-all"
         >
           HSK 2.0
         </button>
@@ -33,7 +33,7 @@ export function VersionedCourseLibrary({
             role="tab"
             aria-selected={activeVersion === "HSK3.0"}
             onClick={() => setActiveVersion("HSK3.0")}
-            className={`test-paper-tab min-h-11 rounded-md border px-4 py-2 text-sm font-black transition-colors ${activeVersion === "HSK3.0" ? "border-lime-500 bg-lime-100 text-lime-950 shadow-sm ring-2 ring-lime-300/70 dark:border-lime-300 dark:bg-lime-400/25 dark:text-lime-50" : "border-lime-400 bg-lime-50 text-lime-900 hover:bg-lime-100 dark:border-lime-300/80 dark:bg-lime-500/15 dark:text-lime-100"}`}
+            className="course-version-tab course-version-tab-hsk3 min-h-11 rounded-md border px-4 py-2 text-sm font-black transition-all"
           >
             ✦ HSK 3.0
           </button>

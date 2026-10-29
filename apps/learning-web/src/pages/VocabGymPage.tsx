@@ -549,7 +549,7 @@ export default function VocabGymPage() {
   const courseOptions = useMemo(() => {
     return (coursesQuery.data ?? []).map((course) => ({
       id: course._id,
-      label: `HSK ${course.level}: ${course.titleEn}`,
+      label: `${course.version} · HSK ${course.level}: ${course.titleEn}`,
       level: course.level,
       order: course.order,
     }));
@@ -560,7 +560,7 @@ export default function VocabGymPage() {
       const courseId = normalizeLessonCourseId(lesson);
       const course = courseMap.get(courseId);
       const lessonLabel = course
-        ? `HSK ${course.level} · Lesson ${lesson.order}: ${lesson.titleEn}`
+        ? `${course.version} · HSK ${course.level} · Lesson ${lesson.order}: ${lesson.titleEn}`
         : `Lesson ${lesson.order}: ${lesson.titleEn}`;
 
       return {

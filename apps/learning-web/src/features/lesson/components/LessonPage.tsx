@@ -422,7 +422,7 @@ export function LessonPage() {
     const courses = Array.from(coursesById.values());
     return courses.map((course) => ({
       id: course._id,
-      label: `HSK ${course.level}: ${course.titleEn}`,
+      label: `${course.version} · HSK ${course.level}: ${course.titleEn}`,
       level: course.level,
       order: course.order,
     }));
@@ -448,7 +448,7 @@ export function LessonPage() {
           id: lesson._id,
           courseId,
           label: course
-            ? `HSK ${course.level} · Lesson ${lesson.order}: ${lesson.titleEn}`
+            ? `${course.version} · HSK ${course.level} · Lesson ${lesson.order}: ${lesson.titleEn}`
             : `Lesson ${lesson.order}: ${lesson.titleEn}`,
           order: lesson.order,
           courseLevel: course?.level,

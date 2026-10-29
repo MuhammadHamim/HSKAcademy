@@ -234,18 +234,80 @@ button:not(:disabled):active,
   position: absolute;
   top: 0;
   left: -35%;
-  width: 28%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.75), transparent);
+  width: 38%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgb(255 238 170 / 0.95), transparent);
+  box-shadow: 0 0 10px 1px rgb(255 220 120 / 0.35);
   content: "";
   pointer-events: none;
   animation: hsk3-card-glint 3.6s ease-in-out infinite;
 }
 
 @keyframes hsk3-card-glint {
-  0%, 30% { transform: translateX(0); opacity: 0; }
-  45% { opacity: 0.55; }
-  75%, 100% { transform: translateX(520%); opacity: 0; }
+  0%, 24% { transform: translateX(0); opacity: 0; }
+  38% { opacity: 0.9; }
+  72%, 100% { transform: translateX(350%); opacity: 0; }
+}
+
+.course-version-tab {
+  position: relative;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.course-version-tab[aria-selected="true"] {
+  z-index: 1;
+  outline-color: currentColor;
+  box-shadow: 0 6px 18px rgb(15 23 42 / 0.16), 0 0 0 3px rgb(255 255 255 / 0.9);
+  transform: translateY(-1px);
+}
+
+.course-version-tab-hsk2 {
+  border-color: #e7c4c4;
+  background: #fffafa;
+  color: #7f1d1d;
+}
+
+.course-version-tab-hsk2[aria-selected="true"] {
+  border-color: #b91c1c;
+  background: linear-gradient(135deg, #fff1f2, #fecaca);
+  color: #7f1d1d;
+}
+
+.course-version-tab-hsk3 {
+  border-color: #84cc16;
+  background: linear-gradient(120deg, #f7fee7, #ecfccb, #fefce8);
+  background-size: 200% 200%;
+  color: #365314;
+  animation: test-paper-tab-pulse 2.8s ease-in-out infinite;
+}
+
+.course-version-tab-hsk3[aria-selected="true"] {
+  border-color: #4d7c0f;
+  background: linear-gradient(135deg, #d9f99d, #ecfccb 60%, #fef9c3);
+  color: #1a2e05;
+  outline-color: #65a30d;
+  box-shadow: 0 0 0 3px rgb(163 230 53 / 0.45), 0 8px 22px rgb(77 124 15 / 0.28);
+}
+
+.dark .course-version-tab-hsk2 {
+  border-color: #7f1d1d;
+  background: #271414;
+  color: #fecaca;
+}
+
+.dark .course-version-tab-hsk2[aria-selected="true"] {
+  border-color: #f87171;
+  background: linear-gradient(135deg, #7f1d1d, #451a1a);
+  color: #fff1f2;
+}
+
+.dark .course-version-tab-hsk3[aria-selected="true"] {
+  border-color: #bef264;
+  background: linear-gradient(135deg, #365314, #1a2e05 60%, #422006);
+  color: #f7fee7;
+  outline-color: #a3e635;
+  box-shadow: 0 0 0 3px rgb(163 230 53 / 0.35), 0 8px 22px rgb(101 163 13 / 0.32);
 }
 
 @keyframes vocab-practice-backdrop-in {
@@ -283,6 +345,7 @@ button:not(:disabled):active,
   .attention-glow,
   .test-paper-tab,
   .test-paper-feature,
+  .course-version-tab-hsk3,
   .hsk3-course-card::after,
   .vocab-practice-backdrop,
   .vocab-practice-panel {
