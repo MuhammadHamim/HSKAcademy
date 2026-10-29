@@ -142,9 +142,6 @@ export const routes: RouteObject[] = [
     children: [
       {
         index: true,
-        hydrateFallbackElement: (
-          <PageSkeleton className="mt-4" variant="home" />
-        ),
         element: (
           <SuspenseWrapper variant="home">
             <HomePage />
@@ -153,9 +150,6 @@ export const routes: RouteObject[] = [
       },
       {
         path: "courses",
-        hydrateFallbackElement: (
-          <PageSkeleton className="mt-4" variant="courses" />
-        ),
         element: (
           <SuspenseWrapper variant="courses">
             <CoursesPage />
@@ -194,9 +188,6 @@ export const routes: RouteObject[] = [
       },
       {
         path: "updates",
-        hydrateFallbackElement: (
-          <PageSkeleton className="mt-4" variant="home" />
-        ),
         element: (
           <SuspenseWrapper variant="home">
             <UpdatesPage />
