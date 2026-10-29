@@ -1,8 +1,5 @@
 import { lazy } from "react";
 
-export const HomePage = lazy(() => import("@/pages/HomePage"));
-export const CoursesPage = lazy(() => import("@/pages/CoursesPage"));
-export const CoursePage = lazy(() => import("@/pages/CoursePage"));
 export const LessonPage = lazy(() => import("@/pages/LessonPage"));
 export const TestPaperPage = lazy(() => import("@/pages/TestPaperPage"));
 export const ProfilePage = lazy(() => import("@/pages/ProfilePage"));
@@ -25,4 +22,3 @@ export const VocabGymPage = lazy(() => import("@/pages/VocabGymPage"));
 export const VocabGymPracticePage = lazy(
   () => import("@/pages/VocabGymPracticePage"),
 );
-export const UpdatesPage = lazy(() => import("@/pages/UpdatesPage"));

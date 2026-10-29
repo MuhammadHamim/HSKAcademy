@@ -39,21 +39,6 @@ const loadedDataPreloads = new Set<string>();
 
 const LEARNING_ROUTE_PRELOADERS: LearningRoutePreloader[] = [
   {
-    key: "home",
-    match: (path) => path === "/",
-    preload: () => import("@/pages/HomePage"),
-  },
-  {
-    key: "courses",
-    match: (path) => path === "/courses",
-    preload: () => import("@/pages/CoursesPage"),
-  },
-  {
-    key: "course",
-    match: (path) => path.startsWith("/course/") && !path.includes("/lesson/"),
-    preload: () => import("@/pages/CoursePage"),
-  },
-  {
     key: "lesson",
     match: (path) => path.startsWith("/course/") && path.includes("/lesson/"),
     preload: () => import("@/pages/LessonPage"),

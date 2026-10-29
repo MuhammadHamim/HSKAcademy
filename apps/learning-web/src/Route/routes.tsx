@@ -16,10 +16,11 @@ import {
 import { courseLoader } from "@/pages/CoursePage.loader";
 import { lessonLoader } from "@/pages/LessonPage.loader";
 import { testPaperLoader } from "@/pages/TestPaperPage.loader";
+import HomePage from "@/pages/HomePage";
+import CoursesPage from "@/pages/CoursesPage";
+import CoursePage from "@/pages/CoursePage";
+import UpdatesPage from "@/pages/UpdatesPage";
 import {
-  HomePage,
-  CoursesPage,
-  CoursePage,
   LessonPage,
   TestPaperPage,
   ProfilePage,
@@ -32,7 +33,6 @@ import {
   VocabularyListPage,
   VocabGymPage,
   VocabGymPracticePage,
-  UpdatesPage,
 } from "@/Route/lazy-pages";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { requireLearnerAuth } from "@/features/auth/services/require-learner-auth";
