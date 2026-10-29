@@ -1,5 +1,5 @@
-const SHELL_CACHE = "hsk-learning-shell-v7";
-const ASSET_CACHE = "hsk-learning-assets-v6";
+const SHELL_CACHE = "hsk-learning-shell-v8";
+const ASSET_CACHE = "hsk-learning-assets-v7";
 const MEDIA_CACHE = "hsk-learning-media-v1";
 const APP_SHELL_URLS = [
   "/",
