@@ -1,7 +1,7 @@
 import { type PointerEvent, useEffect, useState } from "react";
 import { Link, useLoaderData } from "react-router";
 import { gsap } from "gsap";
-import { ArrowRight, Check, Download, LoaderCircle } from "lucide-react";
+import { ArrowRight, Check, Download, LoaderCircle, Sparkles } from "lucide-react";
 import type { ICourse, ILesson } from "@repo/types";
 import { shouldShowLocalizedLine } from "@/lib/titleDisplay";
 import { toLowercasePinyin } from "@/lib/pinyin";
@@ -274,9 +274,16 @@ export default function CoursePage() {
         className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
         data-motion-item
       >
-        <span className="inline-flex rounded-md border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-red-700">
-          HSK {course.level}
-        </span>
+        {course.version === "HSK3.0" ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-amber-50 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-amber-800 shadow-2xs dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200">
+            <Sparkles className="h-3 w-3 text-amber-500" />
+            HSK 3.0 • Band {course.level}
+          </span>
+        ) : (
+          <span className="inline-flex rounded-md border border-stone-200 bg-stone-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
+            HSK {course.level} (2.0)
+          </span>
+        )}
         <h1 className="mt-3 text-3xl font-black tracking-tight text-stone-900 sm:text-4xl">
           {course.titleEn}
         </h1>

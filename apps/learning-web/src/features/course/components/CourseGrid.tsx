@@ -1,4 +1,4 @@
-﻿import { type FocusEvent, type PointerEvent } from "react";
+import { type FocusEvent, type PointerEvent } from "react";
 import { Link } from "react-router";
 import { gsap } from "gsap";
 import {
@@ -9,6 +9,7 @@ import {
   Landmark,
   Plane,
   ArrowRight,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import type { ICourse } from "@repo/types";
@@ -30,11 +31,25 @@ const COURSE_TONES: Record<number, string> = {
   6: "bg-slate-800 dark:bg-slate-900",
 };
 
+const HSK3_COURSE_TONES: Record<number, string> = {
+  1: "bg-gradient-to-br from-[#064e3b] via-[#047857] to-[#0d9488]",
+  2: "bg-gradient-to-br from-[#1e3a8a] via-[#1d4ed8] to-[#0284c7]",
+  3: "bg-gradient-to-br from-[#7c2d12] via-[#c2410c] to-[#d97706]",
+  4: "bg-gradient-to-br from-[#4c1d95] via-[#6d28d9] to-[#7c3aed]",
+  5: "bg-gradient-to-br from-[#831843] via-[#be123c] to-[#e11d48]",
+  6: "bg-gradient-to-br from-[#18181b] via-[#27272a] to-[#3f3f46]",
+  7: "bg-gradient-to-br from-[#1c1917] via-[#292524] to-[#44403c]",
+  8: "bg-gradient-to-br from-[#0f172a] via-[#1e1b4b] to-[#312e81]",
+  9: "bg-gradient-to-br from-[#020617] via-[#0f172a] to-[#1e293b]",
+};
+
 type CourseVisualMeta = {
   stage: string;
   subtitle: string;
   words: string;
   icon: LucideIcon;
+  hanziWatermark?: string;
+  grammarCount?: string;
 };
 
 const COURSE_VISUALS: Record<number, CourseVisualMeta> = {
@@ -76,11 +91,95 @@ const COURSE_VISUALS: Record<number, CourseVisualMeta> = {
   },
 };
 
+const HSK3_COURSE_VISUALS: Record<number, CourseVisualMeta> = {
+  1: {
+    stage: "STAGE 1 • ELEMENTARY",
+    subtitle: "Band 1 Foundation",
+    words: "500 Words",
+    icon: Landmark,
+    hanziWatermark: "初",
+    grammarCount: "48 Grammar",
+  },
+  2: {
+    stage: "STAGE 1 • ELEMENTARY",
+    subtitle: "Band 2 Survival",
+    words: "1,272 Words",
+    icon: GraduationCap,
+    hanziWatermark: "基",
+    grammarCount: "129 Grammar",
+  },
+  3: {
+    stage: "STAGE 1 • ELEMENTARY",
+    subtitle: "Band 3 Practical",
+    words: "2,245 Words",
+    icon: BookOpenText,
+    hanziWatermark: "通",
+    grammarCount: "210 Grammar",
+  },
+  4: {
+    stage: "STAGE 2 • INTERMEDIATE",
+    subtitle: "Band 4 Conversational",
+    words: "3,245 Words",
+    icon: Flame,
+    hanziWatermark: "进",
+    grammarCount: "286 Grammar",
+  },
+  5: {
+    stage: "STAGE 2 • INTERMEDIATE",
+    subtitle: "Band 5 Professional",
+    words: "4,316 Words",
+    icon: Plane,
+    hanziWatermark: "达",
+    grammarCount: "357 Grammar",
+  },
+  6: {
+    stage: "STAGE 2 • INTERMEDIATE",
+    subtitle: "Band 6 Native Expression",
+    words: "5,456 Words",
+    icon: Award,
+    hanziWatermark: "精",
+    grammarCount: "424 Grammar",
+  },
+  7: {
+    stage: "STAGE 3 • ADVANCED",
+    subtitle: "Band 7 Academic",
+    words: "11,092 Words",
+    icon: Award,
+    hanziWatermark: "博",
+    grammarCount: "572 Grammar",
+  },
+  8: {
+    stage: "STAGE 3 • ADVANCED",
+    subtitle: "Band 8 Professional",
+    words: "11,092 Words",
+    icon: Award,
+    hanziWatermark: "雅",
+    grammarCount: "572 Grammar",
+  },
+  9: {
+    stage: "STAGE 3 • ADVANCED",
+    subtitle: "Band 9 Native Mastery",
+    words: "11,092 Words",
+    icon: Award,
+    hanziWatermark: "极",
+    grammarCount: "572 Grammar",
+  },
+};
+
 const FALLBACK_VISUAL: CourseVisualMeta = {
   stage: "ADVANCED",
   subtitle: "Extended Track",
   words: "5000+ Words",
   icon: Award,
+};
+
+const HSK3_FALLBACK_VISUAL: CourseVisualMeta = {
+  stage: "STAGE 3 • ADVANCED",
+  subtitle: "Band 7–9 Advanced Track",
+  words: "11,092 Words",
+  icon: Award,
+  hanziWatermark: "极",
+  grammarCount: "572 Grammar",
 };
 
 const MAX_CARD_ROTATION = 6;
@@ -387,8 +486,14 @@ export function CourseGrid({ courses, premiumStyle = false }: CourseGridProps) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {courses.map((course, index) => {
-        const visual = COURSE_VISUALS[course.level] ?? FALLBACK_VISUAL;
+        const isHsk3 = premiumStyle || course.version === "HSK3.0";
+        const visual = isHsk3
+          ? (HSK3_COURSE_VISUALS[course.level] ?? HSK3_FALLBACK_VISUAL)
+          : (COURSE_VISUALS[course.level] ?? FALLBACK_VISUAL);
         const Icon = visual.icon;
+        const toneClass = isHsk3
+          ? (HSK3_COURSE_TONES[course.level] ?? "bg-gradient-to-br from-stone-900 to-zinc-950")
+          : (COURSE_TONES[course.level] ?? "bg-slate-500 dark:bg-slate-600");
 
         return (
           <Link
@@ -414,9 +519,10 @@ export function CourseGrid({ courses, premiumStyle = false }: CourseGridProps) {
             data-scroll-motion
             data-scroll-delay={String((index % 3) * 0.04)}
             className={[
-              "relative isolate grid min-h-77.5 grid-rows-[auto_1fr_auto_auto] gap-3 overflow-hidden rounded-md border p-5 text-white transition-[box-shadow,filter] duration-300",
-              `border-white/20 dark:border-white/10 ${COURSE_TONES[course.level] ?? "bg-slate-500 dark:bg-slate-600"}`,
-              premiumStyle ? "hsk3-course-card" : "",
+              "group relative isolate grid min-h-77.5 grid-rows-[auto_1fr_auto_auto] gap-3 overflow-hidden rounded-xl border p-5 text-white transition-[box-shadow,filter] duration-300",
+              isHsk3
+                ? `hsk3-flagship-card border-white/25 ${toneClass}`
+                : `border-white/20 dark:border-white/10 ${toneClass}`,
             ].join(" ")}
             style={{
               willChange: "transform, box-shadow",
@@ -424,24 +530,63 @@ export function CourseGrid({ courses, premiumStyle = false }: CourseGridProps) {
               transformStyle: "preserve-3d",
             }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex rounded-md border border-white/30 bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
-                HSK {course.level}
-              </span>
+            {isHsk3 ? (
+              <>
+                {/* Flagship ambient aura blur */}
+                <div
+                  className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/[0.08] blur-2xl"
+                  aria-hidden
+                />
+                {/* Hanzi calligraphy watermark */}
+                {visual.hanziWatermark ? (
+                  <span
+                    className="pointer-events-none absolute -bottom-3 -right-2 select-none font-serif text-[115px] font-black leading-none text-white/[0.05] transition-transform duration-500 group-hover:scale-105"
+                    aria-hidden
+                  >
+                    {visual.hanziWatermark}
+                  </span>
+                ) : null}
+              </>
+            ) : null}
+
+            {/* Top Badges */}
+            <div className="z-10 flex items-center justify-between gap-2">
+              {isHsk3 ? (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-black/30 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 backdrop-blur-md shadow-xs">
+                  <Sparkles className="h-3 w-3 text-amber-300 shrink-0" />
+                  <span>HSK 3.0 • Band {course.level}</span>
+                </div>
+              ) : (
+                <span className="inline-flex rounded-md border border-white/30 bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
+                  HSK {course.level}
+                </span>
+              )}
+
               <span
                 className={[
-                  "inline-flex rounded-md border px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest transition-colors",
-                  course.isPublished
-                    ? "border-white/30 bg-white/10 text-white"
-                    : "border-white/20 bg-black/10 text-white/90",
+                  "inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest transition-colors backdrop-blur-md",
+                  isHsk3
+                    ? course.isPublished
+                      ? "border-amber-400/30 bg-amber-400/15 text-amber-200"
+                      : "border-white/20 bg-black/20 text-white/80"
+                    : course.isPublished
+                      ? "rounded-md border-white/30 bg-white/10 text-white"
+                      : "rounded-md border-white/20 bg-black/10 text-white/90",
                 ].join(" ")}
               >
-                {course.isPublished ? "ACTIVE" : "DRAFT"}
+                {isHsk3
+                  ? course.isPublished
+                    ? "Official 3.0"
+                    : "Draft"
+                  : course.isPublished
+                    ? "ACTIVE"
+                    : "DRAFT"}
               </span>
             </div>
 
-            <div data-course-content className="grid content-start gap-1">
-              <h3 className="text-2xl font-black leading-tight tracking-tight text-white">
+            {/* Course Content */}
+            <div data-course-content className="z-10 grid content-start gap-1">
+              <h3 className="text-2xl font-black leading-tight tracking-tight text-white drop-shadow-xs">
                 {course.titleEn}
               </h3>
               <p className="text-lg font-semibold leading-tight text-white">
@@ -450,33 +595,47 @@ export function CourseGrid({ courses, premiumStyle = false }: CourseGridProps) {
               <p className="text-xs lowercase tracking-[0.14em] text-white/90">
                 {toLowercasePinyin(course.titlePinyin)}
               </p>
-              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-white/95">
-                {visual.stage} / {visual.subtitle}
-              </p>
+              <div className="mt-1 flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-white/95">
+                <span className="font-bold">{visual.stage}</span>
+                <span className="text-white/40">•</span>
+                <span className="font-medium text-white/85">{visual.subtitle}</span>
+              </div>
             </div>
 
+            {/* Center Icon */}
             <div
               data-course-icon
-              className="grid place-items-center text-white/30 transition-colors duration-300"
+              className="z-10 grid place-items-center text-white/30 transition-colors duration-300"
               aria-hidden
             >
               <Icon size={72} strokeWidth={1.5} />
             </div>
 
+            {/* Bottom Meta */}
             <div
               data-course-meta
-              className="flex items-center justify-between gap-2"
+              className="z-10 flex items-center justify-between gap-2"
             >
-              <span className="inline-flex rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white">
-                {visual.words}
-              </span>
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-xs">
+                <span>{visual.words}</span>
+                {isHsk3 && visual.grammarCount ? (
+                  <>
+                    <span className="text-white/40">•</span>
+                    <span className="text-[11px] text-white/85">{visual.grammarCount}</span>
+                  </>
+                ) : null}
+              </div>
               <div className="flex items-center gap-2">
                 <span className="inline-flex rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
                   Track {course.order}
                 </span>
                 <span
                   data-course-arrow
-                  className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white"
+                  className={`flex h-7 w-7 items-center justify-center rounded-md text-white transition-all duration-300 ${
+                    isHsk3
+                      ? "border border-amber-300/30 bg-white/15 group-hover:bg-amber-400 group-hover:text-stone-950"
+                      : "bg-white/10 group-hover:bg-white/20"
+                  }`}
                 >
                   <ArrowRight size={14} strokeWidth={2.5} />
                 </span>

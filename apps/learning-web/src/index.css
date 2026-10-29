@@ -235,6 +235,32 @@ button:not(:disabled):active,
   outline-offset: 2px;
 }
 
+.hsk3-flagship-card {
+  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.hsk3-flagship-card::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 5%,
+    rgba(251, 191, 36, 0.7) 35%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(251, 191, 36, 0.7) 65%,
+    transparent 95%
+  );
+  content: "";
+  pointer-events: none;
+}
+
+.hsk3-course-card {
+  position: relative;
+}
+
 .hsk3-course-card::after {
   position: absolute;
   top: 0;

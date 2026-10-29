@@ -1,4 +1,5 @@
-﻿import { PageSkeleton } from "@/components/loading/PageSkeleton";
+import { Sparkles } from "lucide-react";
+import { PageSkeleton } from "@/components/loading/PageSkeleton";
 import { ContentLoadError } from "@/components/ContentLoadError";
 import { usePublishedCoursesQuery } from "@/features/course/queries/firestore-course.queries";
 import { VersionedCourseLibrary } from "@/features/course/components/VersionedCourseLibrary";
@@ -75,9 +76,10 @@ export default function HomePage() {
             <h2 className="text-2xl font-black tracking-tight text-stone-900">
               Course Library
             </h2>
-            <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-              Course versions
-            </span>
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/90 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <Sparkles className="h-3 w-3 text-amber-500" />
+              <span>HSK 2.0 & 3.0</span>
+            </div>
           </div>
           {isError && courses.length === 0 ? (
             <ContentLoadError
