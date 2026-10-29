@@ -394,6 +394,7 @@ export function CourseGrid({ courses, premiumStyle = false }: CourseGridProps) {
           <Link
             key={course._id}
             to={`/course/${course.slug}`}
+            reloadDocument
             onPointerEnter={(event) => {
               preloadLearningRoute(`/course/${course.slug}`);
               handleCardPointerEnter(event);

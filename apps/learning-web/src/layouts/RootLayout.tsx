@@ -161,7 +161,7 @@ function Breadcrumbs({ pathname }: { pathname: string }) {
         {index > 0 ? <span aria-hidden="true">/</span> : null}
         {index === items.length - 1
           ? <span aria-current="page" className="font-semibold capitalize text-foreground">{item.label}</span>
-          : <Link className="capitalize transition-colors hover:text-primary hover:underline" to={item.to}>{item.label}</Link>}
+          : <Link reloadDocument className="capitalize transition-colors hover:text-primary hover:underline" to={item.to}>{item.label}</Link>}
       </span>)}
     </nav>
   );
@@ -236,6 +236,7 @@ function RailLink({
   return (
     <NavLink
       to={item.to}
+      reloadDocument
       end={item.to === "/"}
       title={item.hint}
       onMouseEnter={() => {
@@ -278,6 +279,7 @@ function MobileRailLink({
   return (
     <NavLink
       to={item.to}
+      reloadDocument
       end={item.to === "/"}
       onMouseEnter={() => {
         preloadLearningRoute(item.to);
@@ -389,7 +391,7 @@ export function RootLayout() {
           if (latest) {
             toast.info("A new update from HSK Academy", {
               description: latest.title,
-              action: { label: "Read update", onClick: () => navigate("/updates") },
+              action: { label: "Read update", onClick: () => window.location.assign("/updates") },
             });
           }
         }
@@ -1019,9 +1021,9 @@ export function RootLayout() {
         action: {
           label: "Login",
           onClick: () => {
-            navigate("/login", {
-              state: { from: { pathname: location.pathname } },
-            });
+            window.location.assign(
+              `/login?from=${encodeURIComponent(location.pathname)}`,
+            );
           },
         },
       });
@@ -1050,11 +1052,11 @@ export function RootLayout() {
         action: {
           label: "Login",
           onClick: () => {
-            navigate("/login");
+            window.location.assign("/login");
           },
         },
       });
-      navigate("/", { replace: true });
+      window.location.replace("/");
     }
   }
 
@@ -1177,6 +1179,7 @@ export function RootLayout() {
                   <>
                     <Link
                       to="/profile"
+                      reloadDocument
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
@@ -1200,6 +1203,7 @@ export function RootLayout() {
                   <>
                     <Link
                       to="/login"
+                      reloadDocument
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
@@ -1210,6 +1214,7 @@ export function RootLayout() {
                     </Link>
                     <Link
                       to="/register"
+                      reloadDocument
                       onClick={() => {
                         setIsDesktopAccountMenuOpen(false);
                       }}
@@ -1332,6 +1337,7 @@ export function RootLayout() {
                         <>
                           <Link
                             to="/profile"
+                            reloadDocument
                             onClick={() => {
                               setIsMobileAccountMenuOpen(false);
                             }}
@@ -1363,6 +1369,7 @@ export function RootLayout() {
                         <>
                           <Link
                             to="/login"
+                            reloadDocument
                             onClick={() => {
                               setIsMobileAccountMenuOpen(false);
                             }}
@@ -1373,6 +1380,7 @@ export function RootLayout() {
                           </Link>
                           <Link
                             to="/register"
+                            reloadDocument
                             onClick={() => {
                               setIsMobileAccountMenuOpen(false);
                             }}
