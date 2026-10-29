@@ -35,7 +35,7 @@ export function VersionedCourseLibrary({
             onClick={() => setActiveVersion("HSK3.0")}
             className={`test-paper-tab min-h-11 rounded-md border px-4 py-2 text-sm font-black transition-colors ${activeVersion === "HSK3.0" ? "border-lime-500 bg-lime-100 text-lime-950 shadow-sm ring-2 ring-lime-300/70 dark:border-lime-300 dark:bg-lime-400/25 dark:text-lime-50" : "border-lime-400 bg-lime-50 text-lime-900 hover:bg-lime-100 dark:border-lime-300/80 dark:bg-lime-500/15 dark:text-lime-100"}`}
           >
-            ✦ HSK 3.0 · Premium
+            ✦ HSK 3.0
           </button>
         ) : null}
       </div>

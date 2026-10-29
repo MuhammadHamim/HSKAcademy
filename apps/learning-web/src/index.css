@@ -230,6 +230,24 @@ button:not(:disabled):active,
   will-change: background-position, box-shadow;
 }
 
+.hsk3-course-card::after {
+  position: absolute;
+  top: 0;
+  left: -35%;
+  width: 28%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.75), transparent);
+  content: "";
+  pointer-events: none;
+  animation: hsk3-card-glint 3.6s ease-in-out infinite;
+}
+
+@keyframes hsk3-card-glint {
+  0%, 30% { transform: translateX(0); opacity: 0; }
+  45% { opacity: 0.55; }
+  75%, 100% { transform: translateX(520%); opacity: 0; }
+}
+
 @keyframes vocab-practice-backdrop-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -265,6 +283,7 @@ button:not(:disabled):active,
   .attention-glow,
   .test-paper-tab,
   .test-paper-feature,
+  .hsk3-course-card::after,
   .vocab-practice-backdrop,
   .vocab-practice-panel {
     animation: none;

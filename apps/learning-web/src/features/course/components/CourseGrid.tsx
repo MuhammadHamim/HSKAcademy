@@ -416,9 +416,8 @@ export function CourseGrid({ courses, premiumStyle = false }: CourseGridProps) {
             data-scroll-delay={String((index % 3) * 0.04)}
             className={[
               "relative isolate grid min-h-77.5 grid-rows-[auto_1fr_auto_auto] gap-3 overflow-hidden rounded-md border p-5 text-white transition-[box-shadow,filter] duration-300",
-              premiumStyle
-                ? "border-amber-200/80 bg-linear-to-br from-slate-950 via-indigo-950 to-amber-950 ring-1 ring-amber-300/50 dark:border-amber-300/50 dark:ring-amber-200/40"
-                : `border-white/20 dark:border-white/10 ${COURSE_TONES[course.level] ?? "bg-slate-500 dark:bg-slate-600"}`,
+              `border-white/20 dark:border-white/10 ${COURSE_TONES[course.level] ?? "bg-slate-500 dark:bg-slate-600"}`,
+              premiumStyle ? "hsk3-course-card" : "",
             ].join(" ")}
             style={{
               willChange: "transform, box-shadow",
@@ -430,7 +429,6 @@ export function CourseGrid({ courses, premiumStyle = false }: CourseGridProps) {
               <span className="inline-flex rounded-md border border-white/30 bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
                 HSK {course.level}
               </span>
-              {premiumStyle ? <span className="rounded-md border border-amber-200/70 bg-amber-200/15 px-2.5 py-1 text-[11px] font-black uppercase tracking-widest text-amber-100">Premium · HSK 3.0</span> : null}
               <span
                 className={[
                   "inline-flex rounded-md border px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest transition-colors",
