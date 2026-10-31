@@ -49,19 +49,6 @@ const EMPTY_CHAPTER: ChapterDraft = {
   paragraphs: [{ hanzi: "", translation: "" }],
 };
 
-function storyAudioSegmentPublicId(
-  chapterId: string,
-  index: number,
-  text: string,
-  options: StoryAudioGenerationOptions,
-) {
-  let hash = 2_166_136_261;
-  for (const character of `${text}\u0000${options.voice}\u0000${options.rate}`) {
-    hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619);
-  }
-  return `story-${chapterId}-${index + 1}-${(hash >>> 0).toString(36)}`;
-}
-
 export function StoriesManager({ accessToken }: { accessToken: string }) {
   const [stories, setStories] = useState<Story[]>([]);
   const [chapters, setChapters] = useState<StoryChapter[]>([]);
@@ -478,12 +465,6 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
               text: chunk,
               source: "stories",
               purpose: `story-chapter-${chapter._id}-part-${index + 1}`,
-              publicId: storyAudioSegmentPublicId(
-                chapter._id,
-                index,
-                chunk,
-                options,
-              ),
               ...options,
             },
             accessToken,

@@ -2362,7 +2362,6 @@ export type DirectMediaUploadSignature = {
 
 export type SynthesizeAudioOptions = {
   text: string;
-  publicId?: string;
   source?: string;
   purpose?: string;
   voice?: string;

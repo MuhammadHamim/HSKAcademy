@@ -698,29 +698,13 @@ export class TtsAudioService {
     const source = toNonEmptyTrimmedString(params.source) ?? TTS_DEFAULT_SOURCE;
     const purpose =
       toNonEmptyTrimmedString(params.purpose) ?? TTS_DEFAULT_PURPOSE;
-    const requestedPublicId = toNonEmptyTrimmedString(params.publicId);
-    if (
-      requestedPublicId &&
-      (requestedPublicId.length > 120 ||
-        !/^[A-Za-z0-9_-]+$/.test(requestedPublicId))
-    ) {
-      throw new AppError(400, "publicId contains unsupported characters");
-    }
     const publicId =
-      requestedPublicId ??
+      toNonEmptyTrimmedString(params.publicId) ??
       buildRandomPublicId({
         source,
         purpose,
         originalFileName: `${purpose}.mp3`,
       });
-
-    if (requestedPublicId && !params.overwrite) {
-      const existing = await this.getCloudinaryResource(
-        `${AUDIO_FOLDER}/${publicId}`,
-        "video",
-      );
-      if (existing) return toResponseFromSnapshot(existing);
-    }
 
     const defaultTags = [
       "HSKAcademy",
