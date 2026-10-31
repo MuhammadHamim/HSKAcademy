@@ -44,7 +44,7 @@ function isAllowedVercelOrigin(origin: string): boolean {
 
     // Vercel preview deployments use project-git-branch-owner.vercel.app.
     // Match only this app's known project prefixes, never arbitrary Vercel apps.
-    return /^(?:adminhskacademy|hskacademy|hsk-academy-admin-panel|hsk-academy)(?:-git-[a-z0-9-]+)?\.vercel\.app$/i.test(
+    return /^(?:adminhskacademy|hskacademy|hsk-academy-admin-panel|hsk-academy|hskadmin)(?:-git-[a-z0-9-]+)?\.vercel\.app$/i.test(
       hostname,
     );
   } catch {
