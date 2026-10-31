@@ -43,6 +43,30 @@ const TONE_CLASS: Record<number, string> = {
   5: "text-muted-foreground",
 };
 
+function getVocabularyCandidates(tokens: IStoryToken[], tokenIndex: number) {
+  const position = tokens.findIndex((token) => token.index === tokenIndex);
+  if (position < 0) return [];
+
+  const candidates = new Set<string>();
+  for (let start = Math.max(0, position - 3); start <= position; start += 1) {
+    let phrase = "";
+    for (
+      let end = start;
+      end < Math.min(tokens.length, position + 4);
+      end += 1
+    ) {
+      const token = tokens[end];
+      if (!token?.isWord || token.isParagraphBreak) break;
+      phrase += token.hanzi;
+      if (end >= position && phrase.length > 1 && phrase.length <= 8) {
+        candidates.add(phrase);
+      }
+      if (phrase.length > 8) break;
+    }
+  }
+  return [...candidates];
+}
+
 export default function StoryReaderPage() {
   const { slug = "", chapterSlug = "" } = useParams();
   const navigate = useNavigate();
@@ -68,6 +92,7 @@ export default function StoryReaderPage() {
   const [selectedToken, setSelectedToken] = useState<IStoryToken | null>(null);
   const [vocabularyEntry, setVocabularyEntry] =
     useState<CourseVocabulary | null>(null);
+  const [vocabularyLoading, setVocabularyLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const [podcastMode, setPodcastMode] = useState(false);
   const activeTokenRef = useRef<number | null>(null);
@@ -92,6 +117,7 @@ export default function StoryReaderPage() {
     vocabularyLookupSequence.current += 1;
     setSelectedToken(null);
     setVocabularyEntry(null);
+    setVocabularyLoading(false);
     setLoading(true);
     setError("");
     setStory(null);
@@ -160,13 +186,19 @@ export default function StoryReaderPage() {
     (completed = false) => {
       if (!story || !chapter || !accessToken) return;
       const node = articleRef.current;
+      const articleTop = node
+        ? window.scrollY + node.getBoundingClientRect().top
+        : window.scrollY;
       const maxScroll = Math.max(
         1,
-        (node?.scrollHeight ?? 1) - (node?.clientHeight ?? 1),
+        (node?.scrollHeight ?? 1) - window.innerHeight,
       );
       const scrollProgress = Math.min(
         100,
-        Math.round(((node?.scrollTop ?? 0) / maxScroll) * 100),
+        Math.max(
+          0,
+          Math.round(((window.scrollY - articleTop) / maxScroll) * 100),
+        ),
       );
       void saveStoryProgress(story._id, accessToken, {
         chapterNumber,
@@ -197,8 +229,8 @@ export default function StoryReaderPage() {
         saveProgress();
       }
     };
-    article.addEventListener("scroll", onScroll, { passive: true });
-    return () => article.removeEventListener("scroll", onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, [accessToken, saveProgress]);
 
   const orderedChapters = useMemo(
@@ -250,18 +282,30 @@ export default function StoryReaderPage() {
       settings.playbackRate,
     ).catch(() => toast.error("Audio could not be played."));
   };
-  const selectWord = useCallback((token: IStoryToken) => {
-    if (token.isWord) {
-      const requestId = ++vocabularyLookupSequence.current;
-      setSelectedToken(token);
-      setVocabularyEntry(null);
-      setSaved(false);
-      void lookupCourseVocabulary(token.hanzi).then((vocabulary) => {
-        if (requestId === vocabularyLookupSequence.current)
-          setVocabularyEntry(vocabulary);
-      });
-    }
-  }, []);
+  const selectWord = useCallback(
+    (token: IStoryToken) => {
+      if (token.isWord) {
+        const requestId = ++vocabularyLookupSequence.current;
+        setSelectedToken(token);
+        setVocabularyEntry(null);
+        setVocabularyLoading(true);
+        setSaved(false);
+        void lookupCourseVocabulary(
+          token.hanzi,
+          getVocabularyCandidates(chapter?.tokens ?? [], token.index),
+        )
+          .then((vocabulary) => {
+            if (requestId === vocabularyLookupSequence.current)
+              setVocabularyEntry(vocabulary);
+          })
+          .finally(() => {
+            if (requestId === vocabularyLookupSequence.current)
+              setVocabularyLoading(false);
+          });
+      }
+    },
+    [chapter?.tokens],
+  );
   const saveWord = async () => {
     if (!selectedToken) return;
     try {
@@ -301,7 +345,7 @@ export default function StoryReaderPage() {
     );
 
   return (
-    <main className="flex min-h-[calc(100dvh-12rem)] w-full min-w-0 flex-col py-2">
+    <main className="flex min-h-[calc(100dvh-10rem)] w-full min-w-0 flex-col py-2">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex min-w-0 items-center gap-3">
           <Link
@@ -373,14 +417,14 @@ export default function StoryReaderPage() {
         }}
       />
       <div
-        className={`mt-5 grid min-h-0 flex-1 gap-5 ${podcastMode ? "" : "lg:grid-cols-[minmax(0,1fr)_17rem]"}`}
+        className={`mt-4 grid flex-1 gap-4 ${podcastMode ? "" : "lg:grid-cols-[minmax(0,1fr)_15rem]"}`}
       >
         <section
-          className={`relative min-h-[55vh] overflow-hidden rounded-md border border-border bg-card ${podcastMode ? "grid place-items-center" : ""}`}
+          className={`relative min-h-[calc(100dvh-17rem)] rounded-md border border-border bg-card ${podcastMode ? "grid place-items-center" : ""}`}
         >
           <article
             ref={articleRef}
-            className={`${podcastMode ? "max-h-[62vh] w-full max-w-5xl overflow-y-auto px-5 py-8 text-center sm:px-12" : "h-[62vh] overflow-y-auto px-5 py-7 sm:px-8 sm:py-8"}`}
+            className={`${podcastMode ? "w-full max-w-5xl px-5 py-8 text-center sm:px-12" : "w-full px-5 py-7 text-center sm:px-8 sm:py-8"}`}
           >
             {!podcastMode ? (
               <div className="mb-7 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground">
@@ -394,15 +438,15 @@ export default function StoryReaderPage() {
               </p>
             )}
             <div
-              className={`hanzi-text leading-[2.4] tracking-wide ${podcastMode ? "leading-[2.1]" : ""}`}
+              className={`hanzi-text mx-auto max-w-5xl text-center leading-[2.35] tracking-wide break-words [overflow-wrap:anywhere] ${podcastMode ? "leading-[2.1]" : ""}`}
               style={{ fontSize: `${settings.fontSizePx}px` }}
             >
               {settings.showTranslation && translatedParagraphs.length ? (
-                <div className="mx-auto max-w-4xl space-y-7 text-left">
+                <div className="mx-auto w-full max-w-4xl space-y-7 text-center">
                   {translatedParagraphs.map((paragraph, index) => (
                     <section key={`paragraph-${index}`}>
                       <p
-                        className="hanzi-text leading-[2.4] tracking-wide"
+                        className="hanzi-text break-words text-center leading-[2.35] tracking-wide [overflow-wrap:anywhere]"
                         style={{ fontSize: `${settings.fontSizePx}px` }}
                       >
                         {paragraph.tokens.map((token) => (
@@ -417,7 +461,7 @@ export default function StoryReaderPage() {
                         ))}
                       </p>
                       {paragraph.translation ? (
-                        <p className="mt-2 border-l-2 border-primary/30 pl-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                        <p className="mx-auto mt-2 w-full max-w-3xl whitespace-normal break-words rounded-md bg-muted/50 px-3 py-2 text-center text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:px-4 sm:text-base">
                           {paragraph.translation}
                         </p>
                       ) : null}
@@ -482,10 +526,35 @@ export default function StoryReaderPage() {
                 ) : null}
               </div>
               <div
-                className="mt-3 min-h-10 text-sm text-muted-foreground"
+                className="mt-3 min-h-10 max-h-48 overflow-y-auto text-sm text-muted-foreground"
                 aria-live="polite"
               >
-                {vocabularyEntry?.meaning}
+                {vocabularyLoading ? (
+                  <span>Searching all HSK vocabulary…</span>
+                ) : vocabularyEntry?.matches.length ? (
+                  <div className="space-y-2">
+                    {vocabularyEntry.matches.map((match) => (
+                      <p
+                        key={`${match.word}:${match.meaning}`}
+                        className="break-words leading-relaxed [overflow-wrap:anywhere]"
+                      >
+                        {match.word !== selectedToken.hanzi ? (
+                          <span className="font-semibold text-foreground">
+                            {match.word} {match.pinyin && `(${match.pinyin})`}
+                            :&nbsp;
+                          </span>
+                        ) : null}
+                        {match.meaning}
+                      </p>
+                    ))}
+                  </div>
+                ) : vocabularyEntry?.meaning ? (
+                  vocabularyEntry.meaning
+                ) : (
+                  <span className="text-muted-foreground">
+                    No vocabulary entry found for this word.
+                  </span>
+                )}
               </div>
               <div className="mt-4 flex gap-2">
                 <button

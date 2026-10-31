@@ -99,6 +99,7 @@ export type CourseVocabulary = {
   pinyin: string;
   meaning: string;
   levels: number[];
+  matches: Array<{ word: string; pinyin: string; meaning: string }>;
 };
 
 const courseVocabularyCache = new Map<string, CourseVocabulary>();
@@ -154,11 +155,17 @@ async function mapVocabularyMatches(
       ),
     ].join("; "),
     levels: [...levels].sort((a, b) => a - b),
+    matches: entries.map((entry) => ({
+      word: String(entry.titleZh ?? ""),
+      pinyin: String(entry.pinyin ?? ""),
+      meaning: String(entry.titleEn ?? "").trim(),
+    })),
   };
 }
 
 export async function lookupCourseVocabulary(
   chinese: string,
+  candidateWords: string[] = [],
 ): Promise<CourseVocabulary | null> {
   const normalized = normalizeChinese(chinese);
   const cachedValue = courseVocabularyCache.get(normalized);
@@ -174,9 +181,26 @@ export async function lookupCourseVocabulary(
 
     try {
       const snapshot = await getDocs(vocabularyQuery);
-      const result = await mapVocabularyMatches(snapshot.docs);
-      if (!result) return null;
-      courseVocabularyCache.set(normalized, result);
+      if (snapshot.docs.length) {
+        const result = await mapVocabularyMatches(snapshot.docs);
+        if (!result) return null;
+        courseVocabularyCache.set(normalized, result);
+        return result;
+      }
+      const candidates = [
+        ...new Set(
+          candidateWords
+            .map((word) => normalizeChinese(word))
+            .filter((word) => word.length > 1 && word !== normalized),
+        ),
+      ].slice(0, 30);
+      if (!candidates.length) return null;
+      const contextualQuery = query(
+        collection(firestoreDb, "vocabularies"),
+        where("titleZh", "in", candidates),
+      );
+      const contextualSnapshot = await getDocs(contextualQuery);
+      const result = await mapVocabularyMatches(contextualSnapshot.docs);
       return result;
     } catch {
       try {
