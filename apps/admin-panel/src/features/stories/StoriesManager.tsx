@@ -27,6 +27,7 @@ import { StoryChaptersPanel } from "./StoryChaptersPanel";
 import { StoryLibraryPanel } from "./StoryLibraryPanel";
 import { StoryMetadataForm } from "./StoryMetadataForm";
 import type { Story, StoryChapter } from "./story.types";
+import type { StoryAudioGenerationOptions } from "./StoryAudioOptionsControl";
 
 const EMPTY_STORY: StoryDraft = {
   titleEn: "",
@@ -57,6 +58,9 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
   );
   const [busy, setBusy] = useState("");
   const [audioText, setAudioText] = useState<Record<string, string>>({});
+  const [audioSettings, setAudioSettings] = useState<
+    Record<string, StoryAudioGenerationOptions>
+  >({});
 
   const selectedStory = useMemo(
     () => stories.find((story) => story._id === selectedId),
@@ -387,14 +391,17 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
     }
   };
 
-  const generateAudio = async (chapter: StoryChapter) => {
+  const generateAudio = async (
+    chapter: StoryChapter,
+    options: StoryAudioGenerationOptions,
+  ) => {
     setBusy(`${chapter._id}:generate`);
     try {
       await ensureFirebaseAdminAccess();
       const text = audioText[chapter._id]?.trim() || chapter.rawText;
       if (!text) throw new Error("Add Chinese narration text first.");
       const audio = await synthesizeAdminAudioData(
-        { text, source: "stories", purpose: "story-chapter" },
+        { text, source: "stories", purpose: "story-chapter", ...options },
         accessToken,
       );
       await updateDoc(
@@ -490,11 +497,17 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
                 chapters={chapters}
                 busyKey={busy}
                 audioText={audioText}
+                audioSettings={audioSettings}
                 onAudioTextChange={(id, text) =>
                   setAudioText((current) => ({ ...current, [id]: text }))
                 }
+                onAudioSettingsChange={(id, options) =>
+                  setAudioSettings((current) => ({ ...current, [id]: options }))
+                }
                 onUpload={(chapter, file) => void attachAudio(chapter, file)}
-                onGenerate={(chapter) => void generateAudio(chapter)}
+                onGenerate={(chapter, options) =>
+                  void generateAudio(chapter, options)
+                }
                 onEdit={editChapter}
                 onTogglePublish={(chapter) =>
                   void toggleChapterPublish(chapter)

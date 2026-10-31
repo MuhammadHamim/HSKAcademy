@@ -8,8 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Headphones,
-  Pause,
-  Play,
   Volume2,
   X,
 } from "lucide-react";
@@ -35,6 +33,7 @@ import type {
   IStoryToken,
   ReaderSettings,
 } from "@/features/stories/types";
+import type { CourseVocabulary } from "@/features/my-words/my-words.service";
 
 const TONE_CLASS: Record<number, string> = {
   1: "text-rose-600 dark:text-rose-400",
@@ -67,7 +66,8 @@ export default function StoryReaderPage() {
   const [error, setError] = useState("");
   const [activeToken, setActiveToken] = useState<number | null>(null);
   const [selectedToken, setSelectedToken] = useState<IStoryToken | null>(null);
-  const [vocabularyMeaning, setVocabularyMeaning] = useState("");
+  const [vocabularyEntry, setVocabularyEntry] =
+    useState<CourseVocabulary | null>(null);
   const [saved, setSaved] = useState(false);
   const [podcastMode, setPodcastMode] = useState(false);
   const activeTokenRef = useRef<number | null>(null);
@@ -91,7 +91,7 @@ export default function StoryReaderPage() {
     activeTokenRef.current = null;
     vocabularyLookupSequence.current += 1;
     setSelectedToken(null);
-    setVocabularyMeaning("");
+    setVocabularyEntry(null);
     setLoading(true);
     setError("");
     setStory(null);
@@ -254,11 +254,11 @@ export default function StoryReaderPage() {
     if (token.isWord) {
       const requestId = ++vocabularyLookupSequence.current;
       setSelectedToken(token);
-      setVocabularyMeaning("");
+      setVocabularyEntry(null);
       setSaved(false);
       void lookupCourseVocabulary(token.hanzi).then((vocabulary) => {
         if (requestId === vocabularyLookupSequence.current)
-          setVocabularyMeaning(vocabulary?.meaning ?? "");
+          setVocabularyEntry(vocabulary);
       });
     }
   }, []);
@@ -333,47 +333,45 @@ export default function StoryReaderPage() {
           </button>
         </div>
       </header>
-      <div className="sticky top-19 z-50 mt-2 sm:top-20">
-        <ExerciseStickyControlBar
-          toggles={[
-            {
-              id: "pinyin",
-              label:
-                settings.pinyinMode === "smart" ? "Pinyin · Smart" : "Pinyin",
-              checked: settings.pinyinMode !== "off",
-              onToggle: () =>
-                updateSettings({
-                  pinyinMode:
-                    settings.pinyinMode === "off"
-                      ? "smart"
-                      : settings.pinyinMode === "smart"
-                        ? "all"
-                        : "off",
-                }),
-            },
-            {
-              id: "translations",
-              label: "Translation",
-              checked: settings.showTranslation,
-              onToggle: () =>
-                updateSettings({ showTranslation: !settings.showTranslation }),
-            },
-            {
-              id: "tones",
-              label: "Tone colors",
-              checked: settings.toneColors,
-              onToggle: () =>
-                updateSettings({ toneColors: !settings.toneColors }),
-            },
-          ]}
-          textSizeControl={{
-            value: settings.fontSizePx,
-            min: 24,
-            max: 56,
-            onChange: (fontSizePx) => updateSettings({ fontSizePx }),
-          }}
-        />
-      </div>
+      <ExerciseStickyControlBar
+        floating
+        showAudioControl
+        isAudioPlaying={readerPlaying}
+        isAudioDisabled={!chapter.audioUrl}
+        audioLabel="story audio"
+        onToggleAudio={togglePlayback}
+        toggles={[
+          {
+            id: "pinyin",
+            label: "Pinyin",
+            checked: settings.pinyinMode !== "off",
+            onToggle: () =>
+              updateSettings({
+                pinyinMode: settings.pinyinMode === "off" ? "smart" : "off",
+              }),
+          },
+          {
+            id: "translations",
+            label: "Translation",
+            checked: settings.showTranslation,
+            onToggle: () =>
+              updateSettings({ showTranslation: !settings.showTranslation }),
+          },
+          {
+            id: "tones",
+            label: "Tone colors",
+            checked: settings.toneColors,
+            onToggle: () =>
+              updateSettings({ toneColors: !settings.toneColors }),
+          },
+        ]}
+        textSizeControl={{
+          value: settings.fontSizePx,
+          min: 24,
+          max: 56,
+          onChange: (fontSizePx) => updateSettings({ fontSizePx }),
+        }}
+      />
       <div
         className={`mt-5 grid min-h-0 flex-1 gap-5 ${podcastMode ? "" : "lg:grid-cols-[minmax(0,1fr)_17rem]"}`}
       >
@@ -475,9 +473,11 @@ export default function StoryReaderPage() {
                     {selectedToken.pinyin}
                   </p>
                 </div>
-                {vocabularyMeaning ? (
+                {vocabularyEntry ? (
                   <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
-                    HSK vocabulary
+                    {vocabularyEntry.levels.length
+                      ? `HSK ${vocabularyEntry.levels.join(" / ")} vocabulary`
+                      : "HSK vocabulary"}
                   </span>
                 ) : null}
               </div>
@@ -485,7 +485,7 @@ export default function StoryReaderPage() {
                 className="mt-3 min-h-10 text-sm text-muted-foreground"
                 aria-live="polite"
               >
-                {vocabularyMeaning}
+                {vocabularyEntry?.meaning}
               </div>
               <div className="mt-4 flex gap-2">
                 <button
@@ -527,64 +527,57 @@ export default function StoryReaderPage() {
           </aside>
         ) : null}
       </div>
-      <div className="sticky bottom-[5.25rem] z-40 mt-4 rounded-2xl border border-border/70 bg-card/95 px-3 py-2 shadow-lg backdrop-blur-xl lg:bottom-2 sm:px-4">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={togglePlayback}
-            disabled={!chapter.audioUrl}
-            aria-label={readerPlaying ? "Pause audio" : "Play audio"}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40 sm:h-10 sm:w-10"
-          >
-            {readerPlaying ? (
-              <Pause size={17} fill="currentColor" />
-            ) : (
-              <Play size={17} fill="currentColor" />
-            )}
-          </button>
-          <input
-            aria-label="Audio position"
-            type="range"
-            min="0"
-            max={readerDuration || 1}
-            step="0.1"
-            value={Math.min(readerTime, readerDuration || readerTime)}
-            disabled={!isCurrentAudio}
-            onChange={(event) => {
-              const nextTime = Number(event.target.value);
-              if (isCurrentAudio) seekAudio(nextTime);
-            }}
-            className="min-w-0 flex-1 accent-primary"
-          />
-          <span className="hidden min-w-[5rem] text-right text-xs tabular-nums text-muted-foreground sm:block">
-            {formatTime(readerTime)} / {formatTime(readerDuration)}
-          </span>
-          <select
-            aria-label="Playback speed"
-            value={settings.playbackRate}
-            onChange={(event) => {
-              updateSettings({ playbackRate: Number(event.target.value) });
-              setAudioRate(Number(event.target.value));
-            }}
-            className="rounded-full border border-border bg-background px-2 py-1.5 text-xs text-foreground [color-scheme:light] dark:[color-scheme:dark] sm:text-sm"
-          >
-            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
-              <option key={rate} value={rate}>
-                {rate}×
-              </option>
-            ))}
-          </select>
-          {isCurrentAudio ? (
-            <button
-              type="button"
-              aria-label="Stop story audio"
-              onClick={stopAudio}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+      {chapter.audioUrl ? (
+        <div className="fixed inset-x-0 bottom-[4.5rem] z-40 border-t border-border/70 bg-card/95 px-3 py-1 backdrop-blur-xl lg:bottom-0 sm:px-5">
+          <div className="mx-auto flex max-w-5xl items-center gap-2">
+            <span className="min-w-8 text-right text-[10px] tabular-nums text-muted-foreground">
+              {formatTime(readerTime)}
+            </span>
+            <input
+              aria-label="Audio position"
+              type="range"
+              min="0"
+              max={readerDuration || 1}
+              step="0.1"
+              value={Math.min(readerTime, readerDuration || readerTime)}
+              disabled={!isCurrentAudio}
+              onChange={(event) => {
+                const nextTime = Number(event.target.value);
+                if (isCurrentAudio) seekAudio(nextTime);
+              }}
+              className="h-1 min-w-0 flex-1 accent-primary"
+            />
+            <span className="min-w-8 text-[10px] tabular-nums text-muted-foreground">
+              {formatTime(readerDuration)}
+            </span>
+            <select
+              aria-label="Playback speed"
+              value={settings.playbackRate}
+              onChange={(event) => {
+                updateSettings({ playbackRate: Number(event.target.value) });
+                setAudioRate(Number(event.target.value));
+              }}
+              className="rounded-full border border-border bg-background px-2 py-1 text-[10px] text-foreground [color-scheme:light] dark:[color-scheme:dark]"
             >
-              <X size={16} />
-            </button>
-          ) : null}
+              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate}×
+                </option>
+              ))}
+            </select>
+            {isCurrentAudio ? (
+              <button
+                type="button"
+                aria-label="Stop story audio"
+                onClick={stopAudio}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : null}
       <nav
         aria-label="Chapter navigation"
         className="mt-5 flex items-center justify-between rounded-md border border-border bg-card px-4 py-4 sm:px-5"

@@ -18,21 +18,21 @@ export function StoryAudioIsland() {
   return (
     <aside
       aria-label="Story audio player"
-      className="story-audio-island fixed bottom-[5.6rem] left-3 right-3 z-[60] mx-auto w-auto max-w-lg rounded-2xl border border-border/80 bg-card/95 p-3 shadow-2xl backdrop-blur-xl sm:left-auto sm:right-5 sm:w-[min(25rem,calc(100vw-2rem))] lg:bottom-5"
+      className="story-audio-island fixed bottom-[5.6rem] left-3 right-3 z-[60] mx-auto w-auto max-w-lg rounded-xl border border-border/80 bg-card/95 p-2.5 shadow-xl backdrop-blur-xl sm:left-auto sm:right-5 sm:w-[min(24rem,calc(100vw-2rem))] lg:bottom-5"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <button
           type="button"
           aria-label={playing ? "Pause story audio" : "Resume story audio"}
           onClick={() =>
             void toggle().catch(() => toast.error("Audio could not be played."))
           }
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
         >
           {playing ? (
-            <Pause size={18} fill="currentColor" />
+            <Pause size={15} fill="currentColor" />
           ) : (
-            <Play size={18} fill="currentColor" />
+            <Play size={15} fill="currentColor" />
           )}
         </button>
         <div className="min-w-0 flex-1">
@@ -51,12 +51,12 @@ export function StoryAudioIsland() {
           type="button"
           aria-label="Stop and close story audio"
           onClick={stop}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
         >
           <X size={17} />
         </button>
       </div>
-      <div className="mt-2 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
+      <div className="mt-1.5 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
         <span>{formatTime(currentTime)}</span>
         <input
           type="range"

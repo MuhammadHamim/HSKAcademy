@@ -7,12 +7,19 @@ import {
   Upload,
 } from "lucide-react";
 import type { StoryChapter } from "./story.types";
+import {
+  DEFAULT_STORY_AUDIO_OPTIONS,
+  StoryAudioOptionsControl,
+  type StoryAudioGenerationOptions,
+} from "./StoryAudioOptionsControl";
 
 export function StoryChaptersPanel({
   chapters,
   busyKey,
   audioText,
+  audioSettings,
   onAudioTextChange,
+  onAudioSettingsChange,
   onUpload,
   onGenerate,
   onEdit,
@@ -22,9 +29,17 @@ export function StoryChaptersPanel({
   chapters: StoryChapter[];
   busyKey: string;
   audioText: Record<string, string>;
+  audioSettings: Record<string, StoryAudioGenerationOptions>;
   onAudioTextChange: (chapterId: string, text: string) => void;
+  onAudioSettingsChange: (
+    chapterId: string,
+    options: StoryAudioGenerationOptions,
+  ) => void;
   onUpload: (chapter: StoryChapter, file?: File) => void;
-  onGenerate: (chapter: StoryChapter) => void;
+  onGenerate: (
+    chapter: StoryChapter,
+    options: StoryAudioGenerationOptions,
+  ) => void;
   onEdit: (chapter: StoryChapter) => void;
   onTogglePublish: (chapter: StoryChapter) => void;
   onDelete: (chapter: StoryChapter) => void;
@@ -95,6 +110,12 @@ export function StoryChaptersPanel({
               className="admin-input mt-3 font-serif"
               aria-label={`Narration text for ${chapter.titleEn}`}
             />
+            <StoryAudioOptionsControl
+              value={audioSettings[chapter._id] ?? DEFAULT_STORY_AUDIO_OPTIONS}
+              onChange={(options) =>
+                onAudioSettingsChange(chapter._id, options)
+              }
+            />
             <div className="mt-3 flex flex-wrap gap-2">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-xs font-semibold">
                 <Upload size={14} /> Upload audio
@@ -110,7 +131,12 @@ export function StoryChaptersPanel({
               <button
                 type="button"
                 disabled={busyKey === `${chapter._id}:generate`}
-                onClick={() => onGenerate(chapter)}
+                onClick={() =>
+                  onGenerate(
+                    chapter,
+                    audioSettings[chapter._id] ?? DEFAULT_STORY_AUDIO_OPTIONS,
+                  )
+                }
                 className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
               >
                 <Music2 size={14} /> Generate audio

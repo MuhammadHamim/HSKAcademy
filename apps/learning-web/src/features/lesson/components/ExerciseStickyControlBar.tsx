@@ -18,11 +18,13 @@ export type ExerciseStickyTextSizeControl = {
 };
 
 type ExerciseStickyControlBarProps = {
+  floating?: boolean;
   toggles: ExerciseStickyToggleItem[];
   textSizeControl?: ExerciseStickyTextSizeControl;
   showAudioControl?: boolean;
   isAudioPlaying?: boolean;
   isAudioDisabled?: boolean;
+  audioLabel?: string;
   onToggleAudio?: () => void;
 };
 
@@ -64,11 +66,13 @@ function ToggleIndicator({
 }
 
 export function ExerciseStickyControlBar({
+  floating = false,
   toggles,
   textSizeControl,
   showAudioControl = false,
   isAudioPlaying = false,
   isAudioDisabled = true,
+  audioLabel = "lesson audio",
   onToggleAudio,
 }: ExerciseStickyControlBarProps) {
   const [showTextSizeSlider, setShowTextSizeSlider] = useState(false);
@@ -96,7 +100,8 @@ export function ExerciseStickyControlBar({
         window.innerWidth - popoverBounds.width - margin,
       );
       const top =
-        buttonBounds.bottom + popoverBounds.height + gap <= window.innerHeight - margin
+        buttonBounds.bottom + popoverBounds.height + gap <=
+        window.innerHeight - margin
           ? buttonBounds.bottom + gap
           : Math.max(margin, buttonBounds.top - popoverBounds.height - gap);
 
@@ -126,7 +131,13 @@ export function ExerciseStickyControlBar({
   }
 
   return (
-    <div className="sticky top-19 z-50 w-full min-w-0 sm:top-20">
+    <div
+      className={
+        floating
+          ? "fixed left-1/2 top-19 z-[55] w-fit max-w-[calc(100vw-1rem)] -translate-x-1/2 sm:top-20"
+          : "sticky top-19 z-50 w-full min-w-0 sm:top-20"
+      }
+    >
       <div className="mx-auto w-fit max-w-full overflow-x-auto overscroll-x-contain rounded-full [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border border-border/60 bg-gradient-to-br from-primary/20 via-card/65 to-card/45 p-1 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl touch-pan-x dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] sm:gap-1.5 sm:p-1.5">
           {showAudioControl ? (
@@ -138,10 +149,10 @@ export function ExerciseStickyControlBar({
               }}
               disabled={isAudioDisabled}
               aria-label={
-                isAudioPlaying ? "Pause lesson audio" : "Play lesson audio"
+                isAudioPlaying ? `Pause ${audioLabel}` : `Play ${audioLabel}`
               }
               title={
-                isAudioPlaying ? "Pause lesson audio" : "Play lesson audio"
+                isAudioPlaying ? `Pause ${audioLabel}` : `Play ${audioLabel}`
               }
             >
               {isAudioPlaying ? (
@@ -194,13 +205,17 @@ export function ExerciseStickyControlBar({
                           step={1}
                           value={textSizeControl.value}
                           onChange={(event) => {
-                            textSizeControl.onChange(Number(event.target.value));
+                            textSizeControl.onChange(
+                              Number(event.target.value),
+                            );
                           }}
                           aria-label="Exercise text size"
                           title={`Text size: ${textSizeControl.value}px`}
                           className="h-1.5 w-32 cursor-pointer accent-primary"
                         />
-                        <span aria-hidden="true" className="text-sm">A</span>
+                        <span aria-hidden="true" className="text-sm">
+                          A
+                        </span>
                         <span className="sr-only">
                           Exercise text size: {textSizeControl.value}px
                         </span>

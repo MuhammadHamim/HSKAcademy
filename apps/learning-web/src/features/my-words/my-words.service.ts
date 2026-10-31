@@ -98,6 +98,7 @@ export function subscribeToMyWords(
 export type CourseVocabulary = {
   pinyin: string;
   meaning: string;
+  levels: number[];
 };
 
 const courseVocabularyCache = new Map<string, CourseVocabulary>();
@@ -105,6 +106,56 @@ const courseVocabularyRequests = new Map<
   string,
   Promise<CourseVocabulary | null>
 >();
+const courseLevelCache = new Map<string, number | null>();
+
+async function getCourseLevel(courseId: string): Promise<number | null> {
+  if (courseLevelCache.has(courseId))
+    return courseLevelCache.get(courseId) ?? null;
+  try {
+    const course = (await getDoc(doc(firestoreDb, "courses", courseId))).data();
+    const level = Number(course?.level ?? course?.hskLevel);
+    const normalized = Number.isInteger(level) && level > 0 ? level : null;
+    courseLevelCache.set(courseId, normalized);
+    return normalized;
+  } catch {
+    return null;
+  }
+}
+
+async function mapVocabularyMatches(
+  matches: Array<{ data(): Record<string, unknown> }>,
+): Promise<CourseVocabulary | null> {
+  const entries = matches.map(({ data }) => data());
+  if (!entries.length) return null;
+  const courseIds = [
+    ...new Set(
+      entries.map((entry) => String(entry.course ?? "")).filter(Boolean),
+    ),
+  ];
+  const courseLevels = await Promise.all(courseIds.map(getCourseLevel));
+  const levels = new Set<number>();
+  for (const entry of entries) {
+    const directLevel = Number(entry.hskLevel ?? entry.level);
+    if (Number.isInteger(directLevel) && directLevel > 0) {
+      levels.add(directLevel);
+      continue;
+    }
+    const courseIndex = courseIds.indexOf(String(entry.course ?? ""));
+    const level = courseLevels[courseIndex];
+    if (level != null) levels.add(level);
+  }
+  return {
+    pinyin: String(entries.find((entry) => entry.pinyin)?.pinyin ?? ""),
+    meaning: [
+      ...new Set(
+        entries
+          .map((entry) => String(entry.titleEn ?? "").trim())
+          .filter(Boolean),
+      ),
+    ].join("; "),
+    levels: [...levels].sort((a, b) => a - b),
+  };
+}
 
 export async function lookupCourseVocabulary(
   chinese: string,
@@ -122,32 +173,22 @@ export async function lookupCourseVocabulary(
     );
 
     try {
-      const cached = await getDocsFromCache(vocabularyQuery);
-      const cachedMatch = cached.docs[0]?.data();
-      if (cachedMatch) {
-        const result = {
-          pinyin: String(cachedMatch.pinyin ?? ""),
-          meaning: String(cachedMatch.titleEn ?? ""),
-        };
-        courseVocabularyCache.set(normalized, result);
-        return result;
-      }
-    } catch {
-      // The exact vocabulary query may not exist in the local Firestore cache yet.
-    }
-
-    try {
       const snapshot = await getDocs(vocabularyQuery);
-      const match = snapshot.docs[0]?.data();
-      if (!match) return null;
-      const result = {
-        pinyin: String(match.pinyin ?? ""),
-        meaning: String(match.titleEn ?? ""),
-      };
+      const result = await mapVocabularyMatches(snapshot.docs);
+      if (!result) return null;
       courseVocabularyCache.set(normalized, result);
       return result;
     } catch {
-      return null;
+      try {
+        const cached = await getDocsFromCache(vocabularyQuery);
+        const result = await mapVocabularyMatches(cached.docs);
+        if (!result) return null;
+        courseVocabularyCache.set(normalized, result);
+        return result;
+      } catch {
+        // Exact vocabulary lookup may be unavailable while offline.
+        return null;
+      }
     }
   })().finally(() => courseVocabularyRequests.delete(normalized));
   courseVocabularyRequests.set(normalized, request);
