@@ -123,8 +123,10 @@ app.use(async (req: Request, _res: Response, next) => {
     path === "/api/health" ||
     path === "/api/v1/ping/health" ||
     path === "/api/v1/ping/health/";
+  const isMediaSynthesisRequest =
+    req.method === "POST" && path === "/api/v1/media/synthesize";
 
-  if (isHealthPath) {
+  if (isHealthPath || isMediaSynthesisRequest) {
     next();
     return;
   }
