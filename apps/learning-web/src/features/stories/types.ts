@@ -62,6 +62,15 @@ export interface IWordTiming {
   endMs: number;
 }
 
+export interface IStoryAudioSegment {
+  index: number;
+  text: string;
+  url: string;
+  durationSeconds: number;
+  voice: string;
+  rate: string;
+}
+
 export interface IStoryChapter {
   _id: string;
   story: string;
@@ -75,6 +84,8 @@ export interface IStoryChapter {
   sentences?: Array<{ hanzi: string; translation: string }>;
   tokensProcessedAt?: string;
   audioUrl?: string;
+  audioSegments?: IStoryAudioSegment[];
+  audioSegmentsStatus?: "generating" | "ready" | "incomplete";
   audioDurationMs?: number;
   wordTimings?: IWordTiming[];
   timingSource?: "estimated" | "aligned";

@@ -9,6 +9,7 @@ export function StoryAudioIsland() {
   const playing = useStoryAudioStore((state) => state.playing);
   const currentTime = useStoryAudioStore((state) => state.currentTime);
   const duration = useStoryAudioStore((state) => state.duration);
+  const segmentIndex = useStoryAudioStore((state) => state.segmentIndex);
   const toggle = useStoryAudioStore((state) => state.toggle);
   const seek = useStoryAudioStore((state) => state.seek);
   const stop = useStoryAudioStore((state) => state.stop);
@@ -44,6 +45,9 @@ export function StoryAudioIsland() {
           </Link>
           <p className="truncate text-xs text-muted-foreground">
             {track.storyTitle} · {track.chapterLabel} ·{" "}
+            {track.urls.length > 1
+              ? `Part ${segmentIndex + 1}/${track.urls.length} · `
+              : ""}
             {playing ? "Playing in background" : "Paused"}
           </p>
         </div>

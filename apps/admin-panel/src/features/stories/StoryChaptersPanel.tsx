@@ -18,6 +18,7 @@ export function StoryChaptersPanel({
   busyKey,
   audioText,
   audioSettings,
+  audioProgress,
   onAudioTextChange,
   onAudioSettingsChange,
   onUpload,
@@ -30,6 +31,7 @@ export function StoryChaptersPanel({
   busyKey: string;
   audioText: Record<string, string>;
   audioSettings: Record<string, StoryAudioGenerationOptions>;
+  audioProgress: Record<string, { completed: number; total: number }>;
   onAudioTextChange: (chapterId: string, text: string) => void;
   onAudioSettingsChange: (
     chapterId: string,
@@ -101,6 +103,29 @@ export function StoryChaptersPanel({
                 src={chapter.audioUrl}
               />
             )}
+            {chapter.audioSegments?.length ? (
+              <details className="mt-3 rounded-md border border-border px-3 py-2">
+                <summary className="cursor-pointer text-xs font-semibold">
+                  Generated parts ({chapter.audioSegments.length})
+                  {chapter.audioSegmentsStatus === "incomplete"
+                    ? " · partial, retry to finish"
+                    : chapter.audioSegmentsStatus === "generating"
+                      ? " · generation in progress"
+                      : " · ready"}
+                </summary>
+                <div className="mt-2 grid gap-2">
+                  {chapter.audioSegments.map((segment) => (
+                    <audio
+                      key={`${segment.index}:${segment.url}`}
+                      className="h-8 w-full"
+                      controls
+                      src={segment.url}
+                      aria-label={`Narration part ${segment.index + 1}`}
+                    />
+                  ))}
+                </div>
+              </details>
+            ) : null}
             <textarea
               rows={3}
               value={audioText[chapter._id] ?? chapter.rawText}
@@ -139,8 +164,15 @@ export function StoryChaptersPanel({
                 }
                 className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
               >
-                <Music2 size={14} /> Generate audio
+                <Music2 size={14} />
+                {busyKey === `${chapter._id}:generate` ? "Generating parts" : "Generate audio"}
               </button>
+              {busyKey === `${chapter._id}:generate` && audioProgress[chapter._id] ? (
+                <span className="self-center text-xs text-muted-foreground">
+                  {audioProgress[chapter._id]?.completed}/
+                  {audioProgress[chapter._id]?.total} parts
+                </span>
+              ) : null}
               {busyKey.startsWith(chapter._id) && (
                 <LoaderCircle size={16} className="animate-spin" />
               )}
