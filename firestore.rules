@@ -193,14 +193,15 @@ service cloud.firestore {
     }
 
     match /stories/{storyId} {
-      allow read: if resource.data.publishStatus == 'published' || isContentManager();
+      allow read: if (isAuthenticated() && resource.data.publishStatus == 'published') || isContentManager();
       allow create: if isContentManager() && hasValidStoryShape(request.resource.data);
       allow update: if isContentManager() && hasValidStoryShape(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isContentManager();
 
       match /chapters/{chapterId} {
-        allow read: if (get(/databases/$(database)/documents/stories/$(storyId)).data.publishStatus == 'published'
+        allow read: if (isAuthenticated()
+          && get(/databases/$(database)/documents/stories/$(storyId)).data.publishStatus == 'published'
           && resource.data.publishStatus == 'published') || isContentManager();
         allow create: if isContentManager() && hasValidStoryChapterShape(request.resource.data, storyId, chapterId);
         allow update: if isContentManager() && hasValidStoryChapterShape(request.resource.data, storyId, chapterId)

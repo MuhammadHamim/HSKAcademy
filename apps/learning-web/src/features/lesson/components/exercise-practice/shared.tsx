@@ -1,4 +1,11 @@
-import type { ReactElement, ReactNode } from "react";
+import {
+  Children,
+  Fragment,
+  cloneElement,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { CheckCircle2, CircleX } from "lucide-react";
 import {
   LocalizedTextStack as BaseLocalizedTextStack,
@@ -88,7 +95,7 @@ function enforceExerciseChineseTypography(className?: string): string {
   return joinClasses(
     "hanzi-text select-text",
     resolved,
-    "font-medium !leading-[1.4]",
+    "font-medium !leading-[1.5]",
     hasColorToken ? undefined : "text-stone-900 dark:text-foreground",
     hasAtLeast2xl ? undefined : "text-[1.625rem]",
   );
@@ -156,6 +163,30 @@ function isComposeProps(
   return "children" in props;
 }
 
+function prepareExerciseLocalizedChildren(children: ReactNode): ReactNode {
+  return Children.map(children, (child) => {
+    if (!isValidElement(child)) return child;
+
+    if (child.type === Fragment) {
+      return cloneElement(child, undefined, prepareExerciseLocalizedChildren(
+        (child.props as { children?: ReactNode }).children,
+      ));
+    }
+
+    if (child.type === ExerciseLocalizedTextPinyin) {
+      const props = child.props as LocalizedTextLineProps;
+      return (
+        <BaseLocalizedTextStack.Pinyin
+          {...props}
+          className={enforceExercisePinyinTypography(props.className)}
+        />
+      );
+    }
+
+    return child;
+  });
+}
+
 function ExerciseLocalizedTextStack(
   props: LocalizedTextStackProps,
 ): ReactElement {
@@ -165,7 +196,9 @@ function ExerciseLocalizedTextStack(
       <BaseLocalizedTextStack
         {...rest}
         className={joinClasses("space-y-0", className)}
-      />
+      >
+        {prepareExerciseLocalizedChildren(props.children)}
+      </BaseLocalizedTextStack>
     );
   }
 
@@ -232,12 +265,7 @@ export const LocalizedTextStack = Object.assign(ExerciseLocalizedTextStack, {
       className={enforceExerciseChineseTypography(props.className)}
     />
   ),
-  Pinyin: (props: LocalizedTextLineProps) => (
-    <BaseLocalizedTextStack.Pinyin
-      {...props}
-      className={enforceExercisePinyinTypography(props.className)}
-    />
-  ),
+  Pinyin: ExerciseLocalizedTextPinyin,
   English: (props: LocalizedTextLineProps) => (
     <BaseLocalizedTextStack.English
       {...props}
@@ -245,6 +273,15 @@ export const LocalizedTextStack = Object.assign(ExerciseLocalizedTextStack, {
     />
   ),
 }) as ExerciseLocalizedTextStackComponent;
+
+function ExerciseLocalizedTextPinyin(props: LocalizedTextLineProps) {
+  return (
+    <BaseLocalizedTextStack.Pinyin
+      {...props}
+      className={enforceExercisePinyinTypography(props.className)}
+    />
+  );
+}
 
 export type VisibilityToggleItem = {
   id: string;

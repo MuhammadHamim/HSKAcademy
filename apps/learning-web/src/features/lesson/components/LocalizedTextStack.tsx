@@ -211,7 +211,7 @@ function LocalizedTextChinese({ className, ...props }: LocalizedTextLineProps) {
       className={cn(
         "hanzi-text",
         downshiftChineseWeight(className),
-        pinyin.hasPinyin && "!leading-[1.4]",
+        pinyin.hasPinyin && "!leading-[1.5]",
       )}
     >
       {typeof content === "string" && pinyin.hasPinyin

@@ -161,6 +161,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "stories",
+        loader: ({ request }) => requireLearnerAuth(request),
         element: (
           <SuspenseWrapper variant="courses">
             <StoriesPage />
@@ -169,6 +170,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "stories/:hskLevel",
+        loader: ({ request }) => requireLearnerAuth(request),
         element: (
           <SuspenseWrapper variant="courses">
             <StoriesPage />
@@ -177,6 +179,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "stories/:hskLevel/:slug/:chapterSlug",
+        loader: ({ request }) => requireLearnerAuth(request),
         element: (
           <SuspenseWrapper variant="lesson">
             <StoryReaderPage />
@@ -185,6 +188,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: "stories/:hskLevel/:slug",
+        loader: ({ request }) => requireLearnerAuth(request),
         element: (
           <SuspenseWrapper variant="course">
             <StoryDetailPage />
