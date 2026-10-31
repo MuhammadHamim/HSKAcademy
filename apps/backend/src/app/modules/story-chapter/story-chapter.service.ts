@@ -16,7 +16,7 @@ import type {
 } from "./story-chapter.interface.js";
 
 // ─── Import pinyin-pro for text processing ────────────────────────────────────
-import { pinyin, segment, OutputFormat } from "pinyin-pro";
+import { pinyin } from "pinyin-pro";
 
 function extractTonesFromNumbered(pinyinNum: string): number[] {
   const tones: number[] = [];
@@ -37,6 +37,14 @@ function extractTonesFromNumbered(pinyinNum: string): number[] {
 
 function isChinese(char: string): boolean {
   return /[\u4e00-\u9fff\u3400-\u4dbf\u20000-\u2a6df]/.test(char);
+}
+
+function segmentChineseWords(text: string) {
+  const segmenter = new Intl.Segmenter("zh-CN", { granularity: "word" });
+  return Array.from(segmenter.segment(text), ({ segment, isWordLike }) => ({
+    text: segment,
+    isWord: Boolean(isWordLike && /\p{Script=Han}/u.test(segment)),
+  }));
 }
 
 function segmentChineseText(text: string): IStoryToken[] {
@@ -66,16 +74,15 @@ function segmentChineseText(text: string): IStoryToken[] {
       continue;
     }
 
-    // Use pinyin-pro's segment function to get word segments
-    const segments = segment(line, { format: OutputFormat.AllSegment });
+    const segments = segmentChineseWords(line);
 
     for (const seg of segments) {
-      const hanzi = seg.origin ?? "";
+      const hanzi = seg.text;
       const hasChineseChars = isChinese(hanzi);
 
       if (!hanzi) continue;
 
-      const pinyinToned = seg.result ?? "";
+      const pinyinToned = hasChineseChars ? pinyin(hanzi) : "";
 
       // Get numbered pinyin for tone extraction
       const pinyinNum = hasChineseChars
@@ -95,7 +102,7 @@ function segmentChineseText(text: string): IStoryToken[] {
         pinyinNumbered: pinyinNum,
         tones,
         hskLevel: null,
-        isWord: hasChineseChars,
+        isWord: seg.isWord,
         isParagraphBreak: false,
       });
     }

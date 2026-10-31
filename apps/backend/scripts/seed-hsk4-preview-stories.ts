@@ -1,4 +1,5 @@
-import { OutputFormat, pinyin, segment } from "pinyin-pro";
+import { pinyin } from "pinyin-pro";
+import { segmentChineseWords } from "@repo/utils/chinese/segmentChineseWords";
 import { getFirebaseAdminFirestore } from "../src/lib/firebase/firebase-admin.js";
 
 type DemoSentence = { hanzi: string; translation: string };
@@ -292,21 +293,20 @@ function makeTokens(sentences: DemoSentence[]) {
       });
     }
 
-    for (const part of segment(sentence.hanzi, {
-      format: OutputFormat.AllSegment,
-      toneType: "num",
-    })) {
-      const numbered = pinyin(part.origin, { toneType: "num" });
+    for (const part of segmentChineseWords(sentence.hanzi)) {
+      const numbered = part.isWord
+        ? pinyin(part.text, { toneType: "num" })
+        : "";
       tokens.push({
         index: tokens.length,
-        hanzi: part.origin,
-        pinyin: pinyin(part.origin),
+        hanzi: part.text,
+        pinyin: part.isWord ? pinyin(part.text) : "",
         pinyinNumbered: numbered,
         tones: [...numbered.matchAll(/[1-5]/g)].map((match) =>
           Number(match[0]),
         ),
         hskLevel: null,
-        isWord: /\p{Script=Han}/u.test(part.origin),
+        isWord: part.isWord,
         sentenceMeaningEn: sentence.translation,
       });
     }
@@ -328,6 +328,7 @@ async function seed(): Promise<void> {
   const now = new Date().toISOString();
   const batch = db.batch();
   const dryRun = process.argv.includes("--dry-run");
+  const retokenize = process.argv.includes("--retokenize");
   const summary: Array<{ storyId: string; slug: string; chapters: number }> =
     [];
 
@@ -335,13 +336,16 @@ async function seed(): Promise<void> {
     const storyId = `demo-hsk4-${story.slug}`;
     const storyRef = db.collection("stories").doc(storyId);
     const storySnapshot = await storyRef.get();
-    if (storySnapshot.exists) {
+    if (retokenize && !storySnapshot.exists) {
+      throw new Error(`Cannot retokenize missing story document '${storyId}'.`);
+    }
+    if (storySnapshot.exists && !retokenize) {
       throw new Error(
         `Refusing to overwrite existing story document '${storyId}'.`,
       );
     }
 
-    batch.create(storyRef, {
+    const storyData = {
       slug: story.slug,
       titleEn: story.titleEn,
       titleZh: story.titleZh,
@@ -356,7 +360,8 @@ async function seed(): Promise<void> {
       isFeatured: story.isFeatured,
       createdAt: now,
       updatedAt: now,
-    });
+    };
+    if (!retokenize) batch.create(storyRef, storyData);
 
     story.chapters.forEach((chapter, chapterIndex) => {
       const chapterNumber = chapterIndex + 1;
@@ -364,7 +369,7 @@ async function seed(): Promise<void> {
       const rawText = chapter.sentences.map((line) => line.hanzi).join("\n\n");
       const tokens = makeTokens(chapter.sentences);
       const chapterRef = storyRef.collection("chapters").doc(chapterId);
-      batch.create(chapterRef, {
+      const chapterData = {
         story: storyId,
         chapterNumber,
         titleEn: chapter.titleEn,
@@ -380,7 +385,17 @@ async function seed(): Promise<void> {
         publishStatus: "published",
         createdAt: now,
         updatedAt: now,
-      });
+      };
+      if (retokenize) {
+        batch.update(chapterRef, {
+          tokens,
+          tokensProcessedAt: now,
+          wordCount: tokens.filter((token) => token.isWord).length,
+          updatedAt: now,
+        });
+      } else {
+        batch.create(chapterRef, chapterData);
+      }
     });
 
     summary.push({
@@ -397,7 +412,7 @@ async function seed(): Promise<void> {
     JSON.stringify(
       {
         project: PROJECT_ID,
-        mode: dryRun ? "dry-run" : "created",
+        mode: dryRun ? "dry-run" : retokenize ? "retokenized" : "created",
         stories: summary,
       },
       null,

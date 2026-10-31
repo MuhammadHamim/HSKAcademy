@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./chinese/*": "./src/chinese/*.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit"

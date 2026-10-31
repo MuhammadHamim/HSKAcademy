@@ -8,7 +8,8 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { OutputFormat, pinyin, segment } from "pinyin-pro";
+import { pinyin } from "pinyin-pro";
+import { segmentChineseWords } from "@repo/utils/chinese/segmentChineseWords";
 import { firestoreDb } from "@/lib/firebase/client";
 
 export type Genre =
@@ -116,22 +117,19 @@ function makeTokens(paragraphs: Sentence[]): Token[] {
     });
   paragraphs.forEach((sentence, paragraphIndex) => {
     if (paragraphIndex) pushBreak();
-    for (const part of segment(sentence.hanzi, {
-      format: OutputFormat.AllSegment,
-      toneType: "num",
-    })) {
-      const reading = pinyin(part.origin, { toneType: "num" });
+    for (const part of segmentChineseWords(sentence.hanzi)) {
+      const reading = part.isWord ? pinyin(part.text, { toneType: "num" }) : "";
       const tones = [...reading.matchAll(/[1-5]/g)].map((match) =>
         Number(match[0]),
       );
       tokens.push({
         index: tokens.length,
-        hanzi: part.origin,
-        pinyin: pinyin(part.origin),
+        hanzi: part.text,
+        pinyin: part.isWord ? pinyin(part.text) : "",
         pinyinNumbered: reading,
         tones,
         hskLevel: null,
-        isWord: /\p{Script=Han}/u.test(part.origin),
+        isWord: part.isWord,
         ...(sentence.translation
           ? { sentenceMeaningEn: sentence.translation }
           : {}),

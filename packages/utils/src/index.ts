@@ -3,3 +3,4 @@ export { default as createApiClient } from "./createApiClient";
 export * from "./constants";
 export * from "./supportMessages";
 export * from "./supportThreadMapper";
+export * from "./chinese/segmentChineseWords";

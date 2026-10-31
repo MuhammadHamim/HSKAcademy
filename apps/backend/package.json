@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "seed:stories:hsk4": "tsx scripts/seed-hsk4-preview-stories.ts",
+    "retokenize:stories:hsk4": "tsx scripts/seed-hsk4-preview-stories.ts --retokenize",
     "build": "tsc --project tsconfig.json && tsc-alias --project tsconfig.json",
     "start": "node dist/server.js",
     "lint": "tsc --noEmit",
@@ -30,6 +31,7 @@
     "dictionary:map:hsk:1-4": "tsx scripts/build-dictionary-hsk-map.ts --input data/dictionary.json --output data/dictionary.json --level-min 1 --level-max 4"
   },
   "dependencies": {
+    "@repo/utils": "*",
     "@repo/types": "*",
     "@upstash/redis": "^1.37.0",
     "bcryptjs": "^3.0.3",
