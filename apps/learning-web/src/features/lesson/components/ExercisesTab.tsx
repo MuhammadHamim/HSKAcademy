@@ -24,6 +24,7 @@ import { useLearnerToastStore } from "@/stores/learner-toast-store";
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useExamModeStore } from "@/stores/examMode.store";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
+import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import {
   useExerciseRendererPreferencesStore,
   type ExerciseTypeVisibilityPreference,
@@ -398,6 +399,10 @@ export function ExercisesTab({
   );
   const setTextSize = useExerciseRendererPreferencesStore(
     (state) => state.setTextSize,
+  );
+  const toneColors = useLessonPreferencesStore((state) => state.toneColors);
+  const setToneColors = useLessonPreferencesStore(
+    (state) => state.setToneColors,
   );
   const setExamModeActive = useExamModeStore((state) => state.setActive);
   const resetExerciseSessions = useExerciseSessionStore(
@@ -816,7 +821,7 @@ export function ExercisesTab({
   }, [activeExerciseTypes, activeSection]);
 
   const stickyToggleItems = useMemo<ExerciseStickyToggleItem[]>(() => {
-    return VISIBILITY_KEY_ORDER.flatMap((key) => {
+    const visibilityToggles = VISIBILITY_KEY_ORDER.flatMap((key) => {
       const supportedTypes = activeExerciseTypes.filter((type) =>
         (EXERCISE_TYPE_TOGGLE_SUPPORT[type] ?? []).includes(key),
       );
@@ -840,7 +845,7 @@ export function ExercisesTab({
         key === "showQuestion"
           ? questionToggleLabel
           : key === "showPinyin"
-            ? "Pinyin"
+            ? "Smart pinyin"
             : key === "showEnglish"
               ? "English"
               : "Answers";
@@ -865,10 +870,21 @@ export function ExercisesTab({
         },
       ];
     });
+    return [
+      ...visibilityToggles,
+      {
+        id: "exercise-sticky-tone-colors",
+        label: "Tone colors",
+        checked: toneColors,
+        onToggle: () => setToneColors(!toneColors),
+      },
+    ];
   }, [
     activeExerciseTypes,
     questionToggleLabel,
+    setToneColors,
     setTypeVisibility,
+    toneColors,
     visibilityByType,
   ]);
 

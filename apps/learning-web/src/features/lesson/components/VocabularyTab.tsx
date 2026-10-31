@@ -55,7 +55,10 @@ export function VocabularyTab({ vocabulary, onCreatePractice }: VocabularyTabPro
           }}
         />
 
-        <ContentVisibilityToggles className="lg:justify-end" />
+        <ContentVisibilityToggles
+          className="lg:justify-end"
+          showToneColors={false}
+        />
 
         <CreatePracticeButton onClick={onCreatePractice} className="w-full lg:w-auto" />
       </div>

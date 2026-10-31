@@ -7,6 +7,7 @@ export interface ApiResponse<T> {
 }
 
 export * from "./activity";
+export * from "./vocabulary-lookup-index";
 
 export interface PaginationMeta {
   total: number;

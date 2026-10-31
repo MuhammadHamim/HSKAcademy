@@ -56,6 +56,7 @@ import { isLearnerFeedbackUnread } from "@/features/feedback/services/firestore-
 import { useLearnerFeedbackStore } from "@/features/feedback/stores/learner-feedback.store";
 import { SupportInboxBridge } from "@/features/support/components/SupportInboxBridge";
 import { StoryAudioIsland } from "@/features/stories/StoryAudioIsland";
+import { checkVocabularyLookupIndexVersion } from "@/features/my-words/vocabulary-lookup-index.service";
 import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -408,6 +409,17 @@ export function RootLayout() {
   ).length;
   const unreadSupportCount = useSupportInboxStore((state) => state.unreadCount);
   const unreadInboxCount = unreadFeedbackCount + unreadSupportCount;
+
+  useEffect(() => {
+    const checkIndex = () => {
+      if (document.visibilityState === "visible") {
+        void checkVocabularyLookupIndexVersion();
+      }
+    };
+    checkIndex();
+    document.addEventListener("visibilitychange", checkIndex);
+    return () => document.removeEventListener("visibilitychange", checkIndex);
+  }, []);
 
   useEffect(() => {
     setEntryAnnouncementDismissed((current) =>

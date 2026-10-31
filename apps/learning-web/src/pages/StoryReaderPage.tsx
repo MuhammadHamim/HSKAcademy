@@ -19,6 +19,7 @@ import {
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useReaderSettings } from "@/features/stories/reader-settings.store";
 import { useStoryAudioStore } from "@/features/stories/story-audio.store";
+import { getToneTextClass } from "@/lib/chinese-tone";
 import { ExerciseStickyControlBar } from "@/features/lesson/components/ExerciseStickyControlBar";
 import { storyBasePath, storyChapterPath } from "@/features/stories/story-path";
 import {
@@ -34,14 +35,6 @@ import type {
   ReaderSettings,
 } from "@/features/stories/types";
 import type { CourseVocabulary } from "@/features/my-words/my-words.service";
-
-const TONE_CLASS: Record<number, string> = {
-  1: "text-rose-600 dark:text-rose-400",
-  2: "text-amber-600 dark:text-amber-400",
-  3: "text-emerald-700 dark:text-emerald-400",
-  4: "text-sky-700 dark:text-sky-400",
-  5: "text-muted-foreground",
-};
 
 function getVocabularyCandidates(tokens: IStoryToken[], tokenIndex: number) {
   const position = tokens.findIndex((token) => token.index === tokenIndex);
@@ -188,19 +181,13 @@ export default function StoryReaderPage() {
     (completed = false) => {
       if (!story || !chapter || !accessToken) return;
       const node = articleRef.current;
-      const articleTop = node
-        ? window.scrollY + node.getBoundingClientRect().top
-        : window.scrollY;
       const maxScroll = Math.max(
         1,
-        (node?.scrollHeight ?? 1) - window.innerHeight,
+        (node?.scrollHeight ?? 1) - (node?.clientHeight ?? window.innerHeight),
       );
       const scrollProgress = Math.min(
         100,
-        Math.max(
-          0,
-          Math.round(((window.scrollY - articleTop) / maxScroll) * 100),
-        ),
+        Math.max(0, Math.round(((node?.scrollTop ?? 0) / maxScroll) * 100)),
       );
       void saveStoryProgress(story._id, accessToken, {
         chapterNumber,
@@ -231,8 +218,8 @@ export default function StoryReaderPage() {
         saveProgress();
       }
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    article.addEventListener("scroll", onScroll, { passive: true });
+    return () => article.removeEventListener("scroll", onScroll);
   }, [accessToken, saveProgress]);
 
   const orderedChapters = useMemo(
@@ -726,7 +713,7 @@ const Token = memo(function Token({
       <span
         className={
           settings.toneColors && token.tones.length
-            ? TONE_CLASS[token.tones[0] ?? 5]
+            ? getToneTextClass(token.tones[0] ?? 5)
             : ""
         }
       >

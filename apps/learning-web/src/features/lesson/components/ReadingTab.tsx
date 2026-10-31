@@ -105,7 +105,7 @@ function ReadingDialogueCard({
         />
       </div>
 
-      <LocalizedTextStack className="space-y-1">
+      <LocalizedTextStack className="space-y-0">
         <div style={{ fontSize: `${textSize}px` }}>
           <LocalizedTextStack.Chinese
             as="div"
@@ -325,7 +325,10 @@ export function ReadingTab({
 
                     <div className="grid w-full gap-2 sm:w-auto sm:justify-items-end">
                       <div className="flex flex-wrap items-center justify-end gap-2">
-                        <ContentVisibilityToggles compact />
+                        <ContentVisibilityToggles
+                          compact
+                          pinyinLabel="Smart pinyin"
+                        />
                         <label className="inline-flex h-8 items-center gap-1 rounded-md border border-stone-200 bg-white px-2 text-xs font-semibold text-stone-700 dark:border-border dark:bg-card dark:text-foreground">
                           <span aria-hidden="true">A</span>
                           <input

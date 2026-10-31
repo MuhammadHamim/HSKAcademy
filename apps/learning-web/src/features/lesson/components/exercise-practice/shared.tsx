@@ -164,7 +164,7 @@ function ExerciseLocalizedTextStack(
     return (
       <BaseLocalizedTextStack
         {...rest}
-        className={joinClasses("space-y-0 sm:space-y-0.5", className)}
+        className={joinClasses("space-y-0", className)}
       />
     );
   }
@@ -183,7 +183,7 @@ function ExerciseLocalizedTextStack(
 
   return (
     <BaseLocalizedTextStack
-      className={joinClasses("space-y-0 sm:space-y-0.5", containerClassName)}
+      className={joinClasses("space-y-0", containerClassName)}
     >
       <BaseLocalizedTextStack.Chinese
         as={primaryAs}

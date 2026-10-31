@@ -4,11 +4,15 @@ import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 type ContentVisibilityTogglesProps = {
   className?: string;
   compact?: boolean;
+  showToneColors?: boolean;
+  pinyinLabel?: string;
 };
 
 export function ContentVisibilityToggles({
   className,
   compact = false,
+  showToneColors = true,
+  pinyinLabel = "Pinyin",
 }: ContentVisibilityTogglesProps) {
   const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
   const setShowPinyin = useLessonPreferencesStore(
@@ -17,6 +21,10 @@ export function ContentVisibilityToggles({
   const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
   const setShowEnglish = useLessonPreferencesStore(
     (state) => state.setShowEnglish,
+  );
+  const toneColors = useLessonPreferencesStore((state) => state.toneColors);
+  const setToneColors = useLessonPreferencesStore(
+    (state) => state.setToneColors,
   );
 
   const labelClass = compact
@@ -34,8 +42,20 @@ export function ContentVisibilityToggles({
           checked={showPinyin}
           onChange={(event) => setShowPinyin(event.target.checked)}
         />
-        Show pinyin
+        {pinyinLabel}
       </label>
+
+      {showToneColors ? (
+        <label className={labelClass} title="Color Chinese text by tone">
+          <input
+            className="accent-red-600"
+            type="checkbox"
+            checked={toneColors}
+            onChange={(event) => setToneColors(event.target.checked)}
+          />
+          {compact ? "Tone" : "Tone colors"}
+        </label>
+      ) : null}
 
       <label className={labelClass}>
         <input

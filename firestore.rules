@@ -226,6 +226,59 @@ service cloud.firestore {
       allow write: if isContentManager();
     }
 
+    match /vocabularyLookupIndexMeta/{metaId} {
+      allow read: if metaId == 'current';
+      allow create, update: if isContentManager()
+        && metaId == 'current'
+        && request.resource.data.schemaVersion is number
+        && request.resource.data.schemaVersion >= 1
+        && request.resource.data.contentVersion is string
+        && request.resource.data.contentVersion.size() <= 100
+        && request.resource.data.chunkCount is number
+        && request.resource.data.chunkCount >= 1
+        && request.resource.data.entryCount is number
+        && request.resource.data.entryCount >= 1
+        && request.resource.data.updatedAt is string
+        && request.resource.data.keys().hasOnly([
+          'schemaVersion', 'contentVersion', 'chunkCount', 'entryCount', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /vocabularyLookupIndexGenerations/{generationId} {
+      allow read: if true;
+      allow create, update: if isContentManager()
+        && request.resource.data.schemaVersion is number
+        && request.resource.data.schemaVersion >= 1
+        && request.resource.data.contentVersion == generationId
+        && request.resource.data.chunkCount is number
+        && request.resource.data.chunkCount >= 1
+        && request.resource.data.entryCount is number
+        && request.resource.data.entryCount >= 1
+        && request.resource.data.updatedAt is string
+        && request.resource.data.keys().hasOnly([
+          'schemaVersion', 'contentVersion', 'chunkCount', 'entryCount', 'updatedAt'
+        ]);
+      allow delete: if isContentManager();
+
+      match /chunks/{chunkId} {
+        allow read: if true;
+        allow create, update: if isContentManager()
+          && request.resource.data.schemaVersion is number
+          && request.resource.data.schemaVersion >= 1
+          && request.resource.data.contentVersion == generationId
+          && request.resource.data.chunkIndex is number
+          && request.resource.data.chunkIndex >= 0
+          && request.resource.data.entries is list
+          && request.resource.data.entries.size() > 0
+          && request.resource.data.entries.size() <= 200
+          && request.resource.data.keys().hasOnly([
+            'schemaVersion', 'contentVersion', 'chunkIndex', 'entries'
+          ]);
+        allow delete: if isContentManager();
+      }
+    }
+
     match /readings/{readingId} {
       allow read: if true;
       allow write: if isContentManager();

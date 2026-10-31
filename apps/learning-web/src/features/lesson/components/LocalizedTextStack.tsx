@@ -1,6 +1,15 @@
-import type { ReactElement, ReactNode } from "react";
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useContext,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { cn } from "@repo/utils";
 import { toLowercasePinyin } from "@/lib/pinyin";
+import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import { SmartPinyinText } from "./SmartPinyinText";
 
 type TextTag = "p" | "div" | "span";
 
@@ -30,7 +39,7 @@ export type LocalizedTextLineProps = {
   visible?: boolean;
 };
 
-const DEFAULT_LOCALIZED_STACK_CLASS = "space-y-0.5";
+const DEFAULT_LOCALIZED_STACK_CLASS = "space-y-0";
 const CHINESE_FONT_DOWNGRADE_MAP: Record<string, string> = {
   black: "extrabold",
   extrabold: "bold",
@@ -118,6 +127,46 @@ function normalizePinyinNode(node?: ReactNode): ReactNode | null {
   return node;
 }
 
+type SmartPinyinContextValue = {
+  hasPinyin: boolean;
+  pinyinText: string;
+  showPinyin: boolean;
+};
+
+const EMPTY_SMART_PINYIN_CONTEXT: SmartPinyinContextValue = {
+  hasPinyin: false,
+  pinyinText: "",
+  showPinyin: false,
+};
+
+const LocalizedToneSource = createContext(EMPTY_SMART_PINYIN_CONTEXT);
+
+function getPinyinText(node: ReactNode): string {
+  return Children.toArray(node)
+    .filter((part): part is string => typeof part === "string")
+    .join("");
+}
+
+function getSmartPinyinContext(children: ReactNode): SmartPinyinContextValue {
+  const pinyinChild = Children.toArray(children).find(
+    (child) => isValidElement(child) && child.type === LocalizedTextPinyin,
+  );
+  if (!pinyinChild || !isValidElement(pinyinChild)) {
+    return EMPTY_SMART_PINYIN_CONTEXT;
+  }
+
+  const props = pinyinChild.props as {
+    children?: ReactNode;
+    visible?: boolean;
+  };
+  const pinyinText = getPinyinText(props.children);
+  return {
+    hasPinyin: true,
+    pinyinText,
+    showPinyin: props.visible !== false && Boolean(pinyinText.trim()),
+  };
+}
+
 function normalizeLine(value?: string): string | null {
   if (!value) {
     return null;
@@ -153,18 +202,35 @@ function LocalizedTextLine({
 }
 
 function LocalizedTextChinese({ className, ...props }: LocalizedTextLineProps) {
+  const pinyin = useContext(LocalizedToneSource);
+  const toneColors = useLessonPreferencesStore((state) => state.toneColors);
+  const content = normalizeNode(props.children);
   return (
     <LocalizedTextLine
       {...props}
       className={cn("hanzi-text", downshiftChineseWeight(className))}
-    />
+    >
+      {typeof content === "string" && pinyin.hasPinyin
+        ? (
+            <SmartPinyinText
+              chinese={content}
+              pinyinText={pinyin.pinyinText}
+              showPinyin={pinyin.showPinyin}
+              toneColors={toneColors}
+            />
+          )
+        : content}
+    </LocalizedTextLine>
   );
 }
 
 function LocalizedTextPinyin({ children, ...props }: LocalizedTextLineProps) {
+  const smartPair = useContext(LocalizedToneSource);
+  if (smartPair.hasPinyin) return null;
+  const normalized = normalizeNode(children);
   return (
     <LocalizedTextLine {...props}>
-      {normalizePinyinNode(children)}
+      {normalizePinyinNode(normalized)}
     </LocalizedTextLine>
   );
 }
@@ -182,9 +248,11 @@ function LocalizedTextStackBase(props: LocalizedTextStackProps) {
   if (isComposeProps(props)) {
     const { children, className } = props;
     return (
-      <div className={cn(DEFAULT_LOCALIZED_STACK_CLASS, className)}>
-        {children}
-      </div>
+      <LocalizedToneSource.Provider value={getSmartPinyinContext(children)}>
+        <div className={cn(DEFAULT_LOCALIZED_STACK_CLASS, className)}>
+          {children}
+        </div>
+      </LocalizedToneSource.Provider>
     );
   }
 

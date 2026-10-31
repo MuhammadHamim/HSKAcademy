@@ -1,6 +1,13 @@
 import type { IVocabulary } from "@repo/types";
 import {
+  VOCABULARY_LOOKUP_SCHEMA_VERSION,
+  type VocabularyLookupChunk,
+  type VocabularyLookupEntry,
+  type VocabularyLookupManifest,
+} from "@repo/types";
+import {
   Timestamp,
+  writeBatch,
   collection,
   deleteDoc,
   doc,
@@ -19,6 +26,11 @@ import { recordManagerActivity } from "@/lib/firebase/manager-activity";
 const VOCABULARY_COLLECTION = "vocabularies";
 const DEFAULT_LIMIT = 500;
 const MAX_LIMIT = 3000;
+const LOOKUP_META_COLLECTION = "vocabularyLookupIndexMeta";
+const LOOKUP_GENERATION_COLLECTION = "vocabularyLookupIndexGenerations";
+const MAX_LOOKUP_CHUNK_ENTRIES = 200;
+const MAX_LOOKUP_CHUNK_BYTES = 700_000;
+const MAX_CHUNK_WRITES_PER_BATCH = 400;
 
 type AdminVocabularyQueryParams = Record<
   string,
@@ -276,6 +288,164 @@ async function fetchAdminVocabularyFromFirestore(
 
   const requestedLimit = normalizeLimit(params?.limit);
   return mapped.slice(0, requestedLimit);
+}
+
+function createVocabularyLookupChunks(
+  entries: VocabularyLookupEntry[],
+  contentVersion: string,
+): VocabularyLookupChunk[] {
+  const chunks: VocabularyLookupChunk[] = [];
+  let current: VocabularyLookupEntry[] = [];
+
+  const pushCurrent = () => {
+    if (!current.length) return;
+    chunks.push({
+      schemaVersion: VOCABULARY_LOOKUP_SCHEMA_VERSION,
+      contentVersion,
+      chunkIndex: chunks.length,
+      entries: current,
+    });
+    current = [];
+  };
+
+  for (const entry of entries) {
+    const candidate = [...current, entry];
+    const candidateBytes = new TextEncoder().encode(
+      JSON.stringify(candidate),
+    ).length;
+    if (candidateBytes > MAX_LOOKUP_CHUNK_BYTES && current.length === 0) {
+      throw new Error(
+        `Vocabulary term "${entry.term}" is too large to publish in the lookup index.`,
+      );
+    }
+    if (
+      current.length > 0 &&
+      (candidate.length > MAX_LOOKUP_CHUNK_ENTRIES ||
+        candidateBytes > MAX_LOOKUP_CHUNK_BYTES)
+    ) {
+      pushCurrent();
+    }
+    current.push(entry);
+  }
+  pushCurrent();
+  return chunks;
+}
+
+/**
+ * Rebuilds a compact lookup index from the current Firestore vocabulary
+ * collection. This is intentionally a manual admin action, so learners don't
+ * pay one Firestore read for every distinct word they click.
+ */
+export async function refreshAdminVocabularyLookupIndex(): Promise<{
+  termCount: number;
+  chunkCount: number;
+  contentVersion: string;
+}> {
+  await ensureFirebaseAdminAccess();
+  const source = await getDocs(
+    collection(firestoreDb, VOCABULARY_COLLECTION),
+  );
+  const vocabulary = source.docs
+    .map((item) => mapVocabularyDoc(item.id, item.data() as FirestoreVocabulary))
+    .filter((item): item is IVocabulary => Boolean(item));
+
+  if (!vocabulary.length) {
+    throw new Error("No valid vocabulary entries were found to index.");
+  }
+  if (vocabulary.length !== source.size) {
+    throw new Error(
+      `Index refresh stopped: ${source.size - vocabulary.length} vocabulary document(s) do not match the current source format. Update the source mapper and index schema before publishing.`,
+    );
+  }
+
+  const terms = new Map<string, Map<string, VocabularyLookupEntry["matches"][number]>>();
+  for (const item of vocabulary) {
+    const term = item.titleZh.replace(/\s+/g, "").trim();
+    const meaning = item.titleEn.trim();
+    if (!term || !meaning) continue;
+    const matches = terms.get(term) ?? new Map();
+    const key = `${item.pinyin.trim()}\u0000${meaning}`;
+    matches.set(key, { pinyin: item.pinyin.trim(), meaning });
+    terms.set(term, matches);
+  }
+
+  const entries = [...terms.entries()]
+    .map(([term, matches]) => ({ term, matches: [...matches.values()] }))
+    .sort((left, right) => left.term.localeCompare(right.term));
+  const contentVersion = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const chunks = createVocabularyLookupChunks(entries, contentVersion);
+  const generationRef = doc(
+    collection(firestoreDb, LOOKUP_GENERATION_COLLECTION),
+    contentVersion,
+  );
+
+  const generationMetadata = {
+    schemaVersion: VOCABULARY_LOOKUP_SCHEMA_VERSION,
+    contentVersion,
+    chunkCount: chunks.length,
+    entryCount: entries.length,
+    updatedAt: new Date().toISOString(),
+  };
+  for (
+    let batchStart = 0;
+    batchStart < chunks.length;
+    batchStart += MAX_CHUNK_WRITES_PER_BATCH
+  ) {
+    const batch = writeBatch(firestoreDb);
+    if (batchStart === 0) batch.set(generationRef, generationMetadata);
+    chunks
+      .slice(batchStart, batchStart + MAX_CHUNK_WRITES_PER_BATCH)
+      .forEach((chunk, offset) => {
+        const index = batchStart + offset;
+        batch.set(
+          doc(
+            collection(generationRef, "chunks"),
+            String(index).padStart(4, "0"),
+          ),
+          chunk,
+        );
+      });
+    await batch.commit();
+  }
+
+  const manifest: VocabularyLookupManifest = {
+    schemaVersion: VOCABULARY_LOOKUP_SCHEMA_VERSION,
+    contentVersion,
+    chunkCount: chunks.length,
+    entryCount: entries.length,
+    updatedAt: new Date().toISOString(),
+  };
+  await setDoc(
+    doc(firestoreDb, LOOKUP_META_COLLECTION, "current"),
+    manifest,
+  );
+
+  // Retain the active and previous generation so an already-open learner tab
+  // can finish reading its old manifest while a refresh is being published.
+  const generations = await getDocs(
+    collection(firestoreDb, LOOKUP_GENERATION_COLLECTION),
+  );
+  const staleGenerations = generations.docs
+    .filter((item) => item.id !== contentVersion)
+    .sort((left, right) =>
+      String(right.data().updatedAt ?? "").localeCompare(
+        String(left.data().updatedAt ?? ""),
+      ),
+    )
+    .slice(1);
+  for (const stale of staleGenerations) {
+    const staleChunks = await getDocs(collection(stale.ref, "chunks"));
+    const deleteBatch = writeBatch(firestoreDb);
+    staleChunks.docs.forEach((item) => deleteBatch.delete(item.ref));
+    deleteBatch.delete(stale.ref);
+    await deleteBatch.commit();
+  }
+
+  return {
+    termCount: entries.length,
+    chunkCount: chunks.length,
+    contentVersion,
+  };
 }
 
 async function createVocabularyInFirestore(

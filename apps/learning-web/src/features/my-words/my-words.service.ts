@@ -14,6 +14,7 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import { firestoreDb } from "@/lib/firebase/client";
+import { lookupVocabularyInIndex } from "./vocabulary-lookup-index.service";
 
 export type MyWord = {
   id: string;
@@ -124,9 +125,11 @@ async function getCourseLevel(courseId: string): Promise<number | null> {
 }
 
 async function mapVocabularyMatches(
-  matches: Array<{ data(): Record<string, unknown> }>,
+  matches: Array<{ data: () => Record<string, unknown> }>,
 ): Promise<CourseVocabulary | null> {
-  const entries = matches.map(({ data }) => data());
+  // Keep the snapshot receiver: Firestore's data() method reads internal
+  // snapshot state from `this` and throws `_document` when detached.
+  const entries = matches.map((snapshot) => snapshot.data());
   if (!entries.length) return null;
   const courseIds = [
     ...new Set(
@@ -179,6 +182,10 @@ export async function lookupCourseVocabulary(
         [normalized, ...candidateWords].map(normalizeChinese).filter(Boolean),
       ),
     ].slice(0, 30);
+
+    const indexedResult = await lookupVocabularyInIndex(candidates);
+    if (indexedResult !== undefined) return indexedResult;
+
     const vocabularyQuery = query(
       collection(firestoreDb, "vocabularies"),
       candidates.length > 1

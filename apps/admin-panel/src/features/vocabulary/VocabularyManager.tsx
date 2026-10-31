@@ -3,6 +3,7 @@ import { useQueryClient } from "@/lib/realtime-query-client";
 import { GenericForm } from "@repo/forms";
 import type { ILesson, IReading, IVocabulary } from "@repo/types";
 import { useSearchParams } from "react-router";
+import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import { generateVocabularyLessonAudioInFirestore } from "@/features/content/services/firestore-lesson-audio-generation.service";
@@ -53,6 +54,7 @@ import {
   createAdminVocabularyData,
   deleteAdminVocabularyData,
   fetchAdminVocabularyData,
+  refreshAdminVocabularyLookupIndex,
   updateAdminVocabularyData,
 } from "@/features/vocabulary/services/admin-vocabulary-data.service";
 import { VocabularyCourseDraftEditor } from "@/features/vocabulary/VocabularyCourseDraftEditor";
@@ -110,6 +112,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
   const [isDeletingVocabulary, setIsDeletingVocabulary] = useState(false);
   const [courseBulkPasteText, setCourseBulkPasteText] = useState("");
   const [isUploadingCourseBulk, setIsUploadingCourseBulk] = useState(false);
+  const [isRefreshingLookupIndex, setIsRefreshingLookupIndex] = useState(false);
   const [courseDraftLessonItems, setCourseDraftLessonItems] = useState<
     VocabularyCourseLessonDraft[] | null
   >(null);
@@ -613,14 +616,45 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     });
   };
 
+  const handleRefreshVocabularyLookupIndex = async () => {
+    setIsRefreshingLookupIndex(true);
+    try {
+      const result = await refreshAdminVocabularyLookupIndex();
+      toast.success("Vocabulary meaning index refreshed", {
+        description: `${result.termCount.toLocaleString()} terms published in ${result.chunkCount} chunks. Learner apps will pick up version ${result.contentVersion} on their next check.`,
+      });
+    } catch (error) {
+      toast.error("Vocabulary meaning index was not refreshed", {
+        description: toErrorMessage(error),
+      });
+    } finally {
+      setIsRefreshingLookupIndex(false);
+    }
+  };
+
   return (
     <PageScaffold
       title="Vocabulary Studio"
       description="Paste strict JSON and auto-fill structured rows with ordering."
       actions={
-        <span className="admin-pill">
-          {vocabulary.length} vocabulary loaded
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="admin-pill">
+            {vocabulary.length} vocabulary loaded
+          </span>
+          <button
+            type="button"
+            className="admin-button"
+            onClick={() => void handleRefreshVocabularyLookupIndex()}
+            disabled={isRefreshingLookupIndex || isSubmitting || isUploadingCourseBulk}
+            title="Rebuild the local-search index from all vocabulary documents."
+          >
+            <RefreshCw
+              className={`mr-1.5 inline size-4 ${isRefreshingLookupIndex ? "animate-spin" : ""}`}
+              aria-hidden
+            />
+            {isRefreshingLookupIndex ? "Refreshing index…" : "Refresh meaning index"}
+          </button>
+        </div>
       }
     >
       {activeView !== "manage" ? (
