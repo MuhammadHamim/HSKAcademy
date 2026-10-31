@@ -31,7 +31,14 @@ export function StoryChaptersPanel({
   busyKey: string;
   audioText: Record<string, string>;
   audioSettings: Record<string, StoryAudioGenerationOptions>;
-  audioProgress: Record<string, { completed: number; total: number }>;
+  audioProgress: Record<
+    string,
+    {
+      completed: number;
+      total: number;
+      retrying?: { part: number; attempt: number };
+    }
+  >;
   onAudioTextChange: (chapterId: string, text: string) => void;
   onAudioSettingsChange: (
     chapterId: string,
@@ -169,8 +176,9 @@ export function StoryChaptersPanel({
               </button>
               {busyKey === `${chapter._id}:generate` && audioProgress[chapter._id] ? (
                 <span className="self-center text-xs text-muted-foreground">
-                  {audioProgress[chapter._id]?.completed}/
-                  {audioProgress[chapter._id]?.total} parts
+                  {audioProgress[chapter._id]?.retrying
+                    ? `Retrying part ${audioProgress[chapter._id]?.retrying?.part} (attempt ${audioProgress[chapter._id]?.retrying?.attempt}/3)`
+                    : `${audioProgress[chapter._id]?.completed}/${audioProgress[chapter._id]?.total} parts`}
                 </span>
               ) : null}
               {busyKey.startsWith(chapter._id) && (

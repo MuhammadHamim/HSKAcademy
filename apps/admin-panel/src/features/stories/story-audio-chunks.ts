@@ -6,10 +6,11 @@ export type StoryAudioSegment = {
 };
 
 const SENTENCE_BOUNDARY = /(?<=[。！？!?；;])|\n+/u;
+export const STORY_AUDIO_CHUNK_MAX_LENGTH = 80;
 
 export function splitStoryAudioText(
   text: string,
-  maxChunkLength = 240,
+  maxChunkLength = STORY_AUDIO_CHUNK_MAX_LENGTH,
 ): string[] {
   const normalized = text.trim();
   if (!normalized) return [];

@@ -128,7 +128,7 @@ service cloud.firestore {
         && data.publishStatus in ['draft', 'published']
         && data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 12000
         && (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 2000))
-        && (!('audioSegments' in data) || (data.audioSegments is list && data.audioSegments.size() <= 100))
+        && (!('audioSegments' in data) || (data.audioSegments is list && data.audioSegments.size() <= 160))
         && (!('audioSegmentsStatus' in data) || data.audioSegmentsStatus in ['generating', 'ready', 'incomplete'])
         && (!('audioDurationMs' in data) || (data.audioDurationMs is number && data.audioDurationMs >= 0))
         && (!('readingTimeMinutes' in data) || (data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 600))

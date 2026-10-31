@@ -496,6 +496,7 @@ export class MediaController {
     const payload = (req.body ?? {}) as Partial<ISynthesizeAudioRequest>;
     const responsePayload = await this.ttsAudioService.synthesizeToCloudinary({
       text: payload.text ?? "",
+      publicId: payload.publicId,
       source: payload.source,
       purpose: payload.purpose,
       voice: payload.voice,

@@ -11,6 +11,7 @@ export interface IUploadMediaResponse {
 
 export interface ISynthesizeAudioRequest {
   text: string;
+  publicId?: string;
   source?: string;
   purpose?: string;
   voice?: string;

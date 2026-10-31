@@ -28,4 +28,10 @@ describe("splitStoryAudioText", () => {
       "Audio chunk length must be a positive integer.",
     );
   });
+
+  it("keeps the default chunk size under the short-request limit", () => {
+    const chunks = splitStoryAudioText("好".repeat(500));
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((chunk) => Array.from(chunk).length <= 80)).toBe(true);
+  });
 });

@@ -10,10 +10,7 @@ import {
 } from "firebase/firestore";
 import { Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import {
-  synthesizeAdminAudioData,
-  uploadAdminMediaData,
-} from "@/features/content/services/admin-media-data.service";
+import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
 import {
@@ -28,7 +25,11 @@ import { StoryLibraryPanel } from "./StoryLibraryPanel";
 import { StoryMetadataForm } from "./StoryMetadataForm";
 import type { Story, StoryAudioSegment, StoryChapter } from "./story.types";
 import type { StoryAudioGenerationOptions } from "./StoryAudioOptionsControl";
-import { splitStoryAudioText } from "./story-audio-chunks";
+import { synthesizeStoryAudioPart } from "./story-audio-generation.service";
+import {
+  splitStoryAudioText,
+  STORY_AUDIO_CHUNK_MAX_LENGTH,
+} from "./story-audio-chunks";
 
 const EMPTY_STORY: StoryDraft = {
   titleEn: "",
@@ -48,6 +49,19 @@ const EMPTY_CHAPTER: ChapterDraft = {
   paragraphs: [{ hanzi: "", translation: "" }],
 };
 
+function storyAudioSegmentPublicId(
+  chapterId: string,
+  index: number,
+  text: string,
+  options: StoryAudioGenerationOptions,
+) {
+  let hash = 2_166_136_261;
+  for (const character of `${text}\u0000${options.voice}\u0000${options.rate}`) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619);
+  }
+  return `story-${chapterId}-${index + 1}-${(hash >>> 0).toString(36)}`;
+}
+
 export function StoriesManager({ accessToken }: { accessToken: string }) {
   const [stories, setStories] = useState<Story[]>([]);
   const [chapters, setChapters] = useState<StoryChapter[]>([]);
@@ -63,7 +77,14 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
     Record<string, StoryAudioGenerationOptions>
   >({});
   const [audioProgress, setAudioProgress] = useState<
-    Record<string, { completed: number; total: number }>
+    Record<
+      string,
+      {
+        completed: number;
+        total: number;
+        retrying?: { part: number; attempt: number };
+      }
+    >
   >({});
 
   const selectedStory = useMemo(
@@ -407,9 +428,12 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
       await ensureFirebaseAdminAccess();
       const text = audioText[chapter._id]?.trim() || chapter.rawText;
       if (!text) throw new Error("Add Chinese narration text first.");
-      const chunks = splitStoryAudioText(text);
-      if (chunks.length > 100) {
-        throw new Error("This narration is too long. Split it into more paragraphs first.");
+      if (text.length > 12_000) {
+        throw new Error("Keep story narration under 12,000 characters.");
+      }
+      const chunks = splitStoryAudioText(text, STORY_AUDIO_CHUNK_MAX_LENGTH);
+      if (chunks.length > 160) {
+        throw new Error("This narration is too long. Split it into more chapters first.");
       }
 
       const chapterRef = doc(
@@ -449,14 +473,29 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
         for (let index = 0; index < chunks.length; index += 1) {
           if (generatedSegments[index]) continue;
           const chunk = chunks[index]!;
-          const audio = await synthesizeAdminAudioData(
+          const audio = await synthesizeStoryAudioPart(
             {
               text: chunk,
               source: "stories",
               purpose: `story-chapter-${chapter._id}-part-${index + 1}`,
+              publicId: storyAudioSegmentPublicId(
+                chapter._id,
+                index,
+                chunk,
+                options,
+              ),
               ...options,
             },
             accessToken,
+            (attempt) =>
+              setAudioProgress((current) => ({
+                ...current,
+                [chapter._id]: {
+                  completed,
+                  total: chunks.length,
+                  retrying: { part: index + 1, attempt },
+                },
+              })),
           );
           persistedSegments = [
             ...persistedSegments.filter((segment) => segment.index !== index),
