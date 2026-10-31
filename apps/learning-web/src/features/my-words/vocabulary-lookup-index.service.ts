@@ -121,12 +121,14 @@ async function refreshIndex(): Promise<boolean> {
   refreshRequest = (async () => {
     const localCache = readLocalCache();
     if (localCache) useLocalCache(localCache);
+    // Throttle failed version checks too, so an offline lookup does not retry
+    // Firestore for every selected word.
+    lastCheckedAt = Date.now();
 
     try {
       const manifestSnapshot = await getDoc(
         doc(firestoreDb, META_COLLECTION, "current"),
       );
-      lastCheckedAt = Date.now();
       if (!manifestSnapshot.exists()) return Boolean(cachedEntries);
 
       const manifest = validateManifest(manifestSnapshot.data());

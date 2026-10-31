@@ -1,7 +1,6 @@
 import {
   Children,
   Fragment,
-  cloneElement,
   isValidElement,
   type ReactElement,
   type ReactNode,
@@ -95,7 +94,7 @@ function enforceExerciseChineseTypography(className?: string): string {
   return joinClasses(
     "hanzi-text select-text",
     resolved,
-    "font-medium !leading-[1.5]",
+    "font-medium !leading-[1.6]",
     hasColorToken ? undefined : "text-stone-900 dark:text-foreground",
     hasAtLeast2xl ? undefined : "text-[1.625rem]",
   );
@@ -168,9 +167,9 @@ function prepareExerciseLocalizedChildren(children: ReactNode): ReactNode {
     if (!isValidElement(child)) return child;
 
     if (child.type === Fragment) {
-      return cloneElement(child, undefined, prepareExerciseLocalizedChildren(
+      return prepareExerciseLocalizedChildren(
         (child.props as { children?: ReactNode }).children,
-      ));
+      );
     }
 
     if (child.type === ExerciseLocalizedTextPinyin) {

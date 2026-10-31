@@ -1,22 +1,25 @@
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, BookOpen, Headphones, Play, Sparkles } from "lucide-react";
 import { getStory, listChapters } from "@/features/stories/story.service";
-import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
+import { useAuth } from "@/hooks/useAuth";
 import type { IStory, IStoryChapter } from "@/features/stories/types";
 import { storyCoverTheme } from "@/features/stories/story-cover";
 import { storyChapterPath } from "@/features/stories/story-path";
 
 export default function StoryDetailPage() {
   const { slug = "" } = useParams();
+  const location = useLocation();
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const [story, setStory] = useState<IStory | null>(null);
   const [chapters, setChapters] = useState<IStoryChapter[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (authLoading) return;
     let active = true;
     getStory(slug)
       .then(async (item) => {
-        const list = await listChapters(item._id);
+        const list = isAuthenticated ? await listChapters(item._id) : [];
         if (active) {
           setStory(item);
           setChapters(
@@ -35,7 +38,7 @@ export default function StoryDetailPage() {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [authLoading, isAuthenticated, slug]);
   if (!story)
     return (
       <main className="w-full px-1 py-8">
@@ -104,7 +107,7 @@ export default function StoryDetailPage() {
             <Sparkles size={14} />
             {story.genre.replaceAll("-", " ")}
             <span className="text-muted-foreground">
-              · {chapters.length} chapters
+              · {isAuthenticated ? chapters.length : story.totalChapters} chapters
             </span>
           </div>
           <p className="mt-5 text-4xl font-black">{story.titleZh}</p>
@@ -118,15 +121,25 @@ export default function StoryDetailPage() {
               {story.difficultyNote}
             </p>
           ) : null}
-          <Link
-            to={
-              firstChapter ? storyChapterPath(story, firstChapter) : "#chapters"
-            }
-            className="mt-6 inline-flex items-center gap-2 rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground"
-          >
-            <Play size={17} fill="currentColor" />
-            Start reading
-          </Link>
+          {isAuthenticated ? (
+            <Link
+              to={
+                firstChapter ? storyChapterPath(story, firstChapter) : "#chapters"
+              }
+              className="mt-6 inline-flex items-center gap-2 rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground"
+            >
+              <Play size={17} fill="currentColor" />
+              Start reading
+            </Link>
+          ) : (
+            <Link
+              to={`/login?from=${encodeURIComponent(location.pathname)}`}
+              className="mt-6 inline-flex items-center gap-2 rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground"
+            >
+              <BookOpen size={17} />
+              Sign in to view chapters
+            </Link>
+          )}
         </div>
       </section>
       <section id="chapters" className="mt-8">
@@ -137,11 +150,13 @@ export default function StoryDetailPage() {
             </p>
             <h2 className="mt-1 text-2xl font-bold">Chapters</h2>
           </div>
-          <span className="text-sm text-muted-foreground">
-            {chapters.length} available
-          </span>
+          {isAuthenticated ? (
+            <span className="text-sm text-muted-foreground">
+              {chapters.length} available
+            </span>
+          ) : null}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        {isAuthenticated ? <div className="grid gap-3 sm:grid-cols-2">
           {chapters.map((chapter) => (
             <Link
               key={chapter._id}
@@ -166,8 +181,18 @@ export default function StoryDetailPage() {
               )}
             </Link>
           ))}
-        </div>
-        {chapters.length === 0 ? (
+        </div> : (
+          <div className="rounded-md border border-border bg-card p-6 text-center">
+            <p className="font-semibold">Sign in to see the chapter list and read this story.</p>
+            <Link
+              to={`/login?from=${encodeURIComponent(location.pathname)}`}
+              className="mt-3 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            >
+              Sign in
+            </Link>
+          </div>
+        )}
+        {isAuthenticated && chapters.length === 0 ? (
           <p className="rounded-md border border-dashed border-border p-8 text-center text-muted-foreground">
             Chapters are being prepared.
           </p>

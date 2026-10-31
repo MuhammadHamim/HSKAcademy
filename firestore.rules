@@ -193,7 +193,7 @@ service cloud.firestore {
     }
 
     match /stories/{storyId} {
-      allow read: if (isAuthenticated() && resource.data.publishStatus == 'published') || isContentManager();
+      allow read: if resource.data.publishStatus == 'published' || isContentManager();
       allow create: if isContentManager() && hasValidStoryShape(request.resource.data);
       allow update: if isContentManager() && hasValidStoryShape(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;

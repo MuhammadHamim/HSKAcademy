@@ -126,17 +126,20 @@ async function getCourseLevel(courseId: string): Promise<number | null> {
 
 async function mapVocabularyMatches(
   matches: Array<{ data: () => Record<string, unknown> }>,
+  includeCourseLevels = true,
 ): Promise<CourseVocabulary | null> {
   // Keep the snapshot receiver: Firestore's data() method reads internal
   // snapshot state from `this` and throws `_document` when detached.
   const entries = matches.map((snapshot) => snapshot.data());
   if (!entries.length) return null;
-  const courseIds = [
+  const courseIds = includeCourseLevels ? [
     ...new Set(
       entries.map((entry) => String(entry.course ?? "")).filter(Boolean),
     ),
-  ];
-  const courseLevels = await Promise.all(courseIds.map(getCourseLevel));
+  ] : [];
+  const courseLevels = includeCourseLevels
+    ? await Promise.all(courseIds.map(getCourseLevel))
+    : [];
   const levels = new Set<number>();
   for (const entry of entries) {
     const directLevel = Number(entry.hskLevel ?? entry.level);
@@ -166,6 +169,36 @@ async function mapVocabularyMatches(
   };
 }
 
+function selectVocabularyMatches(
+  matches: Array<{ data: () => Record<string, unknown> }>,
+  normalized: string,
+  candidates: string[],
+) {
+  const exactMatches = matches.filter(
+    (entry) => normalizeChinese(String(entry.data().titleZh ?? "")) === normalized,
+  );
+  if (exactMatches.length) return exactMatches;
+
+  return matches
+    .slice()
+    .sort((left, right) => {
+      const leftLength = String(left.data().titleZh ?? "").length;
+      const rightLength = String(right.data().titleZh ?? "").length;
+      const lengthDifference =
+        Math.abs(leftLength - normalized.length) -
+        Math.abs(rightLength - normalized.length);
+      if (lengthDifference) return lengthDifference;
+      const leftRank = candidates.indexOf(
+        normalizeChinese(String(left.data().titleZh ?? "")),
+      );
+      const rightRank = candidates.indexOf(
+        normalizeChinese(String(right.data().titleZh ?? "")),
+      );
+      return leftRank - rightRank;
+    })
+    .slice(0, 5);
+}
+
 export async function lookupCourseVocabulary(
   chinese: string,
   candidateWords: string[] = [],
@@ -184,7 +217,7 @@ export async function lookupCourseVocabulary(
     ].slice(0, 30);
 
     const indexedResult = await lookupVocabularyInIndex(candidates);
-    if (indexedResult !== undefined) return indexedResult;
+    if (indexedResult) return indexedResult;
 
     const vocabularyQuery = query(
       collection(firestoreDb, "vocabularies"),
@@ -194,47 +227,49 @@ export async function lookupCourseVocabulary(
     );
 
     try {
+      const cachedSnapshot = await getDocsFromCache(vocabularyQuery);
+      if (cachedSnapshot.docs.length) {
+        const selected = selectVocabularyMatches(
+          cachedSnapshot.docs,
+          normalized,
+          candidates,
+        );
+        const cachedResult = await mapVocabularyMatches(selected, false);
+        if (cachedResult) {
+          courseVocabularyCache.set(normalized, cachedResult);
+          return cachedResult;
+        }
+      }
+    } catch {
+      // Cache misses are expected when the vocabulary collection was not opened before.
+    }
+
+    // A current index gives a complete, cached answer set. Avoid a Firestore
+    // request for every word when it confirms that a term is not in the index.
+    if (indexedResult !== undefined) return null;
+
+    try {
       const snapshot = await getDocs(vocabularyQuery);
       if (snapshot.docs.length > 0) {
-        const exactMatches = snapshot.docs.filter(
-          (entry) =>
-            normalizeChinese(String(entry.data().titleZh ?? "")) === normalized,
+        const selectedMatches = selectVocabularyMatches(
+          snapshot.docs,
+          normalized,
+          candidates,
         );
-        const selectedMatches = exactMatches.length
-          ? exactMatches
-          : snapshot.docs
-              .sort((left, right) => {
-                const leftLength = String(left.data().titleZh ?? "").length;
-                const rightLength = String(right.data().titleZh ?? "").length;
-                const lengthDifference =
-                  Math.abs(leftLength - normalized.length) -
-                  Math.abs(rightLength - normalized.length);
-                if (lengthDifference) return lengthDifference;
-                const leftRank = candidates.indexOf(
-                  normalizeChinese(String(left.data().titleZh ?? "")),
-                );
-                const rightRank = candidates.indexOf(
-                  normalizeChinese(String(right.data().titleZh ?? "")),
-                );
-                return leftRank - rightRank;
-              })
-              .slice(0, 5);
         const result = await mapVocabularyMatches(selectedMatches);
         if (!result) return null;
-        if (exactMatches.length) {
+        if (
+          selectedMatches.some(
+            (entry) =>
+              normalizeChinese(String(entry.data().titleZh ?? "")) === normalized,
+          )
+        ) {
           courseVocabularyCache.set(normalized, result);
         }
         return result;
       }
       return null;
     } catch (error) {
-      try {
-        const cached = await getDocsFromCache(vocabularyQuery);
-        const result = await mapVocabularyMatches(cached.docs);
-        if (result) return result;
-      } catch {
-        // Fall through so the reader can distinguish an empty result from a failed query.
-      }
       throw error;
     }
   })().finally(() => courseVocabularyRequests.delete(normalized));

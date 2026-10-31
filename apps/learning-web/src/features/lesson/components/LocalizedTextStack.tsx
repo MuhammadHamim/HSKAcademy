@@ -143,7 +143,17 @@ const LocalizedToneSource = createContext(EMPTY_SMART_PINYIN_CONTEXT);
 
 function getPinyinText(node: ReactNode): string {
   return Children.toArray(node)
-    .filter((part): part is string => typeof part === "string")
+    .map((part) => {
+      if (typeof part === "string" || typeof part === "number") {
+        return String(part);
+      }
+      if (isValidElement(part)) {
+        return getPinyinText(
+          (part.props as { children?: ReactNode }).children,
+        );
+      }
+      return "";
+    })
     .join("");
 }
 
@@ -211,7 +221,7 @@ function LocalizedTextChinese({ className, ...props }: LocalizedTextLineProps) {
       className={cn(
         "hanzi-text",
         downshiftChineseWeight(className),
-        pinyin.hasPinyin && "!leading-[1.5]",
+        pinyin.hasPinyin && "!leading-[1.6]",
       )}
     >
       {typeof content === "string" && pinyin.hasPinyin
