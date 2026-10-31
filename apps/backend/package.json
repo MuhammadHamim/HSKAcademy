@@ -6,6 +6,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "seed:stories:hsk4": "tsx scripts/seed-hsk4-preview-stories.ts",
     "build": "tsc --project tsconfig.json && tsc-alias --project tsconfig.json",
     "start": "node dist/server.js",
     "lint": "tsc --noEmit",
