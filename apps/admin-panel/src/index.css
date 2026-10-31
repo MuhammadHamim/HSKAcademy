@@ -84,19 +84,6 @@ html {
     color: var(--muted-foreground);
   }
 
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    @apply rounded-full bg-border/60 transition-all hover:bg-border;
-  }
-
   .admin-card {
     @apply min-w-0 rounded-md border border-border/60 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition-all hover:border-border hover:shadow-md dark:bg-card/90 sm:p-6;
   }

@@ -14,6 +14,7 @@ import {
   GraduationCap,
   Home,
   LibraryBig,
+  BookOpenText,
   LogOut,
   MessageSquare,
   BellRing,
@@ -34,9 +35,7 @@ import {
   useNavigation,
 } from "react-router";
 import { toast } from "sonner";
-import {
-  PageSkeleton,
-} from "../components/loading/PageSkeleton";
+import { PageSkeleton } from "../components/loading/PageSkeleton";
 import { prefersReducedMotion } from "@/lib/motion";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ChineseFontSelect } from "@/components/ui/ChineseFontSelect";
@@ -56,9 +55,14 @@ import { ActivityTrackingProvider } from "@/features/activity/ActivityTrackingPr
 import { isLearnerFeedbackUnread } from "@/features/feedback/services/firestore-feedback.service";
 import { useLearnerFeedbackStore } from "@/features/feedback/stores/learner-feedback.store";
 import { SupportInboxBridge } from "@/features/support/components/SupportInboxBridge";
+import { StoryAudioIsland } from "@/features/stories/StoryAudioIsland";
 import { useSupportInboxStore } from "@/features/support/stores/support-inbox.store";
 import { useAuth } from "@/hooks/useAuth";
-import { markAnnouncementRead, watchLearnerAnnouncements, type LearnerAnnouncement } from "@/features/announcements/announcements.service";
+import {
+  markAnnouncementRead,
+  watchLearnerAnnouncements,
+  type LearnerAnnouncement,
+} from "@/features/announcements/announcements.service";
 import { RichTextContent } from "@repo/ui";
 import {
   OFFLINE_CONTENT_UPDATED_EVENT,
@@ -89,6 +93,13 @@ const RAIL_LINKS = [
     mobileLabel: "Courses",
     hint: "Lesson Tracks",
     icon: LibraryBig,
+  },
+  {
+    to: "/stories",
+    label: "Stories",
+    mobileLabel: "Stories",
+    hint: "Chinese Reader",
+    icon: BookOpenText,
   },
   {
     to: "/vocab-gym",
@@ -136,33 +147,61 @@ const STARTUP_DICTIONARY_PRELOAD_DELAY_MS = 2_500;
 const TOP_LEVEL_ROUTE_ORDER = [
   "/",
   "/courses",
+  "/stories",
   "/vocab-gym",
   "/profile",
   "/account",
 ];
 const MOBILE_BREAKPOINT_QUERY = "(max-width: 767px)";
 const BREADCRUMB_LABELS: Record<string, string> = {
-  courses: "Courses", course: "Courses", lesson: "Lessons", profile: "Profile",
-  feedback: "Feedback", account: "Account", "vocab-gym": "Vocab Gym",
-  practice: "Practice", realtime: "Vocabulary", "my-words": "My Words",
+  courses: "Courses",
+  stories: "Stories",
+  course: "Courses",
+  lesson: "Lessons",
+  profile: "Profile",
+  feedback: "Feedback",
+  account: "Account",
+  "vocab-gym": "Vocab Gym",
+  practice: "Practice",
+  realtime: "Vocabulary",
+  "my-words": "My Words",
 };
 
 function Breadcrumbs({ pathname }: { pathname: string }) {
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length === 0 || segments.includes("test-paper")) return null;
   const items = segments.map((segment, index) => ({
-    label: BREADCRUMB_LABELS[segment] ?? decodeURIComponent(segment).replaceAll("-", " "),
+    label:
+      BREADCRUMB_LABELS[segment] ??
+      decodeURIComponent(segment).replaceAll("-", " "),
     to: `/${segments.slice(0, index + 1).join("/")}`,
   }));
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-      {items.map((item, index) => <span key={item.to} className="flex items-center gap-2">
-        {index > 0 ? <span aria-hidden="true">/</span> : null}
-        {index === items.length - 1
-          ? <span aria-current="page" className="font-semibold capitalize text-foreground">{item.label}</span>
-          : <Link className="capitalize transition-colors hover:text-primary hover:underline" to={item.to}>{item.label}</Link>}
-      </span>)}
+    <nav
+      aria-label="Breadcrumb"
+      className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+    >
+      {items.map((item, index) => (
+        <span key={item.to} className="flex items-center gap-2">
+          {index > 0 ? <span aria-hidden="true">/</span> : null}
+          {index === items.length - 1 ? (
+            <span
+              aria-current="page"
+              className="font-semibold capitalize text-foreground"
+            >
+              {item.label}
+            </span>
+          ) : (
+            <Link
+              className="capitalize transition-colors hover:text-primary hover:underline"
+              to={item.to}
+            >
+              {item.label}
+            </Link>
+          )}
+        </span>
+      ))}
     </nav>
   );
 }
@@ -300,7 +339,10 @@ function MobileRailLink({
         {item.mobileLabel}
       </span>
       {unreadCount > 0 ? (
-        <span aria-label={`${unreadCount} unread`} className="absolute right-1 top-0.5 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-4 text-white shadow-sm ring-2 ring-card">
+        <span
+          aria-label={`${unreadCount} unread`}
+          className="absolute right-1 top-0.5 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-4 text-white shadow-sm ring-2 ring-card"
+        >
           {unreadCount > 9 ? "9+" : unreadCount}
         </span>
       ) : null}
@@ -332,9 +374,13 @@ export function RootLayout() {
   const navigation = useNavigation();
   const [isDictionaryMounted, setIsDictionaryMounted] = useState(false);
   const [unreadAnnouncementCount, setUnreadAnnouncementCount] = useState(0);
-  const [entryAnnouncementCandidates, setEntryAnnouncementCandidates] = useState<LearnerAnnouncement[]>([]);
-  const [entryAnnouncementDismissed, setEntryAnnouncementDismissed] = useState<Set<string>>(() => new Set());
-  const [entryAnnouncement, setEntryAnnouncement] = useState<LearnerAnnouncement | null>(null);
+  const [entryAnnouncementCandidates, setEntryAnnouncementCandidates] =
+    useState<LearnerAnnouncement[]>([]);
+  const [entryAnnouncementDismissed, setEntryAnnouncementDismissed] = useState<
+    Set<string>
+  >(() => new Set());
+  const [entryAnnouncement, setEntryAnnouncement] =
+    useState<LearnerAnnouncement | null>(null);
   const knownAnnouncementIdsRef = useRef<Set<string> | null>(null);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isDesktopAccountMenuOpen, setIsDesktopAccountMenuOpen] =
@@ -393,12 +439,17 @@ export function RootLayout() {
           if (latest) {
             toast.info("A new update from HSK Academy", {
               description: latest.title,
-              action: { label: "Read update", onClick: () => navigate("/updates") },
+              action: {
+                label: "Read update",
+                onClick: () => navigate("/updates"),
+              },
             });
           }
         }
         knownAnnouncementIdsRef.current = ids;
-        setEntryAnnouncementCandidates(items.filter((item) => item.showOnEntry));
+        setEntryAnnouncementCandidates(
+          items.filter((item) => item.showOnEntry),
+        );
         setUnreadAnnouncementCount(items.filter((item) => !item.isRead).length);
       },
       () => setUnreadAnnouncementCount(0),
@@ -412,7 +463,10 @@ export function RootLayout() {
     const candidate = entryAnnouncementCandidates.find((item) => {
       const key = `hsk-entry-announcement:${firebaseUser.uid}:${item.id}`;
       try {
-        return !entryAnnouncementDismissed.has(item.id) && sessionStorage.getItem(key) !== "1";
+        return (
+          !entryAnnouncementDismissed.has(item.id) &&
+          sessionStorage.getItem(key) !== "1"
+        );
       } catch {
         return !entryAnnouncementDismissed.has(item.id);
       }
@@ -421,18 +475,31 @@ export function RootLayout() {
     setEntryAnnouncement((current) =>
       current === nextAnnouncement ? current : nextAnnouncement,
     );
-  }, [entryAnnouncementCandidates, entryAnnouncementDismissed, firebaseUser?.uid, isAuthenticated]);
+  }, [
+    entryAnnouncementCandidates,
+    entryAnnouncementDismissed,
+    firebaseUser?.uid,
+    isAuthenticated,
+  ]);
 
   const acknowledgeEntryAnnouncement = (item: LearnerAnnouncement) => {
     if (!firebaseUser) return;
     try {
-      sessionStorage.setItem(`hsk-entry-announcement:${firebaseUser.uid}:${item.id}`, "1");
+      sessionStorage.setItem(
+        `hsk-entry-announcement:${firebaseUser.uid}:${item.id}`,
+        "1",
+      );
     } catch {
       // In-memory dismissal still prevents reopening during this app session.
     }
     setEntryAnnouncementDismissed((current) => new Set(current).add(item.id));
     setEntryAnnouncement(null);
-    void markAnnouncementRead(item, firebaseUser.uid, learner?.name ?? "Learner", learner?.email ?? "").catch(() => undefined);
+    void markAnnouncementRead(
+      item,
+      firebaseUser.uid,
+      learner?.name ?? "Learner",
+      learner?.email ?? "",
+    ).catch(() => undefined);
   };
 
   useEffect(() => {
@@ -1095,7 +1162,13 @@ export function RootLayout() {
               ) : null}
               <RailLink
                 item={item}
-                unreadCount={item.to === "/feedback" ? unreadInboxCount : item.to === "/updates" ? unreadAnnouncementCount : 0}
+                unreadCount={
+                  item.to === "/feedback"
+                    ? unreadInboxCount
+                    : item.to === "/updates"
+                      ? unreadAnnouncementCount
+                      : 0
+                }
               />
             </Fragment>
           ))}
@@ -1434,7 +1507,13 @@ export function RootLayout() {
               <MobileRailLink
                 key={item.to}
                 item={item}
-                unreadCount={item.to === "/feedback" ? unreadInboxCount : item.to === "/updates" ? unreadAnnouncementCount : 0}
+                unreadCount={
+                  item.to === "/feedback"
+                    ? unreadInboxCount
+                    : item.to === "/updates"
+                      ? unreadAnnouncementCount
+                      : 0
+                }
               />
             ))}
           </div>
@@ -1446,16 +1525,44 @@ export function RootLayout() {
           </Suspense>
         ) : null}
 
+        <StoryAudioIsland />
+
         {entryAnnouncement ? (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="presentation">
-            <section role="dialog" aria-modal="true" aria-labelledby="entry-announcement-title" className="max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl">
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            role="presentation"
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="entry-announcement-title"
+              className="max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl"
+            >
               <div className="border-b border-border/70 bg-primary/5 p-5 sm:p-7">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Announcement</p>
-                <h2 id="entry-announcement-title" className="mt-2 break-words text-xl font-black leading-tight tracking-tight sm:text-2xl">{entryAnnouncement.title}</h2>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                  Announcement
+                </p>
+                <h2
+                  id="entry-announcement-title"
+                  className="mt-2 break-words text-xl font-black leading-tight tracking-tight sm:text-2xl"
+                >
+                  {entryAnnouncement.title}
+                </h2>
               </div>
-              <div className="min-w-0 overflow-x-auto p-5 sm:p-7"><RichTextContent value={entryAnnouncement.body} /></div>
+              <div className="min-w-0 overflow-x-auto p-5 sm:p-7">
+                <RichTextContent value={entryAnnouncement.body} />
+              </div>
               <div className="flex justify-end border-t border-border/70 p-4 sm:px-7">
-                <button type="button" autoFocus onClick={() => acknowledgeEntryAnnouncement(entryAnnouncement)} className="inline-flex min-h-11 min-w-28 items-center justify-center rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90">Okay</button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() =>
+                    acknowledgeEntryAnnouncement(entryAnnouncement)
+                  }
+                  className="inline-flex min-h-11 min-w-28 items-center justify-center rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-sm transition hover:opacity-90"
+                >
+                  Okay
+                </button>
               </div>
             </section>
           </div>

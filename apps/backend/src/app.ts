@@ -13,7 +13,7 @@ import { registerControllers } from "@/lib/core/registerControllers.js";
 import { pingRedis } from "@/lib/redis/redis.client.js";
 import { connectDB } from "@/lib/db.js";
 
-// ─── Module imports ───────────────────────────────────────────
+// Module imports
 import { PingController } from "@/app/modules/ping/ping.controller.js";
 import { MediaController } from "@/app/modules/media/media.controller.js";
 import { FirebaseAdminAccountController } from "@/app/modules/admin/firebase-admin-account.controller.js";
@@ -21,12 +21,15 @@ import {
   ActivityController,
   AdminActivityController,
 } from "@/app/modules/activity/activity.controller.js";
+import { StoryController } from "@/app/modules/story/story.controller.js";
+import { StoryChapterController } from "@/app/modules/story-chapter/story-chapter.controller.js";
+import { StoryProgressController } from "@/app/modules/story-progress/story-progress.controller.js";
 
 const app: Application = express();
 
 app.set("trust proxy", 1);
 
-// CORS — must be first
+// CORS must be first
 app.use(
   cors({
     origin: config.corsOrigin.split(",").map((o) => o.trim()),
@@ -57,7 +60,7 @@ app.use(express.json({ limit: "50kb" }));
 app.use(express.urlencoded({ extended: true, limit: "50kb" }));
 app.use(cookieParser());
 
-// ─── Root / Health ────────────────────────────────────────────
+// Root / health
 app.get("/", (_req: Request, res: Response) => {
   res.json({
     status: "success",
@@ -128,13 +131,16 @@ if (!configValidation.isValid) {
   });
 }
 
-// ─── Controllers ─────────────────────────────────────────────
+// Controllers
 registerControllers(app, [
   PingController,
   MediaController,
   FirebaseAdminAccountController,
   ActivityController,
   AdminActivityController,
+  StoryController,
+  StoryChapterController,
+  StoryProgressController,
 ]);
 
 // 404 + global error handler

@@ -1,0 +1,167 @@
+import { Link, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { ArrowLeft, BookOpen, Headphones, Play, Sparkles } from "lucide-react";
+import { getStory, listChapters } from "@/features/stories/story.service";
+import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
+import type { IStory, IStoryChapter } from "@/features/stories/types";
+import { storyCoverTheme } from "@/features/stories/story-cover";
+import { storyChapterPath } from "@/features/stories/story-path";
+
+export default function StoryDetailPage() {
+  const { slug = "" } = useParams();
+  const [story, setStory] = useState<IStory | null>(null);
+  const [chapters, setChapters] = useState<IStoryChapter[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    getStory(slug)
+      .then(async (item) => {
+        const list = await listChapters(item._id);
+        if (active) {
+          setStory(item);
+          setChapters(
+            list.toSorted((a, b) => a.chapterNumber - b.chapterNumber),
+          );
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active)
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Story could not be loaded.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+  if (!story)
+    return (
+      <main className="w-full px-1 py-8">
+        {error ? (
+          <>
+            <p className="text-destructive">{error}</p>
+            <Link to="/stories" className="mt-4 inline-block text-primary">
+              Back to stories
+            </Link>
+          </>
+        ) : (
+          <div className="h-72 animate-pulse rounded-md bg-muted" />
+        )}
+      </main>
+    );
+  const firstChapter = chapters[0];
+  return (
+    <main className="w-full min-w-0 py-2">
+      <Link
+        to="/stories"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft size={17} />
+        All stories
+      </Link>
+      <section className="mt-4 grid overflow-hidden rounded-md border border-border bg-card md:grid-cols-[.7fr_1.3fr]">
+        <div
+          className={`relative grid min-h-56 place-items-center overflow-hidden bg-gradient-to-br ${storyCoverTheme(story.slug)} md:min-h-80`}
+        >
+          {story.coverImageUrl ? (
+            <img
+              src={story.coverImageUrl}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <div className="relative p-6 text-center text-white drop-shadow-md">
+              <span className="block text-8xl font-black text-white/15">
+                {story.titleZh.slice(0, 1)}
+              </span>
+              <span className="mt-2 block text-3xl font-black">
+                {story.titleZh}
+              </span>
+              <span className="mt-1 block text-sm text-white/80">
+                {story.titleEn}
+              </span>
+            </div>
+          )}
+          <span className="absolute left-4 top-4 z-[1] rounded-md bg-card px-3 py-1.5 text-sm font-bold text-foreground shadow-sm">
+            HSK {story.hskLevel}
+          </span>
+        </div>
+        <div className="p-5 sm:p-7">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
+            <Sparkles size={14} />
+            {story.genre.replaceAll("-", " ")}
+            <span className="text-muted-foreground">
+              · {chapters.length} chapters
+            </span>
+          </div>
+          <p className="mt-5 text-4xl font-black">{story.titleZh}</p>
+          <p className="mt-1 text-muted-foreground">{story.titlePinyin}</p>
+          <h1 className="mt-4 text-2xl font-bold">{story.titleEn}</h1>
+          <p className="mt-3 leading-7 text-muted-foreground">
+            {story.description}
+          </p>
+          {story.difficultyNote ? (
+            <p className="mt-4 rounded-md bg-muted p-3 text-sm">
+              {story.difficultyNote}
+            </p>
+          ) : null}
+          <Link
+            to={
+              firstChapter ? storyChapterPath(story, firstChapter) : "#chapters"
+            }
+            className="mt-6 inline-flex items-center gap-2 rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground"
+          >
+            <Play size={17} fill="currentColor" />
+            Start reading
+          </Link>
+        </div>
+      </section>
+      <section id="chapters" className="mt-8">
+        <div className="mb-4 flex items-end justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.16em] text-muted-foreground">
+              The story
+            </p>
+            <h2 className="mt-1 text-2xl font-bold">Chapters</h2>
+          </div>
+          <span className="text-sm text-muted-foreground">
+            {chapters.length} available
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {chapters.map((chapter) => (
+            <Link
+              key={chapter._id}
+              to={storyChapterPath(story, chapter)}
+              className="group flex items-center gap-4 rounded-md border border-border bg-card p-4 transition hover:border-primary/40 hover:shadow-md"
+            >
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-primary/10 font-bold text-primary">
+                {String(chapter.chapterNumber).padStart(2, "0")}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-bold">
+                  {chapter.titleEn}
+                </span>
+                <span className="mt-1 block truncate text-sm text-muted-foreground">
+                  {chapter.titleZh} · {chapter.readingTimeMinutes ?? 1} min
+                </span>
+              </span>
+              {chapter.audioUrl ? (
+                <Headphones size={17} className="text-muted-foreground" />
+              ) : (
+                <BookOpen size={17} className="text-muted-foreground" />
+              )}
+            </Link>
+          ))}
+        </div>
+        {chapters.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border p-8 text-center text-muted-foreground">
+            Chapters are being prepared.
+          </p>
+        ) : null}
+      </section>
+    </main>
+  );
+}

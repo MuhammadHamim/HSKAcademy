@@ -75,9 +75,12 @@ export default defineConfig({
     },
   },
   resolve: {
+    // Workspace-linked packages can resolve their own React copy. Keep every
+    // import on the app's React runtime so hooks share the renderer dispatcher.
+    dedupe: ["react", "react-dom"],
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
   },
-  server: { port: 5173, host: true },
+  server: { port: 5173, host: true, strictPort: true },
 });

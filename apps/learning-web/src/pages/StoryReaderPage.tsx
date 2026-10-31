@@ -1,0 +1,711 @@
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import {
+  ArrowLeft,
+  BookOpen,
+  BookmarkPlus,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Headphones,
+  Pause,
+  Play,
+  Settings2,
+  Volume2,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  addMyWord,
+  lookupCourseVocabulary,
+} from "@/features/my-words/my-words.service";
+import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
+import { useReaderSettings } from "@/features/stories/reader-settings.store";
+import { useStoryAudioStore } from "@/features/stories/story-audio.store";
+import { storyBasePath, storyChapterPath } from "@/features/stories/story-path";
+import {
+  getChapter,
+  getStory,
+  listChapters,
+  saveStoryProgress,
+} from "@/features/stories/story.service";
+import type {
+  IStory,
+  IStoryChapter,
+  IStoryToken,
+  ReaderSettings,
+} from "@/features/stories/types";
+
+const SIZE_CLASS = {
+  sm: "text-2xl",
+  md: "text-3xl",
+  lg: "text-4xl",
+  xl: "text-5xl",
+} as const;
+const TONE_CLASS: Record<number, string> = {
+  1: "text-rose-600 dark:text-rose-400",
+  2: "text-amber-600 dark:text-amber-400",
+  3: "text-emerald-700 dark:text-emerald-400",
+  4: "text-sky-700 dark:text-sky-400",
+  5: "text-muted-foreground",
+};
+
+export default function StoryReaderPage() {
+  const { slug = "", chapterSlug = "" } = useParams();
+  const navigate = useNavigate();
+  const accessToken = useLearnerAuthStore((state) => state.accessToken);
+  const settings = useReaderSettings();
+  const updateSettings = useReaderSettings((state) => state.update);
+  const audioTrack = useStoryAudioStore((state) => state.track);
+  const playing = useStoryAudioStore((state) => state.playing);
+  const currentTime = useStoryAudioStore((state) => state.currentTime);
+  const audioDuration = useStoryAudioStore((state) => state.duration);
+  const playTrack = useStoryAudioStore((state) => state.playTrack);
+  const toggleAudio = useStoryAudioStore((state) => state.toggle);
+  const seekAudio = useStoryAudioStore((state) => state.seek);
+  const setAudioRate = useStoryAudioStore((state) => state.setRate);
+  const [story, setStory] = useState<IStory | null>(null);
+  const [chapter, setChapter] = useState<IStoryChapter | null>(null);
+  const chapterNumber = chapter?.chapterNumber ?? 1;
+  const [chapters, setChapters] = useState<IStoryChapter[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [activeToken, setActiveToken] = useState<number | null>(null);
+  const [selectedToken, setSelectedToken] = useState<IStoryToken | null>(null);
+  const [vocabularyMeaning, setVocabularyMeaning] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [podcastMode, setPodcastMode] = useState(false);
+  const activeTokenRef = useRef<number | null>(null);
+  const vocabularyLookupSequence = useRef(0);
+  const articleRef = useRef<HTMLElement>(null);
+  const lastProgressAt = useRef(0);
+  const isCurrentAudio =
+    !!chapter?.audioUrl && audioTrack?.url === chapter.audioUrl;
+  const readerTime = isCurrentAudio ? currentTime : 0;
+  const readerPlaying = isCurrentAudio && playing;
+  const readerDuration = isCurrentAudio
+    ? audioDuration || (chapter?.audioDurationMs ?? 0) / 1000
+    : (chapter?.audioDurationMs ?? 0) / 1000;
+
+  useEffect(() => {
+    setAudioRate(settings.playbackRate);
+  }, [setAudioRate, settings.playbackRate]);
+
+  useEffect(() => {
+    let current = true;
+    activeTokenRef.current = null;
+    vocabularyLookupSequence.current += 1;
+    setSelectedToken(null);
+    setVocabularyMeaning("");
+    setLoading(true);
+    setError("");
+    setStory(null);
+    setChapter(null);
+    setActiveToken(null);
+    getStory(slug)
+      .then(async (loadedStory) => {
+        const [loadedChapters, loadedChapter] = await Promise.all([
+          listChapters(loadedStory._id),
+          getChapter(loadedStory._id, chapterSlug),
+        ]);
+        if (!current) return;
+        setStory(loadedStory);
+        setChapters(loadedChapters);
+        setChapter(loadedChapter);
+      })
+      .catch((cause: unknown) => {
+        if (current)
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "This story could not be loaded.",
+          );
+      })
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [slug, chapterSlug, accessToken]);
+
+  const timings = chapter?.wordTimings ?? [];
+  const syncAudio = useCallback(() => {
+    if (!chapter || !isCurrentAudio) return;
+    const ms = currentTime * 1000;
+    let low = 0;
+    let high = timings.length - 1;
+    let found: number | null = null;
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const timing = timings[middle];
+      if (!timing) break;
+      if (ms < timing.startMs) high = middle - 1;
+      else if (ms >= timing.endMs) low = middle + 1;
+      else {
+        found = timing.tokenIndex;
+        break;
+      }
+    }
+    if (found !== activeTokenRef.current) {
+      activeTokenRef.current = found;
+      setActiveToken(found);
+      if (found != null)
+        document
+          .querySelector(`[data-story-token="${found}"]`)
+          ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [chapter, currentTime, isCurrentAudio, timings]);
+
+  useEffect(() => {
+    if (playing && isCurrentAudio) syncAudio();
+  }, [currentTime, isCurrentAudio, playing, syncAudio]);
+
+  const saveProgress = useCallback(
+    (completed = false) => {
+      if (!story || !chapter || !accessToken) return;
+      const node = articleRef.current;
+      const maxScroll = Math.max(
+        1,
+        (node?.scrollHeight ?? 1) - (node?.clientHeight ?? 1),
+      );
+      const scrollProgress = Math.min(
+        100,
+        Math.round(((node?.scrollTop ?? 0) / maxScroll) * 100),
+      );
+      void saveStoryProgress(story._id, accessToken, {
+        chapterNumber,
+        scrollProgress,
+        markCompleted: completed,
+      }).catch(() => {});
+    },
+    [accessToken, chapter, chapterNumber, story],
+  );
+
+  useEffect(() => {
+    const onAudioEnded = (event: Event) => {
+      const endedTrack = (event as CustomEvent<{ url?: string }>).detail;
+      if (chapter?.audioUrl && endedTrack?.url === chapter.audioUrl)
+        saveProgress(true);
+    };
+    window.addEventListener("story-audio-ended", onAudioEnded);
+    return () => window.removeEventListener("story-audio-ended", onAudioEnded);
+  }, [chapter?.audioUrl, saveProgress]);
+
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article || !accessToken) return;
+    const onScroll = () => {
+      const now = Date.now();
+      if (now - lastProgressAt.current > 10_000) {
+        lastProgressAt.current = now;
+        saveProgress();
+      }
+    };
+    article.addEventListener("scroll", onScroll, { passive: true });
+    return () => article.removeEventListener("scroll", onScroll);
+  }, [accessToken, saveProgress]);
+
+  const orderedChapters = useMemo(
+    () => [...chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
+    [chapters],
+  );
+  const translatedParagraphs = useMemo(() => {
+    const groups: Array<{ tokens: IStoryToken[]; translation: string }> = [];
+    let current: IStoryToken[] = [];
+    const flush = () => {
+      if (!current.length) return;
+      const index = groups.length;
+      groups.push({
+        tokens: current,
+        translation:
+          current.find((token) => token.sentenceMeaningEn)?.sentenceMeaningEn ??
+          chapter?.sentences?.[index]?.translation ??
+          "",
+      });
+      current = [];
+    };
+    for (const token of chapter?.tokens ?? []) {
+      if (token.isParagraphBreak) flush();
+      else current.push(token);
+    }
+    flush();
+    return groups;
+  }, [chapter]);
+  const previous = orderedChapters.find(
+    (item) => item.chapterNumber < chapterNumber,
+  );
+  const next = orderedChapters.find(
+    (item) => item.chapterNumber > chapterNumber,
+  );
+  const togglePlayback = () => {
+    if (!chapter?.audioUrl || !story) return;
+    if (audioTrack?.url === chapter.audioUrl) {
+      void toggleAudio().catch(() => toast.error("Audio could not be played."));
+      return;
+    }
+    void playTrack(
+      {
+        url: chapter.audioUrl,
+        storyTitle: story.titleEn,
+        chapterTitle: chapter.titleEn,
+        chapterLabel: `Chapter ${chapterNumber}`,
+        href: storyChapterPath(story, chapter),
+      },
+      settings.playbackRate,
+    ).catch(() => toast.error("Audio could not be played."));
+  };
+  const selectWord = useCallback((token: IStoryToken) => {
+    if (token.isWord) {
+      const requestId = ++vocabularyLookupSequence.current;
+      setSelectedToken(token);
+      setVocabularyMeaning("");
+      setSaved(false);
+      void lookupCourseVocabulary(token.hanzi).then((vocabulary) => {
+        if (requestId === vocabularyLookupSequence.current)
+          setVocabularyMeaning(vocabulary?.meaning ?? "");
+      });
+    }
+  }, []);
+  const saveWord = async () => {
+    if (!selectedToken) return;
+    try {
+      const added = await addMyWord(
+        useLearnerAuthStore.getState().user?._id ?? null,
+        selectedToken.hanzi,
+      );
+      setSaved(true);
+      toast.success(added ? "Saved to My Words" : "Already in My Words");
+    } catch {
+      toast.error("Could not save this word.");
+    }
+  };
+
+  if (loading)
+    return (
+      <div className="w-full animate-pulse px-1 py-6">
+        <div className="h-8 w-1/3 rounded bg-muted" />
+        <div className="mt-6 h-[65vh] rounded-md bg-muted" />
+      </div>
+    );
+  if (error || !story || !chapter)
+    return (
+      <main className="w-full px-1 py-12 text-center">
+        <BookOpen className="mx-auto text-muted-foreground" size={38} />
+        <h1 className="mt-4 text-2xl font-bold">Story unavailable</h1>
+        <p role="alert" className="mt-2 text-muted-foreground">
+          {error || "We couldn’t find this chapter."}
+        </p>
+        <Link
+          to="/stories"
+          className="mt-6 inline-flex rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground"
+        >
+          Back to stories
+        </Link>
+      </main>
+    );
+
+  return (
+    <main className="flex min-h-[calc(100dvh-12rem)] w-full min-w-0 flex-col py-2">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to={storyBasePath(story)}
+            aria-label="Back to story"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border hover:bg-muted"
+          >
+            <ArrowLeft size={18} />
+          </Link>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-muted-foreground">
+              {story.titleEn}
+            </p>
+            <h1 className="truncate font-bold">
+              {chapter.titleZh}{" "}
+              <span className="font-normal text-muted-foreground">
+                · Chapter {chapterNumber}
+              </span>
+            </h1>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setSettingsOpen((value) => !value)}
+            aria-expanded={settingsOpen}
+            className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
+          >
+            <Settings2 size={17} />
+            <span className="hidden sm:inline">Reader settings</span>
+          </button>
+          <button
+            onClick={() => setPodcastMode((value) => !value)}
+            className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold ${podcastMode ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted"}`}
+          >
+            <Headphones size={17} />
+            <span className="hidden sm:inline">Listen</span>
+          </button>
+        </div>
+      </header>
+      {settingsOpen ? (
+        <section
+          aria-label="Reader settings"
+          className="mt-4 grid gap-4 rounded-md border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <Setting label="Pinyin">
+            <select
+              value={settings.pinyinMode}
+              onChange={(e) =>
+                updateSettings({
+                  pinyinMode: e.target.value as typeof settings.pinyinMode,
+                })
+              }
+              className="reader-select"
+            >
+              <option value="off">Off</option>
+              <option value="smart">Smart</option>
+              <option value="all">Show all</option>
+            </select>
+          </Setting>
+          <Setting label="Text size">
+            <select
+              value={settings.fontSize}
+              onChange={(e) =>
+                updateSettings({
+                  fontSize: e.target.value as typeof settings.fontSize,
+                })
+              }
+              className="reader-select"
+            >
+              <option value="sm">Small</option>
+              <option value="md">Medium</option>
+              <option value="lg">Large</option>
+              <option value="xl">Extra large</option>
+            </select>
+          </Setting>
+          <Setting label="Playback speed">
+            <select
+              value={settings.playbackRate}
+              onChange={(e) =>
+                updateSettings({ playbackRate: Number(e.target.value) })
+              }
+              className="reader-select"
+            >
+              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate}×
+                </option>
+              ))}
+            </select>
+          </Setting>
+          <label className="flex items-center justify-between gap-3 text-sm font-semibold">
+            Tone colors
+            <input
+              type="checkbox"
+              checked={settings.toneColors}
+              onChange={(e) => updateSettings({ toneColors: e.target.checked })}
+              className="h-4 w-4 accent-primary"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-sm font-semibold">
+            Sentence translations
+            <input
+              type="checkbox"
+              checked={settings.showTranslation}
+              onChange={(e) =>
+                updateSettings({ showTranslation: e.target.checked })
+              }
+              className="h-4 w-4 accent-primary"
+            />
+          </label>
+        </section>
+      ) : null}
+      <div
+        className={`mt-5 grid min-h-0 flex-1 gap-5 ${podcastMode ? "" : "lg:grid-cols-[minmax(0,1fr)_17rem]"}`}
+      >
+        <section
+          className={`relative min-h-[55vh] overflow-hidden rounded-md border border-border bg-card ${podcastMode ? "grid place-items-center" : ""}`}
+        >
+          <article
+            ref={articleRef}
+            className={`${podcastMode ? "max-h-[62vh] w-full max-w-5xl overflow-y-auto px-5 py-8 text-center sm:px-12" : "h-[62vh] overflow-y-auto px-5 py-7 sm:px-8 sm:py-8"}`}
+          >
+            {!podcastMode ? (
+              <div className="mb-7 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                <span>
+                  HSK {story.hskLevel} · {chapter.wordCount ?? ""} words
+                </span>
+              </div>
+            ) : (
+              <p className="mb-4 text-xs font-bold uppercase tracking-[.2em] text-primary">
+                Now listening · Chapter {chapterNumber}
+              </p>
+            )}
+            <div
+              className={`leading-[2.4] tracking-wide ${SIZE_CLASS[settings.fontSize]} ${podcastMode ? "leading-[2.1]" : ""}`}
+            >
+              {settings.showTranslation && translatedParagraphs.length ? (
+                <div className="mx-auto max-w-4xl space-y-7 text-left">
+                  {translatedParagraphs.map((paragraph, index) => (
+                    <section key={`paragraph-${index}`}>
+                      <p
+                        className={`leading-[2.4] tracking-wide ${SIZE_CLASS[settings.fontSize]}`}
+                      >
+                        {paragraph.tokens.map((token) => (
+                          <Token
+                            key={token.index}
+                            token={token}
+                            settings={settings}
+                            hskLevel={story.hskLevel}
+                            active={activeToken === token.index}
+                            onSelect={selectWord}
+                          />
+                        ))}
+                      </p>
+                      {paragraph.translation ? (
+                        <p className="mt-2 border-l-2 border-primary/30 pl-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                          {paragraph.translation}
+                        </p>
+                      ) : null}
+                    </section>
+                  ))}
+                </div>
+              ) : chapter.tokens.length ? (
+                chapter.tokens.map((token) =>
+                  token.isParagraphBreak ? (
+                    <span key={token.index} className="block h-7" />
+                  ) : (
+                    <Token
+                      key={token.index}
+                      token={token}
+                      settings={settings}
+                      hskLevel={story.hskLevel}
+                      active={activeToken === token.index}
+                      onSelect={selectWord}
+                    />
+                  ),
+                )
+              ) : (
+                chapter.rawText.split(/\n+/).map((line, index) => (
+                  <span key={index} className="mb-5 block">
+                    {line}
+                  </span>
+                ))
+              )}
+            </div>
+            {chapter.audioUrl ? null : (
+              <p className="mt-8 text-center text-sm text-muted-foreground">
+                Audio hasn’t been added to this chapter yet.
+              </p>
+            )}
+          </article>
+          {selectedToken ? (
+            <div
+              role="dialog"
+              aria-label={`Word ${selectedToken.hanzi}`}
+              className="absolute bottom-4 left-1/2 z-10 w-[min(25rem,calc(100%-2rem))] -translate-x-1/2 rounded-md border border-border bg-background p-4 shadow-xl"
+            >
+              <button
+                aria-label="Close word"
+                onClick={() => setSelectedToken(null)}
+                className="absolute right-3 top-3 rounded p-1 text-muted-foreground hover:bg-muted"
+              >
+                <X size={16} />
+              </button>
+              <div className="flex items-start gap-4 pr-5">
+                <div>
+                  <p className="text-3xl font-bold">{selectedToken.hanzi}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {selectedToken.pinyin}
+                  </p>
+                </div>
+                {vocabularyMeaning ? (
+                  <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                    HSK vocabulary
+                  </span>
+                ) : null}
+              </div>
+              <div
+                className="mt-3 min-h-10 text-sm text-muted-foreground"
+                aria-live="polite"
+              >
+                {vocabularyMeaning}
+              </div>
+              <div className="mt-4 flex gap-2">
+                <button
+                  onClick={() => void saveWord()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground"
+                >
+                  {saved ? <Check size={15} /> : <BookmarkPlus size={15} />}{" "}
+                  {saved ? "Saved" : "Save word"}
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </section>
+        {!podcastMode ? (
+          <aside className="hidden rounded-md border border-border bg-card p-4 lg:block">
+            <p className="text-xs font-bold uppercase tracking-[.16em] text-muted-foreground">
+              In this story
+            </p>
+            <h2 className="mt-1 text-lg font-bold">{story.titleEn}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {story.titleZh}
+            </p>
+            <div className="mt-5 space-y-2">
+              {orderedChapters.map((item) => (
+                <button
+                  key={item._id}
+                  onClick={() => navigate(storyChapterPath(story, item))}
+                  className={`flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm ${item.chapterNumber === chapterNumber ? "bg-primary/10 font-bold text-primary" : "hover:bg-muted"}`}
+                >
+                  <span className="truncate">
+                    {item.chapterNumber}. {item.titleEn}
+                  </span>
+                  {item.chapterNumber === chapterNumber ? (
+                    <Volume2 size={15} />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </aside>
+        ) : null}
+      </div>
+      <footer className="mt-4 rounded-md border border-border bg-card px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={togglePlayback}
+            disabled={!chapter.audioUrl}
+            aria-label={readerPlaying ? "Pause audio" : "Play audio"}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
+          >
+            {readerPlaying ? (
+              <Pause size={19} fill="currentColor" />
+            ) : (
+              <Play size={19} fill="currentColor" />
+            )}
+          </button>
+          <input
+            aria-label="Audio position"
+            type="range"
+            min="0"
+            max={readerDuration || 1}
+            step="0.1"
+            value={Math.min(readerTime, readerDuration || readerTime)}
+            disabled={!isCurrentAudio}
+            onChange={(event) => {
+              const nextTime = Number(event.target.value);
+              if (isCurrentAudio) seekAudio(nextTime);
+            }}
+            className="min-w-0 flex-1 accent-primary"
+          />
+          <span className="hidden min-w-[5.5rem] text-right text-xs tabular-nums text-muted-foreground sm:block">
+            {formatTime(readerTime)} / {formatTime(readerDuration)}
+          </span>
+          <select
+            aria-label="Playback speed"
+            value={settings.playbackRate}
+            onChange={(event) => {
+              updateSettings({ playbackRate: Number(event.target.value) });
+              setAudioRate(Number(event.target.value));
+            }}
+            className="rounded-lg border border-border bg-background px-2 py-2 text-sm"
+          >
+            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
+              <option key={rate} value={rate}>
+                {rate}×
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="mt-3 flex items-center justify-between">
+          <button
+            disabled={!previous}
+            onClick={() =>
+              previous && navigate(storyChapterPath(story, previous))
+            }
+            className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
+          >
+            <ChevronLeft size={17} />
+            Previous
+          </button>
+          <span className="text-xs text-muted-foreground">
+            {chapterNumber} of {orderedChapters.length || story.totalChapters}
+          </span>
+          <button
+            disabled={!next}
+            onClick={() => {
+              saveProgress(true);
+              if (next) navigate(storyChapterPath(story, next));
+            }}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline disabled:opacity-40"
+          >
+            Next chapter
+            <ChevronRight size={17} />
+          </button>
+        </div>
+      </footer>
+      <style>{`.reader-select{width:100%;border-radius:.75rem;border:1px solid var(--border);background:var(--background);color:var(--foreground);padding:.65rem .75rem;font-weight:500}.reader-select option{background:var(--card);color:var(--card-foreground)}`}</style>
+    </main>
+  );
+}
+function Setting({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="grid gap-2 text-sm font-semibold">
+      {label}
+      {children}
+    </label>
+  );
+}
+const Token = memo(function Token({
+  token,
+  settings,
+  hskLevel,
+  active,
+  onSelect,
+}: {
+  token: IStoryToken;
+  settings: ReaderSettings;
+  hskLevel: number;
+  active: boolean;
+  onSelect: (token: IStoryToken) => void;
+}) {
+  const showPinyin =
+    token.isWord &&
+    (settings.pinyinMode === "all" ||
+      (settings.pinyinMode === "smart" &&
+        (token.hskLevel == null || token.hskLevel > hskLevel)));
+  return (
+    <button
+      type="button"
+      data-story-token={token.index}
+      onClick={() => onSelect(token)}
+      className={`relative inline-flex min-w-[.5em] flex-col items-center rounded-lg px-[.04em] text-left align-bottom transition-colors ${token.isWord ? "cursor-pointer hover:bg-primary/10" : "cursor-default"} ${active ? "bg-amber-300/60 text-amber-950 ring-2 ring-amber-400/70" : ""}`}
+    >
+      {showPinyin ? (
+        <span className="mb-[-.2em] whitespace-nowrap text-[.32em] leading-tight text-muted-foreground">
+          {token.pinyin}
+        </span>
+      ) : null}
+      <span
+        className={
+          settings.toneColors && token.tones.length
+            ? TONE_CLASS[token.tones[0] ?? 5]
+            : ""
+        }
+      >
+        {token.hanzi}
+      </span>
+    </button>
+  );
+});
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+}

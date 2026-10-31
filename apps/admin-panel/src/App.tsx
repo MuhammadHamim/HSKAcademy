@@ -30,6 +30,7 @@ const UsersPage = lazy(() => import("@/pages/UsersPage"));
 const FeedbackPage = lazy(() => import("@/pages/FeedbackPage"));
 const ActivityPage = lazy(() => import("@/pages/ActivityPage"));
 const AnnouncementsPage = lazy(() => import("@/pages/AnnouncementsPage"));
+const StoriesPage = lazy(() => import("@/pages/StoriesPage"));
 
 function RouteLoadingFallback() {
   return (
@@ -97,6 +98,10 @@ const router = createBrowserRouter([
           {
             path: "/readings",
             element: withSuspense(<ReadingsPage />),
+          },
+          {
+            path: "/stories",
+            element: withSuspense(<StoriesPage />),
           },
           {
             path: "/readings/audio",

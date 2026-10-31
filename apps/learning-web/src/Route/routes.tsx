@@ -33,6 +33,9 @@ import {
   VocabularyListPage,
   VocabGymPage,
   VocabGymPracticePage,
+  StoriesPage,
+  StoryDetailPage,
+  StoryReaderPage,
 } from "@/Route/lazy-pages";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { requireLearnerAuth } from "@/features/auth/services/require-learner-auth";
@@ -153,6 +156,30 @@ export const routes: RouteObject[] = [
         element: (
           <SuspenseWrapper variant="courses">
             <CoursesPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "stories",
+        element: (
+          <SuspenseWrapper variant="courses">
+            <StoriesPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "stories/:hskLevel/:slug/:chapterSlug",
+        element: (
+          <SuspenseWrapper variant="lesson">
+            <StoryReaderPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "stories/:hskLevel/:slug",
+        element: (
+          <SuspenseWrapper variant="course">
+            <StoryDetailPage />
           </SuspenseWrapper>
         ),
       },

@@ -58,6 +58,7 @@ const NAV_SECTIONS: NavSection[] = [
           { to: "/readings/audio", label: "Audio Assignment" },
         ],
       },
+      { to: "/stories", label: "Stories" },
       { to: "/lessons/audio", label: "Lesson Audio" },
       {
         to: "/vocabulary",
@@ -111,6 +112,7 @@ const ADMIN_ROUTE_PRELOADERS: Record<string, () => Promise<unknown>> = {
   "/lessons": () => import("@/pages/LessonsPage"),
   "/lessons/audio": () => import("@/pages/LessonsAudioPage"),
   "/readings": () => import("@/pages/ReadingsPage"),
+  "/stories": () => import("@/pages/StoriesPage"),
   "/readings/audio": () => import("@/pages/ReadingsAudioPage"),
   "/vocabulary": () => import("@/pages/VocabularyPage"),
   "/grammar": () => import("@/pages/GrammarPage"),

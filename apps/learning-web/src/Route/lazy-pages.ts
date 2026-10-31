@@ -22,3 +22,6 @@ export const VocabGymPage = lazy(() => import("@/pages/VocabGymPage"));
 export const VocabGymPracticePage = lazy(
   () => import("@/pages/VocabGymPracticePage"),
 );
+export const StoriesPage = lazy(() => import("@/pages/StoriesPage"));
+export const StoryDetailPage = lazy(() => import("@/pages/StoryDetailPage"));
+export const StoryReaderPage = lazy(() => import("@/pages/StoryReaderPage"));

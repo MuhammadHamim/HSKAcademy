@@ -95,6 +95,58 @@ service cloud.firestore {
         );
     }
 
+    function hasValidStoryShape(data) {
+      return data.slug is string
+        && data.slug.size() > 0 && data.slug.size() <= 120
+        && data.titleZh is string && data.titleZh.size() > 0 && data.titleZh.size() <= 120
+        && data.titleEn is string && data.titleEn.size() > 0 && data.titleEn.size() <= 160
+        && data.titlePinyin is string && data.titlePinyin.size() <= 240
+        && data.hskLevel is number && data.hskLevel >= 1 && data.hskLevel <= 9
+        && data.genre in ['slice-of-life', 'mystery', 'romance', 'sci-fi', 'historical', 'wuxia', 'adventure', 'horror', 'comedy', 'other']
+        && data.description is string && data.description.size() <= 2000
+        && (!('descriptionZh' in data) || (data.descriptionZh is string && data.descriptionZh.size() <= 2000))
+        && (!('difficultyNote' in data) || (data.difficultyNote is string && data.difficultyNote.size() <= 500))
+        && (!('readingTimeMinutes' in data) || (data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 600))
+        && data.totalChapters is number && data.totalChapters >= 0 && data.totalChapters <= 200
+        && (data.publishStatus == 'draft' || data.totalChapters >= 1)
+        && data.publishStatus in ['draft', 'published']
+        && data.tags is list && data.tags.size() <= 30
+        && data.isFeatured is bool
+        && data.createdAt is string && data.updatedAt is string
+        && data.keys().hasOnly(['slug', 'titleZh', 'titleEn', 'titlePinyin', 'hskLevel', 'genre', 'description', 'descriptionZh', 'totalChapters', 'publishStatus', 'tags', 'isFeatured', 'difficultyNote', 'readingTimeMinutes', 'createdAt', 'updatedAt']);
+    }
+
+    function hasValidStoryChapterShape(data, storyId, chapterId) {
+      return data.story == storyId
+        && data.chapterNumber is number && data.chapterNumber >= 1 && data.chapterNumber <= 200
+        && data.titleZh is string && data.titleZh.size() > 0 && data.titleZh.size() <= 120
+        && data.titleEn is string && data.titleEn.size() > 0 && data.titleEn.size() <= 160
+        && data.slug is string && data.slug.size() <= 120
+        && data.rawText is string && data.rawText.size() <= 12000
+        && data.tokens is list && data.tokens.size() <= 2500
+        && data.sentences is list && data.sentences.size() <= 100
+        && data.publishStatus in ['draft', 'published']
+        && data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 12000
+        && (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 2000))
+        && (!('audioDurationMs' in data) || (data.audioDurationMs is number && data.audioDurationMs >= 0))
+        && (!('readingTimeMinutes' in data) || (data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 600))
+        && (!('tokensProcessedAt' in data) || data.tokensProcessedAt is string)
+        && (!('wordTimings' in data) || (data.wordTimings is list && data.wordTimings.size() <= 2500))
+        && data.createdAt is string && data.updatedAt is string
+        && data.keys().hasOnly(['story', 'chapterNumber', 'titleZh', 'titleEn', 'titlePinyin', 'slug', 'rawText', 'sentences', 'tokens', 'tokensProcessedAt', 'audioUrl', 'audioDurationMs', 'wordTimings', 'timingSource', 'publishStatus', 'readingTimeMinutes', 'wordCount', 'createdAt', 'updatedAt']);
+    }
+
+    function hasValidStoryProgress(data, userId, storyId) {
+      return data.userId == userId
+        && data.story == storyId
+        && data.lastChapterNumber is number && data.lastChapterNumber >= 1
+        && data.completedChapterNumbers is list && data.completedChapterNumbers.size() <= 300
+        && data.scrollProgressByChapter is map
+        && data.lastReadAt is string
+        && data.totalReadingTimeMs is number && data.totalReadingTimeMs >= 0
+        && data.keys().hasOnly(['userId', 'story', 'lastChapterNumber', 'completedChapterNumbers', 'scrollProgressByChapter', 'lastReadAt', 'totalReadingTimeMs']);
+    }
+
     function hasValidFeedbackShape(data) {
       return data.user is string
         && data.userName is string
@@ -138,6 +190,25 @@ service cloud.firestore {
         && hasValidSupportMessageShape(data.messages[0])
         && (data.createdAt is timestamp || data.createdAt is string)
         && (data.updatedAt is timestamp || data.updatedAt is string);
+    }
+
+    match /stories/{storyId} {
+      allow read: if resource.data.publishStatus == 'published' || isContentManager();
+      allow create: if isContentManager() && hasValidStoryShape(request.resource.data);
+      allow update: if isContentManager() && hasValidStoryShape(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isContentManager();
+
+      match /chapters/{chapterId} {
+        allow read: if (get(/databases/$(database)/documents/stories/$(storyId)).data.publishStatus == 'published'
+          && resource.data.publishStatus == 'published') || isContentManager();
+        allow create: if isContentManager() && hasValidStoryChapterShape(request.resource.data, storyId, chapterId);
+        allow update: if isContentManager() && hasValidStoryChapterShape(request.resource.data, storyId, chapterId)
+          && request.resource.data.story == resource.data.story
+          && request.resource.data.chapterNumber == resource.data.chapterNumber
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isContentManager();
+      }
     }
 
     match /courses/{courseId} {
@@ -232,6 +303,13 @@ service cloud.firestore {
 
       match /myWords/{wordId} {
         allow read, write: if isOwner(userId);
+      }
+
+      match /storyProgress/{storyId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId)
+          && hasValidStoryProgress(request.resource.data, userId, storyId);
+        allow delete: if isOwner(userId) || isAdmin();
       }
     }
 

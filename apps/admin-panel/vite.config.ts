@@ -50,9 +50,10 @@ export default defineConfig({
     },
   },
   resolve: {
+    dedupe: ["react", "react-dom"],
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
   },
-  server: { port: 5174, host: true },
+  server: { port: 5174, host: true, strictPort: true },
 });
