@@ -18,6 +18,7 @@ const TTS_DEFAULT_SOURCE = "admin-panel";
 const TTS_DEFAULT_PURPOSE = "generated-tts";
 const PROSODY_RATE_VOLUME_PATTERN = /^[+-]\d+(\.\d+)?%$/;
 const PROSODY_PITCH_PATTERN = /^[+-]\d+(\.\d+)?Hz$/i;
+const TTS_SYNTHESIS_TIMEOUT_MS = 20_000;
 
 type CloudinaryResourceType = "image" | "video" | "raw";
 
@@ -672,8 +673,27 @@ export class TtsAudioService {
     });
 
     try {
+      const synthesisStartedAt = Date.now();
+      console.info("[tts] provider synthesis started", {
+        voice,
+        textLength: text.length,
+      });
       const tts = new EdgeTTS(text, voice, { rate, volume, pitch });
-      const synthesisResult = await tts.synthesize();
+      let synthesisTimeout: ReturnType<typeof setTimeout> | undefined;
+      const synthesisResult = await Promise.race([
+        tts.synthesize(),
+        new Promise<never>((_, reject) => {
+          synthesisTimeout = setTimeout(
+            () => reject(new Error("Speech provider timed out after 20 seconds")),
+            TTS_SYNTHESIS_TIMEOUT_MS,
+          );
+        }),
+      ]).finally(() => {
+        if (synthesisTimeout) clearTimeout(synthesisTimeout);
+      });
+      console.info("[tts] provider synthesis completed", {
+        durationMs: Date.now() - synthesisStartedAt,
+      });
       const audioArrayBuffer = await synthesisResult.audio.arrayBuffer();
       const buffer = Buffer.from(audioArrayBuffer);
 
@@ -726,11 +746,18 @@ export class TtsAudioService {
     });
 
     try {
+      const uploadStartedAt = Date.now();
+      console.info("[tts] Cloudinary upload started", {
+        bytes: audioBuffer.byteLength,
+      });
       const uploaded = await this.uploadAudioBuffer({
         publicId,
         tags,
         buffer: audioBuffer,
         overwrite: params.overwrite,
+      });
+      console.info("[tts] Cloudinary upload completed", {
+        durationMs: Date.now() - uploadStartedAt,
       });
       return toResponseFromSnapshot(uploaded);
     } catch (error) {

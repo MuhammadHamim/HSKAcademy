@@ -115,6 +115,10 @@ export const requireAuth = async (
   _res: Response,
   next: NextFunction,
 ): Promise<void> => {
+  const isSynthesisRequest =
+    req.method === "POST" &&
+    `${req.baseUrl}${req.path}` === "/api/v1/media/synthesize";
+  const authStartedAt = Date.now();
   try {
     const token = extractAccessTokenFromRequest(
       req as unknown as {
@@ -128,10 +132,23 @@ export const requireAuth = async (
     }
 
     const auth = getFirebaseAdminAuth();
+    const tokenVerificationStartedAt = Date.now();
     const decoded = await auth.verifyIdToken(token, true);
+    if (isSynthesisRequest) {
+      console.info("[tts] Firebase token verification completed", {
+        durationMs: Date.now() - tokenVerificationStartedAt,
+      });
+    }
     const claims = decoded as unknown as Record<string, unknown>;
 
+    const roleResolutionStartedAt = Date.now();
     const role = await resolveAccessRole(decoded.uid, claims);
+    if (isSynthesisRequest) {
+      console.info("[tts] role resolution completed", {
+        durationMs: Date.now() - roleResolutionStartedAt,
+        role,
+      });
+    }
     const email = typeof decoded.email === "string" ? decoded.email : "";
     const name =
       typeof claims.name === "string" && claims.name.trim().length > 0
@@ -149,6 +166,12 @@ export const requireAuth = async (
 
     next();
   } catch (error) {
+    if (isSynthesisRequest) {
+      console.error("[tts] authentication failed", {
+        durationMs: Date.now() - authStartedAt,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
     if (error instanceof AppError) {
       next(error);
       return;
