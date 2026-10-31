@@ -108,7 +108,7 @@ export function SmartPinyinText({
           >
             {base}
             {showPinyin && syllables.length ? (
-              <rt className="select-none whitespace-nowrap text-[0.38em] font-normal leading-none text-muted-foreground">
+              <rt className="mb-[0.12em] select-none whitespace-nowrap text-[0.38em] font-normal leading-none text-muted-foreground">
                 {syllables.map((syllable, index) => (
                   <span
                     key={`${index}:${syllable}`}

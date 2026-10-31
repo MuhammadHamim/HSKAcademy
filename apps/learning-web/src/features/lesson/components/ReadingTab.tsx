@@ -327,7 +327,7 @@ export function ReadingTab({
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         <ContentVisibilityToggles
                           compact
-                          pinyinLabel="Smart pinyin"
+                          pinyinLabel="Pinyin"
                         />
                         <label className="inline-flex h-8 items-center gap-1 rounded-md border border-stone-200 bg-white px-2 text-xs font-semibold text-stone-700 dark:border-border dark:bg-card dark:text-foreground">
                           <span aria-hidden="true">A</span>

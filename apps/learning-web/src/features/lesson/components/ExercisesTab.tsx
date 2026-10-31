@@ -845,7 +845,7 @@ export function ExercisesTab({
         key === "showQuestion"
           ? questionToggleLabel
           : key === "showPinyin"
-            ? "Smart pinyin"
+            ? "Pinyin"
             : key === "showEnglish"
               ? "English"
               : "Answers";
