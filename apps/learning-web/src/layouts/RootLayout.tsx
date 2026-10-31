@@ -109,13 +109,6 @@ const RAIL_LINKS = [
     icon: BookText,
   },
   {
-    to: "/profile",
-    label: "Profile",
-    mobileLabel: "Profile",
-    hint: "Progress",
-    icon: UserRound,
-  },
-  {
     to: "/feedback",
     label: "My Feedback",
     mobileLabel: "Inbox",
