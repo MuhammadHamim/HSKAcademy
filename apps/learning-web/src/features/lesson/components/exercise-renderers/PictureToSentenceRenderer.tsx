@@ -545,6 +545,7 @@ export function PictureToSentenceRenderer({
                           rows={2}
                           placeholder="Type your sentence here"
                           className="hanzi-text w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-[1.15rem] leading-relaxed text-stone-900 shadow-sm outline-none transition focus:border-primary/65 focus:ring-2 focus:ring-primary/25 dark:border-border dark:bg-background dark:text-foreground"
+                          style={{ fontSize: "var(--exercise-hanzi-size, 26px)" }}
                         />
                       </div>
 

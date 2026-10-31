@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo } from "react";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { useExerciseSessionStore } from "@/stores/exerciseSession.store";
 import {
@@ -112,32 +112,16 @@ function fillSentenceWithAnswer(sentence: string, answerLabel: string): string {
   return `${trimmed} [${answerLabel}]`;
 }
 
-function renderSentenceWithBlank(sentence: string): ReactNode {
+function renderSentenceWithBlank(sentence: string): string {
   const trimmed = sentence.trim() || "-";
   const blankPattern = /_{2,}|（\s*）|\(\s*\)|\[\s*\]|【\s*】|□+/g;
   const parts = trimmed.split(blankPattern);
 
   if (parts.length === 1) {
-    return (
-      <>
-        {trimmed}{" "}
-        <span className="inline-flex min-w-20 items-center justify-center border-b-2 border-primary px-2 text-primary">
-          ______
-        </span>
-      </>
-    );
+    return `${trimmed} ______`;
   }
 
-  return parts.map((part, index) => (
-    <span key={`sentence-part:${index}`}>
-      {part}
-      {index < parts.length - 1 ? (
-        <span className="mx-1 inline-flex min-w-20 items-center justify-center border-b-2 border-primary px-2 text-primary">
-          ______
-        </span>
-      ) : null}
-    </span>
-  ));
+  return trimmed.replace(blankPattern, " ______ ");
 }
 
 export function FillTheBlanksPractice({
@@ -434,7 +418,7 @@ export function FillTheBlanksPractice({
                 >
                   {renderSentenceWithBlank(question.sentenceZh ?? "-")}
                 </LocalizedTextStack.Chinese>
-                <LocalizedTextStack.Pinyin>
+                <LocalizedTextStack.Pinyin visible={visibility.showPinyin}>
                   {questionSupplementaryLines[0]}
                 </LocalizedTextStack.Pinyin>
                 <LocalizedTextStack.English>

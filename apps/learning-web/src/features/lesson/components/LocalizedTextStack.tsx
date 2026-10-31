@@ -173,7 +173,9 @@ function getSmartPinyinContext(children: ReactNode): SmartPinyinContextValue {
   return {
     hasPinyin: true,
     pinyinText,
-    showPinyin: props.visible !== false && Boolean(pinyinText.trim()),
+    showPinyin:
+      props.visible !== false &&
+      (Boolean(pinyinText.trim()) || props.visible === true),
   };
 }
 

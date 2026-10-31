@@ -279,7 +279,7 @@ function RailLink({
       }}
       className={({ isActive }) =>
         [
-          "group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-base font-medium transition-colors duration-200",
+          "group relative flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-base font-medium transition-colors duration-200",
           isActive
             ? "bg-muted font-semibold text-foreground shadow-sm"
             : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -295,6 +295,11 @@ function RailLink({
           </span>
         ) : null}
       </span>
+      {item.to === "/stories" ? (
+        <span className="absolute -right-1 -top-1 rounded-full border border-card bg-primary px-1.5 py-0.5 text-[9px] font-black uppercase leading-none text-primary-foreground shadow-sm">
+          New
+        </span>
+      ) : null}
     </NavLink>
   );
 }
@@ -338,6 +343,11 @@ function MobileRailLink({
           className="absolute right-1 top-0.5 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-4 text-white shadow-sm ring-2 ring-card"
         >
           {unreadCount > 9 ? "9+" : unreadCount}
+        </span>
+      ) : null}
+      {item.to === "/stories" ? (
+        <span className="absolute -right-0.5 -top-0.5 rounded-full border border-card bg-primary px-1 py-0.5 text-[8px] font-black uppercase leading-none text-primary-foreground shadow-sm">
+          New
         </span>
       ) : null}
     </NavLink>
