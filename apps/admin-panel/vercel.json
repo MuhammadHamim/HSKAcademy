@@ -26,7 +26,7 @@
   "rewrites": [
     {
       "source": "/backend-api/:path*",
-      "destination": "https://hsk-academy-backend.vercel.app/:path*"
+      "destination": "https://hskbackend.vercel.app/:path*"
     },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
