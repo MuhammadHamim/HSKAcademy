@@ -86,12 +86,15 @@ export function SmartPinyinText({
           return toneColors && tone ? (
             <span
               key={`${segmentIndex}:${index}:${character}`}
-              className={getToneTextClass(tone)}
+              className={`font-[inherit] ${getToneTextClass(tone)}`}
             >
               {character}
             </span>
           ) : (
-            <span key={`${segmentIndex}:${index}:${character}`}>
+            <span
+              key={`${segmentIndex}:${index}:${character}`}
+              className="font-[inherit]"
+            >
               {character}
             </span>
           );

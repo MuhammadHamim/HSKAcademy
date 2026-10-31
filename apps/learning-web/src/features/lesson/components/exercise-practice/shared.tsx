@@ -94,7 +94,7 @@ function enforceExerciseChineseTypography(className?: string): string {
   return joinClasses(
     "hanzi-text select-text",
     resolved,
-    "font-medium !leading-[1.6]",
+    "font-medium !leading-[1.7]",
     hasColorToken ? undefined : "text-stone-900 dark:text-foreground",
     hasAtLeast2xl ? undefined : "text-[1.625rem]",
   );
