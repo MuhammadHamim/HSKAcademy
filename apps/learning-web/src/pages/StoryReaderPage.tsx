@@ -93,6 +93,7 @@ export default function StoryReaderPage() {
   const [vocabularyEntry, setVocabularyEntry] =
     useState<CourseVocabulary | null>(null);
   const [vocabularyLoading, setVocabularyLoading] = useState(false);
+  const [vocabularyError, setVocabularyError] = useState("");
   const [saved, setSaved] = useState(false);
   const [podcastMode, setPodcastMode] = useState(false);
   const activeTokenRef = useRef<number | null>(null);
@@ -118,6 +119,7 @@ export default function StoryReaderPage() {
     setSelectedToken(null);
     setVocabularyEntry(null);
     setVocabularyLoading(false);
+    setVocabularyError("");
     setLoading(true);
     setError("");
     setStory(null);
@@ -288,6 +290,7 @@ export default function StoryReaderPage() {
         const requestId = ++vocabularyLookupSequence.current;
         setSelectedToken(token);
         setVocabularyEntry(null);
+        setVocabularyError("");
         setVocabularyLoading(true);
         setSaved(false);
         void lookupCourseVocabulary(
@@ -297,6 +300,15 @@ export default function StoryReaderPage() {
           .then((vocabulary) => {
             if (requestId === vocabularyLookupSequence.current)
               setVocabularyEntry(vocabulary);
+          })
+          .catch((error: unknown) => {
+            if (requestId === vocabularyLookupSequence.current) {
+              setVocabularyError(
+                error instanceof Error
+                  ? error.message
+                  : "Vocabulary could not be loaded.",
+              );
+            }
           })
           .finally(() => {
             if (requestId === vocabularyLookupSequence.current)
@@ -420,11 +432,11 @@ export default function StoryReaderPage() {
         className={`mt-4 grid flex-1 gap-4 ${podcastMode ? "" : "lg:grid-cols-[minmax(0,1fr)_15rem]"}`}
       >
         <section
-          className={`relative min-h-[calc(100dvh-17rem)] rounded-md border border-border bg-card ${podcastMode ? "grid place-items-center" : ""}`}
+          className={`relative h-[calc(100dvh-15rem)] min-h-[18rem] rounded-md border border-border bg-card ${podcastMode ? "grid place-items-center" : ""}`}
         >
           <article
             ref={articleRef}
-            className={`${podcastMode ? "w-full max-w-5xl px-5 py-8 text-center sm:px-12" : "w-full px-5 py-7 text-center sm:px-8 sm:py-8"}`}
+            className={`${podcastMode ? "h-full w-full max-w-5xl overflow-y-auto overscroll-contain px-5 py-8 text-center sm:px-12" : "h-full w-full overflow-y-auto overscroll-contain px-5 py-7 text-center sm:px-8 sm:py-8"}`}
           >
             {!podcastMode ? (
               <div className="mb-7 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground">
@@ -501,7 +513,7 @@ export default function StoryReaderPage() {
             <div
               role="dialog"
               aria-label={`Word ${selectedToken.hanzi}`}
-              className="absolute bottom-4 left-1/2 z-10 w-[min(25rem,calc(100%-2rem))] -translate-x-1/2 rounded-md border border-border bg-background p-4 shadow-xl"
+              className="fixed bottom-[7.25rem] left-1/2 z-[70] max-h-[min(18rem,calc(100dvh-9rem))] w-[min(25rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-md border border-border bg-background p-4 shadow-xl lg:bottom-10"
             >
               <button
                 aria-label="Close word"
@@ -531,6 +543,10 @@ export default function StoryReaderPage() {
               >
                 {vocabularyLoading ? (
                   <span>Searching all HSK vocabulary…</span>
+                ) : vocabularyError ? (
+                  <span className="text-destructive">
+                    Vocabulary lookup failed: {vocabularyError}
+                  </span>
                 ) : vocabularyEntry?.matches.length ? (
                   <div className="space-y-2">
                     {vocabularyEntry.matches.map((match) => (
