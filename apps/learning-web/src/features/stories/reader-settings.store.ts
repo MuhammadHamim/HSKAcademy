@@ -4,14 +4,31 @@ import type { ReaderSettings } from "./types";
 const KEY = "hsk-story-reader-settings:v1";
 const DEFAULTS: ReaderSettings = {
   pinyinMode: "off",
-  fontSize: "lg",
+  fontSizePx: 36,
   toneColors: false,
   showTranslation: false,
   playbackRate: 1,
 };
 function readSettings(): ReaderSettings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+    const stored = JSON.parse(
+      localStorage.getItem(KEY) || "{}",
+    ) as Partial<ReaderSettings> & { fontSize?: string };
+    const legacySizes: Record<string, number> = {
+      sm: 24,
+      md: 30,
+      lg: 36,
+      xl: 48,
+    };
+    return {
+      ...DEFAULTS,
+      ...stored,
+      fontSizePx: Number(
+        stored.fontSizePx ??
+          legacySizes[stored.fontSize ?? ""] ??
+          DEFAULTS.fontSizePx,
+      ),
+    };
   } catch {
     return DEFAULTS;
   }
@@ -28,7 +45,7 @@ export const useReaderSettings = create<ReaderStore>((set) => ({
         KEY,
         JSON.stringify({
           pinyinMode: next.pinyinMode,
-          fontSize: next.fontSize,
+          fontSizePx: next.fontSizePx,
           toneColors: next.toneColors,
           showTranslation: next.showTranslation,
           playbackRate: next.playbackRate,

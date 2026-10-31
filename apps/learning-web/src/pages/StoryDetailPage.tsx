@@ -61,6 +61,17 @@ export default function StoryDetailPage() {
         <ArrowLeft size={17} />
         All stories
       </Link>
+      <span className="mx-2 text-muted-foreground">/</span>
+      <Link
+        to={`/stories/hsk-${story.hskLevel}`}
+        className="text-sm font-semibold text-muted-foreground hover:text-foreground"
+      >
+        HSK {story.hskLevel}
+      </Link>
+      <span className="mx-2 text-muted-foreground">/</span>
+      <span className="text-sm font-semibold text-foreground">
+        {story.titleEn}
+      </span>
       <section className="mt-4 grid overflow-hidden rounded-md border border-border bg-card md:grid-cols-[.7fr_1.3fr]">
         <div
           className={`relative grid min-h-56 place-items-center overflow-hidden bg-gradient-to-br ${storyCoverTheme(story.slug)} md:min-h-80`}

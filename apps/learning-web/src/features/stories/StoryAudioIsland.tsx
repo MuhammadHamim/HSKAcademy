@@ -1,9 +1,10 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { Pause, Play, X } from "lucide-react";
 import { toast } from "sonner";
 import { useStoryAudioStore } from "./story-audio.store";
 
 export function StoryAudioIsland() {
+  const location = useLocation();
   const track = useStoryAudioStore((state) => state.track);
   const playing = useStoryAudioStore((state) => state.playing);
   const currentTime = useStoryAudioStore((state) => state.currentTime);
@@ -12,7 +13,7 @@ export function StoryAudioIsland() {
   const seek = useStoryAudioStore((state) => state.seek);
   const stop = useStoryAudioStore((state) => state.stop);
 
-  if (!track) return null;
+  if (!track || location.pathname === track.href.split("?")[0]) return null;
 
   return (
     <aside

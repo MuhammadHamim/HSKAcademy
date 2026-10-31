@@ -98,7 +98,7 @@ export interface IStoryProgress {
 
 export interface ReaderSettings {
   pinyinMode: "off" | "smart" | "all";
-  fontSize: "sm" | "md" | "lg" | "xl";
+  fontSizePx: number;
   toneColors: boolean;
   showTranslation: boolean;
   playbackRate: number;

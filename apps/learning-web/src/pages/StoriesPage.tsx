@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import { BookOpen, Search, SlidersHorizontal } from "lucide-react";
 import { listStories } from "@/features/stories/story.service";
 import { STORY_GENRES, type IStory } from "@/features/stories/types";
@@ -7,8 +7,10 @@ import { storyCoverTheme } from "@/features/stories/story-cover";
 import { storyBasePath } from "@/features/stories/story-path";
 
 export default function StoriesPage() {
+  const { hskLevel: levelParam } = useParams();
+  const routeLevel = Number(levelParam?.match(/^hsk-(\d+)$/)?.[1] ?? 0);
   const [stories, setStories] = useState<IStory[]>([]);
-  const [level, setLevel] = useState("");
+  const [level, setLevel] = useState(routeLevel ? String(routeLevel) : "");
   const [genre, setGenre] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -40,12 +42,29 @@ export default function StoriesPage() {
       active = false;
     };
   }, [level, genre, search]);
+  useEffect(() => {
+    setLevel(routeLevel ? String(routeLevel) : "");
+  }, [routeLevel]);
   const featured = useMemo(
     () => stories.filter((story) => story.isFeatured),
     [stories],
   );
   return (
     <main className="w-full min-w-0 py-2">
+      {routeLevel ? (
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-3 flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <Link to="/stories" className="hover:text-foreground">
+            All stories
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="font-semibold text-foreground">
+            HSK {routeLevel}
+          </span>
+        </nav>
+      ) : null}
       <section className="relative overflow-hidden rounded-md border border-border bg-card px-5 py-7 text-foreground shadow-sm sm:px-7 sm:py-8">
         <div className="absolute -right-16 -top-28 h-80 w-80 rounded-full border-[40px] border-white/5" />
         <p className="mb-2 text-xs font-bold uppercase tracking-[.16em] text-primary">
@@ -81,11 +100,18 @@ export default function StoriesPage() {
           <select
             value={level}
             onChange={(event) => setLevel(event.target.value)}
-            className="min-w-28 bg-transparent py-3 outline-none"
+            className="min-w-28 bg-transparent py-3 text-foreground outline-none [color-scheme:light] dark:[color-scheme:dark]"
           >
             <option value="">All levels</option>
             {Array.from({ length: 9 }, (_, index) => (
-              <option key={index + 1} value={index + 1}>
+              <option
+                key={index + 1}
+                value={index + 1}
+                style={{
+                  backgroundColor: "var(--card)",
+                  color: "var(--card-foreground)",
+                }}
+              >
                 HSK {index + 1}
               </option>
             ))}
@@ -95,11 +121,18 @@ export default function StoriesPage() {
           aria-label="Genre"
           value={genre}
           onChange={(event) => setGenre(event.target.value)}
-          className="rounded-md border border-border bg-background px-3 py-2.5 outline-none"
+          className="rounded-md border border-border bg-background px-3 py-2.5 text-foreground outline-none [color-scheme:light] dark:[color-scheme:dark]"
         >
           <option value="">All genres</option>
           {STORY_GENRES.map((item) => (
-            <option key={item.value} value={item.value}>
+            <option
+              key={item.value}
+              value={item.value}
+              style={{
+                backgroundColor: "var(--card)",
+                color: "var(--card-foreground)",
+              }}
+            >
               {item.label}
             </option>
           ))}

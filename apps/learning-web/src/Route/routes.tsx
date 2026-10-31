@@ -168,6 +168,14 @@ export const routes: RouteObject[] = [
         ),
       },
       {
+        path: "stories/:hskLevel",
+        element: (
+          <SuspenseWrapper variant="courses">
+            <StoriesPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
         path: "stories/:hskLevel/:slug/:chapterSlug",
         element: (
           <SuspenseWrapper variant="lesson">

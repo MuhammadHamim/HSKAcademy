@@ -10,7 +10,6 @@ import {
   Headphones,
   Pause,
   Play,
-  Settings2,
   Volume2,
   X,
 } from "lucide-react";
@@ -22,6 +21,7 @@ import {
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useReaderSettings } from "@/features/stories/reader-settings.store";
 import { useStoryAudioStore } from "@/features/stories/story-audio.store";
+import { ExerciseStickyControlBar } from "@/features/lesson/components/ExerciseStickyControlBar";
 import { storyBasePath, storyChapterPath } from "@/features/stories/story-path";
 import {
   getChapter,
@@ -36,12 +36,6 @@ import type {
   ReaderSettings,
 } from "@/features/stories/types";
 
-const SIZE_CLASS = {
-  sm: "text-2xl",
-  md: "text-3xl",
-  lg: "text-4xl",
-  xl: "text-5xl",
-} as const;
 const TONE_CLASS: Record<number, string> = {
   1: "text-rose-600 dark:text-rose-400",
   2: "text-amber-600 dark:text-amber-400",
@@ -64,6 +58,7 @@ export default function StoryReaderPage() {
   const toggleAudio = useStoryAudioStore((state) => state.toggle);
   const seekAudio = useStoryAudioStore((state) => state.seek);
   const setAudioRate = useStoryAudioStore((state) => state.setRate);
+  const stopAudio = useStoryAudioStore((state) => state.stop);
   const [story, setStory] = useState<IStory | null>(null);
   const [chapter, setChapter] = useState<IStoryChapter | null>(null);
   const chapterNumber = chapter?.chapterNumber ?? 1;
@@ -74,7 +69,6 @@ export default function StoryReaderPage() {
   const [selectedToken, setSelectedToken] = useState<IStoryToken | null>(null);
   const [vocabularyMeaning, setVocabularyMeaning] = useState("");
   const [saved, setSaved] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [podcastMode, setPodcastMode] = useState(false);
   const activeTokenRef = useRef<number | null>(null);
   const vocabularyLookupSequence = useRef(0);
@@ -331,14 +325,6 @@ export default function StoryReaderPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setSettingsOpen((value) => !value)}
-            aria-expanded={settingsOpen}
-            className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
-          >
-            <Settings2 size={17} />
-            <span className="hidden sm:inline">Reader settings</span>
-          </button>
-          <button
             onClick={() => setPodcastMode((value) => !value)}
             className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold ${podcastMode ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted"}`}
           >
@@ -347,79 +333,47 @@ export default function StoryReaderPage() {
           </button>
         </div>
       </header>
-      {settingsOpen ? (
-        <section
-          aria-label="Reader settings"
-          className="mt-4 grid gap-4 rounded-md border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <Setting label="Pinyin">
-            <select
-              value={settings.pinyinMode}
-              onChange={(e) =>
+      <div className="sticky top-19 z-50 mt-2 sm:top-20">
+        <ExerciseStickyControlBar
+          toggles={[
+            {
+              id: "pinyin",
+              label:
+                settings.pinyinMode === "smart" ? "Pinyin · Smart" : "Pinyin",
+              checked: settings.pinyinMode !== "off",
+              onToggle: () =>
                 updateSettings({
-                  pinyinMode: e.target.value as typeof settings.pinyinMode,
-                })
-              }
-              className="reader-select"
-            >
-              <option value="off">Off</option>
-              <option value="smart">Smart</option>
-              <option value="all">Show all</option>
-            </select>
-          </Setting>
-          <Setting label="Text size">
-            <select
-              value={settings.fontSize}
-              onChange={(e) =>
-                updateSettings({
-                  fontSize: e.target.value as typeof settings.fontSize,
-                })
-              }
-              className="reader-select"
-            >
-              <option value="sm">Small</option>
-              <option value="md">Medium</option>
-              <option value="lg">Large</option>
-              <option value="xl">Extra large</option>
-            </select>
-          </Setting>
-          <Setting label="Playback speed">
-            <select
-              value={settings.playbackRate}
-              onChange={(e) =>
-                updateSettings({ playbackRate: Number(e.target.value) })
-              }
-              className="reader-select"
-            >
-              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
-                <option key={rate} value={rate}>
-                  {rate}×
-                </option>
-              ))}
-            </select>
-          </Setting>
-          <label className="flex items-center justify-between gap-3 text-sm font-semibold">
-            Tone colors
-            <input
-              type="checkbox"
-              checked={settings.toneColors}
-              onChange={(e) => updateSettings({ toneColors: e.target.checked })}
-              className="h-4 w-4 accent-primary"
-            />
-          </label>
-          <label className="flex items-center justify-between gap-3 text-sm font-semibold">
-            Sentence translations
-            <input
-              type="checkbox"
-              checked={settings.showTranslation}
-              onChange={(e) =>
-                updateSettings({ showTranslation: e.target.checked })
-              }
-              className="h-4 w-4 accent-primary"
-            />
-          </label>
-        </section>
-      ) : null}
+                  pinyinMode:
+                    settings.pinyinMode === "off"
+                      ? "smart"
+                      : settings.pinyinMode === "smart"
+                        ? "all"
+                        : "off",
+                }),
+            },
+            {
+              id: "translations",
+              label: "Translation",
+              checked: settings.showTranslation,
+              onToggle: () =>
+                updateSettings({ showTranslation: !settings.showTranslation }),
+            },
+            {
+              id: "tones",
+              label: "Tone colors",
+              checked: settings.toneColors,
+              onToggle: () =>
+                updateSettings({ toneColors: !settings.toneColors }),
+            },
+          ]}
+          textSizeControl={{
+            value: settings.fontSizePx,
+            min: 24,
+            max: 56,
+            onChange: (fontSizePx) => updateSettings({ fontSizePx }),
+          }}
+        />
+      </div>
       <div
         className={`mt-5 grid min-h-0 flex-1 gap-5 ${podcastMode ? "" : "lg:grid-cols-[minmax(0,1fr)_17rem]"}`}
       >
@@ -442,14 +396,16 @@ export default function StoryReaderPage() {
               </p>
             )}
             <div
-              className={`leading-[2.4] tracking-wide ${SIZE_CLASS[settings.fontSize]} ${podcastMode ? "leading-[2.1]" : ""}`}
+              className={`hanzi-text leading-[2.4] tracking-wide ${podcastMode ? "leading-[2.1]" : ""}`}
+              style={{ fontSize: `${settings.fontSizePx}px` }}
             >
               {settings.showTranslation && translatedParagraphs.length ? (
                 <div className="mx-auto max-w-4xl space-y-7 text-left">
                   {translatedParagraphs.map((paragraph, index) => (
                     <section key={`paragraph-${index}`}>
                       <p
-                        className={`leading-[2.4] tracking-wide ${SIZE_CLASS[settings.fontSize]}`}
+                        className="hanzi-text leading-[2.4] tracking-wide"
+                        style={{ fontSize: `${settings.fontSizePx}px` }}
                       >
                         {paragraph.tokens.map((token) => (
                           <Token
@@ -571,18 +527,18 @@ export default function StoryReaderPage() {
           </aside>
         ) : null}
       </div>
-      <footer className="mt-4 rounded-md border border-border bg-card px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-3">
+      <div className="sticky bottom-[5.25rem] z-40 mt-4 rounded-2xl border border-border/70 bg-card/95 px-3 py-2 shadow-lg backdrop-blur-xl lg:bottom-2 sm:px-4">
+        <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={togglePlayback}
             disabled={!chapter.audioUrl}
             aria-label={readerPlaying ? "Pause audio" : "Play audio"}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40 sm:h-10 sm:w-10"
           >
             {readerPlaying ? (
-              <Pause size={19} fill="currentColor" />
+              <Pause size={17} fill="currentColor" />
             ) : (
-              <Play size={19} fill="currentColor" />
+              <Play size={17} fill="currentColor" />
             )}
           </button>
           <input
@@ -599,7 +555,7 @@ export default function StoryReaderPage() {
             }}
             className="min-w-0 flex-1 accent-primary"
           />
-          <span className="hidden min-w-[5.5rem] text-right text-xs tabular-nums text-muted-foreground sm:block">
+          <span className="hidden min-w-[5rem] text-right text-xs tabular-nums text-muted-foreground sm:block">
             {formatTime(readerTime)} / {formatTime(readerDuration)}
           </span>
           <select
@@ -609,7 +565,7 @@ export default function StoryReaderPage() {
               updateSettings({ playbackRate: Number(event.target.value) });
               setAudioRate(Number(event.target.value));
             }}
-            className="rounded-lg border border-border bg-background px-2 py-2 text-sm"
+            className="rounded-full border border-border bg-background px-2 py-1.5 text-xs text-foreground [color-scheme:light] dark:[color-scheme:dark] sm:text-sm"
           >
             {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
               <option key={rate} value={rate}>
@@ -617,50 +573,46 @@ export default function StoryReaderPage() {
               </option>
             ))}
           </select>
+          {isCurrentAudio ? (
+            <button
+              type="button"
+              aria-label="Stop story audio"
+              onClick={stopAudio}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X size={16} />
+            </button>
+          ) : null}
         </div>
-        <div className="mt-3 flex items-center justify-between">
-          <button
-            disabled={!previous}
-            onClick={() =>
-              previous && navigate(storyChapterPath(story, previous))
-            }
-            className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
-          >
-            <ChevronLeft size={17} />
-            Previous
-          </button>
-          <span className="text-xs text-muted-foreground">
-            {chapterNumber} of {orderedChapters.length || story.totalChapters}
-          </span>
-          <button
-            disabled={!next}
-            onClick={() => {
-              saveProgress(true);
-              if (next) navigate(storyChapterPath(story, next));
-            }}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline disabled:opacity-40"
-          >
-            Next chapter
-            <ChevronRight size={17} />
-          </button>
-        </div>
-      </footer>
-      <style>{`.reader-select{width:100%;border-radius:.75rem;border:1px solid var(--border);background:var(--background);color:var(--foreground);padding:.65rem .75rem;font-weight:500}.reader-select option{background:var(--card);color:var(--card-foreground)}`}</style>
+      </div>
+      <nav
+        aria-label="Chapter navigation"
+        className="mt-5 flex items-center justify-between rounded-md border border-border bg-card px-4 py-4 sm:px-5"
+      >
+        <button
+          disabled={!previous}
+          onClick={() =>
+            previous && navigate(storyChapterPath(story, previous))
+          }
+          className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
+        >
+          <ChevronLeft size={17} /> Previous
+        </button>
+        <span className="text-xs text-muted-foreground">
+          {chapterNumber} of {orderedChapters.length || story.totalChapters}
+        </span>
+        <button
+          disabled={!next}
+          onClick={() => {
+            saveProgress(true);
+            if (next) navigate(storyChapterPath(story, next));
+          }}
+          className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline disabled:opacity-40"
+        >
+          Next chapter <ChevronRight size={17} />
+        </button>
+      </nav>
     </main>
-  );
-}
-function Setting({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="grid gap-2 text-sm font-semibold">
-      {label}
-      {children}
-    </label>
   );
 }
 const Token = memo(function Token({
