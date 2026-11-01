@@ -143,7 +143,7 @@ export function ExerciseStickyControlBar({
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const expandedWidth = Math.min(
-      content.scrollWidth + 2,
+      Math.max(content.scrollWidth + 8, 128),
       window.innerWidth - 16,
     );
     const timeline = gsap.timeline({
@@ -263,7 +263,7 @@ export function ExerciseStickyControlBar({
         <div
           ref={contentRef}
           className={[
-            "scrollbar-none flex h-full min-w-0 items-center justify-center gap-1 overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:gap-1.5 sm:p-1.5",
+            "scrollbar-none flex h-full w-max min-w-0 items-center justify-center gap-1 overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:gap-1.5 sm:p-1.5",
             isExpanded ? "" : "pointer-events-none absolute inset-0 opacity-0",
           ].join(" ")}
           onPointerDown={(event) => event.stopPropagation()}

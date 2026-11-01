@@ -238,6 +238,28 @@ export default function StoryReaderPage() {
     () => [...chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
     [chapters],
   );
+  const translatedParagraphs = useMemo(() => {
+    const groups: Array<{ tokens: IStoryToken[]; translation: string }> = [];
+    let current: IStoryToken[] = [];
+    const flush = () => {
+      if (!current.length) return;
+      const index = groups.length;
+      groups.push({
+        tokens: current,
+        translation:
+          current.find((token) => token.sentenceMeaningEn)?.sentenceMeaningEn ??
+          chapter?.sentences?.[index]?.translation ??
+          "",
+      });
+      current = [];
+    };
+    for (const token of chapter?.tokens ?? []) {
+      if (token.isParagraphBreak) flush();
+      else current.push(token);
+    }
+    flush();
+    return groups;
+  }, [chapter]);
   const previous = orderedChapters.find(
     (item) => item.chapterNumber < chapterNumber,
   );
@@ -428,7 +450,37 @@ export default function StoryReaderPage() {
               className={`hanzi-text w-full text-center leading-[2.15] tracking-normal break-words [overflow-wrap:anywhere] ${podcastMode ? "leading-[2]" : ""}`}
               style={{ fontSize: `${settings.fontSizePx}px` }}
             >
-              {chapter.tokens.length ? (
+              {settings.showTranslation && translatedParagraphs.length ? (
+                <div className="mx-auto w-full space-y-5 text-left">
+                  {translatedParagraphs.map((paragraph, index) => (
+                    <section
+                      key={`paragraph-${index}`}
+                      className="rounded-md border border-border/70 bg-background/50 px-3 py-3 sm:px-5 sm:py-4"
+                    >
+                      <p
+                        className="hanzi-text break-words text-center leading-[2.15] tracking-normal [overflow-wrap:anywhere]"
+                        style={{ fontSize: `${settings.fontSizePx}px` }}
+                      >
+                        {paragraph.tokens.map((token) => (
+                          <Token
+                            key={token.index}
+                            token={token}
+                            settings={settings}
+                            hskLevel={story.hskLevel}
+                            active={activeToken === token.index}
+                            onSelect={selectWord}
+                          />
+                        ))}
+                      </p>
+                      {paragraph.translation ? (
+                        <p className="mt-3 whitespace-normal break-words text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere] sm:text-base">
+                          {paragraph.translation}
+                        </p>
+                      ) : null}
+                    </section>
+                  ))}
+                </div>
+              ) : chapter.tokens.length ? (
                 chapter.tokens.map((token) =>
                   token.isParagraphBreak ? (
                     <span key={token.index} className="block h-7" />
@@ -571,110 +623,106 @@ export default function StoryReaderPage() {
           </aside>
         ) : null}
       </div>
-      {hasAudio ? (
-        <aside
-          aria-label="Story audio timeline"
-          className="story-reader-audio mx-auto mt-4 w-full max-w-3xl rounded-md border border-border/80 bg-card/95 p-2.5 shadow-sm backdrop-blur-xl sm:p-3"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-           <button
-             type="button"
-             aria-label={readerPlaying ? "Pause story audio" : "Play story audio"}
-             onClick={togglePlayback}
-             className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"
-           >
-             {readerPlaying ? (
-               <Pause size={15} fill="currentColor" />
-             ) : (
-               <Play size={15} fill="currentColor" />
-             )}
-           </button>
-            <div className="min-w-0 flex-1">
-             <p className="truncate text-xs font-semibold">
-               {chapter.titleEn} · Chapter {chapterNumber}
-             </p>
-             <p className="text-[11px] text-muted-foreground">
-               {isCurrentAudio ? "Story audio" : "Ready to play"}
-             </p>
-           </div>
-            <label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold text-muted-foreground">
-             <span className="sr-only">Playback speed</span>
-             <select
-               aria-label="Playback speed"
-               value={settings.playbackRate}
-               onChange={(event) => {
-                 const rate = Number(event.target.value);
-                 updateSettings({ playbackRate: rate });
-                 setAudioRate(rate);
-               }}
-               className="rounded-md border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground [color-scheme:light] dark:[color-scheme:dark]"
-             >
-               {[
-                 0.25, 0.35, 0.5, 0.6, 0.75, 1, 1.25, 1.5, 1.75, 2,
-               ].map((rate) => (
-                 <option key={rate} value={rate}>
-                   {rate}×
-                 </option>
-               ))}
-             </select>
-           </label>
-           {isCurrentAudio ? (
-             <button
-               type="button"
-               aria-label="Stop story audio"
-               onClick={stopAudio}
-               className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-             >
-               <X size={15} />
-             </button>
-           ) : null}
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
-           <span>{formatTime(readerTime)}</span>
-           <input
-             aria-label="Audio position"
-             aria-valuetext={`${formatTime(readerTime)} of ${formatTime(readerDuration)}`}
-             type="range"
-             min="0"
-             max={readerDuration || 1}
-             step="0.1"
-             value={Math.min(readerTime, readerDuration || readerTime)}
-             disabled={!isCurrentAudio}
-             onChange={(event) => {
-               if (isCurrentAudio) seekAudio(Number(event.target.value));
-             }}
-             className="h-2 min-w-0 flex-1 cursor-pointer accent-primary disabled:cursor-not-allowed"
-           />
-           <span>{formatTime(readerDuration)}</span>
-          </div>
-        </aside>
-      ) : null}
       <nav
         aria-label="Chapter navigation"
-        className="mt-5 flex items-center justify-between rounded-md border border-border bg-card px-4 py-4 sm:px-5"
+        className="mt-5 rounded-md border border-border bg-card px-3 py-3 sm:px-5 sm:py-4"
       >
-        <button
-          disabled={!previous}
-          onClick={() =>
-            previous && navigate(storyChapterPath(story, previous))
-          }
-          className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
-        >
-          <ChevronLeft size={17} /> Previous
-        </button>
-        <span className="text-xs text-muted-foreground">
-          {chapterNumber} of {orderedChapters.length || story.totalChapters}
-        </span>
-        <button
-          disabled={!next}
-          onClick={() => {
-            saveProgress(true);
-            if (next) navigate(storyChapterPath(story, next));
-          }}
-          className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline disabled:opacity-40"
-        >
-          Next chapter <ChevronRight size={17} />
-        </button>
+        {hasAudio ? (
+          <div className="story-reader-audio border-b border-border/70 pb-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                aria-label={readerPlaying ? "Pause story audio" : "Play story audio"}
+                onClick={togglePlayback}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"
+              >
+                {readerPlaying ? (
+                  <Pause size={15} fill="currentColor" />
+                ) : (
+                  <Play size={15} fill="currentColor" />
+                )}
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold">
+                  {chapter.titleEn} · Chapter {chapterNumber}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {isCurrentAudio ? "Story audio" : "Ready to play"}
+                </p>
+              </div>
+              <select
+                aria-label="Playback speed"
+                value={settings.playbackRate}
+                onChange={(event) => {
+                  const rate = Number(event.target.value);
+                  updateSettings({ playbackRate: rate });
+                  setAudioRate(rate);
+                }}
+                className="rounded-md border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground [color-scheme:light] dark:[color-scheme:dark]"
+              >
+                {[0.25, 0.35, 0.5, 0.6, 0.75, 1, 1.25, 1.5, 1.75, 2].map(
+                  (rate) => (
+                    <option key={rate} value={rate}>
+                      {rate}×
+                    </option>
+                  ),
+                )}
+              </select>
+              {isCurrentAudio ? (
+                <button
+                  type="button"
+                  aria-label="Stop story audio"
+                  onClick={stopAudio}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X size={15} />
+                </button>
+              ) : null}
+            </div>
+            <div className="mt-2 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
+              <span>{formatTime(readerTime)}</span>
+              <input
+                aria-label="Audio position"
+                aria-valuetext={`${formatTime(readerTime)} of ${formatTime(readerDuration)}`}
+                type="range"
+                min="0"
+                max={readerDuration || 1}
+                step="0.1"
+                value={Math.min(readerTime, readerDuration || readerTime)}
+                disabled={!isCurrentAudio}
+                onChange={(event) => {
+                  if (isCurrentAudio) seekAudio(Number(event.target.value));
+                }}
+                className="h-2 min-w-0 flex-1 cursor-pointer accent-primary disabled:cursor-not-allowed"
+              />
+              <span>{formatTime(readerDuration)}</span>
+            </div>
+          </div>
+        ) : null}
+        <div className="flex items-center justify-between gap-3">
+          <button
+            disabled={!previous}
+            onClick={() =>
+              previous && navigate(storyChapterPath(story, previous))
+            }
+            className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
+          >
+            <ChevronLeft size={17} /> Previous
+          </button>
+          <span className="text-xs text-muted-foreground">
+            {chapterNumber} of {orderedChapters.length || story.totalChapters}
+          </span>
+          <button
+            disabled={!next}
+            onClick={() => {
+              saveProgress(true);
+              if (next) navigate(storyChapterPath(story, next));
+            }}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline disabled:opacity-40"
+          >
+            Next chapter <ChevronRight size={17} />
+          </button>
+        </div>
       </nav>
     </main>
   );
