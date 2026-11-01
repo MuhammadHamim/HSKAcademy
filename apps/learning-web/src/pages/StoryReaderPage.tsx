@@ -517,69 +517,80 @@ export default function StoryReaderPage() {
             <div
               role="dialog"
               aria-label={`Word ${selectedToken.hanzi}`}
-              className="fixed bottom-[12rem] left-1/2 z-[70] max-h-[min(15rem,calc(100dvh-13rem))] w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-md border border-border bg-background p-3 shadow-xl lg:bottom-24"
+              className="fixed bottom-[11.5rem] left-1/2 z-[70] max-h-[min(18rem,calc(100dvh-12rem))] w-[min(23rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-md border border-primary/20 bg-card p-0 shadow-xl lg:bottom-24"
             >
-              <button
-                aria-label="Close word"
-                onClick={() => setSelectedToken(null)}
-                className="absolute right-3 top-3 rounded p-1 text-muted-foreground hover:bg-muted"
-              >
-                <X size={16} />
-              </button>
-              <div className="flex items-center gap-3 pr-5">
-                <div>
-                  <p className="text-2xl font-bold">{selectedToken.hanzi}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedToken.pinyin}
+              <div className="flex items-start justify-between gap-3 border-b border-border bg-primary/5 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="flex items-baseline gap-2">
+                    <p className="text-2xl font-bold tracking-wide">
+                      {selectedToken.hanzi}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {selectedToken.pinyin}
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[.14em] text-primary">
+                    Word meaning
                   </p>
                 </div>
-                {vocabularyEntry ? (
-                  <span className="rounded-md bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary">
-                    {vocabularyEntry.levels.length
-                      ? `HSK ${vocabularyEntry.levels.join(" / ")}`
-                      : "HSK"}
-                  </span>
-                ) : null}
+                <button
+                  type="button"
+                  aria-label="Close word"
+                  onClick={() => setSelectedToken(null)}
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
+                >
+                  <X size={15} />
+                </button>
               </div>
               <div
-                className="mt-2 min-h-8 max-h-36 overflow-y-auto text-sm text-muted-foreground"
+                className="min-h-12 max-h-40 overflow-y-auto px-4 py-3 text-sm text-foreground"
                 aria-live="polite"
               >
                 {vocabularyLoading ? (
-                  <span>Searching all HSK vocabulary…</span>
+                  <div className="space-y-2" aria-label="Loading vocabulary">
+                    <div className="h-3 w-3/4 animate-pulse rounded-md bg-muted" />
+                    <div className="h-3 w-1/2 animate-pulse rounded-md bg-muted" />
+                  </div>
                 ) : vocabularyError ? (
-                  <span className="text-destructive">
+                  <p className="text-xs text-destructive">
                     Vocabulary lookup failed: {vocabularyError}
-                  </span>
+                  </p>
                 ) : vocabularyEntry?.matches.length ? (
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {vocabularyEntry.matches.map((match) => (
-                      <p
+                      <div
                         key={`${match.word}:${match.meaning}`}
-                        className="break-words text-[13px] leading-relaxed [overflow-wrap:anywhere]"
+                        className="break-words leading-relaxed [overflow-wrap:anywhere]"
                       >
                         {match.word !== selectedToken.hanzi ? (
-                          <span className="font-semibold text-foreground">
+                          <span className="mr-1.5 font-semibold text-primary">
                             {match.word} {match.pinyin && `(${match.pinyin})`}
-                            :&nbsp;
                           </span>
                         ) : null}
                         {match.meaning}
-                      </p>
+                      </div>
                     ))}
                   </div>
                 ) : vocabularyEntry?.meaning ? (
                   vocabularyEntry.meaning
                 ) : (
-                  <span className="text-muted-foreground">
+                  <span className="text-sm text-muted-foreground">
                     No vocabulary entry found for this word.
                   </span>
                 )}
               </div>
-              <div className="mt-3 flex gap-2">
+              <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
+                {vocabularyEntry?.levels.length ? (
+                  <span className="text-[11px] font-semibold text-muted-foreground">
+                    HSK {vocabularyEntry.levels.join(" / ")}
+                  </span>
+                ) : (
+                  <span />
+                )}
                 <button
+                  type="button"
                   onClick={() => void saveWord()}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
                 >
                   {saved ? <Check size={15} /> : <BookmarkPlus size={15} />}{" "}
                   {saved ? "Saved" : "Save word"}
@@ -654,7 +665,7 @@ export default function StoryReaderPage() {
                }}
                className="rounded-md border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground [color-scheme:light] dark:[color-scheme:dark]"
              >
-               {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
+               {[0.5, 0.6, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
                  <option key={rate} value={rate}>
                    {rate}×
                  </option>
