@@ -319,7 +319,7 @@ export function VocabGymCreatePracticeModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-vocab-practice-title"
-        className="vocab-practice-panel flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border/70 bg-card p-3 shadow-2xl sm:p-5 md:p-6"
+        className="vocab-practice-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-md border border-border/70 bg-card p-3 shadow-2xl sm:p-5 md:p-6"
         style={{ maxHeight: "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem)" }}
         onMouseDown={(event) => event.stopPropagation()}
       >
