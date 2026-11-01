@@ -39,7 +39,7 @@ export type LocalizedTextLineProps = {
   visible?: boolean;
 };
 
-const DEFAULT_LOCALIZED_STACK_CLASS = "space-y-0";
+const DEFAULT_LOCALIZED_STACK_CLASS = "min-w-0 space-y-0";
 const CHINESE_FONT_DOWNGRADE_MAP: Record<string, string> = {
   black: "extrabold",
   extrabold: "bold",
@@ -221,7 +221,7 @@ function LocalizedTextChinese({ className, ...props }: LocalizedTextLineProps) {
     <LocalizedTextLine
       {...props}
       className={cn(
-        "hanzi-text",
+        "hanzi-text wrap-break-word",
         downshiftChineseWeight(className),
         pinyin.hasPinyin && "!leading-[1.7]",
       )}
