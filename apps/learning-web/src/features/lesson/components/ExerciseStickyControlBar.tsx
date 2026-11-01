@@ -79,6 +79,7 @@ export function ExerciseStickyControlBar({
 }: ExerciseStickyControlBarProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [showTextSizeSlider, setShowTextSizeSlider] = useState(false);
+  const [interactionVersion, setInteractionVersion] = useState(0);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const textSizeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -140,18 +141,33 @@ export function ExerciseStickyControlBar({
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const animation = gsap.context(() => {
-      gsap.to(shell, {
-        scale: isExpanded ? 1 : 0.96,
-        duration: reducedMotion ? 0 : 0.42,
-        ease: "power3.out",
+      const timeline = gsap.timeline({
+        defaults: {
+          duration: reducedMotion ? 0 : 0.42,
+          ease: "power3.out",
+        },
       });
-      gsap.to(content, {
-        autoAlpha: isExpanded ? 1 : 0,
-        y: isExpanded ? 0 : -5,
-        duration: reducedMotion ? 0 : 0.22,
-        ease: "power2.out",
-        pointerEvents: isExpanded ? "auto" : "none",
-      });
+
+      timeline
+        .to(
+          shell,
+          {
+            scale: isExpanded ? 1 : 0.96,
+            duration: reducedMotion ? 0 : 0.5,
+            ease: isExpanded ? "back.out(1.12)" : "power2.inOut",
+          },
+          0,
+        )
+        .to(
+          content,
+          {
+            autoAlpha: isExpanded ? 1 : 0,
+            y: isExpanded ? 0 : -5,
+            duration: reducedMotion ? 0 : 0.26,
+            ease: "power2.out",
+          },
+          isExpanded ? "<0.08" : 0,
+        );
     }, shell);
 
     return () => animation.revert();
@@ -166,7 +182,7 @@ export function ExerciseStickyControlBar({
     }, 4200);
 
     return () => window.clearTimeout(collapseTimer);
-  }, [isExpanded, showTextSizeSlider]);
+  }, [interactionVersion, isExpanded]);
 
   if (toggles.length === 0 && !showAudioControl && !textSizeControl) {
     return null;
@@ -174,6 +190,7 @@ export function ExerciseStickyControlBar({
 
   return (
     <div
+      style={{ top: "calc(env(safe-area-inset-top) + 4.75rem)" }}
       className={
         floating
           ? "fixed left-1/2 top-19 z-[55] -translate-x-1/2 sm:top-20"
@@ -188,8 +205,10 @@ export function ExerciseStickyControlBar({
             ? "w-[min(42rem,calc(100vw-1rem))] max-w-full"
             : "h-12 w-12",
         ].join(" ")}
+        onFocusCapture={() => setInteractionVersion((value) => value + 1)}
         onPointerDown={() => {
-          if (isExpanded) setIsExpanded(false);
+          if (!isExpanded) return;
+          setInteractionVersion((value) => value + 1);
         }}
       >
         {!isExpanded ? (
@@ -222,6 +241,7 @@ export function ExerciseStickyControlBar({
             isExpanded ? "" : "pointer-events-none absolute inset-0 opacity-0",
           ].join(" ")}
           onPointerDown={(event) => event.stopPropagation()}
+          onFocusCapture={() => setInteractionVersion((value) => value + 1)}
         >
           <button
             type="button"
