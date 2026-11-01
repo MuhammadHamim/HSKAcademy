@@ -428,7 +428,7 @@ export default function StoryReaderPage() {
         textSizeControl={{
           value: settings.fontSizePx,
           min: 24,
-          max: 56,
+          max: 64,
           onChange: (fontSizePx) => updateSettings({ fontSizePx }),
         }}
       />

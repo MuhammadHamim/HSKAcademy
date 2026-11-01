@@ -31,6 +31,6 @@ export const useLessonPreferencesStore = create<LessonState>((set) => ({
   setToneColors: (toneColors) => set({ toneColors }),
   setShowEnglish: (showEnglish) => set({ showEnglish }),
   setReadingTextSize: (readingTextSize) =>
-    set({ readingTextSize: Math.min(56, Math.max(24, Math.round(readingTextSize))) }),
+    set({ readingTextSize: Math.min(64, Math.max(24, Math.round(readingTextSize))) }),
   setActiveStandardTab: (activeStandardTab) => set({ activeStandardTab }),
 }));

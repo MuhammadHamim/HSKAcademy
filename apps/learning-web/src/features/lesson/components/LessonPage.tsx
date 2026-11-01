@@ -1030,7 +1030,7 @@ export function LessonPage() {
                 ? {
                     value: readingTextSize,
                     min: 24,
-                    max: 56,
+                    max: 64,
                     onChange: setReadingTextSize,
                   }
                 : undefined
