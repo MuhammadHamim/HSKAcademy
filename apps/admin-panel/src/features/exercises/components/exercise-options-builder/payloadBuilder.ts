@@ -134,14 +134,14 @@ export function buildExercisePayloadFromDraft({
       return normalizedOption;
     };
 
-    const normalizePassageQuestions = (
+    const normalizePassage = (
       passage: ChooseRightAnswersPassageDraft,
-    ): Record<string, unknown>[] => {
+    ): Record<string, unknown> => {
       const passageZh = passage.passageZh.trim();
       const passageEn = passage.passageEn.trim();
       const passagePinyin = passage.passagePinyin.trim();
 
-      return passage.questions.map((question, questionIndex) => {
+      const questions = passage.questions.map((question, questionIndex) => {
         const normalizedOptions = question.options.map((option, optionIndex) =>
           normalizeOption(option, optionIndex),
         );
@@ -155,8 +155,6 @@ export function buildExercisePayloadFromDraft({
             question.answer.trim().toUpperCase() ||
             normalizedOptions[0]?.order ||
             "A",
-          passageZh,
-          passageEn,
         };
 
         const questionPinyin = question.questionPinyin.trim();
@@ -164,30 +162,38 @@ export function buildExercisePayloadFromDraft({
           normalizedQuestion.questionPinyin = questionPinyin;
         }
 
-        if (passagePinyin) {
-          normalizedQuestion.passagePinyin = passagePinyin;
-        }
-
         return normalizedQuestion;
       });
+
+      const normalizedPassage: Record<string, unknown> = {
+        order: toNumberValue(passage.order, 0),
+        passageZh,
+        passageEn,
+        questions,
+      };
+
+      if (passagePinyin) {
+        normalizedPassage.passagePinyin = passagePinyin;
+      }
+
+      return normalizedPassage;
     };
 
-    payload.questions = chooseRightAnswerPassages.flatMap((passage) =>
-      normalizePassageQuestions(passage),
-    );
+    payload.questions = chooseRightAnswerPassages.map(normalizePassage);
 
     const normalizedExamples = chooseRightAnswerPassageExamples
-      .flatMap((examplePassage) => normalizePassageQuestions(examplePassage))
+      .map(normalizePassage)
       .filter((example) => {
-        const options = Array.isArray(example.options) ? example.options : [];
+        const questions = Array.isArray(example.questions)
+          ? example.questions
+          : [];
 
         return (
-          Boolean(String(example.zh ?? "").trim()) &&
-          Boolean(String(example.en ?? "").trim()) &&
-          options.length >= 2
+          Boolean(String(example.passageZh ?? "").trim()) &&
+          Boolean(String(example.passageEn ?? "").trim()) &&
+          questions.length > 0
         );
       });
-
     if (normalizedExamples.length > 0) {
       setExamples(normalizedExamples);
     } else {

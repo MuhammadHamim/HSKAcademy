@@ -645,7 +645,7 @@ export function readChooseRightAnswersPassages(
     ? payload.questions
     : [];
 
-  const mappedPassages = questionRecords
+  const parsedPassages = questionRecords
     .map((entry, index) =>
       readChooseRightPassageDraft(toRecord(entry), index + 1),
     )
@@ -659,6 +659,28 @@ export function readChooseRightAnswersPassages(
         ),
       ),
     );
+
+  const groupedPassages = new Map<string, ChooseRightAnswersPassageDraft>();
+  const mappedPassages = parsedPassages.map((passage) => {
+    const passageKey = [
+      passage.passageZh.trim(),
+      passage.passageEn.trim(),
+      passage.passagePinyin.trim(),
+    ].join("\u0000");
+
+    if (!passageKey.replace(/\u0000/g, "").trim()) {
+      return passage;
+    }
+
+    const existing = groupedPassages.get(passageKey);
+    if (!existing) {
+      groupedPassages.set(passageKey, passage);
+      return passage;
+    }
+
+    existing.questions.push(...passage.questions);
+    return null;
+  }).filter((passage): passage is ChooseRightAnswersPassageDraft => passage !== null);
 
   if (mappedPassages.length > 0) {
     return mappedPassages;

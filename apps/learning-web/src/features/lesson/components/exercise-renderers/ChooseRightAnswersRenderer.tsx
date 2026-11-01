@@ -145,6 +145,23 @@ function resolvePassageFields(record: GenericRecord): PassageFields {
   };
 }
 
+function resolvePassageGroupId(
+  exerciseId: string,
+  passage: PassageFields,
+): string | undefined {
+  const key = [
+    passage.passageZh,
+    passage.passagePinyin,
+    passage.passageEnglish,
+  ]
+    .map((value) => value?.trim() ?? "")
+    .join("\u0000");
+
+  return key.replace(/\u0000/g, "").trim()
+    ? `${exerciseId}-choose-right-flat-passage-${key}`
+    : undefined;
+}
+
 function mapQuestionFromRecord(args: {
   record: GenericRecord;
   id: string;
@@ -254,11 +271,16 @@ function resolveQuestions(exercise: IExercise): ChooseRightAnswersQuestion[] {
         return;
       }
 
+      const directPassage = resolvePassageFields(entry.record);
       mapped.push(
         mapQuestionFromRecord({
           id: `${exercise._id}-choose-right-q-${runningOrder}`,
           order: runningOrder,
           record: entry.record,
+          passageGroupId: resolvePassageGroupId(
+            exercise._id,
+            directPassage,
+          ),
         }),
       );
       runningOrder += 1;

@@ -250,24 +250,9 @@ registerDiscriminator(
   "choose-right-answers",
   new Schema({
     questions: {
-      type: [
-        new Schema(
-          {
-            zh: { type: String, required: true },
-            en: { type: String, required: true },
-            // Optional for compatibility: canonical payload uses questionPinyin.
-            pinyin: { type: String },
-            order: { type: Number, required: true },
-            options: { type: [OptionItemSchema], default: [] },
-            answer: { type: String, required: true },
-            passageZh: { type: String },
-            passageEn: { type: String },
-            passagePinyin: { type: String },
-            questionPinyin: { type: String },
-          },
-          { _id: false },
-        ),
-      ],
+      // Validation accepts both flat questions and passage groups containing
+      // multiple sub-questions, so preserve either shape in MongoDB.
+      type: [Schema.Types.Mixed],
       default: [],
     },
 

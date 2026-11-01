@@ -241,7 +241,10 @@ function resolveCorrectIdsByTextSequence(
 }
 
 function normalizeSentenceText(value: string): string {
-  return value.replace(/\s+/g, "").trim().toLowerCase();
+  return value
+    .normalize("NFKC")
+    .replace(/[\s\p{P}\p{S}]+/gu, "")
+    .toLowerCase();
 }
 
 function resolveCorrectIdsBySentenceText(
