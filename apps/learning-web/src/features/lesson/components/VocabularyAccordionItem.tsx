@@ -153,13 +153,15 @@ export function VocabularyAccordionItem({
             </span>
           </div>
 
-          <div className="text-sm font-medium leading-snug lowercase tracking-[0.08em] text-amber-700">
-            {showPinyin ? toLowercasePinyin(item.pinyin) : "..."}
-          </div>
+          {showPinyin ? (
+            <div className="text-sm font-medium leading-snug lowercase tracking-[0.08em] text-amber-700">
+              {toLowercasePinyin(item.pinyin)}
+            </div>
+          ) : null}
 
-          <div className="text-sm text-stone-600">
-            {showEnglish ? item.titleEn : "..."}
-          </div>
+          {showEnglish ? (
+            <div className="text-sm text-stone-600">{item.titleEn}</div>
+          ) : null}
 
           <span className="hidden w-fit rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-semibold text-stone-600 sm:inline-flex">
             {item.partsOfSpeech}
