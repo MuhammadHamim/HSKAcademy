@@ -82,6 +82,7 @@ export function ExerciseStickyControlBar({
   const [interactionVersion, setInteractionVersion] = useState(0);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const contentInnerRef = useRef<HTMLDivElement | null>(null);
   const isPointerOverRef = useRef(false);
   const isMouseInteractionRef = useRef(false);
   const textSizeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -183,13 +184,14 @@ export function ExerciseStickyControlBar({
   useLayoutEffect(() => {
     const shell = shellRef.current;
     const content = contentRef.current;
-    if (!shell || !content) return;
+    const contentInner = contentInnerRef.current;
+    if (!shell || !content || !contentInner) return;
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const expandedWidth = Math.min(
-      Math.max(content.scrollWidth + 8, 128),
+      Math.max(contentInner.scrollWidth + 8, 128),
       window.innerWidth - 16,
     );
     const timeline = gsap.timeline({
@@ -313,12 +315,16 @@ export function ExerciseStickyControlBar({
         <div
           ref={contentRef}
           className={[
-            "scrollbar-none flex h-full w-max min-w-0 items-center justify-center gap-1 overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:gap-1.5 sm:p-1.5",
+            "scrollbar-none flex h-full w-full min-w-0 items-center overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:p-1.5",
             isExpanded ? "" : "pointer-events-none absolute inset-0 opacity-0",
           ].join(" ")}
           onPointerDown={(event) => event.stopPropagation()}
           onFocusCapture={() => setInteractionVersion((value) => value + 1)}
         >
+          <div
+            ref={contentInnerRef}
+            className="flex w-max min-w-full shrink-0 items-center justify-start gap-1 sm:justify-center sm:gap-1.5"
+          >
           <button
             type="button"
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card/80 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -439,6 +445,7 @@ export function ExerciseStickyControlBar({
               </span>
             </button>
           ))}
+          </div>
         </div>
       </div>
     </div>
