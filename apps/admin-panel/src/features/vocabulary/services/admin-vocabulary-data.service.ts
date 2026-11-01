@@ -51,6 +51,12 @@ type FirestoreVocabulary = {
   updatedAt?: unknown;
 };
 
+export type VocabularyExportSelection = {
+  courseIds: string[];
+  lessonIds: string[];
+  vocabularyIds: string[];
+};
+
 function normalizeString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -106,6 +112,57 @@ function normalizeLimit(value: unknown): number {
 function normalizeOptionalString(value: unknown): string | undefined {
   const normalized = normalizeString(value);
   return normalized.length > 0 ? normalized : undefined;
+}
+
+function resolveReferenceId(value: unknown): string {
+  if (typeof value === "string") {
+    return value.trim();
+  }
+
+  if (value && typeof value === "object") {
+    const id = (value as { _id?: unknown })._id;
+    return typeof id === "string" ? id.trim() : "";
+  }
+
+  return "";
+}
+
+function toExportValue(value: unknown): unknown {
+  if (value instanceof Timestamp) {
+    return value.toDate().toISOString();
+  }
+
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(toExportValue);
+  }
+
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, nestedValue]) => [
+        key,
+        toExportValue(nestedValue),
+      ]),
+    );
+  }
+
+  return value;
+}
+
+function hasExportSelection(
+  courseId: string,
+  lessonId: string,
+  vocabularyId: string,
+  selection: VocabularyExportSelection,
+): boolean {
+  return (
+    selection.courseIds.includes(courseId) ||
+    selection.lessonIds.includes(lessonId) ||
+    selection.vocabularyIds.includes(vocabularyId)
+  );
 }
 
 function isMissingIndexFirestoreError(error: unknown): boolean {
@@ -590,6 +647,87 @@ export async function fetchAdminVocabularyData(
   _accessToken?: string,
 ): Promise<IVocabulary[]> {
   return fetchAdminVocabularyFromFirestore(params);
+}
+
+export async function exportAdminVocabularyJson(
+  selection: VocabularyExportSelection,
+  _accessToken?: string,
+): Promise<unknown[]> {
+  await ensureFirebaseAdminAccess();
+
+  const [vocabularySnapshot, lessonsSnapshot, coursesSnapshot] =
+    await Promise.all([
+      getDocs(collection(firestoreDb, VOCABULARY_COLLECTION)),
+      getDocs(collection(firestoreDb, "lessons")),
+      getDocs(collection(firestoreDb, "courses")),
+    ]);
+
+  const lessons = new Map(
+    lessonsSnapshot.docs.map((lesson) => [lesson.id, lesson.data()]),
+  );
+  const courses = new Map(
+    coursesSnapshot.docs.map((course) => [course.id, course.data()]),
+  );
+
+  return vocabularySnapshot.docs
+    .filter((vocabulary) => {
+      const data = vocabulary.data();
+      const courseId = resolveReferenceId(data.course);
+      const lessonId = resolveReferenceId(data.lesson);
+
+      return hasExportSelection(
+        courseId,
+        lessonId,
+        vocabulary.id,
+        selection,
+      );
+    })
+    .sort((left, right) => {
+      const leftData = left.data();
+      const rightData = right.data();
+      const leftLesson = lessons.get(resolveReferenceId(leftData.lesson));
+      const rightLesson = lessons.get(resolveReferenceId(rightData.lesson));
+      const leftOrder = Number(leftLesson?.order ?? 0);
+      const rightOrder = Number(rightLesson?.order ?? 0);
+
+      if (leftOrder !== rightOrder) {
+        return leftOrder - rightOrder;
+      }
+
+      return Number(leftData.order ?? 0) - Number(rightData.order ?? 0);
+    })
+    .map((vocabulary) => {
+      const rawVocabulary = toExportValue(vocabulary.data()) as Record<
+        string,
+        unknown
+      >;
+      const lessonId = resolveReferenceId(rawVocabulary.lesson);
+      const courseId = resolveReferenceId(rawVocabulary.course);
+      const lesson = lessons.get(lessonId);
+      const course = courses.get(courseId);
+      const existingHskLevel = rawVocabulary.hskLevel;
+
+      if (
+        existingHskLevel !== undefined &&
+        existingHskLevel !== null &&
+        existingHskLevel !== ""
+      ) {
+        return rawVocabulary;
+      }
+
+      const lessonHskLevel = lesson?.hskLevel;
+      const courseHskLevel = course?.level;
+      const derivedHskLevel =
+        Number.isInteger(lessonHskLevel) && Number(lessonHskLevel) > 0
+          ? Number(lessonHskLevel)
+          : Number.isInteger(courseHskLevel) && Number(courseHskLevel) > 0
+            ? Number(courseHskLevel)
+            : null;
+
+      return derivedHskLevel
+        ? { ...rawVocabulary, hskLevel: derivedHskLevel }
+        : rawVocabulary;
+    });
 }
 
 export async function createAdminVocabularyData(

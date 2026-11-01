@@ -66,6 +66,7 @@ const NAV_SECTIONS: NavSection[] = [
         children: [
           { to: "/vocabulary?mode=form", label: "Create" },
           { to: "/vocabulary?mode=manage", label: "Manage / Update" },
+          { to: "/vocabulary/export", label: "Export JSON" },
         ],
       },
       {

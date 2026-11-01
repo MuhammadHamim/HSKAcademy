@@ -526,6 +526,9 @@ function mapLessonSnapshot(
   return {
     _id: snapshot.id,
     course: normalizeString(data.course),
+    ...(Number.isInteger(data.hskLevel)
+      ? { hskLevel: Number(data.hskLevel) }
+      : {}),
     slug: normalizeString(data.slug),
     type: data.type === "workbook" ? "workbook" : "standard",
     titleZh: normalizeString(data.titleZh),

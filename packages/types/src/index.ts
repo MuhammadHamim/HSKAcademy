@@ -50,6 +50,7 @@ export type LessonType = "standard" | "workbook";
 export interface ILesson {
   _id: ID;
   course: ID | ICourse;
+  hskLevel?: number | null;
   slug: string;
   type: LessonType;
   titleZh: string;
