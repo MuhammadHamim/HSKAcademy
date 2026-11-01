@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   collection,
+  deleteField,
   doc,
   getDocs,
   orderBy,
@@ -10,7 +11,10 @@ import {
 } from "firebase/firestore";
 import { Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
+import {
+  deleteAdminAudioData,
+  uploadAdminMediaData,
+} from "@/features/content/services/admin-media-data.service";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
 import {
@@ -53,6 +57,7 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
   const [stories, setStories] = useState<Story[]>([]);
   const [chapters, setChapters] = useState<StoryChapter[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const [hskFilter, setHskFilter] = useState<number | "all">("all");
   const [storyDraft, setStoryDraft] = useState<StoryDraft>(EMPTY_STORY);
   const [chapterDraft, setChapterDraft] = useState<ChapterDraft>(EMPTY_CHAPTER);
   const [editingChapter, setEditingChapter] = useState<StoryChapter | null>(
@@ -129,26 +134,27 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
   }, [loadChapters]);
 
   useEffect(() => {
-    if (!selectedStory) return;
+    const story = stories.find((item) => item._id === selectedId);
+    if (!story) return;
     setStoryDraft({
-      titleEn: selectedStory.titleEn,
-      titleZh: selectedStory.titleZh,
-      titlePinyin: selectedStory.titlePinyin,
-      slug: selectedStory.slug,
-      hskLevel: selectedStory.hskLevel,
-      genre: selectedStory.genre,
-      description: selectedStory.description,
-      descriptionZh: selectedStory.descriptionZh,
-      tags: selectedStory.tags ?? [],
-      isFeatured: selectedStory.isFeatured ?? false,
-      publishStatus: selectedStory.publishStatus,
+      titleEn: story.titleEn,
+      titleZh: story.titleZh,
+      titlePinyin: story.titlePinyin,
+      slug: story.slug,
+      hskLevel: story.hskLevel,
+      genre: story.genre,
+      description: story.description,
+      descriptionZh: story.descriptionZh,
+      tags: story.tags ?? [],
+      isFeatured: story.isFeatured ?? false,
+      publishStatus: story.publishStatus,
     });
     setEditingChapter(null);
     setChapterDraft({
       ...EMPTY_CHAPTER,
       publishStatus: "draft",
     });
-  }, [selectedStory]);
+  }, [selectedId]);
 
   const startNewStory = () => {
     setSelectedId("");
@@ -380,6 +386,10 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
     setBusy(`${chapter._id}:audio`);
     try {
       await ensureFirebaseAdminAccess();
+      const previousAudioUrls = [
+        chapter.audioUrl,
+        ...(chapter.audioSegments ?? []).map((segment) => segment.url),
+      ].filter((url): url is string => Boolean(url));
       const uploaded = await uploadAdminMediaData(file, accessToken, {
         purpose: "story-audio",
         source: "stories",
@@ -395,11 +405,52 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
           updatedAt: new Date().toISOString(),
         },
       );
+      if (previousAudioUrls.length) {
+        try {
+          await deleteAdminAudioData(
+            previousAudioUrls.filter((url) => url !== uploaded.url),
+            accessToken,
+          );
+        } catch {
+          toast.warning("New audio uploaded, but the previous file could not be removed.");
+        }
+      }
       await loadChapters();
       toast.success("Audio uploaded.");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Audio upload failed.",
+      );
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const deleteAudio = async (chapter: StoryChapter) => {
+    if (!window.confirm("Remove all audio from this chapter?")) return;
+    setBusy(`${chapter._id}:audio-delete`);
+    try {
+      await ensureFirebaseAdminAccess();
+      const audioUrls = [
+        chapter.audioUrl,
+        ...(chapter.audioSegments ?? []).map((segment) => segment.url),
+      ].filter((url): url is string => Boolean(url));
+      await deleteAdminAudioData(audioUrls, accessToken);
+      await updateDoc(
+        doc(firestoreDb, "stories", chapter.story, "chapters", chapter._id),
+        {
+          audioUrl: deleteField(),
+          audioSegments: deleteField(),
+          audioSegmentsStatus: deleteField(),
+          audioDurationMs: deleteField(),
+          updatedAt: new Date().toISOString(),
+        },
+      );
+      await loadChapters();
+      toast.success("Chapter audio removed.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not remove chapter audio.",
       );
     } finally {
       setBusy("");
@@ -431,6 +482,10 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
         chapter._id,
       );
       const existingSegments = chapter.audioSegments ?? [];
+      const previousAudioUrls = [
+        chapter.audioUrl,
+        ...existingSegments.map((segment) => segment.url),
+      ].filter((url): url is string => Boolean(url));
       const generatedSegments = chunks.map((chunk, index) => {
         const existing = existingSegments.find(
           (segment) =>
@@ -520,9 +575,21 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
           audioSegments: persistedSegments,
           audioSegmentsStatus: "ready",
           audioDurationMs,
+          audioUrl: deleteField(),
           updatedAt: new Date().toISOString(),
         },
       );
+      const currentAudioUrls = new Set(
+        persistedSegments.map((segment) => segment.url),
+      );
+      try {
+        await deleteAdminAudioData(
+          previousAudioUrls.filter((url) => !currentAudioUrls.has(url)),
+          accessToken,
+        );
+      } catch {
+        toast.warning("Audio generated, but one or more previous files could not be removed.");
+      }
       await loadChapters();
       toast.success(`Narration generated in ${chunks.length} parts and attached.`);
     } catch (error) {
@@ -572,6 +639,8 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
             }}
             onToggle={(story) => void toggleStory(story)}
             onDelete={(story) => void deleteStory(story)}
+            hskFilter={hskFilter}
+            onHskFilterChange={setHskFilter}
           />
           <StoryMetadataForm
             value={storyDraft}
@@ -632,6 +701,7 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
                   void toggleChapterPublish(chapter)
                 }
                 onDelete={(chapter) => void deleteChapter(chapter)}
+                onDeleteAudio={(chapter) => void deleteAudio(chapter)}
               />
             </>
           ) : (

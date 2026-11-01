@@ -60,17 +60,18 @@ export function StoryAudioIsland() {
           <X size={17} />
         </button>
       </div>
-      <div className="mt-1.5 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
+      <div className="mt-2 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
         <span>{formatTime(currentTime)}</span>
         <input
           type="range"
           aria-label="Seek story audio"
+          aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
           min="0"
           max={duration || 1}
           step="0.1"
           value={Math.min(currentTime, duration || currentTime)}
           onChange={(event) => seek(Number(event.target.value))}
-          className="min-w-0 flex-1 accent-primary"
+          className="h-2 min-w-0 flex-1 cursor-pointer accent-primary"
         />
         <span>{formatTime(duration)}</span>
       </div>

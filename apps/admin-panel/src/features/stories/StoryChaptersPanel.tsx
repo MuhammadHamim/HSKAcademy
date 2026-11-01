@@ -26,6 +26,7 @@ export function StoryChaptersPanel({
   onEdit,
   onTogglePublish,
   onDelete,
+  onDeleteAudio,
 }: {
   chapters: StoryChapter[];
   busyKey: string;
@@ -52,6 +53,7 @@ export function StoryChaptersPanel({
   onEdit: (chapter: StoryChapter) => void;
   onTogglePublish: (chapter: StoryChapter) => void;
   onDelete: (chapter: StoryChapter) => void;
+  onDeleteAudio: (chapter: StoryChapter) => void;
 }) {
   return (
     <section className="mt-6 rounded-md border border-border bg-card p-4 sm:p-5">
@@ -104,11 +106,17 @@ export function StoryChaptersPanel({
                 : "Publish chapter"}
             </button>
             {chapter.audioUrl && (
-              <audio
-                className="mt-3 h-9 w-full"
-                controls
-                src={chapter.audioUrl}
-              />
+              <div className="mt-3 flex items-center gap-2">
+                <audio className="h-9 min-w-0 flex-1" controls src={chapter.audioUrl} />
+                <button
+                  type="button"
+                  onClick={() => onDeleteAudio(chapter)}
+                  disabled={busyKey === `${chapter._id}:audio-delete`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-destructive/30 px-2 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                >
+                  <Trash2 size={12} /> Remove
+                </button>
+              </div>
             )}
             {chapter.audioSegments?.length ? (
               <details className="mt-3 rounded-md border border-border px-3 py-2">
@@ -131,6 +139,14 @@ export function StoryChaptersPanel({
                     />
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => onDeleteAudio(chapter)}
+                  disabled={busyKey === `${chapter._id}:audio-delete`}
+                  className="mt-2 inline-flex items-center gap-1 rounded-md border border-destructive/30 px-2 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                >
+                  <Trash2 size={12} /> Remove generated audio
+                </button>
               </details>
             ) : null}
             <textarea
@@ -155,9 +171,10 @@ export function StoryChaptersPanel({
                   type="file"
                   accept="audio/*"
                   className="sr-only"
-                  onChange={(event) =>
-                    onUpload(chapter, event.target.files?.[0])
-                  }
+                  onChange={(event) => {
+                    onUpload(chapter, event.target.files?.[0]);
+                    event.currentTarget.value = "";
+                  }}
                 />
               </label>
               <button

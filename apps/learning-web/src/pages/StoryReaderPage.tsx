@@ -515,7 +515,7 @@ export default function StoryReaderPage() {
             <div
               role="dialog"
               aria-label={`Word ${selectedToken.hanzi}`}
-              className="fixed bottom-[7.25rem] left-1/2 z-[70] max-h-[min(18rem,calc(100dvh-9rem))] w-[min(25rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-md border border-border bg-background p-4 shadow-xl lg:bottom-10"
+              className="fixed bottom-[7.25rem] left-1/2 z-[70] max-h-[min(16rem,calc(100dvh-9rem))] w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-md border border-border bg-background p-3 shadow-xl lg:bottom-10"
             >
               <button
                 aria-label="Close word"
@@ -524,23 +524,23 @@ export default function StoryReaderPage() {
               >
                 <X size={16} />
               </button>
-              <div className="flex items-start gap-4 pr-5">
+              <div className="flex items-center gap-3 pr-5">
                 <div>
-                  <p className="text-3xl font-bold">{selectedToken.hanzi}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="text-2xl font-bold">{selectedToken.hanzi}</p>
+                  <p className="text-xs text-muted-foreground">
                     {selectedToken.pinyin}
                   </p>
                 </div>
                 {vocabularyEntry ? (
-                  <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                  <span className="rounded-md bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary">
                     {vocabularyEntry.levels.length
-                      ? `HSK ${vocabularyEntry.levels.join(" / ")} vocabulary`
-                      : "HSK vocabulary"}
+                      ? `HSK ${vocabularyEntry.levels.join(" / ")}`
+                      : "HSK"}
                   </span>
                 ) : null}
               </div>
               <div
-                className="mt-3 min-h-10 max-h-48 overflow-y-auto text-sm text-muted-foreground"
+                className="mt-2 min-h-8 max-h-36 overflow-y-auto text-sm text-muted-foreground"
                 aria-live="polite"
               >
                 {vocabularyLoading ? (
@@ -550,11 +550,11 @@ export default function StoryReaderPage() {
                     Vocabulary lookup failed: {vocabularyError}
                   </span>
                 ) : vocabularyEntry?.matches.length ? (
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     {vocabularyEntry.matches.map((match) => (
                       <p
                         key={`${match.word}:${match.meaning}`}
-                        className="break-words leading-relaxed [overflow-wrap:anywhere]"
+                        className="break-words text-[13px] leading-relaxed [overflow-wrap:anywhere]"
                       >
                         {match.word !== selectedToken.hanzi ? (
                           <span className="font-semibold text-foreground">
@@ -574,7 +574,7 @@ export default function StoryReaderPage() {
                   </span>
                 )}
               </div>
-              <div className="mt-4 flex gap-2">
+              <div className="mt-3 flex gap-2">
                 <button
                   onClick={() => void saveWord()}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground"

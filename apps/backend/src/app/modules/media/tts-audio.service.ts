@@ -73,7 +73,8 @@ type SynthesizeAudioParams = {
 type DeleteUploadedAudioByUrlResult =
   | "deleted"
   | "not-found"
-  | "not-cloudinary";
+  | "not-cloudinary"
+  | "not-managed";
 
 type FindUploadedAudioByFileNameParams = {
   originalFileName: string;
@@ -398,6 +399,9 @@ export class TtsAudioService {
     const cloudinaryRef = extractCloudinaryRefFromUrl(normalizedUrl);
     if (!cloudinaryRef || cloudinaryRef.resourceType !== "video") {
       return "not-cloudinary";
+    }
+    if (!cloudinaryRef.publicId.startsWith(`${AUDIO_FOLDER}/`)) {
+      return "not-managed";
     }
 
     configureCloudinary();

@@ -1,5 +1,6 @@
 import {
   createDirectMediaUploadSignature,
+  deleteAudioMedia,
   deleteAnnouncementMedia,
   findUploadedAudio,
   synthesizeAudio,
@@ -159,6 +160,27 @@ export async function deleteAdminAnnouncementMediaData(
         resourceId: publicId,
       });
     }
+  }
+}
+
+export async function deleteAdminAudioData(
+  urls: string[],
+  accessToken?: string,
+): Promise<void> {
+  const normalizedUrls = [
+    ...new Set(urls.map((url) => url.trim()).filter(Boolean)),
+  ];
+  if (!normalizedUrls.length) return;
+
+  const result = await withFirebaseTokenRetry(accessToken, (token) =>
+    deleteAudioMedia(normalizedUrls, token),
+  );
+  for (const url of result.deletedUrls) {
+    await recordManagerActivity({
+      action: "delete",
+      resource: "audio",
+      resourceId: url,
+    });
   }
 }
 

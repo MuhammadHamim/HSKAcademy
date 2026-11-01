@@ -461,6 +461,38 @@ export class MediaController {
     });
   }
 
+  @Post("/audio/delete", [requireAuth, requireContentManager])
+  async deleteAudio(req: Request, res: Response) {
+    const requestedUrls = req.body?.urls;
+    if (
+      !Array.isArray(requestedUrls) ||
+      requestedUrls.length === 0 ||
+      requestedUrls.length > 50 ||
+      requestedUrls.some(
+        (value) =>
+          typeof value !== "string" ||
+          value.trim().length === 0 ||
+          value.length > 2048,
+      )
+    ) {
+      throw new AppError(400, "urls must contain between 1 and 50 audio URLs");
+    }
+
+    const deletedUrls: string[] = [];
+    for (const url of [...new Set(requestedUrls as string[])]) {
+      const result = await this.ttsAudioService.deleteUploadedAudioByUrl(url);
+      if (result === "deleted" || result === "not-found") {
+        deletedUrls.push(url);
+      }
+    }
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Audio deleted",
+      data: { deletedUrls },
+    });
+  }
+
   @Post("/upload-signature", [requireAuth, requireContentManager])
   async createUploadSignature(req: Request, res: Response) {
     const originalFileName =
