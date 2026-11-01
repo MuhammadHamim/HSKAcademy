@@ -238,28 +238,6 @@ export default function StoryReaderPage() {
     () => [...chapters].sort((a, b) => a.chapterNumber - b.chapterNumber),
     [chapters],
   );
-  const translatedParagraphs = useMemo(() => {
-    const groups: Array<{ tokens: IStoryToken[]; translation: string }> = [];
-    let current: IStoryToken[] = [];
-    const flush = () => {
-      if (!current.length) return;
-      const index = groups.length;
-      groups.push({
-        tokens: current,
-        translation:
-          current.find((token) => token.sentenceMeaningEn)?.sentenceMeaningEn ??
-          chapter?.sentences?.[index]?.translation ??
-          "",
-      });
-      current = [];
-    };
-    for (const token of chapter?.tokens ?? []) {
-      if (token.isParagraphBreak) flush();
-      else current.push(token);
-    }
-    flush();
-    return groups;
-  }, [chapter]);
   const previous = orderedChapters.find(
     (item) => item.chapterNumber < chapterNumber,
   );
@@ -411,13 +389,6 @@ export default function StoryReaderPage() {
               }),
           },
           {
-            id: "translations",
-            label: "Translation",
-            checked: settings.showTranslation,
-            onToggle: () =>
-              updateSettings({ showTranslation: !settings.showTranslation }),
-          },
-          {
             id: "tones",
             label: "Tone colors",
             checked: settings.toneColors,
@@ -440,7 +411,7 @@ export default function StoryReaderPage() {
         >
           <article
             ref={articleRef}
-            className={`${podcastMode ? "h-full w-full max-w-5xl overflow-y-auto overscroll-contain px-5 py-8 text-center sm:px-12" : "h-full w-full overflow-y-auto overscroll-contain px-5 py-7 text-center sm:px-8 sm:py-8"}`}
+            className={`${podcastMode ? "h-full w-full overflow-y-auto overscroll-contain px-4 py-8 text-center sm:px-8" : "h-full w-full overflow-y-auto overscroll-contain px-3 py-7 text-center sm:px-6 sm:py-8"}`}
           >
             {!podcastMode ? (
               <div className="mb-7 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground">
@@ -454,45 +425,10 @@ export default function StoryReaderPage() {
               </p>
             )}
             <div
-              className={`hanzi-text mx-auto max-w-4xl text-center leading-[2.15] tracking-normal break-words [overflow-wrap:anywhere] ${podcastMode ? "leading-[2]" : ""}`}
+              className={`hanzi-text w-full text-center leading-[2.15] tracking-normal break-words [overflow-wrap:anywhere] ${podcastMode ? "leading-[2]" : ""}`}
               style={{ fontSize: `${settings.fontSizePx}px` }}
             >
-              {settings.showTranslation && translatedParagraphs.length ? (
-                <div className="mx-auto w-full max-w-3xl space-y-5 text-left">
-                  {translatedParagraphs.map((paragraph, index) => (
-                    <section
-                      key={`paragraph-${index}`}
-                      className="rounded-md border border-border/70 bg-background/50 px-3 py-3 sm:px-5 sm:py-4"
-                    >
-                      <p
-                        className="hanzi-text break-words text-center leading-[2.15] tracking-normal [overflow-wrap:anywhere]"
-                        style={{ fontSize: `${settings.fontSizePx}px` }}
-                      >
-                        {paragraph.tokens.map((token) => (
-                          <Token
-                            key={token.index}
-                            token={token}
-                            settings={settings}
-                            hskLevel={story.hskLevel}
-                            active={activeToken === token.index}
-                            onSelect={selectWord}
-                          />
-                        ))}
-                      </p>
-                      {paragraph.translation ? (
-                        <div className="mt-3 border-l-2 border-primary/30 pl-3 text-left">
-                          <p className="mb-1 text-[10px] font-bold uppercase tracking-[.14em] text-primary">
-                            Meaning
-                          </p>
-                          <p className="whitespace-normal break-words text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere] sm:text-base">
-                            {paragraph.translation}
-                          </p>
-                        </div>
-                      ) : null}
-                    </section>
-                  ))}
-                </div>
-              ) : chapter.tokens.length ? (
+              {chapter.tokens.length ? (
                 chapter.tokens.map((token) =>
                   token.isParagraphBreak ? (
                     <span key={token.index} className="block h-7" />
@@ -636,11 +572,11 @@ export default function StoryReaderPage() {
         ) : null}
       </div>
       {hasAudio ? (
-       <aside
-         aria-label="Story audio timeline"
-         className="story-reader-audio fixed bottom-[5.25rem] left-3 right-3 z-40 mx-auto max-w-xl rounded-md border border-border/80 bg-card/95 p-3 shadow-lg backdrop-blur-xl lg:bottom-4 lg:left-auto lg:right-5 lg:mx-0 lg:w-[min(30rem,calc(100vw-2.5rem))]"
-       >
-         <div className="flex items-center gap-2">
+        <aside
+          aria-label="Story audio timeline"
+          className="story-reader-audio mx-auto mt-4 w-full max-w-3xl rounded-md border border-border/80 bg-card/95 p-2.5 shadow-sm backdrop-blur-xl sm:p-3"
+        >
+          <div className="flex min-w-0 items-center gap-2">
            <button
              type="button"
              aria-label={readerPlaying ? "Pause story audio" : "Play story audio"}
@@ -653,7 +589,7 @@ export default function StoryReaderPage() {
                <Play size={15} fill="currentColor" />
              )}
            </button>
-           <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1">
              <p className="truncate text-xs font-semibold">
                {chapter.titleEn} · Chapter {chapterNumber}
              </p>
@@ -661,7 +597,7 @@ export default function StoryReaderPage() {
                {isCurrentAudio ? "Story audio" : "Ready to play"}
              </p>
            </div>
-           <label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+            <label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold text-muted-foreground">
              <span className="sr-only">Playback speed</span>
              <select
                aria-label="Playback speed"
@@ -692,8 +628,8 @@ export default function StoryReaderPage() {
                <X size={15} />
              </button>
            ) : null}
-         </div>
-         <div className="mt-2 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
+          </div>
+          <div className="mt-2 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
            <span>{formatTime(readerTime)}</span>
            <input
              aria-label="Audio position"
@@ -710,8 +646,8 @@ export default function StoryReaderPage() {
              className="h-2 min-w-0 flex-1 cursor-pointer accent-primary disabled:cursor-not-allowed"
            />
            <span>{formatTime(readerDuration)}</span>
-         </div>
-       </aside>
+          </div>
+        </aside>
       ) : null}
       <nav
         aria-label="Chapter navigation"

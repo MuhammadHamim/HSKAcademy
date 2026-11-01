@@ -142,7 +142,10 @@ export function ExerciseStickyControlBar({
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    const expandedWidth = Math.min(672, window.innerWidth - 16);
+    const expandedWidth = Math.min(
+      content.scrollWidth + 2,
+      window.innerWidth - 16,
+    );
     const timeline = gsap.timeline({
       defaults: {
         duration: reducedMotion ? 0 : 0.46,
@@ -154,7 +157,7 @@ export function ExerciseStickyControlBar({
       .to(
         shell,
         {
-          width: isExpanded ? expandedWidth : 48,
+          width: isExpanded ? expandedWidth : 108,
           scale: isExpanded ? 1 : 0.96,
           duration: reducedMotion ? 0 : 0.52,
           ease: isExpanded ? "back.out(1.08)" : "power2.inOut",
@@ -233,7 +236,7 @@ export function ExerciseStickyControlBar({
         {!isExpanded ? (
           <button
             type="button"
-            className="relative grid h-12 w-12 place-items-center text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-inset"
+            className="relative grid h-12 w-full place-items-center text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-inset"
             aria-label="Open exercise controls"
             title="Exercise controls"
             onClick={() => {
@@ -241,7 +244,7 @@ export function ExerciseStickyControlBar({
             }}
           >
             <span className="absolute inset-1 animate-ping rounded-full bg-primary/15 motion-reduce:animate-none" />
-            <span className="relative grid place-items-center gap-0.5">
+            <span className="relative flex items-center gap-1.5">
               <House size={14} strokeWidth={2.5} />
               <span className="flex h-2.5 items-end gap-px" aria-hidden="true">
                 {[3, 5, 7, 4, 6].map((height, index) => (
@@ -252,6 +255,7 @@ export function ExerciseStickyControlBar({
                   />
                 ))}
               </span>
+              <span className="text-[10px] font-bold tracking-wide">Controls</span>
             </span>
           </button>
         ) : null}
@@ -259,7 +263,7 @@ export function ExerciseStickyControlBar({
         <div
           ref={contentRef}
           className={[
-            "scrollbar-none flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:gap-1.5 sm:p-1.5",
+            "scrollbar-none flex h-full min-w-0 items-center justify-center gap-1 overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:gap-1.5 sm:p-1.5",
             isExpanded ? "" : "pointer-events-none absolute inset-0 opacity-0",
           ].join(" ")}
           onPointerDown={(event) => event.stopPropagation()}
