@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Pause, Play } from "lucide-react";
+import { gsap } from "gsap";
+import { House, Pause, Play, X } from "lucide-react";
 
 export type ExerciseStickyToggleItem = {
   id: string;
@@ -76,7 +77,10 @@ export function ExerciseStickyControlBar({
   audioLabel = "lesson audio",
   onToggleAudio,
 }: ExerciseStickyControlBarProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const [showTextSizeSlider, setShowTextSizeSlider] = useState(false);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const textSizeButtonRef = useRef<HTMLButtonElement | null>(null);
   const textSizePopoverRef = useRef<HTMLDivElement | null>(null);
   const [textSizePopoverPosition, setTextSizePopoverPosition] = useState<{
@@ -127,6 +131,43 @@ export function ExerciseStickyControlBar({
     setTextSizePopoverPosition(null);
   };
 
+  useEffect(() => {
+    const shell = shellRef.current;
+    const content = contentRef.current;
+    if (!shell || !content) return;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const animation = gsap.context(() => {
+      gsap.to(shell, {
+        scale: isExpanded ? 1 : 0.96,
+        duration: reducedMotion ? 0 : 0.42,
+        ease: "power3.out",
+      });
+      gsap.to(content, {
+        autoAlpha: isExpanded ? 1 : 0,
+        y: isExpanded ? 0 : -5,
+        duration: reducedMotion ? 0 : 0.22,
+        ease: "power2.out",
+        pointerEvents: isExpanded ? "auto" : "none",
+      });
+    }, shell);
+
+    return () => animation.revert();
+  }, [isExpanded]);
+
+  useEffect(() => {
+    if (!isExpanded) return;
+
+    const collapseTimer = window.setTimeout(() => {
+      setIsExpanded(false);
+      setShowTextSizeSlider(false);
+    }, 4200);
+
+    return () => window.clearTimeout(collapseTimer);
+  }, [isExpanded, showTextSizeSlider]);
+
   if (toggles.length === 0 && !showAudioControl && !textSizeControl) {
     return null;
   }
@@ -135,12 +176,65 @@ export function ExerciseStickyControlBar({
     <div
       className={
         floating
-          ? "fixed left-1/2 top-19 z-[55] w-fit max-w-[calc(100vw-1rem)] -translate-x-1/2 sm:top-20"
-          : "sticky top-19 z-50 w-full min-w-0 sm:top-20"
+          ? "fixed left-1/2 top-19 z-[55] -translate-x-1/2 sm:top-20"
+          : "sticky top-19 z-50 flex w-full min-w-0 justify-center sm:top-20"
       }
     >
-      <div className="scrollbar-none mx-auto w-fit max-w-full overflow-x-auto overscroll-x-contain rounded-full">
-        <div className="pointer-events-auto flex min-w-max items-center gap-1 rounded-full border border-border/60 bg-gradient-to-br from-primary/20 via-card/65 to-card/45 p-1 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.38),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl touch-pan-x dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] sm:gap-1.5 sm:p-1.5">
+      <div
+        ref={shellRef}
+        className={[
+          "relative overflow-hidden rounded-full border border-border/60 bg-gradient-to-br from-primary/25 via-card/85 to-card/65 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl transition-[width,max-width,min-height] duration-500 ease-[cubic-bezier(.22,1,.36,1)] dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]",
+          isExpanded
+            ? "w-[min(42rem,calc(100vw-1rem))] max-w-full"
+            : "h-12 w-12",
+        ].join(" ")}
+        onPointerDown={() => {
+          if (isExpanded) setIsExpanded(false);
+        }}
+      >
+        {!isExpanded ? (
+          <button
+            type="button"
+            className="relative grid h-12 w-12 place-items-center text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-inset"
+            aria-label="Open exercise controls"
+            onClick={() => setIsExpanded(true)}
+          >
+            <span className="absolute inset-1 animate-ping rounded-full bg-primary/15 motion-reduce:animate-none" />
+            <span className="relative grid place-items-center gap-0.5">
+              <House size={14} strokeWidth={2.5} />
+              <span className="flex h-2.5 items-end gap-px" aria-hidden="true">
+                {[3, 5, 7, 4, 6].map((height, index) => (
+                  <span
+                    key={index}
+                    className="w-0.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
+                    style={{ height }}
+                  />
+                ))}
+              </span>
+            </span>
+          </button>
+        ) : null}
+
+        <div
+          ref={contentRef}
+          className={[
+            "scrollbar-none flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:gap-1.5 sm:p-1.5",
+            isExpanded ? "" : "pointer-events-none absolute inset-0 opacity-0",
+          ].join(" ")}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card/80 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            aria-label="Collapse exercise controls"
+            onClick={() => {
+              setIsExpanded(false);
+              setShowTextSizeSlider(false);
+            }}
+          >
+            <X size={13} aria-hidden />
+          </button>
+
           {showAudioControl ? (
             <button
               type="button"
