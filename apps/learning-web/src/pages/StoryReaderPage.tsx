@@ -411,6 +411,13 @@ export default function StoryReaderPage() {
               }),
           },
           {
+            id: "english",
+            label: "English",
+            checked: settings.showTranslation,
+            onToggle: () =>
+              updateSettings({ showTranslation: !settings.showTranslation }),
+          },
+          {
             id: "tones",
             label: "Tone colors",
             checked: settings.toneColors,
