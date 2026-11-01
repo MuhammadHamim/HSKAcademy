@@ -98,9 +98,9 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
   "listen-decide-true-false-picture":
     "Uses lesson Listening audio; requires questions with picture URL + boolean answer.",
   "listen-decide-true-false-sentence":
-    "Uses lesson Listening audio; requires questions with sentenceZh/sentenceEn plus question zh/en and boolean answer. Pinyin is generated automatically.",
+    "Uses lesson Listening audio; requires questions with boolean answer. sentenceZh/sentenceEn and question zh/en may be added later. Pinyin is generated automatically.",
   "listen-choose-options":
-    "Uses lesson Listening audio; requires questions with 2-6 options and answer A-F. Passage fields (passageZh/passageEn) are supported; pinyin is generated automatically.",
+    "Uses lesson Listening audio; requires questions with 2-6 options and answer A-F. passageZh/passageEn and question zh/en may be added later; pinyin is generated automatically.",
   "read-choose-picture":
     "Requires pictures (2-6) and questions with answer A-F.",
   "read-decide-true-false-sentence":

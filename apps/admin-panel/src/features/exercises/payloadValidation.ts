@@ -127,9 +127,12 @@ function validateQuestionBase(
   path: string,
   errors: string[],
   requirePinyin = false,
+  requireText = true,
 ) {
-  validateRequiredString(question.zh, `${path}.zh`, errors, "ZH text");
-  validateRequiredString(question.en, `${path}.en`, errors, "EN text");
+  if (requireText) {
+    validateRequiredString(question.zh, `${path}.zh`, errors, "ZH text");
+    validateRequiredString(question.en, `${path}.en`, errors, "EN text");
+  }
   if (requirePinyin) {
     validateRequiredString(question.pinyin, `${path}.pinyin`, errors, "Pinyin");
   }
@@ -296,6 +299,7 @@ function validateChooseOptionsPayload(
   options: {
     requirePassageFields: boolean;
     allowPassageFields?: boolean;
+    requireQuestionText?: boolean;
     minOptions: number;
     maxOptions: number;
     answerSet: Set<string>;
@@ -304,6 +308,7 @@ function validateChooseOptionsPayload(
   const {
     requirePassageFields,
     allowPassageFields = false,
+    requireQuestionText = true,
     minOptions,
     maxOptions,
     answerSet,
@@ -318,7 +323,13 @@ function validateChooseOptionsPayload(
   questions.forEach((question, index) => {
     const questionPath = `questions[${index}]`;
     const questionRecord = toRecord(question);
-    validateQuestionBase(questionRecord, questionPath, errors, false);
+    validateQuestionBase(
+      questionRecord,
+      questionPath,
+      errors,
+      false,
+      requireQuestionText,
+    );
 
     const hasAnyPassageField =
       isNonEmptyString(questionRecord.passageZh) ||
@@ -381,7 +392,13 @@ function validateChooseOptionsPayload(
     const validateExamplePassageFields =
       requirePassageFields || (allowPassageFields && hasAnyExamplePassageField);
 
-    validateQuestionBase(exampleRecord, examplePath, errors, false);
+    validateQuestionBase(
+      exampleRecord,
+      examplePath,
+      errors,
+      false,
+      requireQuestionText,
+    );
 
     if (validateExamplePassageFields) {
       validateRequiredString(
@@ -509,12 +526,7 @@ function validateTrueFalseSentencePayload(
     const questionRecord = toRecord(question);
     validateQuestionBase(questionRecord, questionPath, errors, false);
 
-    const hasAnySentenceContextField =
-      isNonEmptyString(questionRecord.sentenceZh) ||
-      isNonEmptyString(questionRecord.sentenceEn) ||
-      isNonEmptyString(questionRecord.sentencePinyin);
-
-    if (requireSentenceContext || hasAnySentenceContextField) {
+    if (requireSentenceContext) {
       validateRequiredString(
         questionRecord.sentenceZh,
         `${questionPath}.sentenceZh`,
@@ -540,12 +552,7 @@ function validateTrueFalseSentencePayload(
 
     validateQuestionBase(exampleRecord, examplePath, errors, false);
 
-    const hasAnySentenceContextField =
-      isNonEmptyString(exampleRecord.sentenceZh) ||
-      isNonEmptyString(exampleRecord.sentenceEn) ||
-      isNonEmptyString(exampleRecord.sentencePinyin);
-
-    if (requireSentenceContext || hasAnySentenceContextField) {
+    if (requireSentenceContext) {
       validateRequiredString(
         exampleRecord.sentenceZh,
         `${examplePath}.sentenceZh`,
@@ -1155,6 +1162,15 @@ export function validateExercisePayload(
 
   switch (type) {
     case "listen-choose-options":
+      validateChooseOptionsPayload(payload, errors, {
+        requirePassageFields: false,
+        allowPassageFields: false,
+        requireQuestionText: false,
+        minOptions: 2,
+        maxOptions: 6,
+        answerSet: ANSWER_A_TO_F,
+      });
+      break;
     case "read-choose-options":
       validateChooseOptionsPayload(payload, errors, {
         requirePassageFields: false,
@@ -1175,7 +1191,7 @@ export function validateExercisePayload(
       validateTrueFalsePicturePayload(payload, errors);
       break;
     case "listen-decide-true-false-sentence":
-      validateTrueFalseSentencePayload(payload, errors, true);
+      validateTrueFalseSentencePayload(payload, errors, false);
       break;
     case "read-decide-true-false-sentence":
       validateTrueFalseSentencePayload(payload, errors, true);
