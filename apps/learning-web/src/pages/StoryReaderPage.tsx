@@ -462,7 +462,7 @@ export default function StoryReaderPage() {
                   {translatedParagraphs.map((paragraph, index) => (
                     <section
                       key={`paragraph-${index}`}
-                      className="rounded-md border border-border/70 bg-background/50 px-3 py-3 sm:px-5 sm:py-4"
+                      className="px-1 py-2 sm:px-3 sm:py-3"
                     >
                       <p
                         className="hanzi-text break-words text-center leading-[2.15] tracking-normal [overflow-wrap:anywhere]"

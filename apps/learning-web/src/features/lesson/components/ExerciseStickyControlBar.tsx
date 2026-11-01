@@ -198,17 +198,21 @@ export function ExerciseStickyControlBar({
 
   return (
     <div
-      style={{ top: "calc(env(safe-area-inset-top) + 4.75rem)" }}
+      style={
+        floating
+          ? { top: "calc(env(safe-area-inset-top) + 4.75rem)" }
+          : undefined
+      }
       className={
         floating
-          ? "fixed left-1/2 top-19 z-[55] -translate-x-1/2 sm:top-20"
+          ? "fixed left-1/2 z-[55] -translate-x-1/2"
           : "sticky top-19 z-50 flex w-full min-w-0 justify-center sm:top-20"
       }
     >
       <div
         ref={shellRef}
         className={[
-          "relative h-12 max-w-[calc(100vw-1rem)] overflow-hidden rounded-full border border-border/60 bg-gradient-to-br from-primary/25 via-card/85 to-card/65 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]",
+          "relative h-12 w-[108px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-full border border-border/60 bg-gradient-to-br from-primary/25 via-card/85 to-card/65 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]",
         ].join(" ")}
         onPointerEnter={(event) => {
           if (event.pointerType !== "mouse") return;
