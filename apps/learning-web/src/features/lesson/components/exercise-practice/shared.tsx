@@ -13,6 +13,8 @@ import {
 } from "../LocalizedTextStack";
 import { toLowercasePinyin } from "@/lib/pinyin";
 import { useExamModeStore } from "@/stores/examMode.store";
+import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
+import { SmartPinyinText } from "../SmartPinyinText";
 
 export type { LocalizedTextLineProps, LocalizedTextStackProps };
 
@@ -445,6 +447,9 @@ export function PracticeChoiceOptionCard({
   watermarkClassName,
 }: PracticeChoiceOptionCardProps) {
   const renderPrimaryAsHanzi = containsHanziCharacter(primary);
+  const toneColors = useLessonPreferencesStore((state) => state.toneColors);
+  const pinyinText = secondaryLines?.[0];
+  const showPinyin = Boolean(pinyinText?.trim());
 
   const resolvedCardClassName = joinClasses(
     "relative grid gap-0 rounded-md border p-1.5 pr-10 text-left transition",
@@ -478,15 +483,19 @@ export function PracticeChoiceOptionCard({
 
       <LocalizedTextStack className="space-y-0">
         {renderPrimaryAsHanzi ? (
-          <LocalizedTextStack.Chinese
-            as="p"
+          <p
             className={joinClasses(
-              "text-base font-black leading-tight text-stone-900 dark:text-foreground",
+              "hanzi-text wrap-break-word text-base font-black leading-tight text-stone-900 dark:text-foreground",
               primaryClassName,
             )}
           >
-            {primary}
-          </LocalizedTextStack.Chinese>
+            <SmartPinyinText
+              chinese={primary}
+              pinyinText={pinyinText}
+              showPinyin={showPinyin}
+              toneColors={toneColors}
+            />
+          </p>
         ) : (
           <p
             className={joinClasses(

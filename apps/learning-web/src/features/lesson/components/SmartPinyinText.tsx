@@ -104,10 +104,21 @@ export function SmartPinyinText({
           return <span key={`${segmentIndex}:${text}`}>{text}</span>;
         }
 
+        if (!showPinyin) {
+          return (
+            <span
+              key={`${segmentIndex}:${text}`}
+              className="whitespace-normal break-words [overflow-wrap:anywhere]"
+            >
+              {base}
+            </span>
+          );
+        }
+
         return (
           <ruby
             key={`${segmentIndex}:${text}`}
-            className="ruby-word align-baseline"
+            className="ruby-word align-baseline whitespace-normal break-words [overflow-wrap:anywhere]"
           >
             {base}
             {showPinyin && syllables.length ? (
