@@ -2,7 +2,7 @@ import { randomBytes } from "crypto";
 import path from "path";
 import { injectable } from "tsyringe";
 import { v2 as cloudinary } from "cloudinary";
-import { EdgeTTS } from "edge-tts-universal";
+import { Communicate } from "edge-tts-universal";
 import config from "@/app/config/index.js";
 import AppError from "@/lib/errors/AppError.js";
 import {
@@ -720,14 +720,24 @@ export class TtsAudioService {
             chunk: `${chunkIndex + 1}/${chunks.length}`,
             attempt: attempt + 1,
           });
-          const tts = new EdgeTTS(chunk, voice, {
+          const communicator = new Communicate(chunk, {
+            voice,
             rate,
             volume,
             pitch,
+            connectionTimeout: config.tts.connectionTimeoutMs,
           });
           let synthesisTimeout: ReturnType<typeof setTimeout> | undefined;
           const synthesisResult = await Promise.race([
-            tts.synthesize(),
+            (async () => {
+              const chunks: Buffer[] = [];
+              for await (const response of communicator.stream()) {
+                if (response.type === "audio" && response.data) {
+                  chunks.push(Buffer.from(response.data));
+                }
+              }
+              return Buffer.concat(chunks);
+            })(),
             new Promise<never>((_, reject) => {
               synthesisTimeout = setTimeout(
                 () =>
@@ -742,9 +752,7 @@ export class TtsAudioService {
           ]).finally(() => {
             if (synthesisTimeout) clearTimeout(synthesisTimeout);
           });
-          const buffer = Buffer.from(
-            await synthesisResult.audio.arrayBuffer(),
-          );
+          const buffer = synthesisResult;
 
           if (buffer.byteLength === 0) {
             throw new Error("Speech synthesis returned empty audio");
