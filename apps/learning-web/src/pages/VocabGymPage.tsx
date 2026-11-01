@@ -293,7 +293,7 @@ export default function VocabGymPage() {
           missingCourseIds.map(async (courseId) => {
             const vocabulary = await fetchVocabularyByCourseIds({
               courseIds: [courseId],
-              maxFetchPerCourse: 800,
+              maxFetchPerCourse: null,
             });
 
             return {
@@ -518,20 +518,6 @@ export default function VocabGymPage() {
       return Boolean(vocabularyByCourseId[courseId]);
     }).length;
   }, [allCourseIds, vocabularyByCourseId]);
-
-  const isPracticeCatalogReady = useMemo(() => {
-    if (allCourseIds.length < 1) {
-      return false;
-    }
-
-    return allCourseIds.every((courseId) => {
-      const hasVocabulary = Boolean(vocabularyByCourseId[courseId]);
-      const hasLessons = lessonsPool.some((lesson) => {
-        return normalizeLessonCourseId(lesson) === courseId;
-      });
-      return hasVocabulary && hasLessons;
-    });
-  }, [allCourseIds, lessonsPool, vocabularyByCourseId]);
 
   const shouldShowCatalogLoading =
     coursesQuery.isPending ||
@@ -1283,7 +1269,9 @@ export default function VocabGymPage() {
         lessonOptions={lessonOptionsForModal}
         lessons={lessonsPool}
         vocabulary={vocabularyPool}
-        catalogReady={isPracticeCatalogReady}
+        loadedVocabularyCourseIds={allCourseIds.filter((courseId) =>
+          Boolean(vocabularyByCourseId[courseId]),
+        )}
         onClose={() => {
           setIsPracticeModalOpen(false);
         }}
