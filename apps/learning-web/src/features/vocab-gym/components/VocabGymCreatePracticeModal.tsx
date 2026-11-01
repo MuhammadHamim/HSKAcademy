@@ -37,7 +37,7 @@ export type CreateVocabGymPracticeInput = {
 type VocabGymCreatePracticeModalProps = {
   open: boolean;
   busy?: boolean;
-  catalogReady?: boolean;
+  loadedVocabularyCourseIds?: ID[];
   initialDraft?: Partial<CreateVocabGymPracticeInput>;
   courseOptions: CourseOption[];
   lessonOptions: LessonOption[];
@@ -90,7 +90,7 @@ function compactLessonOptionLabel(label: string): string {
 export function VocabGymCreatePracticeModal({
   open,
   busy = false,
-  catalogReady = true,
+  loadedVocabularyCourseIds = [],
   initialDraft,
   courseOptions,
   lessonOptions,
@@ -167,9 +167,17 @@ export function VocabGymCreatePracticeModal({
     return availableLessons.some((lesson) => lesson.id === id);
   });
 
+  const selectedCoursesReady = selectedCourses.every((courseId) =>
+    loadedVocabularyCourseIds.includes(courseId),
+  );
+
   const availableVocabularyCount = useMemo(() => {
-    if (!catalogReady || selectedCourses.length < 1) {
-      return catalogReady ? 0 : null;
+    if (selectedCourses.length < 1) {
+      return 0;
+    }
+
+    if (!selectedCoursesReady) {
+      return null;
     }
 
     const previewPractice: IVocabGymPracticeConfig = {
@@ -193,20 +201,19 @@ export function VocabGymCreatePracticeModal({
       lessonsPool: lessons,
     }).length;
   }, [
-    catalogReady,
     draft.direction,
     draft.lessonRangeEndId,
     draft.lessonRangeStartId,
     draft.lessonSelectionMode,
     lessons,
-    lessonOptions,
+    selectedCoursesReady,
     scopedLessonIds,
     selectedCourses,
     vocabulary,
   ]);
 
   const maxTargetCount = Math.max(1, availableVocabularyCount ?? 1);
-  const createDisabled = busy || !catalogReady;
+  const createDisabled = busy;
 
   useEffect(() => {
     if (availableVocabularyCount === null || availableVocabularyCount < 1) {

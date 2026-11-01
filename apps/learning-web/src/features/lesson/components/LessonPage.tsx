@@ -373,7 +373,7 @@ export function LessonPage() {
       fetchLessonsByCourseIds(courseIds),
       fetchVocabularyByCourseIds({
         courseIds,
-        maxFetchPerCourse: 800,
+        maxFetchPerCourse: null,
       }),
     ])
       .then(([lessons, vocabularyItems]) => {
@@ -1120,12 +1120,10 @@ export function LessonPage() {
       <VocabGymCreatePracticeModal
         open={isPracticeModalOpen}
         busy={isPracticeBusy}
-        catalogReady={
-          isAuthenticated &&
-          !practiceCoursesQuery.isPending &&
-          !isPracticeCatalogLoading &&
-          practiceLessons.length > 0 &&
-          practiceVocabulary.length > 0
+        loadedVocabularyCourseIds={
+          !isPracticeCatalogLoading
+            ? (practiceCoursesQuery.data ?? []).map((course) => course._id)
+            : []
         }
         initialDraft={practiceInitialDraft}
         courseOptions={practiceCourseOptions}
