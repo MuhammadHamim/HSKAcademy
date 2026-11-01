@@ -54,7 +54,10 @@ export function VocabularyTab({ vocabulary, onCreatePractice }: VocabularyTabPro
           }}
         />
 
-        <CreatePracticeButton onClick={onCreatePractice} className="w-full lg:w-auto" />
+        <CreatePracticeButton
+          onClick={onCreatePractice}
+          className="w-fit justify-self-start"
+        />
       </div>
 
       <p className="text-xs text-stone-500">
