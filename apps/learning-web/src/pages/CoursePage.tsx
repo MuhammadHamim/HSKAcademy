@@ -506,9 +506,6 @@ export default function CoursePage() {
                 <h3 className="text-xl font-black text-stone-900 dark:text-slate-100">
                   HSK {course.level} Test Papers
                 </h3>
-                <span className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200">
-                  New
-                </span>
               </div>
               <p className="text-sm text-stone-600 dark:text-slate-300">
                 Practice complete test papers with the same interactive question
@@ -554,7 +551,7 @@ export default function CoursePage() {
                   }}
                 >
                   {isAuthenticated && !viewedTestPaperIds.has(paper._id) ? (
-                    <span className="absolute right-3 top-3 z-[1] rounded-md bg-primary px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
+                    <span className="absolute right-3 top-3 z-[1] inline-flex rounded-md border-2 border-primary-foreground bg-primary px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-primary-foreground shadow-md">
                       New
                     </span>
                   ) : null}

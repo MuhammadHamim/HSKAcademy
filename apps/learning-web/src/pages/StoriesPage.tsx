@@ -235,7 +235,7 @@ function StoryCard({
       className={`group relative overflow-hidden rounded-md border border-border bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${featured ? "md:flex" : ""}`}
     >
       {isNew && (
-        <span className="absolute right-3 top-3 z-[1] rounded-md bg-primary px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
+        <span className="absolute right-3 top-3 z-[2] inline-flex rounded-md border-2 border-primary-foreground bg-primary px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-primary-foreground shadow-md">
           New
         </span>
       )}
