@@ -93,8 +93,18 @@ export default function StoryReaderPage() {
   const vocabularyLookupSequence = useRef(0);
   const articleRef = useRef<HTMLElement>(null);
   const lastProgressAt = useRef(0);
-  const isCurrentAudio =
-    !!chapter?.audioUrl && audioTrack?.url === chapter.audioUrl;
+  const readyAudioSegments =
+    chapter?.audioSegmentsStatus === "ready"
+      ? [...(chapter.audioSegments ?? [])].sort((a, b) => a.index - b.index)
+      : [];
+  const audioUrls = readyAudioSegments.length
+    ? readyAudioSegments.map((segment) => segment.url)
+    : chapter?.audioUrl
+      ? [chapter.audioUrl]
+      : [];
+  const audioTrackKey = audioUrls.join("\n");
+  const hasAudio = audioUrls.length > 0;
+  const isCurrentAudio = hasAudio && audioTrack?.key === audioTrackKey;
   const readerTime = isCurrentAudio ? currentTime : 0;
   const readerPlaying = isCurrentAudio && playing;
   const readerDuration = isCurrentAudio
@@ -200,13 +210,13 @@ export default function StoryReaderPage() {
 
   useEffect(() => {
     const onAudioEnded = (event: Event) => {
-      const endedTrack = (event as CustomEvent<{ url?: string }>).detail;
-      if (chapter?.audioUrl && endedTrack?.url === chapter.audioUrl)
+      const endedTrack = (event as CustomEvent<{ key?: string }>).detail;
+      if (audioTrackKey && endedTrack?.key === audioTrackKey)
         saveProgress(true);
     };
     window.addEventListener("story-audio-ended", onAudioEnded);
     return () => window.removeEventListener("story-audio-ended", onAudioEnded);
-  }, [chapter?.audioUrl, saveProgress]);
+  }, [audioTrackKey, saveProgress]);
 
   useEffect(() => {
     const article = articleRef.current;
@@ -255,14 +265,19 @@ export default function StoryReaderPage() {
     (item) => item.chapterNumber > chapterNumber,
   );
   const togglePlayback = () => {
-    if (!chapter?.audioUrl || !story) return;
-    if (audioTrack?.url === chapter.audioUrl) {
+    if (!hasAudio || !story || !chapter) return;
+    if (audioTrack?.key === audioTrackKey) {
       void toggleAudio().catch(() => toast.error("Audio could not be played."));
       return;
     }
     void playTrack(
       {
-        url: chapter.audioUrl,
+        key: audioTrackKey,
+        url: audioUrls[0]!,
+        urls: audioUrls,
+        segmentDurations: readyAudioSegments.length
+          ? readyAudioSegments.map((segment) => segment.durationSeconds)
+          : [chapter.audioDurationMs ? chapter.audioDurationMs / 1000 : 0],
         storyTitle: story.titleEn,
         chapterTitle: chapter.titleEn,
         chapterLabel: `Chapter ${chapterNumber}`,
@@ -380,7 +395,7 @@ export default function StoryReaderPage() {
         floating
         showAudioControl
         isAudioPlaying={readerPlaying}
-        isAudioDisabled={!chapter.audioUrl}
+        isAudioDisabled={!hasAudio}
         audioLabel="story audio"
         onToggleAudio={togglePlayback}
         toggles={[
@@ -490,7 +505,7 @@ export default function StoryReaderPage() {
                 ))
               )}
             </div>
-            {chapter.audioUrl ? null : (
+            {hasAudio ? null : (
               <p className="mt-8 text-center text-sm text-muted-foreground">
                 Audio hasn’t been added to this chapter yet.
               </p>
@@ -599,7 +614,7 @@ export default function StoryReaderPage() {
           </aside>
         ) : null}
       </div>
-      {chapter.audioUrl ? (
+      {hasAudio ? (
         <div className="fixed inset-x-0 bottom-[4.5rem] z-40 border-t border-border/70 bg-card/95 px-3 py-1 backdrop-blur-xl lg:bottom-0 sm:px-5">
           <div className="mx-auto flex max-w-5xl items-center gap-2">
             <span className="min-w-8 text-right text-[10px] tabular-nums text-muted-foreground">

@@ -41,5 +41,16 @@ export type StoryChapter = {
   sentences: Sentence[];
   wordCount: number;
   audioUrl?: string;
+  audioSegments?: StoryAudioSegment[];
+  audioSegmentsStatus?: "generating" | "ready" | "incomplete";
   publishStatus: "draft" | "published";
+};
+
+export type StoryAudioSegment = {
+  index: number;
+  text: string;
+  url: string;
+  durationSeconds: number;
+  voice: string;
+  rate: string;
 };

@@ -1,16 +1,11 @@
 import type { LearnerActivityContext } from "@repo/types";
+import { normalizeApiBaseUrl } from "@repo/utils";
 import { firebaseAuth } from "@/lib/firebase/client";
 
 declare global {
   interface Window {
     __HSK_API_URL__?: string;
   }
-}
-
-function normalizeApiBaseUrl(value: string): string {
-  const normalized = value.trim().replace(/\/+$/, "");
-  if (!normalized) return "";
-  return /\/api\/v\d+$/i.test(normalized) ? normalized : `${normalized}/api/v1`;
 }
 
 function resolveActivityApiBaseUrl(): string | null {

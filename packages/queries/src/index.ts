@@ -49,7 +49,7 @@ import type {
   AdminActivitySummary,
   LearnerActivityContext,
 } from "@repo/types";
-import { createApiClient } from "@repo/utils";
+import { createApiClient, normalizeApiBaseUrl } from "@repo/utils";
 
 declare global {
   interface Window {
@@ -58,21 +58,6 @@ declare global {
 }
 
 const LOCAL_DEV_API_BASE_URL = "http://localhost:5000/api/v1";
-
-function normalizeApiBaseUrl(baseUrl: string): string {
-  const trimmed = baseUrl.trim().replace(/\/+$/, "");
-  if (!trimmed) {
-    throw new Error(
-      "API base URL cannot be empty. Please provide a valid APP_API_URL (or legacy VITE_API_URL) environment variable.",
-    );
-  }
-
-  if (/\/api\/v\d+$/i.test(trimmed)) {
-    return trimmed;
-  }
-
-  return `${trimmed}/api/v1`;
-}
 
 function resolveApiUrlFromEnv(): string | undefined {
   const appEnv = (

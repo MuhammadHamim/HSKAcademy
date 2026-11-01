@@ -214,6 +214,8 @@ export async function persistSingleChapter(
     chapterId,
   );
   const existing = await getDoc(chapterRef);
+  const existingData = existing.data();
+  const canKeepAudioSegments = existingData?.rawText === rawText;
   const chapter = {
     story: storyId,
     chapterNumber,
@@ -232,9 +234,23 @@ export async function persistSingleChapter(
     updatedAt: now,
     ...(draft.audioUrl?.trim()
       ? { audioUrl: draft.audioUrl.trim() }
-      : existing.data()?.audioUrl
-        ? { audioUrl: existing.data()?.audioUrl }
+      : canKeepAudioSegments && existingData?.audioUrl
+        ? { audioUrl: existingData.audioUrl }
         : {}),
+    ...(draft.audioUrl?.trim() && draft.audioUrl.trim() !== existingData?.audioUrl
+      ? { audioSegments: [], audioSegmentsStatus: "incomplete" }
+      : {}),
+    ...(canKeepAudioSegments &&
+    (!draft.audioUrl?.trim() || draft.audioUrl.trim() === existingData?.audioUrl) &&
+    Array.isArray(existingData?.audioSegments)
+      ? {
+          audioSegments: existingData.audioSegments,
+          audioSegmentsStatus: existingData.audioSegmentsStatus,
+          ...(typeof existingData.audioDurationMs === "number"
+            ? { audioDurationMs: existingData.audioDurationMs }
+            : {}),
+        }
+      : {}),
   };
   await setDoc(chapterRef, chapter);
   const storyRef = doc(firestoreDb, "stories", storyId);

@@ -10,10 +10,7 @@ import {
 } from "firebase/firestore";
 import { Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import {
-  synthesizeAdminAudioData,
-  uploadAdminMediaData,
-} from "@/features/content/services/admin-media-data.service";
+import { uploadAdminMediaData } from "@/features/content/services/admin-media-data.service";
 import { ensureFirebaseAdminAccess } from "@/lib/firebase/admin-access";
 import { firestoreDb } from "@/lib/firebase/client";
 import {
@@ -26,8 +23,13 @@ import { ChapterJsonImportPanel } from "./ChapterJsonImportPanel";
 import { StoryChaptersPanel } from "./StoryChaptersPanel";
 import { StoryLibraryPanel } from "./StoryLibraryPanel";
 import { StoryMetadataForm } from "./StoryMetadataForm";
-import type { Story, StoryChapter } from "./story.types";
+import type { Story, StoryAudioSegment, StoryChapter } from "./story.types";
 import type { StoryAudioGenerationOptions } from "./StoryAudioOptionsControl";
+import { synthesizeStoryAudioPart } from "./story-audio-generation.service";
+import {
+  splitStoryAudioText,
+  STORY_AUDIO_CHUNK_MAX_LENGTH,
+} from "./story-audio-chunks";
 
 const EMPTY_STORY: StoryDraft = {
   titleEn: "",
@@ -60,6 +62,16 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
   const [audioText, setAudioText] = useState<Record<string, string>>({});
   const [audioSettings, setAudioSettings] = useState<
     Record<string, StoryAudioGenerationOptions>
+  >({});
+  const [audioProgress, setAudioProgress] = useState<
+    Record<
+      string,
+      {
+        completed: number;
+        total: number;
+        retrying?: { part: number; attempt: number };
+      }
+    >
   >({});
 
   const selectedStory = useMemo(
@@ -377,6 +389,9 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
         doc(firestoreDb, "stories", chapter.story, "chapters", chapter._id),
         {
           audioUrl: uploaded.url,
+          audioSegments: [],
+          audioSegmentsStatus: "incomplete",
+          audioDurationMs: Math.round(uploaded.bytes / 12_000 * 1000),
           updatedAt: new Date().toISOString(),
         },
       );
@@ -400,25 +415,128 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
       await ensureFirebaseAdminAccess();
       const text = audioText[chapter._id]?.trim() || chapter.rawText;
       if (!text) throw new Error("Add Chinese narration text first.");
-      const audio = await synthesizeAdminAudioData(
-        { text, source: "stories", purpose: "story-chapter", ...options },
-        accessToken,
+      if (text.length > 12_000) {
+        throw new Error("Keep story narration under 12,000 characters.");
+      }
+      const chunks = splitStoryAudioText(text, STORY_AUDIO_CHUNK_MAX_LENGTH);
+      if (chunks.length > 160) {
+        throw new Error("This narration is too long. Split it into more chapters first.");
+      }
+
+      const chapterRef = doc(
+        firestoreDb,
+        "stories",
+        chapter.story,
+        "chapters",
+        chapter._id,
+      );
+      const existingSegments = chapter.audioSegments ?? [];
+      const generatedSegments = chunks.map((chunk, index) => {
+        const existing = existingSegments.find(
+          (segment) =>
+            segment.index === index &&
+            segment.text === chunk &&
+            segment.voice === options.voice &&
+            segment.rate === options.rate &&
+            Boolean(segment.url),
+        );
+        return existing;
+      });
+      let completed = generatedSegments.filter(Boolean).length;
+      let persistedSegments = generatedSegments.filter(
+        (segment): segment is StoryAudioSegment => Boolean(segment),
+      );
+      setAudioProgress((current) => ({
+        ...current,
+        [chapter._id]: { completed, total: chunks.length },
+      }));
+      await updateDoc(chapterRef, {
+        audioSegments: persistedSegments,
+        audioSegmentsStatus: "generating",
+        updatedAt: new Date().toISOString(),
+      });
+
+      try {
+        for (let index = 0; index < chunks.length; index += 1) {
+          if (generatedSegments[index]) continue;
+          const chunk = chunks[index]!;
+          const audio = await synthesizeStoryAudioPart(
+            {
+              text: chunk,
+              source: "stories",
+              purpose: `story-chapter-${chapter._id}-part-${index + 1}`,
+              ...options,
+            },
+            accessToken,
+            (attempt) =>
+              setAudioProgress((current) => ({
+                ...current,
+                [chapter._id]: {
+                  completed,
+                  total: chunks.length,
+                  retrying: { part: index + 1, attempt },
+                },
+              })),
+          );
+          persistedSegments = [
+            ...persistedSegments.filter((segment) => segment.index !== index),
+            {
+              index,
+              text: chunk,
+              url: audio.url,
+              durationSeconds: audio.bytes / 12_000,
+              voice: options.voice,
+              rate: options.rate,
+            },
+          ].sort((a, b) => a.index - b.index);
+          completed += 1;
+          setAudioProgress((current) => ({
+            ...current,
+            [chapter._id]: { completed, total: chunks.length },
+          }));
+          await updateDoc(chapterRef, {
+            audioSegments: persistedSegments,
+            audioSegmentsStatus: "generating",
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      } catch (error) {
+        await updateDoc(chapterRef, {
+          audioSegmentsStatus: "incomplete",
+          updatedAt: new Date().toISOString(),
+        });
+        throw error;
+      }
+
+      const audioDurationMs = Math.round(
+        persistedSegments.reduce(
+          (total, segment) => total + segment.durationSeconds,
+          0,
+        ) * 1000,
       );
       await updateDoc(
-        doc(firestoreDb, "stories", chapter.story, "chapters", chapter._id),
+        chapterRef,
         {
-          audioUrl: audio.url,
+          audioSegments: persistedSegments,
+          audioSegmentsStatus: "ready",
+          audioDurationMs,
           updatedAt: new Date().toISOString(),
         },
       );
       await loadChapters();
-      toast.success("Narration generated and attached.");
+      toast.success(`Narration generated in ${chunks.length} parts and attached.`);
     } catch (error) {
+      await loadChapters().catch(() => {});
       toast.error(
         error instanceof Error ? error.message : "Audio generation failed.",
       );
     } finally {
       setBusy("");
+      setAudioProgress((current) => {
+        const next = { ...current };
+        delete next[chapter._id];
+        return next;
+      });
     }
   };
 
@@ -498,6 +616,7 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
                 busyKey={busy}
                 audioText={audioText}
                 audioSettings={audioSettings}
+                audioProgress={audioProgress}
                 onAudioTextChange={(id, text) =>
                   setAudioText((current) => ({ ...current, [id]: text }))
                 }

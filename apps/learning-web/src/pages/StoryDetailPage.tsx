@@ -174,7 +174,9 @@ export default function StoryDetailPage() {
                   {chapter.titleZh} · {chapter.readingTimeMinutes ?? 1} min
                 </span>
               </span>
-              {chapter.audioUrl ? (
+              {chapter.audioUrl ||
+              (chapter.audioSegmentsStatus === "ready" &&
+                (chapter.audioSegments?.length ?? 0) > 0) ? (
                 <Headphones size={17} className="text-muted-foreground" />
               ) : (
                 <BookOpen size={17} className="text-muted-foreground" />

@@ -30,9 +30,42 @@ const app: Application = express();
 app.set("trust proxy", 1);
 
 // CORS must be first
+const configuredCorsOrigins = new Set(
+  config.corsOrigin
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
+
+function isAllowedVercelOrigin(origin: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(origin);
+    if (protocol !== "https:") return false;
+
+    // Vercel preview deployments use project-git-branch-owner.vercel.app.
+    // Match only this app's known project prefixes, never arbitrary Vercel apps.
+    return /^(?:adminhskacademy|hskacademy|hsk-academy-admin-panel|hsk-academy|hskadmin)(?:-git-[a-z0-9-]+)?\.vercel\.app$/i.test(
+      hostname,
+    );
+  } catch {
+    return false;
+  }
+}
+
 app.use(
   cors({
-    origin: config.corsOrigin.split(",").map((o) => o.trim()),
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        configuredCorsOrigins.has(origin) ||
+        isAllowedVercelOrigin(origin)
+      ) {
+        callback(null, true);
+        return;
+      }
+
+      callback(null, false);
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-Auth-Role"],
@@ -90,8 +123,10 @@ app.use(async (req: Request, _res: Response, next) => {
     path === "/api/health" ||
     path === "/api/v1/ping/health" ||
     path === "/api/v1/ping/health/";
+  const isMediaSynthesisRequest =
+    req.method === "POST" && path === "/api/v1/media/synthesize";
 
-  if (isHealthPath) {
+  if (isHealthPath || isMediaSynthesisRequest) {
     next();
     return;
   }
