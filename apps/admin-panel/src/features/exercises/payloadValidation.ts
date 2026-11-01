@@ -850,10 +850,6 @@ function validatePictureToSentencePayload(
       errors.push(`${entryPath}.order: order must be an integer >= 0.`);
     }
 
-    if (!isNonEmptyString(entryRecord.picture)) {
-      errors.push(`${entryPath}.picture: is required.`);
-    }
-
     const wordRecord = toRecord(entryRecord.word);
     validateRequiredString(
       wordRecord.zh,

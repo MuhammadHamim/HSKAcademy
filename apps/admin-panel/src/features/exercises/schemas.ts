@@ -115,7 +115,7 @@ export const EXERCISE_TYPE_HELP_TEXT: Record<ExerciseType, string> = {
   "rearrange-sentences":
     "Requires questions with sentence fragments in sentences[] using order labels like A/B/C..., plus answerSequence (for example BAC) or answerOrder array with matching labels.",
   "picture-to-sentence":
-    "Requires questions with a picture reference string, one word object (word.zh), and answer sentenceZh (sentencePinyin auto-generated).",
+    "Requires questions with one word object (word.zh) and answer sentenceZh (sentencePinyin auto-generated). Picture references may be added later.",
   "choose-right-answers":
     "Requires grouped passage entries in questions[]; each passage can include multiple sub-questions with 2-6 options and answers A-F.",
 };
