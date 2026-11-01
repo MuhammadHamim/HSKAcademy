@@ -19,7 +19,7 @@ import type {
 } from "./grammar.interface.js";
 import { GrammarRepository } from "./grammar.repository.js";
 
-const LESSON_AUDIO_CONCURRENCY = 4;
+const LESSON_AUDIO_CONCURRENCY = 2;
 
 type GrammarLessonAudioGenerationInput = {
   course: string;

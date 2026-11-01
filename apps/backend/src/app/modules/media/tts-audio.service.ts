@@ -18,7 +18,7 @@ const TTS_DEFAULT_SOURCE = "admin-panel";
 const TTS_DEFAULT_PURPOSE = "generated-tts";
 const PROSODY_RATE_VOLUME_PATTERN = /^[+-]\d+(\.\d+)?%$/;
 const PROSODY_PITCH_PATTERN = /^[+-]\d+(\.\d+)?Hz$/i;
-const TTS_SYNTHESIS_TIMEOUT_MS = 20_000;
+const TTS_RETRY_DELAY_MS = 750;
 
 type CloudinaryResourceType = "image" | "video" | "raw";
 
@@ -143,6 +143,40 @@ function parseProsodyValue(params: {
   }
 
   return normalized;
+}
+
+function splitTextForSynthesis(text: string, maxLength: number): string[] {
+  const chunks: string[] = [];
+  let pending = "";
+
+  const pushPending = () => {
+    const chunk = pending.trim();
+    if (chunk) chunks.push(chunk);
+    pending = "";
+  };
+
+  for (const sentence of text.split(/(?<=[。！？!?；;])|\n+/u)) {
+    const part = sentence.trim();
+    if (!part) continue;
+
+    const partLength = Array.from(part).length;
+    if (partLength > maxLength) {
+      pushPending();
+      const characters = Array.from(part);
+      for (let offset = 0; offset < characters.length; offset += maxLength) {
+        chunks.push(characters.slice(offset, offset + maxLength).join(""));
+      }
+      continue;
+    }
+
+    if (Array.from(pending).length + partLength > maxLength) {
+      pushPending();
+    }
+    pending += part;
+  }
+
+  pushPending();
+  return chunks;
 }
 
 function buildRandomPublicId(params: {
@@ -647,13 +681,6 @@ export class TtsAudioService {
       throw new AppError(400, "text is required");
     }
 
-    if (text.length > config.tts.maxTextLength) {
-      throw new AppError(
-        400,
-        `text exceeds max length of ${config.tts.maxTextLength} characters`,
-      );
-    }
-
     const voice =
       toNonEmptyTrimmedString(params.voice) ?? config.tts.defaultVoice;
     const rate = parseProsodyValue({
@@ -672,44 +699,84 @@ export class TtsAudioService {
       pattern: PROSODY_PITCH_PATTERN,
     });
 
-    try {
-      const synthesisStartedAt = Date.now();
-      console.info("[tts] provider synthesis started", {
-        voice,
-        textLength: text.length,
-      });
-      const tts = new EdgeTTS(text, voice, { rate, volume, pitch });
-      let synthesisTimeout: ReturnType<typeof setTimeout> | undefined;
-      const synthesisResult = await Promise.race([
-        tts.synthesize(),
-        new Promise<never>((_, reject) => {
-          synthesisTimeout = setTimeout(
-            () => reject(new Error("Speech provider timed out after 20 seconds")),
-            TTS_SYNTHESIS_TIMEOUT_MS,
+    const chunks = splitTextForSynthesis(text, config.tts.maxTextLength);
+    const audioBuffers: Buffer[] = [];
+
+    for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex += 1) {
+      const chunk = chunks[chunkIndex];
+      if (!chunk) continue;
+
+      let lastError: unknown;
+      for (
+        let attempt = 0;
+        attempt <= config.tts.synthesisRetries;
+        attempt += 1
+      ) {
+        try {
+          const synthesisStartedAt = Date.now();
+          console.info("[tts] provider synthesis started", {
+            voice,
+            textLength: chunk.length,
+            chunk: `${chunkIndex + 1}/${chunks.length}`,
+            attempt: attempt + 1,
+          });
+          const tts = new EdgeTTS(chunk, voice, {
+            rate,
+            volume,
+            pitch,
+          });
+          let synthesisTimeout: ReturnType<typeof setTimeout> | undefined;
+          const synthesisResult = await Promise.race([
+            tts.synthesize(),
+            new Promise<never>((_, reject) => {
+              synthesisTimeout = setTimeout(
+                () =>
+                  reject(
+                    new Error(
+                      `Speech provider timed out after ${config.tts.synthesisTimeoutMs} milliseconds`,
+                    ),
+                  ),
+                config.tts.synthesisTimeoutMs,
+              );
+            }),
+          ]).finally(() => {
+            if (synthesisTimeout) clearTimeout(synthesisTimeout);
+          });
+          const buffer = Buffer.from(
+            await synthesisResult.audio.arrayBuffer(),
           );
-        }),
-      ]).finally(() => {
-        if (synthesisTimeout) clearTimeout(synthesisTimeout);
-      });
-      console.info("[tts] provider synthesis completed", {
-        durationMs: Date.now() - synthesisStartedAt,
-      });
-      const audioArrayBuffer = await synthesisResult.audio.arrayBuffer();
-      const buffer = Buffer.from(audioArrayBuffer);
 
-      if (buffer.byteLength === 0) {
-        throw new AppError(502, "Speech synthesis returned empty audio");
+          if (buffer.byteLength === 0) {
+            throw new Error("Speech synthesis returned empty audio");
+          }
+
+          audioBuffers.push(buffer);
+          console.info("[tts] provider synthesis completed", {
+            durationMs: Date.now() - synthesisStartedAt,
+            chunk: `${chunkIndex + 1}/${chunks.length}`,
+          });
+          lastError = undefined;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (attempt < config.tts.synthesisRetries) {
+            await new Promise((resolve) =>
+              setTimeout(resolve, TTS_RETRY_DELAY_MS * (attempt + 1)),
+            );
+          }
+        }
       }
 
-      return buffer;
-    } catch (error) {
-      if (error instanceof AppError) {
-        throw error;
+      if (lastError) {
+        const message = getErrorMessage(lastError, "Unknown synthesis error");
+        throw new AppError(
+          502,
+          `Speech synthesis failed for chunk ${chunkIndex + 1}/${chunks.length}: ${message}`,
+        );
       }
-
-      const message = getErrorMessage(error, "Unknown synthesis error");
-      throw new AppError(502, `Speech synthesis failed: ${message}`);
     }
+
+    return Buffer.concat(audioBuffers);
   }
 
   async synthesizeToCloudinary(

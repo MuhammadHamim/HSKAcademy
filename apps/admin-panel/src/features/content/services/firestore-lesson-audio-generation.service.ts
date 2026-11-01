@@ -28,7 +28,7 @@ type FirestoreLessonAudioGenerationPayload = {
 };
 
 const AUDIO_SYNTH_SOURCE = "admin-panel";
-const AUDIO_GENERATION_CONCURRENCY = 4;
+const AUDIO_GENERATION_CONCURRENCY = 2;
 const FIRESTORE_UPDATE_CONCURRENCY = 4;
 const SCOPE_SYNTH_PURPOSE: Record<LessonAudioGenerationScope, string> = {
   vocabulary: "vocabulary-generated-audio",

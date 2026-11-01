@@ -19,7 +19,7 @@ import type {
 } from "./reading.interface.js";
 import { ReadingRepository } from "./reading.repository.js";
 
-const LESSON_AUDIO_CONCURRENCY = 4;
+const LESSON_AUDIO_CONCURRENCY = 2;
 
 type ReadingLessonAudioGenerationInput = {
   course: string;

@@ -40,6 +40,13 @@ const envSchema = z.object({
 
   TTS_DEFAULT_VOICE: z.string().default("zh-CN-XiaoxiaoNeural"),
   TTS_MAX_TEXT_LENGTH: z.coerce.number().int().min(20).max(4000).default(500),
+  TTS_SYNTHESIS_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(10000)
+    .max(180000)
+    .default(90000),
+  TTS_SYNTHESIS_RETRIES: z.coerce.number().int().min(0).max(3).default(2),
   DICTIONARY_WARMUP_ON_START: z
     .enum(["true", "false"])
     .default("false")
@@ -199,6 +206,14 @@ const sanitizedEnv = {
     process.env.TTS_MAX_TEXT_LENGTH,
     "500",
   ),
+  TTS_SYNTHESIS_TIMEOUT_MS: sanitizeNumericString(
+    process.env.TTS_SYNTHESIS_TIMEOUT_MS,
+    "90000",
+  ),
+  TTS_SYNTHESIS_RETRIES: sanitizeNumericString(
+    process.env.TTS_SYNTHESIS_RETRIES,
+    "2",
+  ),
   DICTIONARY_WARMUP_ON_START:
     toNonEmptyString(process.env.DICTIONARY_WARMUP_ON_START) ?? "false",
   DICTIONARY_WARMUP_DELAY_MS: sanitizeNumericString(
@@ -259,6 +274,8 @@ const config = {
   tts: {
     defaultVoice: resolved.TTS_DEFAULT_VOICE,
     maxTextLength: resolved.TTS_MAX_TEXT_LENGTH,
+    synthesisTimeoutMs: resolved.TTS_SYNTHESIS_TIMEOUT_MS,
+    synthesisRetries: resolved.TTS_SYNTHESIS_RETRIES,
   },
   dictionary: {
     warmupOnStart: resolved.DICTIONARY_WARMUP_ON_START,

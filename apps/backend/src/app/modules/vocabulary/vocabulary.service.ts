@@ -19,7 +19,7 @@ import type {
 } from "./vocabulary.interface.js";
 import { VocabularyRepository } from "./vocabulary.repository.js";
 
-const LESSON_AUDIO_CONCURRENCY = 4;
+const LESSON_AUDIO_CONCURRENCY = 2;
 
 type VocabularyLessonAudioGenerationInput = {
   course: string;
