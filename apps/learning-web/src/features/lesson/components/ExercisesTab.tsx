@@ -892,10 +892,10 @@ export function ExercisesTab({
     return {
       value: exerciseTextSize,
       min: 18,
-      max: 40,
+      max: 64,
       onChange: (value) => {
         preserveWindowScroll(() => {
-          setTextSize(Math.min(40, Math.max(18, Math.round(value))));
+          setTextSize(Math.min(64, Math.max(18, Math.round(value))));
         });
       },
     };

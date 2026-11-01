@@ -11,6 +11,8 @@ export type ExerciseTypeVisibilityPreference = {
 
 export type ExerciseTextSize = number;
 const DEFAULT_EXERCISE_TEXT_SIZE = 26;
+const MIN_EXERCISE_TEXT_SIZE = 18;
+const MAX_EXERCISE_TEXT_SIZE = 64;
 
 const DEFAULT_EXERCISE_TYPE_VISIBILITY: ExerciseTypeVisibilityPreference = {
   showQuestion: false,
@@ -41,7 +43,10 @@ const NOOP_STORAGE = {
 
 function normalizeExerciseTextSize(value: unknown): ExerciseTextSize {
   if (typeof value === "number" && Number.isFinite(value)) {
-    return Math.min(40, Math.max(18, Math.round(value)));
+    return Math.min(
+      MAX_EXERCISE_TEXT_SIZE,
+      Math.max(MIN_EXERCISE_TEXT_SIZE, Math.round(value)),
+    );
   }
 
   if (value === "large") {
@@ -49,7 +54,7 @@ function normalizeExerciseTextSize(value: unknown): ExerciseTextSize {
   }
 
   if (value === "extra-large") {
-    return 40;
+    return MAX_EXERCISE_TEXT_SIZE;
   }
 
   return DEFAULT_EXERCISE_TEXT_SIZE;
