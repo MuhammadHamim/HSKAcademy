@@ -11,7 +11,6 @@ import { LocalizedTextStack } from "./LocalizedTextStack";
 import { AudioButton } from "./AudioButton";
 import { AudioTimeline } from "./AudioTimeline";
 import { LessonFlowAction } from "./LessonFlowAction";
-import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 
 type ReadingTabProps = {
   readings: IReading[];
@@ -144,9 +143,6 @@ export function ReadingTab({
   const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
   const readingTextSize = useLessonPreferencesStore(
     (state) => state.readingTextSize,
-  );
-  const setReadingTextSize = useLessonPreferencesStore(
-    (state) => state.setReadingTextSize,
   );
   const rootRef = useRef<HTMLDivElement | null>(null);
   const sortedReadings = useMemo(
@@ -324,32 +320,6 @@ export function ReadingTab({
                     </div>
 
                     <div className="grid w-full gap-2 sm:w-auto sm:justify-items-end">
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        <ContentVisibilityToggles
-                          compact
-                          pinyinLabel="Pinyin"
-                        />
-                        <label className="inline-flex h-8 items-center gap-1 rounded-md border border-stone-200 bg-white px-2 text-xs font-semibold text-stone-700 dark:border-border dark:bg-card dark:text-foreground">
-                          <span aria-hidden="true">A</span>
-                          <input
-                            type="range"
-                            min={24}
-                            max={56}
-                            step={1}
-                            value={readingTextSize}
-                            onChange={(event) => {
-                              setReadingTextSize(Number(event.target.value));
-                            }}
-                            aria-label="Reading passage text size"
-                            title={`Reading passage text size: ${readingTextSize}px`}
-                            className="h-1.5 w-20 cursor-pointer accent-primary"
-                          />
-                          <span aria-hidden="true" className="text-sm">A</span>
-                          <span className="sr-only">
-                            Reading passage text size: {readingTextSize}px
-                          </span>
-                        </label>
-                      </div>
                       <div
                         className={
                           hasReadingAudio

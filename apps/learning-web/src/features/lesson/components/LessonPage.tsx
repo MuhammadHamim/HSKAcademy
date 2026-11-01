@@ -26,6 +26,7 @@ import {
 import { FlashcardDirectionSelector } from "@/features/vocab-gym/components/FlashcardDirectionSelector";
 import type { LessonLoaderData } from "./lesson.types";
 import { LessonHeader } from "./LessonHeader";
+import { ExerciseStickyControlBar } from "./ExerciseStickyControlBar";
 import { useLessonProgress } from "../hooks/useLessonProgress";
 import { LessonFlowAction } from "./LessonFlowAction";
 import {
@@ -255,6 +256,24 @@ export function LessonPage() {
   );
   const setActiveStandardTab = useLessonPreferencesStore(
     (state) => state.setActiveStandardTab,
+  );
+  const showPinyin = useLessonPreferencesStore((state) => state.showPinyin);
+  const setShowPinyin = useLessonPreferencesStore(
+    (state) => state.setShowPinyin,
+  );
+  const showEnglish = useLessonPreferencesStore((state) => state.showEnglish);
+  const setShowEnglish = useLessonPreferencesStore(
+    (state) => state.setShowEnglish,
+  );
+  const toneColors = useLessonPreferencesStore((state) => state.toneColors);
+  const setToneColors = useLessonPreferencesStore(
+    (state) => state.setToneColors,
+  );
+  const readingTextSize = useLessonPreferencesStore(
+    (state) => state.readingTextSize,
+  );
+  const setReadingTextSize = useLessonPreferencesStore(
+    (state) => state.setReadingTextSize,
   );
   const [flashcardDirection, setFlashcardDirection] =
     useState<VocabGymFlashDirection>("zh-en");
@@ -982,6 +1001,43 @@ export function LessonPage() {
         className="grid min-w-0 gap-4"
         data-motion-item
       >
+        {activeStandardTab === "vocabulary" ||
+        activeStandardTab === "reading" ||
+        activeStandardTab === "grammar" ? (
+          <ExerciseStickyControlBar
+            toggles={[
+              {
+                id: "lesson-pinyin",
+                label: "Pinyin",
+                checked: showPinyin,
+                onToggle: () => setShowPinyin(!showPinyin),
+              },
+              {
+                id: "lesson-english",
+                label: "English",
+                checked: showEnglish,
+                onToggle: () => setShowEnglish(!showEnglish),
+              },
+              {
+                id: "lesson-tone-colors",
+                label: "Tone colors",
+                checked: toneColors,
+                onToggle: () => setToneColors(!toneColors),
+              },
+            ]}
+            textSizeControl={
+              activeStandardTab === "reading"
+                ? {
+                    value: readingTextSize,
+                    min: 24,
+                    max: 56,
+                    onChange: setReadingTextSize,
+                  }
+                : undefined
+            }
+          />
+        ) : null}
+
         {activeStandardTab === "vocabulary" ? (
           <div data-tab-motion-item>
             <Suspense fallback={<TabLoadingFallback label="vocabulary" />}>

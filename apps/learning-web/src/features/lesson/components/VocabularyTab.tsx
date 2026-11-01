@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router";
 import type { IVocabulary } from "@repo/types";
 import { Accordion } from "@repo/ui";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
-import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 import { VocabularyAccordionItem } from "./VocabularyAccordionItem";
 import { CreatePracticeButton } from "@/features/vocab-gym/components/CreatePracticeButton";
 import { ComingSoon } from "@/components/ComingSoon";
@@ -53,11 +52,6 @@ export function VocabularyTab({ vocabulary, onCreatePractice }: VocabularyTabPro
             next.set("q", event.target.value);
             setSearchParams(next, { replace: true });
           }}
-        />
-
-        <ContentVisibilityToggles
-          className="lg:justify-end"
-          showToneColors={false}
         />
 
         <CreatePracticeButton onClick={onCreatePractice} className="w-full lg:w-auto" />

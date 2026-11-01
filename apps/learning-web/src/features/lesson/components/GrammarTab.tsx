@@ -7,7 +7,6 @@ import { prefersReducedMotion } from "@/lib/motion";
 import { useLessonPreferencesStore } from "@/stores/lessonPreferences.store";
 import { LocalizedTextStack } from "./LocalizedTextStack";
 import { AudioButton } from "./AudioButton";
-import { ContentVisibilityToggles } from "./ContentVisibilityToggles";
 import { GrammarNotePanel } from "./GrammarNotePanel";
 import { ComingSoon } from "@/components/ComingSoon";
 
@@ -78,10 +77,6 @@ export function GrammarTab({ grammar, courseId, lessonId }: GrammarTabProps) {
             </h3>
 
             <div className="grid justify-items-end gap-2">
-              <ContentVisibilityToggles
-                compact
-                pinyinLabel="Pinyin"
-              />
               <span className="inline-flex rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 dark:border-amber-700 dark:bg-amber-950/55 dark:text-amber-100">
                 {point.order}
               </span>
