@@ -458,9 +458,12 @@ export default function StoryReaderPage() {
               style={{ fontSize: `${settings.fontSizePx}px` }}
             >
               {settings.showTranslation && translatedParagraphs.length ? (
-                <div className="mx-auto w-full max-w-4xl space-y-7 text-center">
+                <div className="mx-auto w-full max-w-3xl space-y-5 text-left">
                   {translatedParagraphs.map((paragraph, index) => (
-                    <section key={`paragraph-${index}`}>
+                    <section
+                      key={`paragraph-${index}`}
+                      className="rounded-md border border-border/70 bg-background/50 px-3 py-3 sm:px-5 sm:py-4"
+                    >
                       <p
                         className="hanzi-text break-words text-center leading-[2.15] tracking-normal [overflow-wrap:anywhere]"
                         style={{ fontSize: `${settings.fontSizePx}px` }}
@@ -477,9 +480,14 @@ export default function StoryReaderPage() {
                         ))}
                       </p>
                       {paragraph.translation ? (
-                        <p className="mx-auto mt-2 w-full max-w-3xl whitespace-normal break-words rounded-md bg-muted/50 px-3 py-2 text-center text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:px-4 sm:text-base">
-                          {paragraph.translation}
-                        </p>
+                        <div className="mt-3 border-l-2 border-primary/30 pl-3 text-left">
+                          <p className="mb-1 text-[10px] font-bold uppercase tracking-[.14em] text-primary">
+                            Meaning
+                          </p>
+                          <p className="whitespace-normal break-words text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere] sm:text-base">
+                            {paragraph.translation}
+                          </p>
+                        </div>
                       ) : null}
                     </section>
                   ))}
@@ -665,7 +673,9 @@ export default function StoryReaderPage() {
                }}
                className="rounded-md border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground [color-scheme:light] dark:[color-scheme:dark]"
              >
-               {[0.5, 0.6, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => (
+               {[
+                 0.25, 0.35, 0.5, 0.6, 0.75, 1, 1.25, 1.5, 1.75, 2,
+               ].map((rate) => (
                  <option key={rate} value={rate}>
                    {rate}×
                  </option>

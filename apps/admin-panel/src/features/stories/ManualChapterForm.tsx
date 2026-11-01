@@ -29,10 +29,17 @@ export function ManualChapterForm({
     defaultValues: { audioUrl: value.audioUrl ?? "" },
   });
   const audioUrl = useWatch({ control: audioForm.control, name: "audioUrl" });
+  const { setValue } = audioForm;
 
   useEffect(() => {
-    audioForm.setValue("audioUrl", value.audioUrl ?? "");
-  }, [audioForm.setValue, value.audioUrl]);
+    const nextAudioUrl = value.audioUrl ?? "";
+    if (nextAudioUrl !== (audioUrl ?? "")) {
+      setValue("audioUrl", nextAudioUrl, {
+        shouldDirty: false,
+        shouldValidate: false,
+      });
+    }
+  }, [audioUrl, setValue, value.audioUrl]);
 
   useEffect(() => {
     const nextAudioUrl = audioUrl?.trim() ?? "";
