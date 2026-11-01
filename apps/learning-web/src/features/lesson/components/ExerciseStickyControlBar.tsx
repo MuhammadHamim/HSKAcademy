@@ -127,7 +127,7 @@ export function ExerciseStickyControlBar({
       window.removeEventListener("scroll", updatePopoverPosition, true);
       window.removeEventListener("resize", updatePopoverPosition);
     };
-  }, [showTextSizeSlider]);
+  }, [isExpanded, showTextSizeSlider]);
 
   const toggleTextSizeSlider = () => {
     setShowTextSizeSlider((visible) => !visible);
@@ -135,6 +135,13 @@ export function ExerciseStickyControlBar({
   };
 
   useEffect(() => {
+    if (!isExpanded) {
+      setShowTextSizeSlider(false);
+      setTextSizePopoverPosition(null);
+    }
+  }, [isExpanded]);
+
+  useLayoutEffect(() => {
     const shell = shellRef.current;
     const content = contentRef.current;
     if (!shell || !content) return;
@@ -321,7 +328,7 @@ export function ExerciseStickyControlBar({
               >
                 A<span aria-hidden="true">+</span>
               </button>
-              {typeof document !== "undefined"
+              {typeof document !== "undefined" && isExpanded
                 ? createPortal(
                     <div
                       id="exercise-text-size-slider"
