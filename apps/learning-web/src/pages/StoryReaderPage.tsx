@@ -473,7 +473,7 @@ export default function StoryReaderPage() {
                         ))}
                       </p>
                       {paragraph.translation ? (
-                        <p className="mt-3 whitespace-normal break-words text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere] sm:text-base">
+                        <p className="mx-auto mt-2 max-w-3xl whitespace-normal break-words text-center text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere] sm:text-sm sm:leading-6">
                           {paragraph.translation}
                         </p>
                       ) : null}

@@ -148,7 +148,7 @@ export function ExerciseStickyControlBar({
     );
     const timeline = gsap.timeline({
       defaults: {
-        duration: reducedMotion ? 0 : 0.46,
+        duration: reducedMotion ? 0 : 0.34,
         ease: "power3.out",
       },
     });
@@ -159,7 +159,7 @@ export function ExerciseStickyControlBar({
         {
           width: isExpanded ? expandedWidth : 108,
           scale: isExpanded ? 1 : 0.96,
-          duration: reducedMotion ? 0 : 0.52,
+          duration: reducedMotion ? 0 : 0.38,
           ease: isExpanded ? "back.out(1.08)" : "power2.inOut",
         },
         0,
@@ -169,10 +169,10 @@ export function ExerciseStickyControlBar({
         {
           autoAlpha: isExpanded ? 1 : 0,
           y: isExpanded ? 0 : -4,
-          duration: reducedMotion ? 0 : 0.24,
+          duration: reducedMotion ? 0 : 0.18,
           ease: "power2.out",
         },
-        isExpanded ? "<0.1" : 0,
+        isExpanded ? "<0.06" : 0,
       );
 
     return () => {
