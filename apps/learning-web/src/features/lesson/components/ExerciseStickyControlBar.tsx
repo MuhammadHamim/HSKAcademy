@@ -82,6 +82,8 @@ export function ExerciseStickyControlBar({
   const [interactionVersion, setInteractionVersion] = useState(0);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const isPointerOverRef = useRef(false);
+  const isMouseInteractionRef = useRef(false);
   const textSizeButtonRef = useRef<HTMLButtonElement | null>(null);
   const textSizePopoverRef = useRef<HTMLDivElement | null>(null);
   const [textSizePopoverPosition, setTextSizePopoverPosition] = useState<{
@@ -140,43 +142,46 @@ export function ExerciseStickyControlBar({
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    const animation = gsap.context(() => {
-      const timeline = gsap.timeline({
-        defaults: {
-          duration: reducedMotion ? 0 : 0.42,
-          ease: "power3.out",
+    const expandedWidth = Math.min(672, window.innerWidth - 16);
+    const timeline = gsap.timeline({
+      defaults: {
+        duration: reducedMotion ? 0 : 0.46,
+        ease: "power3.out",
+      },
+    });
+
+    timeline
+      .to(
+        shell,
+        {
+          width: isExpanded ? expandedWidth : 48,
+          scale: isExpanded ? 1 : 0.96,
+          duration: reducedMotion ? 0 : 0.52,
+          ease: isExpanded ? "back.out(1.08)" : "power2.inOut",
         },
-      });
+        0,
+      )
+      .to(
+        content,
+        {
+          autoAlpha: isExpanded ? 1 : 0,
+          y: isExpanded ? 0 : -4,
+          duration: reducedMotion ? 0 : 0.24,
+          ease: "power2.out",
+        },
+        isExpanded ? "<0.1" : 0,
+      );
 
-      timeline
-        .to(
-          shell,
-          {
-            scale: isExpanded ? 1 : 0.96,
-            duration: reducedMotion ? 0 : 0.5,
-            ease: isExpanded ? "back.out(1.12)" : "power2.inOut",
-          },
-          0,
-        )
-        .to(
-          content,
-          {
-            autoAlpha: isExpanded ? 1 : 0,
-            y: isExpanded ? 0 : -5,
-            duration: reducedMotion ? 0 : 0.26,
-            ease: "power2.out",
-          },
-          isExpanded ? "<0.08" : 0,
-        );
-    }, shell);
-
-    return () => animation.revert();
+    return () => {
+      timeline.kill();
+    };
   }, [isExpanded]);
 
   useEffect(() => {
     if (!isExpanded) return;
 
     const collapseTimer = window.setTimeout(() => {
+      if (isPointerOverRef.current && isMouseInteractionRef.current) return;
       setIsExpanded(false);
       setShowTextSizeSlider(false);
     }, 4200);
@@ -200,14 +205,28 @@ export function ExerciseStickyControlBar({
       <div
         ref={shellRef}
         className={[
-          "relative overflow-hidden rounded-full border border-border/60 bg-gradient-to-br from-primary/25 via-card/85 to-card/65 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl transition-[width,max-width,min-height] duration-500 ease-[cubic-bezier(.22,1,.36,1)] dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]",
-          isExpanded
-            ? "w-[min(42rem,calc(100vw-1rem))] max-w-full"
-            : "h-12 w-12",
+          "relative h-12 max-w-[calc(100vw-1rem)] overflow-hidden rounded-full border border-border/60 bg-gradient-to-br from-primary/25 via-card/85 to-card/65 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]",
         ].join(" ")}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== "mouse") return;
+          isMouseInteractionRef.current = true;
+          isPointerOverRef.current = true;
+          setInteractionVersion((value) => value + 1);
+          setIsExpanded(true);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== "mouse") return;
+          isPointerOverRef.current = false;
+          window.setTimeout(() => {
+            if (!isPointerOverRef.current) setIsExpanded(false);
+          }, 520);
+        }}
         onFocusCapture={() => setInteractionVersion((value) => value + 1)}
-        onPointerDown={() => {
-          if (!isExpanded) return;
+        onPointerDown={(event) => {
+          if (event.pointerType === "touch") {
+            isMouseInteractionRef.current = false;
+            setIsExpanded((expanded) => !expanded);
+          }
           setInteractionVersion((value) => value + 1);
         }}
       >
@@ -216,7 +235,10 @@ export function ExerciseStickyControlBar({
             type="button"
             className="relative grid h-12 w-12 place-items-center text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-inset"
             aria-label="Open exercise controls"
-            onClick={() => setIsExpanded(true)}
+            title="Exercise controls"
+            onClick={() => {
+              if (!isMouseInteractionRef.current) setIsExpanded(true);
+            }}
           >
             <span className="absolute inset-1 animate-ping rounded-full bg-primary/15 motion-reduce:animate-none" />
             <span className="relative grid place-items-center gap-0.5">
