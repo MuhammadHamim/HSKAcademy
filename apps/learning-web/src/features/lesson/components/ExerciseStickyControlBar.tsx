@@ -131,7 +131,6 @@ export function ExerciseStickyControlBar({
 
   const toggleTextSizeSlider = () => {
     setShowTextSizeSlider((visible) => !visible);
-    setTextSizePopoverPosition(null);
   };
 
   useEffect(() => {
@@ -140,6 +139,46 @@ export function ExerciseStickyControlBar({
       setTextSizePopoverPosition(null);
     }
   }, [isExpanded]);
+
+  useLayoutEffect(() => {
+    const popover = textSizePopoverRef.current;
+    if (!popover || !textSizePopoverPosition) return;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const timeline = gsap.timeline({
+      defaults: {
+        duration: reducedMotion ? 0 : 0.3,
+        ease: "power3.out",
+      },
+    });
+
+    if (showTextSizeSlider) {
+      gsap.set(popover, {
+        transformOrigin: "top right",
+        pointerEvents: "auto",
+      });
+      timeline.fromTo(
+        popover,
+        { autoAlpha: 0, scale: 0.86, y: -8 },
+        { autoAlpha: 1, scale: 1, y: 0, ease: "back.out(1.12)" },
+      );
+    } else {
+      timeline.to(popover, {
+        autoAlpha: 0,
+        scale: 0.9,
+        y: -6,
+        pointerEvents: "none",
+        ease: "power2.in",
+        onComplete: () => setTextSizePopoverPosition(null),
+      });
+    }
+
+    return () => {
+      timeline.kill();
+    };
+  }, [showTextSizeSlider, textSizePopoverPosition]);
 
   useLayoutEffect(() => {
     const shell = shellRef.current;
@@ -333,10 +372,8 @@ export function ExerciseStickyControlBar({
                     <div
                       id="exercise-text-size-slider"
                       className={[
-                        "fixed z-[60] origin-top-right rounded-2xl border border-stone-200/90 bg-white/95 p-2.5 shadow-xl backdrop-blur-xl transition-all dark:border-white/15 dark:bg-stone-950/95",
-                        showTextSizeSlider && textSizePopoverPosition
-                          ? "translate-y-0 scale-100 opacity-100"
-                          : "pointer-events-none -translate-y-1 scale-95 opacity-0",
+                        "fixed z-[60] rounded-2xl border border-stone-200/90 bg-white/95 p-2.5 shadow-xl backdrop-blur-xl dark:border-white/15 dark:bg-stone-950/95",
+                        showTextSizeSlider ? "" : "pointer-events-none",
                       ].join(" ")}
                       ref={textSizePopoverRef}
                       style={
