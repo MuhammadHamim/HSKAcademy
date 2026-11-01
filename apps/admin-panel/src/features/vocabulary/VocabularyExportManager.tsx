@@ -1,11 +1,10 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { Download, FileJson, LoaderCircle, X } from "lucide-react";
-import type { ICourse, ILesson, IVocabulary } from "@repo/types";
+import type { ICourse, ILesson } from "@repo/types";
 import { AdminCard, PageScaffold } from "@/components/admin/PageScaffold";
 import {
   useAdminCoursesFirestoreQuery,
   useAdminLessonsFirestoreQuery,
-  useAdminVocabularyFirestoreQuery,
 } from "@/features/content/shared/admin-firestore-queries";
 import {
   exportAdminVocabularyJson,
@@ -57,9 +56,6 @@ export function VocabularyExportManager({
   const [selectedLessonIds, setSelectedLessonIds] = useState<Set<string>>(
     new Set(),
   );
-  const [selectedVocabularyIds, setSelectedVocabularyIds] = useState<
-    Set<string>
-  >(new Set());
   const [isExporting, setIsExporting] = useState(false);
 
   const coursesQuery = useAdminCoursesFirestoreQuery({
@@ -69,14 +65,8 @@ export function VocabularyExportManager({
     { limit: 3000, sort: "order" },
     { staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS },
   );
-  const vocabularyQuery = useAdminVocabularyFirestoreQuery(
-    { limit: 3000, sort: "order" },
-    { staleTime: ADMIN_SCOPED_LIST_STALE_TIME_MS },
-  );
-
   const courses = coursesQuery.data ?? [];
   const lessons = lessonsQuery.data ?? [];
-  const vocabularies = vocabularyQuery.data ?? [];
   const lessonsByCourse = useMemo(() => {
     const grouped = new Map<string, ILesson[]>();
     for (const lesson of lessons) {
@@ -87,29 +77,7 @@ export function VocabularyExportManager({
     }
     return grouped;
   }, [lessons]);
-  const vocabularyByLesson = useMemo(() => {
-    const grouped = new Map<string, IVocabulary[]>();
-    for (const vocabulary of vocabularies) {
-      const current = grouped.get(vocabulary.lesson) ?? [];
-      current.push(vocabulary);
-      grouped.set(vocabulary.lesson, current);
-    }
-    return grouped;
-  }, [vocabularies]);
-
-  const selectedCount = useMemo(() => {
-    return vocabularies.filter(
-      (vocabulary) =>
-        selectedCourseIds.has(vocabulary.course) ||
-        selectedLessonIds.has(vocabulary.lesson) ||
-        selectedVocabularyIds.has(vocabulary._id),
-    ).length;
-  }, [
-    selectedCourseIds,
-    selectedLessonIds,
-    selectedVocabularyIds,
-    vocabularies,
-  ]);
+  const selectedScopeCount = selectedCourseIds.size + selectedLessonIds.size;
 
   const toggle = (
     setter: Dispatch<SetStateAction<Set<string>>>,
@@ -126,12 +94,11 @@ export function VocabularyExportManager({
   const clearSelection = () => {
     setSelectedCourseIds(new Set());
     setSelectedLessonIds(new Set());
-    setSelectedVocabularyIds(new Set());
   };
 
   const handleExport = async () => {
-    if (selectedCount === 0) {
-      toast.error("Select at least one course, lesson, or vocabulary item.");
+    if (selectedScopeCount === 0) {
+      toast.error("Select at least one course or lesson.");
       return;
     }
 
@@ -140,7 +107,7 @@ export function VocabularyExportManager({
       const selection: VocabularyExportSelection = {
         courseIds: [...selectedCourseIds],
         lessonIds: [...selectedLessonIds],
-        vocabularyIds: [...selectedVocabularyIds],
+        vocabularyIds: [],
       };
       const items = await exportAdminVocabularyJson(selection, accessToken);
       const blob = new Blob([JSON.stringify(items, null, 2)], {
@@ -162,22 +129,20 @@ export function VocabularyExportManager({
 
   const isLoading =
     coursesQuery.isLoading ||
-    lessonsQuery.isLoading ||
-    vocabularyQuery.isLoading;
-  const queryError =
-    coursesQuery.error ?? lessonsQuery.error ?? vocabularyQuery.error;
+    lessonsQuery.isLoading;
+  const queryError = coursesQuery.error ?? lessonsQuery.error;
 
   return (
     <PageScaffold
       title="Vocabulary JSON Export"
-      description="Choose any combination of courses, lessons, and individual vocabulary items."
+      description="Choose one or more courses, then optionally narrow the export to specific lessons."
       actions={
         <>
           <button
             type="button"
             className="button"
             onClick={clearSelection}
-            disabled={selectedCount === 0}
+            disabled={selectedScopeCount === 0}
           >
             <X size={15} /> Clear
           </button>
@@ -185,14 +150,14 @@ export function VocabularyExportManager({
             type="button"
             className="button primary"
             onClick={handleExport}
-            disabled={isExporting || selectedCount === 0}
+            disabled={isExporting || selectedScopeCount === 0}
           >
             {isExporting ? (
               <LoaderCircle size={15} className="animate-spin" />
             ) : (
               <Download size={15} />
             )}
-            Download JSON ({selectedCount})
+            Download JSON
           </button>
         </>
       }
@@ -204,7 +169,7 @@ export function VocabularyExportManager({
             <div>
               <p className="font-semibold text-foreground">Export scope</p>
               <p className="text-sm text-muted-foreground">
-                Course selections include all lessons and vocabulary beneath them.
+                Selecting a course includes all of its lessons and vocabulary.
               </p>
             </div>
           </div>
@@ -241,8 +206,6 @@ export function VocabularyExportManager({
                   />
                   <div className="mt-4 space-y-3 border-l border-border/60 pl-4">
                     {courseLessons.map((lesson) => {
-                      const lessonVocabulary =
-                        vocabularyByLesson.get(lesson._id) ?? [];
                       return (
                         <div key={lesson._id} className="space-y-2">
                           <Toggle
@@ -257,25 +220,6 @@ export function VocabularyExportManager({
                               lesson.hskLevel ? ` (HSK ${lesson.hskLevel})` : ""
                             }`}
                           />
-                          <div className="grid gap-2 pl-6 sm:grid-cols-2 lg:grid-cols-3">
-                            {lessonVocabulary.map((vocabulary) => (
-                              <Toggle
-                                key={vocabulary._id}
-                                checked={
-                                  selectedCourseIds.has(course._id) ||
-                                  selectedLessonIds.has(lesson._id) ||
-                                  selectedVocabularyIds.has(vocabulary._id)
-                                }
-                                onChange={() =>
-                                  toggle(
-                                    setSelectedVocabularyIds,
-                                    vocabulary._id,
-                                  )
-                                }
-                                label={`${vocabulary.titleZh} - ${vocabulary.titleEn}`}
-                              />
-                            ))}
-                          </div>
                         </div>
                       );
                     })}
