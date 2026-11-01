@@ -251,8 +251,8 @@ export function ExerciseStickyControlBar({
       }
       className={
         floating
-        ? "fixed left-1/2 z-[95] -translate-x-1/2"
-        : "sticky top-19 z-[95] flex w-full min-w-0 justify-center sm:top-20"
+          ? "fixed left-1/2 z-[55] -translate-x-1/2"
+          : "sticky top-19 z-50 flex w-full min-w-0 justify-center sm:top-20"
       }
     >
       <div
@@ -313,7 +313,7 @@ export function ExerciseStickyControlBar({
         <div
           ref={contentRef}
           className={[
-            "scrollbar-none flex h-full w-full min-w-0 max-w-full items-center justify-start gap-1 overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:justify-center sm:gap-1.5 sm:p-1.5",
+            "scrollbar-none flex h-full w-max min-w-0 items-center justify-center gap-1 overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:gap-1.5 sm:p-1.5",
             isExpanded ? "" : "pointer-events-none absolute inset-0 opacity-0",
           ].join(" ")}
           onPointerDown={(event) => event.stopPropagation()}
