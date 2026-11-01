@@ -34,8 +34,9 @@
     "dictionary:map:hsk:1-4": "tsx scripts/build-dictionary-hsk-map.ts --input data/dictionary.json --output data/dictionary.json --level-min 1 --level-max 4"
   },
   "dependencies": {
-    "@repo/utils": "*",
+    "@andresaya/edge-tts": "1.9.1",
     "@repo/types": "*",
+    "@repo/utils": "*",
     "@upstash/redis": "^1.37.0",
     "bcryptjs": "^3.0.3",
     "bson": "^6.10.4",
@@ -46,7 +47,6 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
-    "edge-tts-universal": "^1.4.0",
     "express": "^5.2.1",
     "express-rate-limit": "^8.3.1",
     "firebase-admin": "^13.8.0",

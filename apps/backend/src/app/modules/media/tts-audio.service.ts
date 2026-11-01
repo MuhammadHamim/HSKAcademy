@@ -2,7 +2,7 @@ import { randomBytes } from "crypto";
 import path from "path";
 import { injectable } from "tsyringe";
 import { v2 as cloudinary } from "cloudinary";
-import { Communicate } from "edge-tts-universal";
+import { EdgeTTS } from "@andresaya/edge-tts";
 import config from "@/app/config/index.js";
 import AppError from "@/lib/errors/AppError.js";
 import {
@@ -720,39 +720,15 @@ export class TtsAudioService {
             chunk: `${chunkIndex + 1}/${chunks.length}`,
             attempt: attempt + 1,
           });
-          const communicator = new Communicate(chunk, {
-            voice,
+          const synthesisResult = await new EdgeTTS({
+            timeout: config.tts.synthesisTimeoutMs,
+          }).generate(chunk, voice, {
             rate,
             volume,
             pitch,
-            connectionTimeout: config.tts.connectionTimeoutMs,
+            timeout: config.tts.synthesisTimeoutMs,
           });
-          let synthesisTimeout: ReturnType<typeof setTimeout> | undefined;
-          const synthesisResult = await Promise.race([
-            (async () => {
-              const chunks: Buffer[] = [];
-              for await (const response of communicator.stream()) {
-                if (response.type === "audio" && response.data) {
-                  chunks.push(Buffer.from(response.data));
-                }
-              }
-              return Buffer.concat(chunks);
-            })(),
-            new Promise<never>((_, reject) => {
-              synthesisTimeout = setTimeout(
-                () =>
-                  reject(
-                    new Error(
-                      `Speech provider timed out after ${config.tts.synthesisTimeoutMs} milliseconds`,
-                    ),
-                  ),
-                config.tts.synthesisTimeoutMs,
-              );
-            }),
-          ]).finally(() => {
-            if (synthesisTimeout) clearTimeout(synthesisTimeout);
-          });
-          const buffer = synthesisResult;
+          const buffer = Buffer.from(synthesisResult.audio);
 
           if (buffer.byteLength === 0) {
             throw new Error("Speech synthesis returned empty audio");

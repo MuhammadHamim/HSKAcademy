@@ -40,12 +40,6 @@ const envSchema = z.object({
 
   TTS_DEFAULT_VOICE: z.string().default("zh-CN-XiaoxiaoNeural"),
   TTS_MAX_TEXT_LENGTH: z.coerce.number().int().min(20).max(4000).default(500),
-  TTS_CONNECTION_TIMEOUT_MS: z.coerce
-    .number()
-    .int()
-    .min(5000)
-    .max(120000)
-    .default(30000),
   TTS_SYNTHESIS_TIMEOUT_MS: z.coerce
     .number()
     .int()
@@ -212,10 +206,6 @@ const sanitizedEnv = {
     process.env.TTS_MAX_TEXT_LENGTH,
     "500",
   ),
-  TTS_CONNECTION_TIMEOUT_MS: sanitizeNumericString(
-    process.env.TTS_CONNECTION_TIMEOUT_MS,
-    "30000",
-  ),
   TTS_SYNTHESIS_TIMEOUT_MS: sanitizeNumericString(
     process.env.TTS_SYNTHESIS_TIMEOUT_MS,
     "90000",
@@ -284,7 +274,6 @@ const config = {
   tts: {
     defaultVoice: resolved.TTS_DEFAULT_VOICE,
     maxTextLength: resolved.TTS_MAX_TEXT_LENGTH,
-    connectionTimeoutMs: resolved.TTS_CONNECTION_TIMEOUT_MS,
     synthesisTimeoutMs: resolved.TTS_SYNTHESIS_TIMEOUT_MS,
     synthesisRetries: resolved.TTS_SYNTHESIS_RETRIES,
   },
