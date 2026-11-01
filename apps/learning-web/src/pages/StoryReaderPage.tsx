@@ -24,6 +24,7 @@ import { useStoryAudioStore } from "@/features/stories/story-audio.store";
 import { getToneTextClass } from "@/lib/chinese-tone";
 import { ExerciseStickyControlBar } from "@/features/lesson/components/ExerciseStickyControlBar";
 import { storyBasePath, storyChapterPath } from "@/features/stories/story-path";
+import { markContentViewed } from "@/features/content/content-view.service";
 import {
   getChapter,
   getStory,
@@ -116,6 +117,14 @@ export default function StoryReaderPage() {
   useEffect(() => {
     setAudioRate(settings.playbackRate);
   }, [setAudioRate, settings.playbackRate]);
+
+  useEffect(() => {
+    if (story) {
+      void markContentViewed("story", story._id).catch((cause: unknown) => {
+        console.error("Could not save story view state.", cause);
+      });
+    }
+  }, [story]);
 
   useEffect(() => {
     let current = true;
@@ -639,7 +648,9 @@ export default function StoryReaderPage() {
             <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
-                aria-label={readerPlaying ? "Pause story audio" : "Play story audio"}
+                aria-label={
+                  readerPlaying ? "Pause story audio" : "Play story audio"
+                }
                 onClick={togglePlayback}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"
               >

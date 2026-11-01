@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useLoaderData, useNavigate, useParams } from "react-router";
 import type { ICourse } from "@repo/types";
 import {
@@ -5,6 +6,7 @@ import {
   type ExerciseSectionTab,
 } from "@/features/lesson/components/ExercisesTab";
 import type { LearnerTestPaper } from "@/features/test-papers/services/firestore-test-paper.service";
+import { markContentViewed } from "@/features/content/content-view.service";
 
 type LoaderData = { course: ICourse; testPaper: LearnerTestPaper };
 
@@ -25,6 +27,14 @@ export default function TestPaperPage() {
   const hskLevel = Number(String(course.level).replace(/\D/g, ""));
   const examTimeLimitMinutes =
     TEST_PAPER_DURATION_BY_HSK_LEVEL[hskLevel] ?? 120;
+
+  useEffect(() => {
+    void markContentViewed("test-paper", testPaper._id).catch(
+      (cause: unknown) => {
+        console.error("Could not save test paper view state.", cause);
+      },
+    );
+  }, [testPaper._id]);
 
   const handleSectionChange = (section: ExerciseSectionTab) => {
     navigate(

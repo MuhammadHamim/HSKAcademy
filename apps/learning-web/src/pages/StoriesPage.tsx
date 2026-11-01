@@ -5,11 +5,17 @@ import { listStories } from "@/features/stories/story.service";
 import { STORY_GENRES, type IStory } from "@/features/stories/types";
 import { storyCoverTheme } from "@/features/stories/story-cover";
 import { storyBasePath } from "@/features/stories/story-path";
+import { listViewedContent } from "@/features/content/content-view.service";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function StoriesPage() {
   const { hskLevel: levelParam } = useParams();
   const routeLevel = Number(levelParam?.match(/^hsk-(\d+)$/)?.[1] ?? 0);
+  const { isAuthenticated } = useAuth();
   const [stories, setStories] = useState<IStory[]>([]);
+  const [viewedStoryIds, setViewedStoryIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [level, setLevel] = useState(routeLevel ? String(routeLevel) : "");
   const [genre, setGenre] = useState("");
   const [search, setSearch] = useState("");
@@ -19,13 +25,21 @@ export default function StoriesPage() {
     let active = true;
     setLoading(true);
     setError("");
-    listStories({
-      hskLevel: level ? Number(level) : undefined,
-      genre: genre || undefined,
-      search: search.trim() || undefined,
-    })
-      .then((items) => {
-        if (active) setStories(items);
+    Promise.all([
+      listStories({
+        hskLevel: level ? Number(level) : undefined,
+        genre: genre || undefined,
+        search: search.trim() || undefined,
+      }),
+      isAuthenticated
+        ? listViewedContent("story")
+        : Promise.resolve(new Set<string>()),
+    ])
+      .then(([items, viewedIds]) => {
+        if (active) {
+          setStories(items);
+          setViewedStoryIds(viewedIds);
+        }
       })
       .catch((cause: unknown) => {
         if (active)
@@ -41,7 +55,7 @@ export default function StoriesPage() {
     return () => {
       active = false;
     };
-  }, [level, genre, search]);
+  }, [isAuthenticated, level, genre, search]);
   useEffect(() => {
     setLevel(routeLevel ? String(routeLevel) : "");
   }, [routeLevel]);
@@ -150,7 +164,12 @@ export default function StoriesPage() {
           </div>
           <div className="grid gap-5 md:grid-cols-2">
             {featured.slice(0, 2).map((story) => (
-              <StoryCard key={story._id} story={story} featured />
+              <StoryCard
+                key={story._id}
+                story={story}
+                featured
+                isNew={isAuthenticated && !viewedStoryIds.has(story._id)}
+              />
             ))}
           </div>
         </div>
@@ -181,7 +200,11 @@ export default function StoriesPage() {
         ) : stories.length ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {stories.map((story) => (
-              <StoryCard key={story._id} story={story} />
+              <StoryCard
+                key={story._id}
+                story={story}
+                isNew={isAuthenticated && !viewedStoryIds.has(story._id)}
+              />
             ))}
           </div>
         ) : (
@@ -200,15 +223,22 @@ export default function StoriesPage() {
 function StoryCard({
   story,
   featured = false,
+  isNew = false,
 }: {
   story: IStory;
   featured?: boolean;
+  isNew?: boolean;
 }) {
   return (
     <Link
       to={storyBasePath(story)}
-      className={`group overflow-hidden rounded-md border border-border bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${featured ? "md:flex" : ""}`}
+      className={`group relative overflow-hidden rounded-md border border-border bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${featured ? "md:flex" : ""}`}
     >
+      {isNew && (
+        <span className="absolute right-3 top-3 z-[1] rounded-md bg-primary px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
+          New
+        </span>
+      )}
       <div
         className={`relative grid min-h-48 place-items-center overflow-hidden bg-gradient-to-br ${storyCoverTheme(story.slug)} ${featured ? "md:min-h-64 md:w-2/5" : ""}`}
       >

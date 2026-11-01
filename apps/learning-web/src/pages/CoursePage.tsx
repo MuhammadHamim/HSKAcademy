@@ -11,6 +11,7 @@ import type { LearnerTestPaper } from "@/features/test-papers/services/firestore
 import { prefersReducedMotion } from "@/lib/motion";
 import { useAuth } from "@/hooks/useAuth";
 import { ComingSoon } from "@/components/ComingSoon";
+import { listViewedContent } from "@/features/content/content-view.service";
 import {
   downloadCourseForOffline,
   getOfflineCourseDownloads,
@@ -186,6 +187,29 @@ function resetLesson(card: HTMLAnchorElement): void {
 export default function CoursePage() {
   const { course, lessons, testPapers } =
     useLoaderData() as CoursePageLoaderData;
+  const { isAuthenticated, firebaseUser } = useAuth();
+  const [viewedTestPaperIds, setViewedTestPaperIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated) {
+      setViewedTestPaperIds(new Set());
+      return () => {
+        active = false;
+      };
+    }
+    listViewedContent("test-paper")
+      .then((ids) => {
+        if (active) setViewedTestPaperIds(ids);
+      })
+      .catch((cause: unknown) => {
+        console.error("Could not load test paper view state.", cause);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
   const [activeCurriculumTab, setActiveCurriculumTab] = useState<
     "lessons" | "test-papers"
   >(() =>
@@ -195,7 +219,6 @@ export default function CoursePage() {
       : "lessons",
   );
   const { updateContext } = useActivityTracking();
-  const { isAuthenticated, firebaseUser } = useAuth();
   const [offlineProgress, setOfflineProgress] = useState<number | null>(null);
   const [offlineReady, setOfflineReady] = useState(() => {
     const record = getOfflineCourseDownloads(firebaseUser?.uid ?? "").find(
@@ -530,6 +553,11 @@ export default function CoursePage() {
                     transformStyle: "preserve-3d",
                   }}
                 >
+                  {isAuthenticated && !viewedTestPaperIds.has(paper._id) ? (
+                    <span className="absolute right-3 top-3 z-[1] rounded-md bg-primary px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
+                      New
+                    </span>
+                  ) : null}
                   <div data-motion-content className="grid gap-1 pr-8">
                     <strong className="text-sm font-bold text-stone-900 transition-colors group-hover:text-blue-900 dark:text-slate-100 dark:group-hover:text-white">
                       {paper.titleEn}

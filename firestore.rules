@@ -367,6 +367,19 @@ service cloud.firestore {
           && hasValidStoryProgress(request.resource.data, userId, storyId);
         allow delete: if isOwner(userId) || isAdmin();
       }
+
+      match /contentViews/{contentViewId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId)
+          && request.resource.data.contentId is string
+          && request.resource.data.contentId.size() > 0
+          && request.resource.data.contentType in ['story', 'test-paper']
+          && request.resource.data.viewedAt is string
+          && request.resource.data.keys().hasOnly([
+            'contentId', 'contentType', 'viewedAt'
+          ]);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
     }
 
     // Keep admin identities in a dedicated collection, separate from learners.
