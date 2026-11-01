@@ -1,5 +1,5 @@
-const SHELL_CACHE = "hsk-learning-shell-v8";
-const ASSET_CACHE = "hsk-learning-assets-v7";
+const SHELL_CACHE = "hsk-learning-shell-v9";
+const ASSET_CACHE = "hsk-learning-assets-v8";
 const MEDIA_CACHE = "hsk-learning-media-v1";
 const APP_SHELL_URLS = [
   "/",
@@ -27,7 +27,11 @@ function isCacheableMediaRequest(request) {
 async function cacheSuccessfulResponse(cache, url) {
   try {
     const response = await fetch(url, { cache: "no-store" });
-    if (response.ok && response.type !== "opaque") {
+    if (
+      response.ok &&
+      response.type !== "opaque" &&
+      !response.headers.get("content-type")?.includes("text/html")
+    ) {
       await cache.put(url, response);
     }
   } catch {
@@ -171,6 +175,23 @@ self.addEventListener("fetch", (event) => {
 
       try {
         const response = await fetch(request);
+        const contentType = response.headers.get("content-type") ?? "";
+        const isScriptOrStyle =
+          request.destination === "script" ||
+          request.destination === "style" ||
+          /\.(?:js|css)$/.test(requestUrl.pathname);
+        const isHtmlFallback =
+          isScriptOrStyle && contentType.includes("text/html");
+
+        if (isHtmlFallback) {
+          await assetCache.delete(request);
+          return new Response("", {
+            status: 404,
+            statusText: "Asset not found",
+            headers: { "Content-Type": contentType },
+          });
+        }
+
         if (response.ok && response.type === "basic") {
           await assetCache.put(request, response.clone());
         }

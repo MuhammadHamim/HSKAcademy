@@ -75,6 +75,37 @@ void setupFirebaseAuth()
   });
 
 if ("serviceWorker" in navigator) {
+  const assetRecoveryKey = "hsk-asset-recovery-attempted";
+  const recoverFromStaleBuild = () => {
+    try {
+      if (sessionStorage.getItem(assetRecoveryKey) === "1") return;
+      sessionStorage.setItem(assetRecoveryKey, "1");
+      void caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key.startsWith("hsk-learning-"))
+              .map((key) => caches.delete(key)),
+          ),
+        )
+        .finally(() => window.location.reload());
+    } catch {
+      window.location.reload();
+    }
+  };
+  window.addEventListener("error", (event) => {
+    const message = event.message ?? "";
+    const filename = event.filename ?? "";
+    if (
+      message.includes("Failed to load module script") ||
+      message.includes("Failed to fetch dynamically imported module") ||
+      /\.(?:js|css)(?:$|\?)/.test(filename)
+    ) {
+      recoverFromStaleBuild();
+    }
+  });
+
   const hadController = Boolean(navigator.serviceWorker.controller);
   let isReloadingForWorkerUpdate = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
