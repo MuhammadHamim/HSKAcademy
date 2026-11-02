@@ -129,7 +129,6 @@ function getMatchPairTheme(index: number): MatchPairTheme {
   );
 }
 
-
 function displayOptionPrimary(option: MatchSentencesOption): string {
   return (
     option.textZh?.trim() ||
