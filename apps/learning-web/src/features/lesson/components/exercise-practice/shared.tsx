@@ -452,7 +452,7 @@ export function PracticeChoiceOptionCard({
   const showPinyin = Boolean(pinyinText?.trim());
 
   const resolvedCardClassName = joinClasses(
-    "relative grid gap-0 rounded-md border p-1.5 pr-10 text-left transition",
+    "relative grid select-text gap-0 rounded-md border p-1.5 pr-10 text-left transition",
     selected
       ? themeClass
       : "border-stone-200 bg-white dark:border-border dark:bg-card",

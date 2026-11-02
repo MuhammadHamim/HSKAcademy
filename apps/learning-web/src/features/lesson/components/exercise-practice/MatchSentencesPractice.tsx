@@ -129,6 +129,7 @@ function getMatchPairTheme(index: number): MatchPairTheme {
   );
 }
 
+
 function displayOptionPrimary(option: MatchSentencesOption): string {
   return (
     option.textZh?.trim() ||
@@ -607,7 +608,7 @@ export function MatchSentencesPractice({
                 key={option.id}
                 type="button"
                 className={combineClasses(
-                  "relative group grid gap-0 rounded-md border p-1.5 pr-16 text-left transition-all duration-200 lg:p-1.5 lg:pr-14",
+                  "relative group grid select-text gap-0 rounded-md border p-1.5 pr-16 text-left transition-all duration-200 lg:p-1.5 lg:pr-14",
                   "hover:-translate-y-0.5 hover:shadow-sm",
                   effectiveTheme
                     ? effectiveTheme.option
@@ -726,4 +727,3 @@ export function MatchSentencesPractice({
     </section>
   );
 }
-
