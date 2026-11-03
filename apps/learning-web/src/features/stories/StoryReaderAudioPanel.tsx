@@ -82,21 +82,47 @@ export function StoryReaderAudioPanel({
   }, []);
 
   useLayoutEffect(() => {
-    if (!expanded || !detailsRef.current) return;
+    const panel = panelRef.current;
+    const details = detailsRef.current;
+    if (!panel || !details) return;
+
     const media = gsap.matchMedia();
     media.add(
       { reduceMotion: "(prefers-reduced-motion: reduce)" },
       ({ conditions }) => {
-        gsap.fromTo(
-          detailsRef.current,
-          { y: conditions?.reduceMotion ? 0 : -8, autoAlpha: 0 },
-          {
-            y: 0,
-            autoAlpha: 1,
-            duration: conditions?.reduceMotion ? 0 : 0.25,
-            ease: "power2.out",
-          },
-        );
+        const reducedMotion = Boolean(conditions?.reduceMotion);
+        const duration = reducedMotion ? 0 : 0.38;
+        const targetHeight = expanded
+          ? Math.min(
+              panel.querySelector<HTMLElement>("[data-audio-shell]")!
+                .offsetHeight + details.scrollHeight,
+              window.innerHeight - 32,
+            )
+          : 64;
+
+        gsap
+          .timeline({
+            defaults: { overwrite: "auto" },
+          })
+          .to(
+            panel,
+            {
+              height: targetHeight,
+              duration,
+              ease: expanded ? "back.out(1.08)" : "power2.inOut",
+            },
+            0,
+          )
+          .to(
+            details,
+            {
+              autoAlpha: expanded ? 1 : 0,
+              y: expanded ? 0 : -4,
+              duration: reducedMotion ? 0 : 0.18,
+              ease: "power2.out",
+            },
+            expanded ? "<0.06" : 0,
+          );
       },
     );
     return () => media.revert();
@@ -144,13 +170,12 @@ export function StoryReaderAudioPanel({
     <aside
       ref={panelRef}
       aria-label="Story audio player"
-      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/25 via-card/90 to-card/70 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl transition-[max-height,box-shadow] duration-300 ease-out dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] sm:w-[min(38rem,calc(100vw-2rem))] lg:left-[calc(17rem+((100vw-17rem)/2))] ${
-        expanded
-          ? "max-h-[min(32rem,calc(100dvh-2rem))] shadow-black/40"
-          : "max-h-16"
-      }`}
+      className="fixed bottom-4 left-1/2 z-[60] h-16 w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/25 via-card/90 to-card/70 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] sm:w-[min(38rem,calc(100vw-2rem))] lg:left-[calc(17rem+((100vw-17rem)/2))]"
     >
-      <div className="flex items-center gap-1.5 p-1.5 text-foreground sm:gap-2 sm:p-2">
+      <div
+        data-audio-shell
+        className="flex h-16 items-center gap-1.5 p-1.5 text-foreground sm:gap-2 sm:p-2"
+      >
         <button
           type="button"
           disabled={!hasAudio}
@@ -210,8 +235,13 @@ export function StoryReaderAudioPanel({
           <X size={16} />
         </button>
       </div>
-      {expanded ? (
-        <div ref={detailsRef} className="border-t border-border/70 p-3 text-foreground">
+      <div
+        ref={detailsRef}
+        aria-hidden={!expanded}
+        className={`border-t border-border/70 p-3 text-foreground ${
+          expanded ? "pointer-events-auto" : "pointer-events-none"
+        }`}
+      >
           <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1">
               <button
@@ -280,8 +310,7 @@ export function StoryReaderAudioPanel({
               )}
             </div>
           )}
-        </div>
-      ) : null}
+      </div>
     </aside>
   );
 }
