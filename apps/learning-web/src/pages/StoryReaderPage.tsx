@@ -372,12 +372,7 @@ export default function StoryReaderPage() {
             <p className="truncate text-sm font-semibold text-muted-foreground">
               {story.titleEn}
             </p>
-            <h1 className="truncate font-bold">
-              {chapter.titleZh}{" "}
-              <span className="font-normal text-muted-foreground">
-                · Chapter {chapterNumber}
-              </span>
-            </h1>
+            <p className="truncate text-sm text-muted-foreground">Chapter {chapterNumber}</p>
           </div>
         </div>
       </header>
@@ -424,12 +419,18 @@ export default function StoryReaderPage() {
         className="mt-4 flex flex-1"
       >
         <section
-          className="relative h-[calc(100dvh-10rem)] min-h-[18rem] w-full rounded-md border border-border bg-card"
+          className="relative w-full rounded-md border border-border bg-card"
         >
           <article
             ref={articleRef}
-            className="h-full w-full overflow-y-auto overscroll-contain px-3 py-7 text-center sm:px-8 sm:py-10"
+            className="w-full px-3 py-7 text-center sm:px-8 sm:py-10"
           >
+            <h1 className="mb-8 text-2xl font-bold text-foreground sm:text-3xl">
+              {chapter.titleZh}
+              <span className="mt-1 block text-sm font-normal text-muted-foreground">
+                {chapter.titleEn} · Chapter {chapterNumber}
+              </span>
+            </h1>
             <div className="mb-7 text-xs font-bold uppercase tracking-widest text-muted-foreground">
               HSK {story.hskLevel} · {chapter.wordCount ?? ""} words
             </div>

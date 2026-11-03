@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
+import { gsap } from "gsap";
 import {
   lookupCourseVocabulary,
   type CourseVocabulary,
@@ -35,6 +36,8 @@ export function StoryReaderAudioPanel({
   onNavigate,
   onClose,
 }: Props) {
+  const panelRef = useRef<HTMLElement>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState<"chapters" | "focused">("chapters");
   const [focusedEntries, setFocusedEntries] = useState<
@@ -54,6 +57,50 @@ export function StoryReaderAudioPanel({
       ? orderedChapters[currentIndex + 1]
       : null;
   const hasFocusedWords = chapter.focusedWords !== undefined;
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const media = gsap.matchMedia();
+    media.add(
+      { reduceMotion: "(prefers-reduced-motion: reduce)" },
+      ({ conditions }) => {
+        gsap.fromTo(
+          panel,
+          { y: conditions?.reduceMotion ? 0 : 18, scale: conditions?.reduceMotion ? 1 : 0.96, autoAlpha: 0 },
+          {
+            y: 0,
+            scale: 1,
+            autoAlpha: 1,
+            duration: conditions?.reduceMotion ? 0 : 0.42,
+            ease: "back.out(1.2)",
+          },
+        );
+      },
+    );
+    return () => media.revert();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!expanded || !detailsRef.current) return;
+    const media = gsap.matchMedia();
+    media.add(
+      { reduceMotion: "(prefers-reduced-motion: reduce)" },
+      ({ conditions }) => {
+        gsap.fromTo(
+          detailsRef.current,
+          { y: conditions?.reduceMotion ? 0 : -8, autoAlpha: 0 },
+          {
+            y: 0,
+            autoAlpha: 1,
+            duration: conditions?.reduceMotion ? 0 : 0.25,
+            ease: "power2.out",
+          },
+        );
+      },
+    );
+    return () => media.revert();
+  }, [expanded]);
 
   useEffect(() => {
     if (!expanded || tab !== "focused" || !chapter.focusedWords?.length) return;
@@ -95,24 +142,25 @@ export function StoryReaderAudioPanel({
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Story audio player"
-      className={`fixed bottom-4 left-3 right-3 z-[60] mx-auto overflow-hidden rounded-md border border-border/80 bg-card/95 shadow-xl backdrop-blur-xl transition-all duration-300 sm:left-auto sm:right-5 sm:w-[min(34rem,calc(100vw-2rem))] ${
-        expanded ? "max-h-[min(32rem,calc(100dvh-2rem))]" : "max-h-20"
+      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-hidden rounded-[1.35rem] border border-white/10 bg-gray-950/90 shadow-2xl shadow-black/30 backdrop-blur-2xl transition-[max-height,box-shadow] duration-300 sm:w-[min(38rem,calc(100vw-2rem))] ${
+        expanded ? "max-h-[min(32rem,calc(100dvh-2rem))] shadow-black/40" : "max-h-24"
       }`}
     >
-      <div className="flex items-center gap-2 p-2.5">
+      <div className="flex items-center gap-2 p-2.5 text-white">
         <button
           type="button"
           disabled={!hasAudio}
           aria-label={playing ? "Pause story audio" : "Play story audio"}
           onClick={onToggle}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground disabled:opacity-40"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cyan-500 text-gray-950 shadow-lg shadow-cyan-500/25 transition-transform hover:scale-105 disabled:opacity-40"
         >
           {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold">{chapter.titleEn}</p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="truncate text-xs text-gray-400">
             Chapter {chapter.chapterNumber} · {formatTime(currentTime)} / {formatTime(duration)}
           </p>
         </div>
@@ -121,7 +169,7 @@ export function StoryReaderAudioPanel({
           aria-label="Previous chapter"
           disabled={!previous}
           onClick={() => previous && onNavigate(previous)}
-          className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-30"
+          className="grid h-8 w-8 place-items-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
         >
           <ChevronLeft size={17} />
         </button>
@@ -130,7 +178,7 @@ export function StoryReaderAudioPanel({
           aria-label="Next chapter"
           disabled={!next}
           onClick={() => next && onNavigate(next)}
-          className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-30"
+          className="grid h-8 w-8 place-items-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
         >
           <ChevronRight size={17} />
         </button>
@@ -138,7 +186,7 @@ export function StoryReaderAudioPanel({
           type="button"
           aria-label={expanded ? "Collapse audio player" : "Expand audio player"}
           onClick={() => setExpanded((value) => !value)}
-          className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted"
+          className="grid h-8 w-8 place-items-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
         >
           <ChevronDown className={expanded ? "rotate-180 transition-transform" : "transition-transform"} size={17} />
         </button>
@@ -146,7 +194,7 @@ export function StoryReaderAudioPanel({
           type="button"
           aria-label="Close audio player"
           onClick={onClose}
-          className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted"
+          className="grid h-8 w-8 place-items-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
         >
           <X size={16} />
         </button>
@@ -160,17 +208,17 @@ export function StoryReaderAudioPanel({
           step="0.1"
           value={Math.min(currentTime, duration || currentTime)}
           onChange={(event) => onSeek(Number(event.target.value))}
-          className="h-1.5 w-full cursor-pointer accent-primary"
+          className="h-1.5 w-full cursor-pointer accent-cyan-400"
         />
       </div>
       {expanded ? (
-        <div className="border-t border-border/70 p-3">
+        <div ref={detailsRef} className="border-t border-white/10 p-3 text-white">
           <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1">
               <button
                 type="button"
                 onClick={() => setTab("chapters")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${tab === "chapters" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold ${tab === "chapters" ? "bg-cyan-500 text-gray-950" : "text-gray-300 hover:bg-white/10"}`}
               >
                 Chapters
               </button>
@@ -178,7 +226,7 @@ export function StoryReaderAudioPanel({
                 <button
                   type="button"
                   onClick={() => setTab("focused")}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold ${tab === "focused" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${tab === "focused" ? "bg-cyan-500 text-gray-950" : "text-gray-300 hover:bg-white/10"}`}
                 >
                   Focused words
                 </button>
@@ -188,7 +236,7 @@ export function StoryReaderAudioPanel({
               aria-label="Playback speed"
               value={playbackRate}
               onChange={(event) => onRateChange(Number(event.target.value))}
-              className="rounded-md border border-border bg-background px-2 py-1 text-xs"
+              className="rounded-full border border-white/10 bg-white/10 px-2 py-1 text-xs text-white"
             >
               {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
                 <option key={rate} value={rate}>{rate}×</option>
@@ -202,7 +250,7 @@ export function StoryReaderAudioPanel({
                   type="button"
                   key={item._id}
                   onClick={() => onNavigate(item)}
-                  className={`rounded-md px-3 py-2 text-left text-xs ${item._id === chapter._id ? "bg-primary/10 font-bold text-primary" : "hover:bg-muted"}`}
+                  className={`rounded-md px-3 py-2 text-left text-xs ${item._id === chapter._id ? "bg-cyan-500/15 font-bold text-cyan-300" : "text-gray-300 hover:bg-white/10"}`}
                 >
                   {item.chapterNumber}. {item.titleEn}
                 </button>
