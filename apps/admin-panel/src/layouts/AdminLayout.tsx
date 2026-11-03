@@ -579,7 +579,7 @@ export function AdminLayout() {
           </nav>
         </header>
 
-        <main data-admin-scroll-container className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6 lg:p-8">
+        <main data-admin-scroll-container className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] p-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6 lg:p-8">
           <div className="mx-auto w-full min-w-0">
             <Outlet />
           </div>
