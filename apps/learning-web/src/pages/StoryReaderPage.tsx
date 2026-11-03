@@ -5,12 +5,6 @@ import {
   BookOpen,
   BookmarkPlus,
   Check,
-  ChevronLeft,
-  ChevronRight,
-  Headphones,
-  Pause,
-  Play,
-  Volume2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +15,7 @@ import {
 import { useLearnerAuthStore } from "@/stores/learnerAuth.store";
 import { useReaderSettings } from "@/features/stories/reader-settings.store";
 import { useStoryAudioStore } from "@/features/stories/story-audio.store";
+import { StoryReaderAudioPanel } from "@/features/stories/StoryReaderAudioPanel";
 import { getToneTextClass } from "@/lib/chinese-tone";
 import { ExerciseStickyControlBar } from "@/features/lesson/components/ExerciseStickyControlBar";
 import { storyBasePath, storyChapterPath } from "@/features/stories/story-path";
@@ -91,7 +86,6 @@ export default function StoryReaderPage() {
   const [vocabularyLoading, setVocabularyLoading] = useState(false);
   const [vocabularyError, setVocabularyError] = useState("");
   const [saved, setSaved] = useState(false);
-  const [podcastMode, setPodcastMode] = useState(false);
   const activeTokenRef = useRef<number | null>(null);
   const vocabularyLookupSequence = useRef(0);
   const articleRef = useRef<HTMLElement>(null);
@@ -269,12 +263,6 @@ export default function StoryReaderPage() {
     flush();
     return groups;
   }, [chapter]);
-  const previous = orderedChapters.find(
-    (item) => item.chapterNumber < chapterNumber,
-  );
-  const next = orderedChapters.find(
-    (item) => item.chapterNumber > chapterNumber,
-  );
   const togglePlayback = () => {
     if (!hasAudio || !story || !chapter) return;
     if (audioTrack?.key === audioTrackKey) {
@@ -392,15 +380,6 @@ export default function StoryReaderPage() {
             </h1>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setPodcastMode((value) => !value)}
-            className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold ${podcastMode ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted"}`}
-          >
-            <Headphones size={17} />
-            <span className="hidden sm:inline">Listen</span>
-          </button>
-        </div>
       </header>
       <ExerciseStickyControlBar
         floating
@@ -442,28 +421,20 @@ export default function StoryReaderPage() {
         }}
       />
       <div
-        className={`mt-4 grid flex-1 gap-4 ${podcastMode ? "" : "lg:grid-cols-[minmax(0,1fr)_15rem]"}`}
+        className="mt-4 flex flex-1"
       >
         <section
-          className={`relative h-[calc(100dvh-15rem)] min-h-[18rem] rounded-md border border-border bg-card ${podcastMode ? "grid place-items-center" : ""}`}
+          className="relative h-[calc(100dvh-10rem)] min-h-[18rem] w-full rounded-md border border-border bg-card"
         >
           <article
             ref={articleRef}
-            className={`${podcastMode ? "h-full w-full overflow-y-auto overscroll-contain px-4 py-8 text-center sm:px-8" : "h-full w-full overflow-y-auto overscroll-contain px-3 py-7 text-center sm:px-6 sm:py-8"}`}
+            className="h-full w-full overflow-y-auto overscroll-contain px-3 py-7 text-center sm:px-8 sm:py-10"
           >
-            {!podcastMode ? (
-              <div className="mb-7 flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                <span>
-                  HSK {story.hskLevel} · {chapter.wordCount ?? ""} words
-                </span>
-              </div>
-            ) : (
-              <p className="mb-4 text-xs font-bold uppercase tracking-[.2em] text-primary">
-                Now listening · Chapter {chapterNumber}
-              </p>
-            )}
+            <div className="mb-7 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+              HSK {story.hskLevel} · {chapter.wordCount ?? ""} words
+            </div>
             <div
-              className={`hanzi-text w-full text-center leading-[2.15] tracking-normal break-words [overflow-wrap:anywhere] ${podcastMode ? "leading-[2]" : ""}`}
+              className="hanzi-text w-full text-center leading-[2.15] tracking-normal break-words [overflow-wrap:anywhere]"
               style={{ fontSize: `${settings.fontSizePx}px` }}
             >
               {settings.showTranslation && translatedParagraphs.length ? (
@@ -611,137 +582,31 @@ export default function StoryReaderPage() {
             </div>
           ) : null}
         </section>
-        {!podcastMode ? (
-          <aside className="hidden rounded-md border border-border bg-card p-4 lg:block">
-            <p className="text-xs font-bold uppercase tracking-[.16em] text-muted-foreground">
-              In this story
-            </p>
-            <h2 className="mt-1 text-lg font-bold">{story.titleEn}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {story.titleZh}
-            </p>
-            <div className="mt-5 space-y-2">
-              {orderedChapters.map((item) => (
-                <button
-                  key={item._id}
-                  onClick={() => navigate(storyChapterPath(story, item))}
-                  className={`flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm ${item.chapterNumber === chapterNumber ? "bg-primary/10 font-bold text-primary" : "hover:bg-muted"}`}
-                >
-                  <span className="truncate">
-                    {item.chapterNumber}. {item.titleEn}
-                  </span>
-                  {item.chapterNumber === chapterNumber ? (
-                    <Volume2 size={15} />
-                  ) : null}
-                </button>
-              ))}
-            </div>
-          </aside>
-        ) : null}
       </div>
-      <nav
-        aria-label="Chapter navigation"
-        className="mt-5 rounded-md border border-border bg-card px-3 py-3 sm:px-5 sm:py-4"
-      >
-        {hasAudio ? (
-          <div className="story-reader-audio border-b border-border/70 pb-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                aria-label={
-                  readerPlaying ? "Pause story audio" : "Play story audio"
-                }
-                onClick={togglePlayback}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"
-              >
-                {readerPlaying ? (
-                  <Pause size={15} fill="currentColor" />
-                ) : (
-                  <Play size={15} fill="currentColor" />
-                )}
-              </button>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold">
-                  {chapter.titleEn} · Chapter {chapterNumber}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {isCurrentAudio ? "Story audio" : "Ready to play"}
-                </p>
-              </div>
-              <select
-                aria-label="Playback speed"
-                value={settings.playbackRate}
-                onChange={(event) => {
-                  const rate = Number(event.target.value);
-                  updateSettings({ playbackRate: rate });
-                  setAudioRate(rate);
-                }}
-                className="rounded-md border border-border bg-background px-2 py-1.5 text-xs font-semibold text-foreground [color-scheme:light] dark:[color-scheme:dark]"
-              >
-                {[0.25, 0.35, 0.5, 0.6, 0.75, 1, 1.25, 1.5, 1.75, 2].map(
-                  (rate) => (
-                    <option key={rate} value={rate}>
-                      {rate}×
-                    </option>
-                  ),
-                )}
-              </select>
-              {isCurrentAudio ? (
-                <button
-                  type="button"
-                  aria-label="Stop story audio"
-                  onClick={stopAudio}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <X size={15} />
-                </button>
-              ) : null}
-            </div>
-            <div className="mt-2 flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
-              <span>{formatTime(readerTime)}</span>
-              <input
-                aria-label="Audio position"
-                aria-valuetext={`${formatTime(readerTime)} of ${formatTime(readerDuration)}`}
-                type="range"
-                min="0"
-                max={readerDuration || 1}
-                step="0.1"
-                value={Math.min(readerTime, readerDuration || readerTime)}
-                disabled={!isCurrentAudio}
-                onChange={(event) => {
-                  if (isCurrentAudio) seekAudio(Number(event.target.value));
-                }}
-                className="h-2 min-w-0 flex-1 cursor-pointer accent-primary disabled:cursor-not-allowed"
-              />
-              <span>{formatTime(readerDuration)}</span>
-            </div>
-          </div>
-        ) : null}
-        <div className="flex items-center justify-between gap-3">
-          <button
-            disabled={!previous}
-            onClick={() =>
-              previous && navigate(storyChapterPath(story, previous))
-            }
-            className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
-          >
-            <ChevronLeft size={17} /> Previous
-          </button>
-          <span className="text-xs text-muted-foreground">
-            {chapterNumber} of {orderedChapters.length || story.totalChapters}
-          </span>
-          <button
-            disabled={!next}
-            onClick={() => {
-              saveProgress(true);
-              if (next) navigate(storyChapterPath(story, next));
-            }}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline disabled:opacity-40"
-          >
-            Next chapter <ChevronRight size={17} />
-          </button>
-        </div>
-      </nav>
+      {hasAudio ? (
+        <StoryReaderAudioPanel
+          chapter={chapter}
+          chapters={orderedChapters}
+          playing={readerPlaying}
+          currentTime={readerTime}
+          duration={readerDuration}
+          hasAudio={hasAudio}
+          playbackRate={settings.playbackRate}
+          onToggle={togglePlayback}
+          onSeek={(value) => {
+            if (isCurrentAudio) seekAudio(value);
+          }}
+          onRateChange={(rate) => {
+            updateSettings({ playbackRate: rate });
+            setAudioRate(rate);
+          }}
+          onNavigate={(target) => {
+            saveProgress(true);
+            navigate(storyChapterPath(story, target));
+          }}
+          onClose={stopAudio}
+        />
+      ) : null}
     </main>
   );
 }
@@ -787,7 +652,3 @@ const Token = memo(function Token({
     </button>
   );
 });
-function formatTime(seconds: number) {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-}

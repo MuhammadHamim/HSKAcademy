@@ -38,6 +38,7 @@ export function ChapterJsonImportPanel({
         titlePinyin: value.titlePinyin,
         audioUrl: value.audioUrl,
         publishStatus: value.publishStatus ?? "draft",
+        focusedWords: value.focusedWords,
         paragraphs: value.paragraphs.map(({ hanzi, translation }) => ({
           hanzi,
           translation,

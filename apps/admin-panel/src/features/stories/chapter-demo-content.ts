@@ -6,6 +6,7 @@ export const CHAPTER_JSON_EXAMPLE = JSON.stringify(
     titleZh: "公园里的老师",
     titlePinyin: "Gōngyuán lǐ de lǎoshī",
     publishStatus: "draft",
+    focusedWords: ["遇见", "散步"],
     paragraphs: [
       {
         hanzi: "星期六早上，李明在公园里遇见了他的老师。",

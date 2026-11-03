@@ -94,6 +94,7 @@ export interface IStoryChapter {
   wordCount?: number;
   createdAt: string;
   updatedAt: string;
+  focusedWords?: string[];
 }
 
 export interface IStoryProgress {

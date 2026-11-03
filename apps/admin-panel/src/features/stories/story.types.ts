@@ -44,6 +44,7 @@ export type StoryChapter = {
   audioSegments?: StoryAudioSegment[];
   audioSegmentsStatus?: "generating" | "ready" | "incomplete";
   publishStatus: "draft" | "published";
+  focusedWords?: string[];
 };
 
 export type StoryAudioSegment = {

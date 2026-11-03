@@ -3,6 +3,7 @@ import {
   collection,
   deleteField,
   doc,
+  getDoc,
   getDocs,
   orderBy,
   query,
@@ -51,6 +52,7 @@ const EMPTY_CHAPTER: ChapterDraft = {
   titleZh: "",
   publishStatus: "draft",
   paragraphs: [{ hanzi: "", translation: "" }],
+  focusedWords: [],
 };
 
 export function StoriesManager({ accessToken }: { accessToken: string }) {
@@ -110,11 +112,28 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
         orderBy("chapterNumber", "asc"),
       ),
     );
-    setChapters(
-      result.docs.map(
-        (item) => ({ ...item.data(), _id: item.id }) as StoryChapter,
-      ),
+    const items = await Promise.all(
+      result.docs.map(async (item) => {
+        const focusedWordsSnapshot = await getDoc(
+          doc(
+            firestoreDb,
+            "stories",
+            selectedId,
+            "chapters",
+            item.id,
+            "focusedWords",
+            "content",
+          ),
+        );
+        const focusedWords = focusedWordsSnapshot.data()?.words;
+        return {
+          ...item.data(),
+          _id: item.id,
+          focusedWords: Array.isArray(focusedWords) ? focusedWords : [],
+        } as StoryChapter;
+      }),
     );
+    setChapters(items);
   }, [selectedId]);
 
   useEffect(() => {
@@ -242,6 +261,7 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
             .split(/\n+/)
             .filter(Boolean)
             .map((hanzi) => ({ hanzi, translation: "" })),
+      focusedWords: chapter.focusedWords ?? [],
     });
   };
 

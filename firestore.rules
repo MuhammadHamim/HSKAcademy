@@ -211,6 +211,15 @@ service cloud.firestore {
           && request.resource.data.chapterNumber == resource.data.chapterNumber
           && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if isContentManager();
+        match /focusedWords/{entryId} {
+          allow read: if isContentManager();
+          allow create, update: if isContentManager()
+            && request.resource.data.keys().hasOnly(['words', 'updatedAt'])
+            && request.resource.data.words is list
+            && request.resource.data.words.size() <= 50
+            && request.resource.data.updatedAt is string;
+          allow delete: if isContentManager();
+        }
       }
     }
 

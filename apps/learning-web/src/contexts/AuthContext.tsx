@@ -10,6 +10,7 @@ import {
 import type {
   ChineseFontPreference,
   IUser,
+  ManagerStatus,
   ThemePreference,
   UserRole,
   UserStatus,
@@ -63,6 +64,14 @@ function normalizeRole(value: unknown): UserRole {
 
 function normalizeStatus(value: unknown): UserStatus {
   return value === "inactive" ? "inactive" : "active";
+}
+
+function normalizeManagerStatus(value: unknown): ManagerStatus {
+  return value === "approved" ||
+    value === "pending" ||
+    value === "revoked"
+    ? value
+    : "none";
 }
 
 function normalizeThemePreference(value: unknown): ThemePreference {
@@ -137,6 +146,7 @@ function mapProfileDocument(user: User, value: unknown): IUser {
     name: normalizeString(data.name) || fallback.name,
     role: normalizeRole(data.role),
     status: normalizeStatus(data.status),
+    managerStatus: normalizeManagerStatus(data.managerStatus),
     themePreference: normalizeThemePreference(data.themePreference),
     chineseFontPreference:
       data.chineseFontPreference === "simsun"

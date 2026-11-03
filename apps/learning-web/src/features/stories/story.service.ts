@@ -82,7 +82,40 @@ export async function getChapter(storyId: string, chapterSlug: string) {
   if (!snapshot) {
     throw new Error("Chapter not found or not published.");
   }
-  return withId<IStoryChapter>(snapshot);
+  const chapter = withId<IStoryChapter>(snapshot);
+  if (await canViewFocusedWords()) {
+    const focusedWordsSnapshot = await getDoc(
+      doc(
+        firestoreDb,
+        "stories",
+        storyId,
+        "chapters",
+        snapshot.id,
+        "focusedWords",
+        "content",
+      ),
+    );
+    const words = focusedWordsSnapshot.data()?.words;
+    if (Array.isArray(words)) {
+      chapter.focusedWords = words.filter(
+        (word): word is string => typeof word === "string",
+      );
+    }
+  }
+  return chapter;
+}
+
+async function canViewFocusedWords(): Promise<boolean> {
+  const user = firebaseAuth.currentUser;
+  if (!user) return false;
+  const token = await user.getIdTokenResult();
+  if (token.claims.admin === true || token.claims.role === "admin") return true;
+  const profile = await getDoc(doc(firestoreDb, "users", user.uid));
+  return (
+    profile.exists() &&
+    profile.data().status === "active" &&
+    profile.data().managerStatus === "approved"
+  );
 }
 
 export async function saveStoryProgress(

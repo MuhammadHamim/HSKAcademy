@@ -123,6 +123,27 @@ export function ManualChapterForm({
           ? pinyin(value.titleZh.trim())
           : "Enter a Chinese title to generate it."}
       </p>
+      <label className="mt-4 block text-xs font-semibold">
+        Focused words (optional)
+        <input
+          value={(value.focusedWords ?? []).join(", ")}
+          onChange={(event) =>
+            onChange({
+              ...value,
+              focusedWords: event.target.value
+                .split(",")
+                .map((word) => word.trim())
+                .filter(Boolean),
+            })
+          }
+          className="admin-input mt-1.5 font-serif"
+          placeholder="遇见, 散步, 重要"
+        />
+        <span className="mt-1 block font-normal text-muted-foreground">
+          Separate Chinese words with commas. Meanings come from the vocabulary
+          collection.
+        </span>
+      </label>
       <div className="mt-4 rounded-md border border-border/70 bg-background p-3">
         <FormProvider {...audioForm}>
           <AudioUrlField

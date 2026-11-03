@@ -58,6 +58,7 @@ export type ChapterDraft = {
   audioUrl?: string;
   publishStatus?: "draft" | "published";
   paragraphs: Sentence[];
+  focusedWords?: string[];
 };
 
 const slugify = (value: string) =>
@@ -87,6 +88,15 @@ export function isChapterDraft(value: unknown): value is ChapterDraft {
     (data.publishStatus === undefined ||
       data.publishStatus === "draft" ||
       data.publishStatus === "published") &&
+    (data.focusedWords === undefined ||
+      (Array.isArray(data.focusedWords) &&
+        data.focusedWords.length <= 50 &&
+        data.focusedWords.every(
+          (word) =>
+            typeof word === "string" &&
+            word.trim().length > 0 &&
+            word.trim().length <= 40,
+        ))) &&
     Array.isArray(data.paragraphs) &&
     data.paragraphs.length > 0 &&
     data.paragraphs.length <= 100 &&
@@ -253,6 +263,14 @@ export async function persistSingleChapter(
       : {}),
   };
   await setDoc(chapterRef, chapter);
+  await setDoc(doc(chapterRef, "focusedWords", "content"), {
+    words: [
+      ...new Set(
+        (draft.focusedWords ?? []).map((word) => word.trim()).filter(Boolean),
+      ),
+    ],
+    updatedAt: now,
+  });
   const storyRef = doc(firestoreDb, "stories", storyId);
   const storySnapshot = await getDoc(storyRef);
   const currentCount = Number(storySnapshot.data()?.totalChapters ?? 0);
