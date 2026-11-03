@@ -253,7 +253,7 @@ export function ExerciseStickyControlBar({
       }
       className={
         floating
-          ? "fixed left-1/2 z-[55] -translate-x-1/2"
+          ? "fixed left-1/2 z-[55] -translate-x-1/2 lg:left-[calc(17rem+((100vw-17rem)/2))]"
           : "sticky top-19 z-50 flex w-full min-w-0 justify-center sm:top-20"
       }
     >

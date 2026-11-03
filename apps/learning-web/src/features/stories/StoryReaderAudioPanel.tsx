@@ -144,17 +144,19 @@ export function StoryReaderAudioPanel({
     <aside
       ref={panelRef}
       aria-label="Story audio player"
-      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden rounded-[1.2rem] border border-white/10 bg-gray-950/90 shadow-2xl shadow-black/30 backdrop-blur-2xl transition-[max-height,box-shadow] duration-300 sm:w-[min(38rem,calc(100vw-2rem))] ${
-        expanded ? "max-h-[min(32rem,calc(100dvh-2rem))] shadow-black/40" : "max-h-16"
+      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden border border-border/60 bg-gradient-to-br from-primary/25 via-card/90 to-card/70 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl transition-[max-height,border-radius,box-shadow] duration-300 ease-out dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] sm:w-[min(38rem,calc(100vw-2rem))] lg:left-[calc(17rem+((100vw-17rem)/2))] ${
+        expanded
+          ? "max-h-[min(32rem,calc(100dvh-2rem))] rounded-2xl shadow-black/40"
+          : "max-h-16 rounded-full"
       }`}
     >
-      <div className="flex items-center gap-1.5 p-2 text-white sm:gap-2 sm:p-2.5">
+      <div className="flex items-center gap-1.5 p-1.5 text-foreground sm:gap-2 sm:p-2">
         <button
           type="button"
           disabled={!hasAudio}
           aria-label={playing ? "Pause story audio" : "Play story audio"}
           onClick={onToggle}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cyan-500 text-gray-950 shadow-lg shadow-cyan-500/25 transition-transform hover:scale-105 disabled:opacity-40 sm:h-10 sm:w-10"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-sky-300/80 bg-sky-50 text-sky-800 shadow-sm transition duration-200 hover:-translate-y-px hover:bg-sky-100 disabled:opacity-40 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/20 sm:h-10 sm:w-10"
         >
           {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </button>
@@ -169,7 +171,7 @@ export function StoryReaderAudioPanel({
             onChange={(event) => onSeek(Number(event.target.value))}
             className="h-1.5 min-w-0 flex-1 cursor-pointer accent-cyan-400"
           />
-          <span className="shrink-0 text-[10px] tabular-nums text-gray-400">
+          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
             {formatTime(currentTime)} / {formatTime(duration)}
           </span>
         </div>
@@ -178,7 +180,7 @@ export function StoryReaderAudioPanel({
           aria-label="Previous chapter"
           disabled={!previous}
           onClick={() => previous && onNavigate(previous)}
-          className="grid h-8 w-8 place-items-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
+          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30"
         >
           <ChevronLeft size={17} />
         </button>
@@ -187,7 +189,7 @@ export function StoryReaderAudioPanel({
           aria-label="Next chapter"
           disabled={!next}
           onClick={() => next && onNavigate(next)}
-          className="grid h-8 w-8 place-items-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
+          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30"
         >
           <ChevronRight size={17} />
         </button>
@@ -195,7 +197,7 @@ export function StoryReaderAudioPanel({
           type="button"
           aria-label={expanded ? "Collapse audio player" : "Expand audio player"}
           onClick={() => setExpanded((value) => !value)}
-          className="grid h-8 w-8 place-items-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
+          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <ChevronDown className={expanded ? "rotate-180 transition-transform" : "transition-transform"} size={17} />
         </button>
@@ -203,19 +205,19 @@ export function StoryReaderAudioPanel({
           type="button"
           aria-label="Close audio player"
           onClick={onClose}
-          className="grid h-8 w-8 place-items-center rounded-full text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
+          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <X size={16} />
         </button>
       </div>
       {expanded ? (
-        <div ref={detailsRef} className="border-t border-white/10 p-3 text-white">
+        <div ref={detailsRef} className="border-t border-border/70 p-3 text-foreground">
           <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1">
               <button
                 type="button"
                 onClick={() => setTab("chapters")}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold ${tab === "chapters" ? "bg-cyan-500 text-gray-950" : "text-gray-300 hover:bg-white/10"}`}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold ${tab === "chapters" ? "bg-stone-950 text-white dark:bg-white dark:text-stone-950" : "text-muted-foreground hover:bg-muted"}`}
               >
                 Chapters
               </button>
@@ -223,7 +225,7 @@ export function StoryReaderAudioPanel({
                 <button
                   type="button"
                   onClick={() => setTab("focused")}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${tab === "focused" ? "bg-cyan-500 text-gray-950" : "text-gray-300 hover:bg-white/10"}`}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${tab === "focused" ? "bg-stone-950 text-white dark:bg-white dark:text-stone-950" : "text-muted-foreground hover:bg-muted"}`}
                 >
                   Focused words
                 </button>
@@ -233,7 +235,7 @@ export function StoryReaderAudioPanel({
               aria-label="Playback speed"
               value={playbackRate}
               onChange={(event) => onRateChange(Number(event.target.value))}
-              className="rounded-full border border-white/10 bg-white/10 px-2 py-1 text-xs text-white"
+              className="rounded-full border border-border bg-background px-2 py-1 text-xs text-foreground"
             >
               {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
                 <option key={rate} value={rate}>{rate}×</option>
@@ -247,7 +249,7 @@ export function StoryReaderAudioPanel({
                   type="button"
                   key={item._id}
                   onClick={() => onNavigate(item)}
-                  className={`rounded-md px-3 py-2 text-left text-xs ${item._id === chapter._id ? "bg-cyan-500/15 font-bold text-cyan-300" : "text-gray-300 hover:bg-white/10"}`}
+                  className={`rounded-md px-3 py-2 text-left text-xs ${item._id === chapter._id ? "bg-primary/10 font-bold text-primary" : "text-muted-foreground hover:bg-muted"}`}
                 >
                   {item.chapterNumber}. {item.titleEn}
                 </button>
