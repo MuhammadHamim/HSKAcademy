@@ -172,7 +172,7 @@ export function StoryReaderAudioPanel({
     <aside
       ref={panelRef}
       aria-label="Story audio player"
-      className="fixed bottom-4 left-1/2 z-[60] h-16 w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/25 via-card/90 to-card/70 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] sm:w-[min(38rem,calc(100vw-2rem))] lg:left-[calc(17rem+((100vw-17rem)/2))]"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-[60] h-16 w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/25 via-card/90 to-card/70 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] sm:w-[min(38rem,calc(100vw-2rem))] lg:bottom-4 lg:left-[calc(17rem+((100vw-17rem)/2))]"
     >
       <div
         data-audio-shell
