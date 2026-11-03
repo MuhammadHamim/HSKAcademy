@@ -144,10 +144,10 @@ export function StoryReaderAudioPanel({
     <aside
       ref={panelRef}
       aria-label="Story audio player"
-      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden border border-border/60 bg-gradient-to-br from-primary/25 via-card/90 to-card/70 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl transition-[max-height,border-radius,box-shadow] duration-300 ease-out dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] sm:w-[min(38rem,calc(100vw-2rem))] lg:left-[calc(17rem+((100vw-17rem)/2))] ${
+      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/25 via-card/90 to-card/70 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl transition-[max-height,box-shadow] duration-300 ease-out dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] sm:w-[min(38rem,calc(100vw-2rem))] lg:left-[calc(17rem+((100vw-17rem)/2))] ${
         expanded
-          ? "max-h-[min(32rem,calc(100dvh-2rem))] rounded-2xl shadow-black/40"
-          : "max-h-16 rounded-full"
+          ? "max-h-[min(32rem,calc(100dvh-2rem))] shadow-black/40"
+          : "max-h-16"
       }`}
     >
       <div className="flex items-center gap-1.5 p-1.5 text-foreground sm:gap-2 sm:p-2">
