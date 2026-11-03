@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
-  ArrowLeft,
   BookOpen,
   BookmarkPlus,
   Check,
@@ -18,7 +17,7 @@ import { useStoryAudioStore } from "@/features/stories/story-audio.store";
 import { StoryReaderAudioPanel } from "@/features/stories/StoryReaderAudioPanel";
 import { getToneTextClass } from "@/lib/chinese-tone";
 import { ExerciseStickyControlBar } from "@/features/lesson/components/ExerciseStickyControlBar";
-import { storyBasePath, storyChapterPath } from "@/features/stories/story-path";
+import { storyChapterPath } from "@/features/stories/story-path";
 import { markContentViewed } from "@/features/content/content-view.service";
 import {
   getChapter,
@@ -359,23 +358,6 @@ export default function StoryReaderPage() {
 
   return (
     <main className="flex min-h-[calc(100dvh-10rem)] w-full min-w-0 flex-col py-2">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link
-            to={storyBasePath(story)}
-            aria-label="Back to story"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border hover:bg-muted"
-          >
-            <ArrowLeft size={18} />
-          </Link>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-muted-foreground">
-              {story.titleEn}
-            </p>
-            <p className="truncate text-sm text-muted-foreground">Chapter {chapterNumber}</p>
-          </div>
-        </div>
-      </header>
       <ExerciseStickyControlBar
         floating
         showAudioControl
@@ -423,7 +405,7 @@ export default function StoryReaderPage() {
         >
           <article
             ref={articleRef}
-            className="w-full px-3 py-7 text-center sm:px-8 sm:py-10"
+            className="w-full px-3 py-7 pb-36 text-center sm:px-8 sm:py-10 sm:pb-40"
           >
             <h1 className="mb-8 text-2xl font-bold text-foreground sm:text-3xl">
               {chapter.titleZh}

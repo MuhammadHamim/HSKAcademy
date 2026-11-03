@@ -118,7 +118,8 @@ export function ChapterJsonImportPanel({
         <p className="mt-3 rounded-md bg-primary/5 p-3 text-sm">
           Preview: <strong>{preview.titleEn}</strong> ·{" "}
           {preview.paragraphs.length} translated lines ·{" "}
-          {preview.publishStatus ?? "draft"}
+          {preview.publishStatus ?? "draft"} ·{" "}
+          {preview.focusedWords?.length ?? 0} focused words
         </p>
       ) : null}
       <details className="mt-4">

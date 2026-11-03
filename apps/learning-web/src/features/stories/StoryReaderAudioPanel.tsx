@@ -144,25 +144,34 @@ export function StoryReaderAudioPanel({
     <aside
       ref={panelRef}
       aria-label="Story audio player"
-      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-hidden rounded-[1.35rem] border border-white/10 bg-gray-950/90 shadow-2xl shadow-black/30 backdrop-blur-2xl transition-[max-height,box-shadow] duration-300 sm:w-[min(38rem,calc(100vw-2rem))] ${
-        expanded ? "max-h-[min(32rem,calc(100dvh-2rem))] shadow-black/40" : "max-h-24"
+      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100vw-1rem)] -translate-x-1/2 overflow-hidden rounded-[1.2rem] border border-white/10 bg-gray-950/90 shadow-2xl shadow-black/30 backdrop-blur-2xl transition-[max-height,box-shadow] duration-300 sm:w-[min(38rem,calc(100vw-2rem))] ${
+        expanded ? "max-h-[min(32rem,calc(100dvh-2rem))] shadow-black/40" : "max-h-16"
       }`}
     >
-      <div className="flex items-center gap-2 p-2.5 text-white">
+      <div className="flex items-center gap-1.5 p-2 text-white sm:gap-2 sm:p-2.5">
         <button
           type="button"
           disabled={!hasAudio}
           aria-label={playing ? "Pause story audio" : "Play story audio"}
           onClick={onToggle}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cyan-500 text-gray-950 shadow-lg shadow-cyan-500/25 transition-transform hover:scale-105 disabled:opacity-40"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cyan-500 text-gray-950 shadow-lg shadow-cyan-500/25 transition-transform hover:scale-105 disabled:opacity-40 sm:h-10 sm:w-10"
         >
           {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </button>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">{chapter.titleEn}</p>
-          <p className="truncate text-xs text-gray-400">
-            Chapter {chapter.chapterNumber} · {formatTime(currentTime)} / {formatTime(duration)}
-          </p>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <input
+            type="range"
+            aria-label="Seek story audio"
+            min="0"
+            max={duration || 1}
+            step="0.1"
+            value={Math.min(currentTime, duration || currentTime)}
+            onChange={(event) => onSeek(Number(event.target.value))}
+            className="h-1.5 min-w-0 flex-1 cursor-pointer accent-cyan-400"
+          />
+          <span className="shrink-0 text-[10px] tabular-nums text-gray-400">
+            {formatTime(currentTime)} / {formatTime(duration)}
+          </span>
         </div>
         <button
           type="button"
@@ -198,18 +207,6 @@ export function StoryReaderAudioPanel({
         >
           <X size={16} />
         </button>
-      </div>
-      <div className="px-3 pb-2">
-        <input
-          type="range"
-          aria-label="Seek story audio"
-          min="0"
-          max={duration || 1}
-          step="0.1"
-          value={Math.min(currentTime, duration || currentTime)}
-          onChange={(event) => onSeek(Number(event.target.value))}
-          className="h-1.5 w-full cursor-pointer accent-cyan-400"
-        />
       </div>
       {expanded ? (
         <div ref={detailsRef} className="border-t border-white/10 p-3 text-white">

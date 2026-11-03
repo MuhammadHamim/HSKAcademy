@@ -124,8 +124,9 @@ export function ManualChapterForm({
           : "Enter a Chinese title to generate it."}
       </p>
       <label className="mt-4 block text-xs font-semibold">
-        Focused words (optional)
-        <input
+        Focused vocabulary / words (optional)
+        <textarea
+          rows={2}
           value={(value.focusedWords ?? []).join(", ")}
           onChange={(event) =>
             onChange({
@@ -140,8 +141,8 @@ export function ManualChapterForm({
           placeholder="遇见, 散步, 重要"
         />
         <span className="mt-1 block font-normal text-muted-foreground">
-          Separate Chinese words with commas. Meanings come from the vocabulary
-          collection.
+          Add Chinese words separated by commas. Meanings are loaded from the
+          existing vocabulary collection.
         </span>
       </label>
       <div className="mt-4 rounded-md border border-border/70 bg-background p-3">
