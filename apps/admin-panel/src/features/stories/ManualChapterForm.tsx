@@ -43,7 +43,7 @@ export function ManualChapterForm({
 
   useEffect(() => {
     const nextAudioUrl = audioUrl?.trim() ?? "";
-    if (nextAudioUrl !== (value.audioUrl ?? "")) {
+    if (nextAudioUrl !== (value.audioUrl?.trim() ?? "")) {
       onChange({ ...value, audioUrl: nextAudioUrl });
     }
   }, [audioUrl, onChange, value]);
