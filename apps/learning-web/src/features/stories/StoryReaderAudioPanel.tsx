@@ -86,46 +86,48 @@ export function StoryReaderAudioPanel({
     const details = detailsRef.current;
     if (!panel || !details) return;
 
-    const media = gsap.matchMedia();
-    media.add(
-      { reduceMotion: "(prefers-reduced-motion: reduce)" },
-      ({ conditions }) => {
-        const reducedMotion = Boolean(conditions?.reduceMotion);
-        const duration = reducedMotion ? 0 : 0.38;
-        const targetHeight = expanded
-          ? Math.min(
-              panel.querySelector<HTMLElement>("[data-audio-shell]")!
-                .offsetHeight + details.scrollHeight,
-              window.innerHeight - 32,
-            )
-          : 64;
-
-        gsap
-          .timeline({
-            defaults: { overwrite: "auto" },
-          })
-          .to(
-            panel,
-            {
-              height: targetHeight,
-              duration,
-              ease: expanded ? "back.out(1.08)" : "power2.inOut",
-            },
-            0,
-          )
-          .to(
-            details,
-            {
-              autoAlpha: expanded ? 1 : 0,
-              y: expanded ? 0 : -4,
-              duration: reducedMotion ? 0 : 0.18,
-              ease: "power2.out",
-            },
-            expanded ? "<0.06" : 0,
-          );
-      },
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const currentHeight = panel.getBoundingClientRect().height;
+    const expandedHeight = Math.min(
+      details.offsetTop + details.scrollHeight,
+      window.innerHeight - 32,
     );
-    return () => media.revert();
+    const targetHeight = expanded ? expandedHeight : 64;
+    const timeline = gsap.timeline({
+      defaults: {
+        duration: reducedMotion ? 0 : 0.34,
+        ease: "power3.out",
+        overwrite: "auto",
+      },
+    });
+
+    gsap.set(panel, { height: currentHeight });
+    timeline
+      .to(
+        panel,
+        {
+          height: targetHeight,
+          duration: reducedMotion ? 0 : 0.38,
+          ease: expanded ? "back.out(1.08)" : "power2.inOut",
+        },
+        0,
+      )
+      .to(
+        details,
+        {
+          autoAlpha: expanded ? 1 : 0,
+          y: expanded ? 0 : -4,
+          duration: reducedMotion ? 0 : 0.18,
+          ease: "power2.out",
+        },
+        expanded ? "<0.06" : 0,
+      );
+
+    return () => {
+      timeline.kill();
+    };
   }, [expanded]);
 
   useEffect(() => {
