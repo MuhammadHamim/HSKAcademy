@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
-import { House, Pause, Play, X } from "lucide-react";
+import { House, LogOut, Pause, Play, Timer, X } from "lucide-react";
 
 export type ExerciseStickyToggleItem = {
   id: string;
@@ -21,6 +21,14 @@ export type ExerciseStickyTextSizeControl = {
 type ExerciseStickyControlBarProps = {
   floating?: boolean;
   toggles: ExerciseStickyToggleItem[];
+  timer?: {
+    label: string;
+    value: string;
+    progressPercent: number;
+    critical?: boolean;
+    durationLabel?: string;
+  };
+  onExit?: () => void;
   textSizeControl?: ExerciseStickyTextSizeControl;
   showAudioControl?: boolean;
   isAudioPlaying?: boolean;
@@ -70,6 +78,8 @@ function ToggleIndicator({
 export function ExerciseStickyControlBar({
   floating = false,
   toggles,
+  timer,
+  onExit,
   textSizeControl,
   showAudioControl = false,
   isAudioPlaying = false,
@@ -240,7 +250,7 @@ export function ExerciseStickyControlBar({
     return () => window.clearTimeout(collapseTimer);
   }, [interactionVersion, isExpanded]);
 
-  if (toggles.length === 0 && !showAudioControl && !textSizeControl) {
+  if (toggles.length === 0 && !timer && !showAudioControl && !textSizeControl) {
     return null;
   }
 
@@ -297,17 +307,33 @@ export function ExerciseStickyControlBar({
           >
             <span className="absolute inset-1 animate-ping rounded-full bg-primary/15 motion-reduce:animate-none" />
             <span className="relative flex items-center gap-1.5">
-              <House size={14} strokeWidth={2.5} />
-              <span className="flex h-2.5 items-end gap-px" aria-hidden="true">
-                {[3, 5, 7, 4, 6].map((height, index) => (
+              {timer ? (
+                <>
+                  <Timer size={14} strokeWidth={2.5} />
                   <span
-                    key={index}
-                    className="w-0.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
-                    style={{ height }}
-                  />
-                ))}
-              </span>
-              <span className="text-[10px] font-bold tracking-wide">Controls</span>
+                    className={[
+                      "text-[11px] font-black tabular-nums tracking-tight",
+                      timer.critical ? "text-rose-600 dark:text-rose-400" : "",
+                    ].join(" ")}
+                  >
+                    {timer.value}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <House size={14} strokeWidth={2.5} />
+                  <span className="flex h-2.5 items-end gap-px" aria-hidden="true">
+                    {[3, 5, 7, 4, 6].map((height, index) => (
+                      <span
+                        key={index}
+                        className="w-0.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
+                        style={{ height }}
+                      />
+                    ))}
+                  </span>
+                  <span className="text-[10px] font-bold tracking-wide">Controls</span>
+                </>
+              )}
             </span>
           </button>
         ) : null}
@@ -325,6 +351,58 @@ export function ExerciseStickyControlBar({
             ref={contentInnerRef}
             className="flex w-max min-w-full shrink-0 items-center justify-start gap-1 sm:justify-center sm:gap-1.5"
           >
+          {timer ? (
+            <div className="flex min-w-28 shrink-0 items-center gap-2 rounded-full border border-lime-200/80 bg-lime-50/80 px-2.5 py-1 dark:border-lime-400/25 dark:bg-lime-500/10">
+              <Timer
+                size={14}
+                aria-hidden
+                className={timer.critical ? "text-rose-600 dark:text-rose-400" : "text-lime-700 dark:text-lime-300"}
+              />
+              <div className="min-w-0">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-lime-700 dark:text-lime-300">
+                    {timer.label}
+                  </span>
+                  {timer.durationLabel ? (
+                    <span className="text-[9px] font-semibold text-muted-foreground">
+                      {timer.durationLabel}
+                    </span>
+                  ) : null}
+                </div>
+                <span
+                  role="timer"
+                  aria-live="assertive"
+                  className={[
+                    "block text-lg font-black leading-none tabular-nums",
+                    timer.critical ? "text-rose-600 dark:text-rose-400" : "text-foreground",
+                  ].join(" ")}
+                >
+                  {timer.value}
+                </span>
+                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-stone-200/80 dark:bg-white/10">
+                  <span
+                    className={[
+                      "block h-full rounded-full transition-[width] duration-300 ease-linear",
+                      timer.critical ? "bg-rose-500" : "bg-linear-to-r from-lime-500 to-amber-400",
+                    ].join(" ")}
+                    style={{ width: `${timer.progressPercent}%` }}
+                  />
+                </span>
+              </div>
+            </div>
+          ) : null}
+          {onExit ? (
+            <button
+              type="button"
+              className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full border border-red-200 bg-red-50/80 px-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-red-600 shadow-sm transition hover:border-red-300 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200 dark:hover:bg-red-500/20"
+              aria-label="Exit exam"
+              title="Exit exam"
+              onClick={onExit}
+            >
+              <LogOut size={12} aria-hidden />
+              Exit
+            </button>
+          ) : null}
           <button
             type="button"
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card/80 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"

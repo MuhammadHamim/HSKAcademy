@@ -31,7 +31,8 @@ type ListeningStickyAudioPlayerProps = {
 
 const SEEK_SECONDS = 5;
 const PLAYBACK_RATE_STEP = 0.25;
-const MIN_PLAYBACK_RATE = 0.5;
+const DEFAULT_PLAYBACK_RATE = 1.1;
+const MIN_PLAYBACK_RATE = 1;
 const MAX_PLAYBACK_RATE = 2;
 const MAX_PLAYLIST_TRACKS = 5;
 
@@ -104,7 +105,7 @@ export function ListeningStickyAudioPlayer({
   const playlistSignature = useMemo(() => playlist.join("\n"), [playlist]);
   const [trackIndex, setTrackIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(1);
+  const [playbackRate, setPlaybackRate] = useState(DEFAULT_PLAYBACK_RATE);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isScrubbing, setIsScrubbing] = useState(false);
@@ -168,7 +169,7 @@ export function ListeningStickyAudioPlayer({
     const audio = audioRef.current;
     if (!audio) {
       setIsPlaying(false);
-      setPlaybackRate(1);
+      setPlaybackRate(DEFAULT_PLAYBACK_RATE);
       setCurrentTime(0);
       setDuration(0);
       return;
@@ -176,10 +177,10 @@ export function ListeningStickyAudioPlayer({
 
     audio.pause();
     audio.currentTime = 0;
-    audio.playbackRate = 1;
+    audio.playbackRate = DEFAULT_PLAYBACK_RATE;
 
     setIsPlaying(false);
-    setPlaybackRate(1);
+    setPlaybackRate(DEFAULT_PLAYBACK_RATE);
     setCurrentTime(0);
     setDuration(0);
   }, [playlist.length, playlistSignature]);
