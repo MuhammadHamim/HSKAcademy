@@ -154,7 +154,7 @@ export default function StoryDetailPage() {
         </div>
       </section>
       <section id="chapters" className="mt-8">
-        <div className="mb-4 flex items-end justify-between">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.16em] text-muted-foreground">
               The story
@@ -167,17 +167,17 @@ export default function StoryDetailPage() {
             </span>
           ) : null}
         </div>
-        {isAuthenticated ? <div className="grid gap-3 sm:grid-cols-2">
+        {isAuthenticated ? <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           {chapters.map((chapter) => (
             <Link
               key={chapter._id}
               to={storyChapterPath(story, chapter)}
-              className="group flex items-center gap-4 rounded-md border border-border bg-card p-4 transition hover:border-primary/40 hover:shadow-md"
+              className="group flex min-w-0 w-full max-w-full items-center gap-2 overflow-hidden rounded-md border border-border bg-card p-3 transition hover:border-primary/40 hover:shadow-md sm:gap-4 sm:p-4"
             >
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-primary/10 font-bold text-primary">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-primary/10 text-sm font-bold text-primary sm:h-12 sm:w-12 sm:text-base">
                 {String(chapter.chapterNumber).padStart(2, "0")}
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 overflow-hidden">
                 <span className="block truncate font-bold">
                   {chapter.titleEn}
                 </span>
@@ -188,9 +188,9 @@ export default function StoryDetailPage() {
               {chapter.audioUrl ||
               (chapter.audioSegmentsStatus === "ready" &&
                 (chapter.audioSegments?.length ?? 0) > 0) ? (
-                <Headphones size={17} className="text-muted-foreground" />
+                <Headphones size={17} className="shrink-0 text-muted-foreground" />
               ) : (
-                <BookOpen size={17} className="text-muted-foreground" />
+                <BookOpen size={17} className="shrink-0 text-muted-foreground" />
               )}
             </Link>
           ))}
