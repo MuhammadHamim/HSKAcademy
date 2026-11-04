@@ -22,6 +22,19 @@ function formatAnswerOrder(value: string): string {
   return value.toUpperCase();
 }
 
+function shuffleWords<T>(items: T[]): T[] {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    const current = shuffled[index];
+    const replacement = shuffled[swapIndex];
+    if (current === undefined || replacement === undefined) continue;
+    shuffled[index] = replacement;
+    shuffled[swapIndex] = current;
+  }
+  return shuffled;
+}
+
 type RearrangeSectionProps = {
   type: ExerciseType;
   rearrangeQuestions: RearrangeQuestionDraft[];
@@ -138,6 +151,19 @@ export function RearrangeSection({
               Remove Question
             </button>
           ) : null}
+          <button
+            type="button"
+            className="admin-button h-8 w-full px-2 sm:w-auto"
+            disabled={entry.words.length < 2}
+            onClick={() =>
+              setEntryAt(index, (prev) => ({
+                ...prev,
+                words: shuffleWords(prev.words),
+              }))
+            }
+          >
+            Shuffle display order
+          </button>
         </div>
 
         {usesOrderAsAnswer ? (

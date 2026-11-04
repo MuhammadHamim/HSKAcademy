@@ -373,6 +373,9 @@ function getDisplayInitials(name: string): string {
 
 export function RootLayout() {
   const location = useLocation();
+  const isStoryReader =
+    location.pathname.split("/").filter(Boolean).length >= 3 &&
+    location.pathname.startsWith("/stories/");
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const navigation = useNavigation();
@@ -1326,7 +1329,10 @@ export function RootLayout() {
       <div className="min-w-0">
         <div
           ref={topBarRef}
-          className="sticky top-0 z-90 border-b border-border bg-card/95 backdrop-blur"
+          className={[
+            "sticky top-0 z-90 border-b border-border bg-card/95 backdrop-blur",
+            isStoryReader ? "hidden" : "",
+          ].join(" ")}
         >
           <div
             className={[

@@ -648,35 +648,33 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
           <RefreshCw size={16} /> Refresh
         </button>
       </header>
-      <div className="grid gap-6 xl:grid-cols-[minmax(18rem,.75fr)_minmax(0,1.4fr)]">
-        <div className="space-y-6">
-          <StoryLibraryPanel
-            stories={stories}
-            selectedId={selectedId}
-            onSelect={(id) => {
-              setEditingChapter(null);
-              setSelectedId(id);
-            }}
-            onToggle={(story) => void toggleStory(story)}
-            onDelete={(story) => void deleteStory(story)}
-            hskFilter={hskFilter}
-            onHskFilterChange={setHskFilter}
-          />
-          <StoryMetadataForm
-            value={storyDraft}
-            existing={!!selectedId}
-            canPublish={chapters.some(
-              (chapter) => chapter.publishStatus === "published",
-            )}
-            busy={busy === "story"}
-            onChange={updateStoryDraft}
-            onSave={() => void saveStory()}
-            onNew={startNewStory}
-          />
-        </div>
-        <div className="space-y-6">
-          {selectedId ? (
-            <>
+      <div className="space-y-6">
+        <StoryLibraryPanel
+          stories={stories}
+          selectedId={selectedId}
+          onSelect={(id) => {
+            setEditingChapter(null);
+            setSelectedId(id);
+          }}
+          onToggle={(story) => void toggleStory(story)}
+          onDelete={(story) => void deleteStory(story)}
+          hskFilter={hskFilter}
+          onHskFilterChange={setHskFilter}
+        />
+        {selectedId ? (
+          <div className="grid gap-6 xl:grid-cols-[minmax(20rem,.75fr)_minmax(0,1.25fr)]">
+            <StoryMetadataForm
+              value={storyDraft}
+              existing
+              canPublish={chapters.some(
+                (chapter) => chapter.publishStatus === "published",
+              )}
+              busy={busy === "story"}
+              onChange={updateStoryDraft}
+              onSave={() => void saveStory()}
+              onNew={startNewStory}
+            />
+            <div className="space-y-6">
               <div className="rounded-md border border-primary/25 bg-primary/5 px-4 py-3 text-sm">
                 <span className="font-semibold">Selected story:</span>{" "}
                 {selectedStory?.titleEn ?? selectedId}
@@ -723,8 +721,19 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
                 onDelete={(chapter) => void deleteChapter(chapter)}
                 onDeleteAudio={(chapter) => void deleteAudio(chapter)}
               />
-            </>
-          ) : (
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-6 xl:grid-cols-[minmax(20rem,.75fr)_minmax(0,1.25fr)]">
+            <StoryMetadataForm
+              value={storyDraft}
+              existing={false}
+              canPublish={false}
+              busy={busy === "story"}
+              onChange={updateStoryDraft}
+              onSave={() => void saveStory()}
+              onNew={startNewStory}
+            />
             <section className="grid min-h-64 place-items-center rounded-md border border-dashed border-border bg-card p-8 text-center">
               <div>
                 <Plus className="mx-auto text-primary" />
@@ -732,14 +741,13 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
                   Create a story, then select it
                 </h2>
                 <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                  A story is created without content. Select it in the list to
-                  create or import chapters into that story.
+                  Select a story above to manage its chapters and audio.
                 </p>
               </div>
             </section>
-          )}
+          </div>
+        )}
         </div>
-      </div>
       <style>{`.admin-input{width:100%;border:1px solid var(--border);border-radius:.375rem;background:var(--background);color:var(--foreground);padding:.7rem .8rem;font-size:.9rem;outline:none}.admin-input:focus{box-shadow:0 0 0 2px color-mix(in oklab,var(--primary) 25%,transparent);border-color:var(--primary)}.admin-input::placeholder{color:var(--muted-foreground);opacity:.75}`}</style>
     </main>
   );

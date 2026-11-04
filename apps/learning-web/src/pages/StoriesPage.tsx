@@ -232,7 +232,7 @@ function StoryCard({
   return (
     <Link
       to={storyBasePath(story)}
-      className={`group relative overflow-hidden rounded-md border border-border bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${featured ? "md:flex" : ""}`}
+      className={`group relative overflow-hidden rounded-md border border-border bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${featured ? "grid grid-cols-[7rem_minmax(0,1fr)] sm:grid-cols-[10rem_minmax(0,1fr)] md:flex" : ""}`}
     >
       {isNew && (
         <span className="absolute right-3 top-3 z-[2] inline-flex rounded-md border-2 border-primary-foreground bg-primary px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-primary-foreground shadow-md">
@@ -240,7 +240,7 @@ function StoryCard({
         </span>
       )}
       <div
-        className={`relative grid min-h-48 place-items-center overflow-hidden bg-gradient-to-br ${storyCoverTheme(story.slug)} ${featured ? "md:min-h-64 md:w-2/5" : ""}`}
+        className={`relative grid min-h-48 min-w-0 place-items-center overflow-hidden bg-gradient-to-br ${storyCoverTheme(story.slug)} ${featured ? "min-h-44 sm:min-h-56 md:min-h-64 md:w-2/5" : ""}`}
       >
         {story.coverImageUrl ? (
           <img
@@ -253,10 +253,12 @@ function StoryCard({
             <span className="absolute right-5 top-2 text-8xl font-black text-white/10">
               {story.titleZh.slice(0, 1)}
             </span>
-            <div className="relative z-[1] p-6 text-center text-white drop-shadow-md">
-              <BookOpen className="mx-auto mb-4 text-white/80" size={34} />
-              <p className="text-3xl font-black">{story.titleZh}</p>
-              <p className="mt-1 text-sm font-medium text-white/80">
+            <div className="relative z-[1] min-w-0 p-3 text-center text-white drop-shadow-md sm:p-6">
+              <BookOpen className="mx-auto mb-2 text-white/80 sm:mb-4" size={28} />
+              <p className="break-words text-xl font-black leading-tight sm:text-3xl">
+                {story.titleZh}
+              </p>
+              <p className="mt-1 break-words text-xs font-medium text-white/80 sm:text-sm">
                 {story.titleEn}
               </p>
             </div>
@@ -266,19 +268,23 @@ function StoryCard({
           HSK {story.hskLevel}
         </span>
       </div>
-      <div className="p-5">
+      <div className={`${featured ? "min-w-0 p-3 sm:p-5" : "p-5"}`}>
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-2xl font-bold leading-tight">{story.titleZh}</p>
+          <div className="min-w-0">
+            <p className="break-words text-xl font-bold leading-tight sm:text-2xl">
+              {story.titleZh}
+            </p>
             <p className="mt-1 text-sm text-muted-foreground">
               {story.titlePinyin}
             </p>
           </div>
-          <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold capitalize text-muted-foreground">
+          <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-[10px] font-semibold capitalize text-muted-foreground sm:px-2.5 sm:text-[11px]">
             {story.genre.replaceAll("-", " ")}
           </span>
         </div>
-        <h3 className="mt-4 text-lg font-bold">{story.titleEn}</h3>
+        <h3 className="mt-3 break-words text-base font-bold sm:mt-4 sm:text-lg">
+          {story.titleEn}
+        </h3>
         <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
           {story.description}
         </p>
