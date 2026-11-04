@@ -264,7 +264,7 @@ export function ProfileNotesPanel() {
             onChange={(body) => setDraft((current) => ({ ...current, body }))}
             placeholder="Write your study note…"
             className="min-w-0 w-full max-w-full"
-            contentClassName="min-h-[520px] max-h-[75vh] sm:min-h-[640px] sm:max-h-[760px] lg:min-h-[720px]"
+            contentClassName="min-h-[520px] max-h-[75vh] text-base sm:min-h-[640px] sm:max-h-[760px] sm:text-lg lg:min-h-[720px]"
           />
           <input
             ref={fileInputRef}
@@ -349,7 +349,10 @@ export function ProfileNotesPanel() {
             </div>
           </div>
           <div className="min-w-0 overflow-x-auto p-4 sm:p-7">
-            <RichTextContent value={activeNote.body} className="max-w-none" />
+            <RichTextContent
+              value={activeNote.body}
+              className="max-w-none text-base sm:text-lg"
+            />
           </div>
         </article>
       ) : (

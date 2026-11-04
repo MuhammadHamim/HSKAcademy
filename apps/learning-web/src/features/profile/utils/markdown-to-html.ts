@@ -8,6 +8,16 @@ function escapeHtml(value: string) {
 
 function formatInline(value: string) {
   let html = escapeHtml(value);
+  html = html
+    .replace(/\\(rightarrow|to|rarr)/g, "→")
+    .replace(/\\(Rightarrow|implies)/g, "⇒")
+    .replace(/\\(leftarrow|larrow)/g, "←")
+    .replace(/\\(Leftarrow)/g, "⇐")
+    .replace(/\\pm/g, "±")
+    .replace(/\\times/g, "×")
+    .replace(/\\cdot/g, "·")
+    .replace(/\\%/g, "%")
+    .replace(/\\\$/g, "$");
   html = html.replace(
     /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
     '<a href="$2" target="_blank" rel="noreferrer">$1</a>',
@@ -59,11 +69,11 @@ export function markdownToHtml(markdown: string) {
       continue;
     }
 
-    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    const heading = line.match(/^(#{1,6})\s*(.+)$/);
     if (heading) {
       flushParagraph();
       closeList();
-      const level = heading[1]?.length ?? 1;
+      const level = Math.min(3, heading[1]?.length ?? 1);
       const headingText = heading[2]?.trim() ?? "";
       output.push(`<h${level}>${formatInline(headingText)}</h${level}>`);
       continue;
@@ -88,6 +98,16 @@ export function markdownToHtml(markdown: string) {
       }
       output.push(
         `<li>${formatInline((unordered ?? ordered)?.[1] ?? "")}</li>`,
+      );
+      continue;
+    }
+
+    const blockquote = line.match(/^\s*>\s?(.*)$/);
+    if (blockquote) {
+      flushParagraph();
+      closeList();
+      output.push(
+        `<blockquote>${formatInline(blockquote[1] ?? "")}</blockquote>`,
       );
       continue;
     }
