@@ -3,6 +3,10 @@ import { lazy } from "react";
 export const LessonPage = lazy(() => import("@/pages/LessonPage"));
 export const TestPaperPage = lazy(() => import("@/pages/TestPaperPage"));
 export const ProfilePage = lazy(() => import("@/pages/ProfilePage"));
+export const ProfileProgressPage = lazy(
+  () => import("@/pages/ProfileProgressPage"),
+);
+export const ProfileNotesPage = lazy(() => import("@/pages/ProfileNotesPage"));
 export const FeedbackPage = lazy(() => import("@/pages/FeedbackPage"));
 export const LoginPage = lazy(() => import("@/pages/LoginPage"));
 export const RegisterPage = lazy(() => import("@/pages/RegisterPage"));

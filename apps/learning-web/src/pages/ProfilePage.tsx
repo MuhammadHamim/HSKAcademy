@@ -1,104 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
-import type { IProgressCourseSummary } from "@repo/types";
-import { ProfileProgressPanel } from "@/features/profile/components/ProfileProgressPanel";
-import { ProfileNotesPanel } from "@/features/profile/components/ProfileNotesPanel";
-import { usePublishedCoursesQuery } from "@/features/course/queries/firestore-course.queries";
-import { fetchFirestoreCourseProgressSummary } from "@/features/progress/services/firestore-progress.service";
+import { Link, NavLink, Outlet } from "react-router";
 import {
   isAccessTokenActive,
   useLearnerAuthStore,
 } from "@/stores/learnerAuth.store";
-import { SESSION_QUERY_STALE_TIME_MS } from "@/lib/queryStaleTimes";
+import { ChartNoAxesCombined, NotebookPen } from "lucide-react";
 
 export default function ProfilePage() {
   const accessToken = useLearnerAuthStore((state) => state.accessToken.trim());
   const storedUser = useLearnerAuthStore((state) => state.user);
   const isAuthenticated = isAccessTokenActive(accessToken);
-  const authUserId = storedUser?._id ?? "";
-  const [progressByCourseId, setProgressByCourseId] = useState<
-    Record<string, IProgressCourseSummary | null>
-  >({});
-  const [isProgressPending, setIsProgressPending] = useState(false);
-
-  const coursesQuery = usePublishedCoursesQuery({
-    limit: 100,
-    enabled: isAuthenticated,
-    staleTimeMs: SESSION_QUERY_STALE_TIME_MS,
-  });
-
-  useEffect(() => {
-    if (!authUserId) {
-      setProgressByCourseId({});
-      setIsProgressPending(false);
-      return;
-    }
-
-    const courses = coursesQuery.data ?? [];
-    if (courses.length === 0) {
-      setProgressByCourseId({});
-      setIsProgressPending(false);
-      return;
-    }
-
-    let cancelled = false;
-    setIsProgressPending(true);
-
-    void Promise.all(
-      courses.map(async (course) => {
-        try {
-          const summary = await fetchFirestoreCourseProgressSummary(
-            course._id,
-            authUserId,
-          );
-          return [course._id, summary] as const;
-        } catch {
-          return [course._id, null] as const;
-        }
-      }),
-    )
-      .then((entries) => {
-        if (cancelled) {
-          return;
-        }
-
-        const nextByCourseId: Record<string, IProgressCourseSummary | null> =
-          {};
-        for (const [courseId, summary] of entries) {
-          nextByCourseId[courseId] = summary;
-        }
-
-        setProgressByCourseId(nextByCourseId);
-        setIsProgressPending(false);
-      })
-      .catch(() => {
-        if (cancelled) {
-          return;
-        }
-
-        setProgressByCourseId({});
-        setIsProgressPending(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authUserId, coursesQuery.data]);
-
-  const progressItems = useMemo(() => {
-    return (coursesQuery.data ?? []).map((course) => {
-      return {
-        course,
-        summary: progressByCourseId[course._id],
-        loading: coursesQuery.isPending || isProgressPending,
-      };
-    });
-  }, [
-    coursesQuery.data,
-    coursesQuery.isPending,
-    isProgressPending,
-    progressByCourseId,
-  ]);
 
   if (!isAuthenticated) {
     return (
@@ -163,19 +73,41 @@ export default function ProfilePage() {
         </div>
       </article>
 
-      {authUserId ? (
-        <div data-motion-item>
-          <ProfileProgressPanel courseProgress={progressItems} />
-        </div>
-      ) : (
-        <div
-          className="rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100"
-          data-motion-item
+      <nav
+        aria-label="Profile sections"
+        className="grid grid-cols-2 gap-2 rounded-2xl border border-border/70 bg-card p-2 shadow-sm"
+      >
+        <NavLink
+          to="/profile/progress"
+          className={({ isActive }) =>
+            `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${
+              isActive
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            }`
+          }
         >
-          Preparing your synced profile...
-        </div>
-      )}
-      <ProfileNotesPanel />
+          <ChartNoAxesCombined size={17} />
+          Progress
+        </NavLink>
+        <NavLink
+          to="/profile/notes"
+          className={({ isActive }) =>
+            `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${
+              isActive
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            }`
+          }
+        >
+          <NotebookPen size={17} />
+          Notes
+        </NavLink>
+      </nav>
+
+      <div data-motion-item>
+        <Outlet />
+      </div>
     </div>
   );
 }

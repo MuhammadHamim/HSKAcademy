@@ -24,6 +24,8 @@ import {
   LessonPage,
   TestPaperPage,
   ProfilePage,
+  ProfileProgressPage,
+  ProfileNotesPage,
   FeedbackPage,
   LoginPage,
   RegisterPage,
@@ -203,6 +205,28 @@ export const routes: RouteObject[] = [
             <ProfilePage />
           </SuspenseWrapper>
         ),
+        children: [
+          {
+            index: true,
+            element: <Navigate to="/profile/progress" replace />,
+          },
+          {
+            path: "progress",
+            element: (
+              <SuspenseWrapper variant="home">
+                <ProfileProgressPage />
+              </SuspenseWrapper>
+            ),
+          },
+          {
+            path: "notes",
+            element: (
+              <SuspenseWrapper variant="home">
+                <ProfileNotesPage />
+              </SuspenseWrapper>
+            ),
+          },
+        ],
       },
       {
         path: "my-words",
@@ -239,7 +263,7 @@ export const routes: RouteObject[] = [
         element: (
           <ProtectedRoute>
             <SuspenseWrapper variant="home">
-              <ProfilePage />
+              <ProfileProgressPage />
             </SuspenseWrapper>
           </ProtectedRoute>
         ),
