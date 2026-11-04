@@ -41,6 +41,17 @@ function toIdText(value: unknown): string | undefined {
   return undefined;
 }
 
+function firstText(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    const text = toText(value);
+    if (text) {
+      return text;
+    }
+  }
+
+  return undefined;
+}
+
 function resolveUniqueId(args: {
   rawId: string | undefined;
   fallbackPrefix: string;
@@ -157,8 +168,11 @@ function resolveTokensFromWords(args: {
       return;
     }
 
-    const textZh = toText(
-      wordRecord.zh ?? wordRecord.textZh ?? wordRecord.text ?? wordRecord.en,
+    const textZh = firstText(
+      wordRecord.zh,
+      wordRecord.textZh,
+      wordRecord.text,
+      wordRecord.en,
     );
     if (!textZh) {
       return;
@@ -177,14 +191,14 @@ function resolveTokensFromWords(args: {
       id,
       textZh,
       textPinyin: toText(wordRecord.textPinyin ?? wordRecord.pinyin),
-      textEnglish: toText(
-        wordRecord.en ??
-          wordRecord.textEn ??
-          wordRecord.textEnglish ??
-          wordRecord.english ??
-          wordRecord.wordEn ??
-          wordRecord.meaning ??
-          wordRecord.translationEn,
+      textEnglish: firstText(
+        wordRecord.en,
+        wordRecord.textEn,
+        wordRecord.textEnglish,
+        wordRecord.english,
+        wordRecord.wordEn,
+        wordRecord.meaning,
+        wordRecord.translationEn,
       ),
       order: resolvedOrder,
       orderLabel: toOrderLabel(wordRecord.order, resolvedOrder),
