@@ -354,34 +354,38 @@ export function ExerciseStickyControlBar({
             className="flex w-max min-w-full shrink-0 items-center justify-start gap-1 sm:justify-center sm:gap-1.5"
           >
           {timer ? (
-            <div className="flex min-w-28 shrink-0 items-center gap-2 rounded-full border border-lime-200/80 bg-lime-50/80 px-2.5 py-1 dark:border-lime-400/25 dark:bg-lime-500/10">
+            <div className="inline-flex h-7 min-w-28 shrink-0 items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 text-foreground">
               <Timer
                 size={14}
                 aria-hidden
-                className={timer.critical ? "text-rose-600 dark:text-rose-400" : "text-lime-700 dark:text-lime-300"}
+                className={
+                  timer.critical
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-primary"
+                }
               />
-              <div className="min-w-0">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-lime-700 dark:text-lime-300">
-                    {timer.label}
-                  </span>
-                  {timer.durationLabel ? (
-                    <span className="text-[9px] font-semibold text-muted-foreground">
-                      {timer.durationLabel}
-                    </span>
-                  ) : null}
-                </div>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                  {timer.label}
+                </span>
                 <span
                   role="timer"
                   aria-live="assertive"
                   className={[
-                    "block text-lg font-black leading-none tabular-nums",
-                    timer.critical ? "text-rose-600 dark:text-rose-400" : "text-foreground",
+                    "text-xs font-black leading-none tabular-nums",
+                    timer.critical
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-foreground",
                   ].join(" ")}
                 >
                   {timer.value}
                 </span>
-                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-stone-200/80 dark:bg-white/10">
+                {timer.durationLabel ? (
+                  <span className="hidden text-[9px] font-semibold text-muted-foreground sm:inline">
+                    {timer.durationLabel}
+                  </span>
+                ) : null}
+                <span className="block h-1 w-8 overflow-hidden rounded-full bg-muted">
                   <span
                     className={[
                       "block h-full rounded-full transition-[width] duration-300 ease-linear",
@@ -441,7 +445,7 @@ export function ExerciseStickyControlBar({
             </button>
           ) : null}
 
-          {!timer && textSizeControl ? (
+          {textSizeControl ? (
             <div>
               <button
                 type="button"

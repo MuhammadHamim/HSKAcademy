@@ -31,7 +31,7 @@ type ListeningStickyAudioPlayerProps = {
 
 const SEEK_SECONDS = 5;
 const PLAYBACK_RATE_STEP = 0.25;
-const DEFAULT_PLAYBACK_RATE = 1.1;
+const DEFAULT_PLAYBACK_RATE = 1.15;
 const MIN_PLAYBACK_RATE = 1;
 const MAX_PLAYBACK_RATE = 2;
 const MAX_PLAYLIST_TRACKS = 5;
