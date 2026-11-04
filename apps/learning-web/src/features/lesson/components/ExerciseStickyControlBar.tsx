@@ -203,7 +203,7 @@ export function ExerciseStickyControlBar({
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const expandedWidth = Math.min(
-      Math.max(contentInner.scrollWidth + 8, 128),
+      Math.max(contentRef.current?.scrollWidth ?? 0, 128),
       window.innerWidth - 16,
     );
     const timeline = gsap.timeline({
