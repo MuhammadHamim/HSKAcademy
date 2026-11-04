@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   BookOpen,
+  Eye,
   FilePlus2,
+  FileUp,
   LoaderCircle,
   Pencil,
   Plus,
@@ -19,11 +22,14 @@ import {
   watchLearnerNotes,
   type LearnerNote,
 } from "@/features/profile/services/learner-notes.service";
+import { markdownToHtml } from "@/features/profile/utils/markdown-to-html";
 
 type NoteDraft = {
   title: string;
   body: string;
 };
+
+type NotesView = "editor" | "saved";
 
 const EMPTY_DRAFT: NoteDraft = { title: "", body: "" };
 
@@ -37,9 +43,12 @@ function formatNoteDate(value?: LearnerNote["updatedAt"]) {
 
 export function ProfileNotesPanel() {
   const { firebaseUser } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [notes, setNotes] = useState<LearnerNote[]>([]);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [draft, setDraft] = useState<NoteDraft>(EMPTY_DRAFT);
+  const [view, setView] = useState<NotesView>("editor");
+  const [isReading, setIsReading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -74,11 +83,22 @@ export function ProfileNotesPanel() {
   const startNew = () => {
     setActiveNoteId(null);
     setDraft(EMPTY_DRAFT);
+    setIsReading(false);
+    setView("editor");
   };
 
-  const startEditing = (note: LearnerNote) => {
+  const openNote = (note: LearnerNote) => {
     setActiveNoteId(note.id);
     setDraft({ title: note.title, body: note.body });
+    setIsReading(true);
+    setView("saved");
+  };
+
+  const editNote = (note: LearnerNote) => {
+    setActiveNoteId(note.id);
+    setDraft({ title: note.title, body: note.body });
+    setIsReading(false);
+    setView("editor");
   };
 
   const save = async () => {
@@ -104,18 +124,41 @@ export function ProfileNotesPanel() {
   };
 
   const remove = async (note: LearnerNote) => {
-    if (!firebaseUser || !window.confirm(`Delete “${note.title}”?`)) {
+    if (!firebaseUser || !window.confirm(`Delete “${note.title}”?`)) return;
+
+    try {
+      await deleteLearnerNote(firebaseUser.uid, note.id);
+      if (activeNoteId === note.id) startNew();
+      toast.success("Note deleted.");
+    } catch {
+      toast.error("Could not delete your note. Please try again.");
+    }
+  };
+
+  const importMarkdown = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".md")) {
+      toast.error("Please choose a Markdown (.md) file.");
       return;
     }
 
     try {
-      await deleteLearnerNote(firebaseUser.uid, note.id);
-      if (activeNoteId === note.id) {
-        startNew();
-      }
-      toast.success("Note deleted.");
+      const markdown = await file.text();
+      const firstHeading = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
+      const fallbackTitle = file.name
+        .replace(/\.md$/i, "")
+        .replaceAll(/[-_]+/g, " ");
+      setDraft({
+        title: firstHeading || fallbackTitle || "Imported note",
+        body: markdownToHtml(markdown),
+      });
+      setActiveNoteId(null);
+      setIsReading(false);
+      setView("editor");
+      toast.success("Markdown imported. Review it before saving.");
     } catch {
-      toast.error("Could not delete your note. Please try again.");
+      toast.error("Could not read that Markdown file.");
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
@@ -134,8 +177,7 @@ export function ProfileNotesPanel() {
               My notes
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Keep study reminders, vocabulary ideas, and learning plans in one
-              private place.
+              Write, import, and review your private learning notes.
             </p>
           </div>
         </div>
@@ -149,6 +191,39 @@ export function ProfileNotesPanel() {
         </button>
       </div>
 
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-border/70 bg-background p-2">
+        <button
+          type="button"
+          onClick={() => {
+            setView("editor");
+            setIsReading(false);
+          }}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${
+            view === "editor"
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "text-muted-foreground hover:bg-accent hover:text-foreground"
+          }`}
+        >
+          <Pencil size={16} />
+          Editor
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setView("saved");
+            setIsReading(false);
+          }}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${
+            view === "saved"
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "text-muted-foreground hover:bg-accent hover:text-foreground"
+          }`}
+        >
+          <FilePlus2 size={16} />
+          Saved notes ({notes.length})
+        </button>
+      </div>
+
       {error ? (
         <div
           role="alert"
@@ -158,73 +233,8 @@ export function ProfileNotesPanel() {
         </div>
       ) : null}
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
-        <div className="grid min-w-0 content-start gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold">Saved notes</h3>
-            <span className="text-xs text-muted-foreground">
-              {notes.length} {notes.length === 1 ? "note" : "notes"}
-            </span>
-          </div>
-          {loading ? (
-            <div className="rounded-2xl border border-border/70 bg-muted/20 p-6 text-center text-sm text-muted-foreground">
-              <LoaderCircle size={18} className="mx-auto mb-2 animate-spin" />
-              Loading notes…
-            </div>
-          ) : notes.length ? (
-            notes.map((note) => (
-              <article
-                key={note.id}
-                className={`grid min-w-0 gap-2 rounded-2xl border p-3 transition ${
-                  activeNoteId === note.id
-                    ? "border-primary/40 bg-primary/5"
-                    : "border-border/70 bg-background hover:border-primary/30"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => startEditing(note)}
-                  className="min-w-0 text-left"
-                >
-                  <span className="block truncate text-sm font-bold">
-                    {note.title}
-                  </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    Updated {formatNoteDate(note.updatedAt)}
-                  </span>
-                </button>
-                <div className="flex items-center justify-end gap-1">
-                  <button
-                    type="button"
-                    aria-label={`Edit ${note.title}`}
-                    onClick={() => startEditing(note)}
-                    className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${note.title}`}
-                    onClick={() => void remove(note)}
-                    className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </article>
-            ))
-          ) : (
-            <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center">
-              <FilePlus2 size={22} className="mx-auto text-muted-foreground" />
-              <p className="mt-3 text-sm font-semibold">No notes yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Start with a quick learning reminder.
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="min-w-0 rounded-2xl border border-border/70 bg-background p-3 sm:p-4">
+      {view === "editor" ? (
+        <div className="min-w-0 rounded-2xl border border-border/70 bg-background p-3 sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold">
               {activeNote ? "Edit note" : "Write a note"}
@@ -253,12 +263,32 @@ export function ProfileNotesPanel() {
             value={draft.body}
             onChange={(body) => setDraft((current) => ({ ...current, body }))}
             placeholder="Write your study note…"
-            className="min-w-0 max-w-full"
+            className="min-w-0 w-full max-w-full"
           />
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[11px] text-muted-foreground">
-              Only you can read these notes.
-            </p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".md,text/markdown"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void importMarkdown(file);
+            }}
+          />
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-semibold hover:bg-accent"
+              >
+                <FileUp size={15} />
+                Import .md
+              </button>
+              <p className="text-[11px] text-muted-foreground">
+                Markdown is converted into editable formatted content.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => void save()}
@@ -276,7 +306,107 @@ export function ProfileNotesPanel() {
             </button>
           </div>
         </div>
-      </div>
+      ) : isReading && activeNote ? (
+        <article className="min-w-0 overflow-hidden rounded-2xl border border-border/70 bg-background">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 bg-muted/20 p-4 sm:p-6">
+            <div className="min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsReading(false);
+                  setActiveNoteId(null);
+                }}
+                className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft size={14} />
+                All saved notes
+              </button>
+              <h3 className="break-words text-xl font-black tracking-tight sm:text-2xl">
+                {activeNote.title}
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Updated {formatNoteDate(activeNote.updatedAt)}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => editNote(activeNote)}
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-semibold hover:bg-accent"
+              >
+                <Pencil size={14} />
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => void remove(activeNote)}
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-destructive/20 px-3 text-xs font-semibold text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 size={14} />
+                Delete
+              </button>
+            </div>
+          </div>
+          <div className="min-w-0 overflow-x-auto p-4 sm:p-7">
+            <RichTextContent value={activeNote.body} className="max-w-none" />
+          </div>
+        </article>
+      ) : (
+        <div className="grid min-w-0 content-start gap-2">
+          {loading ? (
+            <div className="rounded-2xl border border-border/70 bg-muted/20 p-8 text-center text-sm text-muted-foreground">
+              <LoaderCircle size={18} className="mx-auto mb-2 animate-spin" />
+              Loading notes…
+            </div>
+          ) : notes.length ? (
+            notes.map((note) => (
+              <article
+                key={note.id}
+                className="grid min-w-0 gap-3 rounded-2xl border border-border/70 bg-background p-4 transition hover:border-primary/30 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+              >
+                <button
+                  type="button"
+                  onClick={() => openNote(note)}
+                  className="min-w-0 text-left"
+                >
+                  <span className="block truncate text-sm font-bold sm:text-base">
+                    {note.title}
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    Updated {formatNoteDate(note.updatedAt)}
+                  </span>
+                </button>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openNote(note)}
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-semibold hover:bg-accent"
+                  >
+                    <Eye size={14} />
+                    View
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${note.title}`}
+                    onClick={() => void remove(note)}
+                    className="grid size-9 place-items-center rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </article>
+            ))
+          ) : (
+            <div className="rounded-2xl border border-dashed border-border px-5 py-12 text-center">
+              <FilePlus2 size={22} className="mx-auto text-muted-foreground" />
+              <p className="mt-3 text-sm font-semibold">No notes yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Create a note from the Editor tab.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
