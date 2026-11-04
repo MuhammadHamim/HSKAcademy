@@ -203,7 +203,7 @@ export function ExerciseStickyControlBar({
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const expandedWidth = Math.min(
-      Math.max(contentRef.current?.scrollWidth ?? 0, 128),
+      Math.max(contentInner.scrollWidth + 12, 128),
       window.innerWidth - 16,
     );
     const timeline = gsap.timeline({
@@ -365,9 +365,6 @@ export function ExerciseStickyControlBar({
                 }
               />
               <div className="flex min-w-0 items-center gap-2">
-                <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                  {timer.label}
-                </span>
                 <span
                   role="timer"
                   aria-live="assertive"
