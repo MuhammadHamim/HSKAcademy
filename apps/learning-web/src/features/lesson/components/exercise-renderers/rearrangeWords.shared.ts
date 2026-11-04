@@ -181,7 +181,10 @@ function resolveTokensFromWords(args: {
         wordRecord.en ??
           wordRecord.textEn ??
           wordRecord.textEnglish ??
-          wordRecord.english,
+          wordRecord.english ??
+          wordRecord.wordEn ??
+          wordRecord.meaning ??
+          wordRecord.translationEn,
       ),
       order: resolvedOrder,
       orderLabel: toOrderLabel(wordRecord.order, resolvedOrder),
@@ -396,7 +399,9 @@ function buildQuestionFromLearnerRecord(args: {
     sentenceZh,
     sentencePinyin: toText(questionRecord.sentencePinyin),
     sentenceEnglish: toText(
-      questionRecord.sentenceEn ?? questionRecord.sentenceEnglish,
+      questionRecord.sentenceEn ??
+        questionRecord.sentenceEnglish ??
+        questionRecord.correctSentenceEn,
     ),
     tokens,
     correctTokenIds,
@@ -475,7 +480,9 @@ function buildQuestionFromCanonicalRecord(args: {
     sentenceZh,
     sentencePinyin: toText(questionRecord.sentencePinyin),
     sentenceEnglish: toText(
-      questionRecord.sentenceEn ?? questionRecord.sentenceEnglish,
+      questionRecord.sentenceEn ??
+        questionRecord.sentenceEnglish ??
+        questionRecord.correctSentenceEn,
     ),
     tokens:
       rearrangeType === "rearrange-words" ? tokens : toShuffledArray(tokens),
@@ -533,7 +540,11 @@ function buildFallbackLegacyQuestion(
     order: 1,
     sentenceZh,
     sentencePinyin: toText(payload.sentencePinyin),
-    sentenceEnglish: toText(payload.sentenceEn ?? payload.sentenceEnglish),
+    sentenceEnglish: toText(
+      payload.sentenceEn ??
+        payload.sentenceEnglish ??
+        payload.correctSentenceEn,
+    ),
     tokens: toShuffledArray(tokens),
     correctTokenIds,
   };

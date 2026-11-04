@@ -249,7 +249,9 @@ function renderTokenLocalizedTextStack(args: {
             {token.textZh}
           </LocalizedTextStack.Chinese>
           <LocalizedTextStack.Pinyin>{pinyinLine}</LocalizedTextStack.Pinyin>
-          <LocalizedTextStack.English>{englishLine}</LocalizedTextStack.English>
+          <LocalizedTextStack.English visible={visibility.showEnglish}>
+            {englishLine}
+          </LocalizedTextStack.English>
         </LocalizedTextStack>
       </div>
     );
@@ -262,7 +264,9 @@ function renderTokenLocalizedTextStack(args: {
           {token.textZh}
         </LocalizedTextStack.Chinese>
         <LocalizedTextStack.Pinyin>{pinyinLine}</LocalizedTextStack.Pinyin>
-        <LocalizedTextStack.English>{englishLine}</LocalizedTextStack.English>
+        <LocalizedTextStack.English visible={visibility.showEnglish}>
+          {englishLine}
+        </LocalizedTextStack.English>
       </LocalizedTextStack>
     </div>
   );
@@ -830,6 +834,7 @@ export function RearrangeWordsPractice({
                 <p className="text-xl font-medium leading-tight text-emerald-900 dark:text-emerald-100 sm:text-2xl">
                   {expectedSentence || "-"}
                 </p>
+                {renderSentenceEnglish(question, visibility)}
                 {expectedSequence ? (
                   <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
                     Sequence: {expectedSequence}
