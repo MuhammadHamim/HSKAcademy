@@ -57,25 +57,30 @@ export default function StoryDetailPage() {
   const firstChapter = chapters[0];
   return (
     <main className="w-full min-w-0 py-2">
-      <Link
-        to="/stories"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+      <nav
+        aria-label="Breadcrumb"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
       >
-        <ArrowLeft size={17} />
-        All stories
-      </Link>
-      <span className="mx-2 text-muted-foreground">/</span>
-      <Link
-        to={`/stories/hsk-${story.hskLevel}`}
-        className="text-sm font-semibold text-muted-foreground hover:text-foreground"
-      >
-        HSK {story.hskLevel}
-      </Link>
-      <span className="mx-2 text-muted-foreground">/</span>
-      <span className="text-sm font-semibold text-foreground">
-        {story.titleEn}
-      </span>
-      <section className="mt-4 grid overflow-hidden rounded-md border border-border bg-card md:grid-cols-[.7fr_1.3fr]">
+        <Link
+          to="/stories"
+          className="inline-flex items-center gap-2 font-semibold text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft size={17} />
+          All stories
+        </Link>
+        <span className="text-muted-foreground">/</span>
+        <Link
+          to={`/stories/hsk-${story.hskLevel}`}
+          className="font-semibold text-muted-foreground hover:text-foreground"
+        >
+          HSK {story.hskLevel}
+        </Link>
+        <span className="text-muted-foreground">/</span>
+        <span className="max-w-full break-words font-semibold text-foreground">
+          {story.titleEn}
+        </span>
+      </nav>
+      <section className="mt-4 grid overflow-hidden rounded-md border border-border bg-card md:grid-cols-[minmax(15rem,.75fr)_minmax(0,1.25fr)]">
         <div
           className={`relative grid min-h-56 place-items-center overflow-hidden bg-gradient-to-br ${storyCoverTheme(story.slug)} md:min-h-80`}
         >
@@ -102,7 +107,7 @@ export default function StoryDetailPage() {
             HSK {story.hskLevel}
           </span>
         </div>
-        <div className="p-5 sm:p-7">
+        <div className="min-w-0 p-4 sm:p-7">
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
             <Sparkles size={14} />
             {story.genre.replaceAll("-", " ")}
@@ -110,10 +115,16 @@ export default function StoryDetailPage() {
               · {isAuthenticated ? chapters.length : story.totalChapters} chapters
             </span>
           </div>
-          <p className="mt-5 text-4xl font-black">{story.titleZh}</p>
-          <p className="mt-1 text-muted-foreground">{story.titlePinyin}</p>
-          <h1 className="mt-4 text-2xl font-bold">{story.titleEn}</h1>
-          <p className="mt-3 leading-7 text-muted-foreground">
+          <p className="mt-5 break-words text-3xl font-black sm:text-4xl">
+            {story.titleZh}
+          </p>
+          <p className="mt-1 break-words text-muted-foreground">
+            {story.titlePinyin}
+          </p>
+          <h1 className="mt-4 break-words text-xl font-bold sm:text-2xl">
+            {story.titleEn}
+          </h1>
+          <p className="mt-3 break-words leading-7 text-muted-foreground">
             {story.description}
           </p>
           {story.difficultyNote ? (

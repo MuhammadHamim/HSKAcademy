@@ -232,7 +232,7 @@ function StoryCard({
   return (
     <Link
       to={storyBasePath(story)}
-      className={`group relative overflow-hidden rounded-md border border-border bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${featured ? "grid grid-cols-[7rem_minmax(0,1fr)] sm:grid-cols-[10rem_minmax(0,1fr)] md:flex" : ""}`}
+      className={`group relative overflow-hidden rounded-md border border-border bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${featured ? "grid grid-cols-1 md:grid-cols-[minmax(12rem,35%)_minmax(0,1fr)]" : ""}`}
     >
       {isNew && (
         <span className="absolute right-3 top-3 z-[2] inline-flex rounded-md border-2 border-primary-foreground bg-primary px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-primary-foreground shadow-md">
@@ -240,7 +240,7 @@ function StoryCard({
         </span>
       )}
       <div
-        className={`relative grid min-h-48 min-w-0 place-items-center overflow-hidden bg-gradient-to-br ${storyCoverTheme(story.slug)} ${featured ? "min-h-44 sm:min-h-56 md:min-h-64 md:w-2/5" : ""}`}
+        className={`relative grid min-h-48 min-w-0 place-items-center overflow-hidden bg-gradient-to-br ${storyCoverTheme(story.slug)} ${featured ? "min-h-56 sm:min-h-64 md:min-h-72" : ""}`}
       >
         {story.coverImageUrl ? (
           <img

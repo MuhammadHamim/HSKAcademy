@@ -374,7 +374,7 @@ function getDisplayInitials(name: string): string {
 export function RootLayout() {
   const location = useLocation();
   const isStoryReader =
-    location.pathname.split("/").filter(Boolean).length >= 3 &&
+    location.pathname.split("/").filter(Boolean).length >= 4 &&
     location.pathname.startsWith("/stories/");
   const navigate = useNavigate();
   const navigationType = useNavigationType();
