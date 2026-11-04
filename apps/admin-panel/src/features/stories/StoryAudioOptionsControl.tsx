@@ -11,12 +11,20 @@ export const DEFAULT_STORY_AUDIO_OPTIONS: StoryAudioGenerationOptions = {
 export function StoryAudioOptionsControl({
   value,
   onChange,
+  compact = false,
 }: {
   value: StoryAudioGenerationOptions;
   onChange: (value: StoryAudioGenerationOptions) => void;
+  compact?: boolean;
 }) {
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2">
+    <div
+      className={`${
+        compact
+          ? "grid w-full max-w-64 grid-cols-2 gap-2"
+          : "mt-3 grid grid-cols-2 gap-2"
+      }`}
+    >
       <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
         Voice
         <select

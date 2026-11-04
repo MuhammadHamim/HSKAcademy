@@ -29,7 +29,10 @@ import { StoryChaptersPanel } from "./StoryChaptersPanel";
 import { StoryLibraryPanel } from "./StoryLibraryPanel";
 import { StoryMetadataForm } from "./StoryMetadataForm";
 import type { Story, StoryAudioSegment, StoryChapter } from "./story.types";
-import type { StoryAudioGenerationOptions } from "./StoryAudioOptionsControl";
+import {
+  DEFAULT_STORY_AUDIO_OPTIONS,
+  type StoryAudioGenerationOptions,
+} from "./StoryAudioOptionsControl";
 import { synthesizeStoryAudioPart } from "./story-audio-generation.service";
 import {
   splitStoryAudioText,
@@ -80,6 +83,15 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
       }
     >
   >({});
+  const [batchAudioOptions, setBatchAudioOptions] =
+    useState<StoryAudioGenerationOptions>(DEFAULT_STORY_AUDIO_OPTIONS);
+  const [batchAudioProgress, setBatchAudioProgress] = useState<{
+    completed: number;
+    total: number;
+  } | null>(null);
+  const [failedBatchChapterIds, setFailedBatchChapterIds] = useState<string[]>(
+    [],
+  );
 
   const selectedStory = useMemo(
     () => stories.find((story) => story._id === selectedId),
@@ -480,8 +492,10 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
   const generateAudio = async (
     chapter: StoryChapter,
     options: StoryAudioGenerationOptions,
-  ) => {
-    setBusy(`${chapter._id}:generate`);
+    showToast = true,
+    keepBatchBusy = false,
+  ): Promise<boolean> => {
+    if (!keepBatchBusy) setBusy(`${chapter._id}:generate`);
     try {
       await ensureFirebaseAdminAccess();
       const text = audioText[chapter._id]?.trim() || chapter.rawText;
@@ -611,19 +625,54 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
         toast.warning("Audio generated, but one or more previous files could not be removed.");
       }
       await loadChapters();
-      toast.success(`Narration generated in ${chunks.length} parts and attached.`);
+      if (showToast)
+        toast.success(`Narration generated in ${chunks.length} parts and attached.`);
+      return true;
     } catch (error) {
       await loadChapters().catch(() => {});
-      toast.error(
-        error instanceof Error ? error.message : "Audio generation failed.",
-      );
+      if (showToast)
+        toast.error(
+          error instanceof Error ? error.message : "Audio generation failed.",
+        );
+      return false;
     } finally {
-      setBusy("");
+      if (!keepBatchBusy) setBusy("");
       setAudioProgress((current) => {
         const next = { ...current };
         delete next[chapter._id];
         return next;
       });
+    }
+  };
+
+  const generateAllAudio = async (chapterIds = chapters.map((item) => item._id)) => {
+    if (!chapterIds.length || busy === "chapters:generate") return;
+    const selected = chapters.filter((chapter) => chapterIds.includes(chapter._id));
+    setBusy("chapters:generate");
+    setBatchAudioProgress({ completed: 0, total: selected.length });
+    setFailedBatchChapterIds([]);
+    const failed: string[] = [];
+    try {
+      for (let index = 0; index < selected.length; index += 1) {
+        const chapter = selected[index]!;
+        const success = await generateAudio(
+          chapter,
+          batchAudioOptions,
+          false,
+          true,
+        );
+        if (!success) failed.push(chapter._id);
+        setBatchAudioProgress({ completed: index + 1, total: selected.length });
+      }
+      setFailedBatchChapterIds(failed);
+      if (failed.length) {
+        toast.error(`${failed.length} chapter audio job(s) failed. You can retry them.`);
+      } else {
+        toast.success(`Generated audio for ${selected.length} chapter(s).`);
+      }
+    } finally {
+      setBusy("");
+      setBatchAudioProgress(null);
     }
   };
 
@@ -720,6 +769,13 @@ export function StoriesManager({ accessToken }: { accessToken: string }) {
                 }
                 onDelete={(chapter) => void deleteChapter(chapter)}
                 onDeleteAudio={(chapter) => void deleteAudio(chapter)}
+                batchAudioOptions={batchAudioOptions}
+                onBatchAudioOptionsChange={setBatchAudioOptions}
+                onGenerateAll={() => void generateAllAudio()}
+                onRetryFailed={() => void generateAllAudio(failedBatchChapterIds)}
+                batchBusy={busy === "chapters:generate"}
+                batchProgress={batchAudioProgress}
+                failedChapterIds={failedBatchChapterIds}
               />
             </div>
           </div>
