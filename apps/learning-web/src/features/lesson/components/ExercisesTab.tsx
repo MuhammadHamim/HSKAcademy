@@ -1448,8 +1448,23 @@ export function ExercisesTab({
               : undefined
           }
           onExit={examIsActive ? () => setShowExamExitConfirm(true) : undefined}
+          audioPlayer={
+            examIsActive ? (
+              <ListeningStickyAudioPlayer
+                compact
+                controlsDisabled={examStatus !== "running"}
+                audioUrls={listeningAudioUrls}
+                fallbackText={lessonTitleZh ?? "Listening"}
+                externalToggleSignal={listeningToggleSignal}
+                onPlaybackStateChange={({ isPlaying, hasAudio }) => {
+                  setIsStickyAudioPlaying(isPlaying);
+                  setHasStickyAudio(hasAudio);
+                }}
+              />
+            ) : undefined
+          }
           textSizeControl={textSizeControl}
-          showAudioControl={activeSection === "Listening"}
+          showAudioControl={!examIsActive && activeSection === "Listening"}
           isAudioPlaying={isStickyAudioPlaying}
           isAudioDisabled={!hasStickyAudio}
           onToggleAudio={() => {

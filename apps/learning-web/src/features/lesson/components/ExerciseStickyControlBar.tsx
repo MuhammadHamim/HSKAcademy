@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
 import { House, LogOut, Pause, Play, Timer, X } from "lucide-react";
@@ -29,6 +29,7 @@ type ExerciseStickyControlBarProps = {
     durationLabel?: string;
   };
   onExit?: () => void;
+  audioPlayer?: ReactNode;
   textSizeControl?: ExerciseStickyTextSizeControl;
   showAudioControl?: boolean;
   isAudioPlaying?: boolean;
@@ -80,6 +81,7 @@ export function ExerciseStickyControlBar({
   toggles,
   timer,
   onExit,
+  audioPlayer,
   textSizeControl,
   showAudioControl = false,
   isAudioPlaying = false,
@@ -391,6 +393,7 @@ export function ExerciseStickyControlBar({
               </div>
             </div>
           ) : null}
+          {timer ? audioPlayer : null}
           {onExit ? (
             <button
               type="button"
@@ -438,7 +441,7 @@ export function ExerciseStickyControlBar({
             </button>
           ) : null}
 
-          {textSizeControl ? (
+          {!timer && textSizeControl ? (
             <div>
               <button
                 type="button"
@@ -500,7 +503,8 @@ export function ExerciseStickyControlBar({
             </div>
           ) : null}
 
-          {toggles.map((toggle) => (
+          {!timer
+            ? toggles.map((toggle) => (
             <button
               type="button"
               key={toggle.id}
@@ -522,7 +526,8 @@ export function ExerciseStickyControlBar({
                 {resolveCompactToggleLabel(toggle.label)}
               </span>
             </button>
-          ))}
+              ))
+            : null}
           </div>
         </div>
       </div>
