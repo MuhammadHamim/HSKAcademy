@@ -343,7 +343,7 @@ export function ExerciseStickyControlBar({
         <div
           ref={contentRef}
           className={[
-            "scrollbar-none flex h-full w-full min-w-0 items-center overflow-x-auto overscroll-x-contain p-1 touch-pan-x sm:p-1.5",
+            "scrollbar-none flex h-full w-full min-w-0 items-center overflow-x-auto overscroll-x-contain p-1.5 touch-pan-x",
             isExpanded ? "" : "pointer-events-none absolute inset-0 opacity-0",
           ].join(" ")}
           onPointerDown={(event) => event.stopPropagation()}
@@ -351,10 +351,10 @@ export function ExerciseStickyControlBar({
         >
           <div
             ref={contentInnerRef}
-            className="flex w-max min-w-full shrink-0 items-center justify-start gap-1 sm:justify-center sm:gap-1.5"
+            className="flex w-max min-w-full shrink-0 items-center justify-start gap-1.5 sm:justify-center"
           >
           {timer ? (
-            <div className="inline-flex h-7 min-w-28 shrink-0 items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 text-foreground">
+            <div className="inline-flex h-7 min-w-28 shrink-0 items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-2.5 text-foreground">
               <Timer
                 size={14}
                 aria-hidden
@@ -425,7 +425,7 @@ export function ExerciseStickyControlBar({
           {showAudioControl ? (
             <button
               type="button"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-sky-300/80 bg-sky-50 text-sky-800 shadow-sm transition duration-200 hover:-translate-y-px hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/20 dark:focus-visible:ring-offset-stone-950 sm:h-7 sm:w-7"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-sky-300/80 bg-sky-50 text-sky-800 shadow-sm transition duration-200 hover:-translate-y-px hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/20 dark:focus-visible:ring-offset-stone-950"
               onClick={() => {
                 onToggleAudio?.();
               }}

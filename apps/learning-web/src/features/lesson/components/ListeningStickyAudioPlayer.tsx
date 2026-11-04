@@ -480,7 +480,7 @@ export function ListeningStickyAudioPlayer({
       {compact ? (
         <button
           type="button"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-lime-300/70 bg-lime-50 text-lime-700 transition hover:bg-lime-100 hover:text-lime-800 disabled:cursor-not-allowed disabled:opacity-40 dark:border-lime-400/30 dark:bg-lime-500/15 dark:text-lime-200 dark:hover:bg-lime-500/25"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-sky-300/80 bg-sky-50 text-sky-800 shadow-sm transition hover:bg-sky-100 hover:text-sky-900 disabled:cursor-not-allowed disabled:opacity-40 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/20"
           aria-label={
             isPlaying ? "Pause listening audio" : "Play listening audio"
           }
@@ -489,9 +489,9 @@ export function ListeningStickyAudioPlayer({
           onClick={() => void handlePlayPause()}
         >
           {isPlaying ? (
-            <Pause size={18} aria-hidden />
+            <Pause size={12} aria-hidden />
           ) : (
-            <Play size={18} aria-hidden />
+            <Play size={12} aria-hidden />
           )}
         </button>
       ) : null}
