@@ -34,6 +34,7 @@ interface RichTextEditorProps {
   onImagePasteError?: (error: unknown) => void;
   placeholder?: string;
   className?: string;
+  contentClassName?: string;
 }
 
 const FONT_SIZES = [
@@ -52,7 +53,9 @@ export function isRichTextEmpty(value: string): boolean {
     return !value.replace(/<[^>]*>/g, "").trim() && !/<img\b/i.test(value);
   }
   const document = new DOMParser().parseFromString(value, "text/html");
-  return !document.body.textContent?.trim() && !document.body.querySelector("img");
+  return (
+    !document.body.textContent?.trim() && !document.body.querySelector("img")
+  );
 }
 
 function ToolbarButton({
@@ -296,6 +299,7 @@ export function RichTextEditor({
   onImagePasteError,
   placeholder = "Describe the product in detail...",
   className,
+  contentClassName,
 }: RichTextEditorProps) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
@@ -331,8 +335,7 @@ export function RichTextEditor({
     },
     editorProps: {
       attributes: {
-        class:
-          "min-h-[240px] max-h-[60vh] overflow-x-auto overflow-y-auto break-words [overflow-wrap:anywhere] px-3 py-4 text-sm outline-none product-description editor-content rich-text-prose sm:min-h-[320px] sm:max-h-[600px] sm:px-6 sm:py-5",
+        class: `min-h-[240px] max-h-[60vh] overflow-x-auto overflow-y-auto break-words [overflow-wrap:anywhere] px-3 py-4 text-sm outline-none product-description editor-content rich-text-prose sm:min-h-[320px] sm:max-h-[600px] sm:px-6 sm:py-5 ${contentClassName ?? ""}`,
       },
       transformPastedHTML(html: string): string {
         const element = document.createElement("div");
@@ -372,7 +375,9 @@ export function RichTextEditor({
         if (!onPasteImage || pastingImages) return false;
         const clipboardItems = Array.from(event.clipboardData?.items ?? []);
         const imageFiles = clipboardItems
-          .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+          .filter(
+            (item) => item.kind === "file" && item.type.startsWith("image/"),
+          )
           .map((item) => item.getAsFile())
           .filter((file): file is File => file instanceof File);
         if (imageFiles.length === 0) return false;
@@ -387,10 +392,17 @@ export function RichTextEditor({
         void (async () => {
           try {
             for (const [index, file] of imageFiles.entries()) {
-              const name = file.name || `pasted-image-${Date.now()}-${index + 1}.png`;
-              const uploadFile = file.name ? file : new File([file], name, { type: file.type || "image/png" });
+              const name =
+                file.name || `pasted-image-${Date.now()}-${index + 1}.png`;
+              const uploadFile = file.name
+                ? file
+                : new File([file], name, { type: file.type || "image/png" });
               const src = await onPasteImage(uploadFile);
-              currentEditor.chain().focus().setRichTextImage({ src, alt: name }).run();
+              currentEditor
+                .chain()
+                .focus()
+                .setRichTextImage({ src, alt: name })
+                .run();
             }
           } catch (error) {
             onImagePasteError?.(error);
@@ -850,7 +862,7 @@ export function RichTextEditor({
               <button
                 type="button"
                 onClick={removeLink}
-              className="flex h-8 shrink-0 items-center gap-1 rounded bg-destructive/10 px-2.5 text-[11px] font-semibold text-destructive hover:bg-destructive/20"
+                className="flex h-8 shrink-0 items-center gap-1 rounded bg-destructive/10 px-2.5 text-[11px] font-semibold text-destructive hover:bg-destructive/20"
               >
                 <Trash2 className="h-3 w-3" /> Remove
               </button>
@@ -920,12 +932,11 @@ export function RichTextEditor({
             {pastingImages
               ? "Uploading pasted image…"
               : editor.getText().trim().length > 0
-              ? `${editor.getText().trim().split(/\s+/).length} words`
-              : "Start writing..."}
+                ? `${editor.getText().trim().split(/\s+/).length} words`
+                : "Start writing..."}
           </span>
         </div>
       </div>
     </>
   );
 }
-

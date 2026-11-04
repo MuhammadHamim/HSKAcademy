@@ -264,6 +264,7 @@ export function ProfileNotesPanel() {
             onChange={(body) => setDraft((current) => ({ ...current, body }))}
             placeholder="Write your study note…"
             className="min-w-0 w-full max-w-full"
+            contentClassName="min-h-[520px] max-h-[75vh] sm:min-h-[640px] sm:max-h-[760px] lg:min-h-[720px]"
           />
           <input
             ref={fileInputRef}

@@ -12,7 +12,7 @@ export default function ProfilePage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="mx-auto grid w-full min-w-0 max-w-6xl gap-5 sm:gap-6">
+      <div className="mx-auto grid w-full min-w-0 max-w-none gap-5 sm:gap-6">
         <article
           className="relative min-w-0 overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm sm:p-8"
           data-motion-item
@@ -49,7 +49,7 @@ export default function ProfilePage() {
   const userEmail = storedUser?.email || "";
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-6xl gap-5 sm:gap-6">
+    <div className="mx-auto grid w-full min-w-0 max-w-none gap-5 sm:gap-6">
       <article
         className="relative min-w-0 overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm sm:p-8"
         data-motion-item
