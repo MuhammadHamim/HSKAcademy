@@ -35,6 +35,37 @@ function shuffleWords<T>(items: T[]): T[] {
   return shuffled;
 }
 
+function shuffleRearrangeWords(
+  words: RearrangeQuestionDraft["words"],
+  usesOrderAsAnswer: boolean,
+  answerOrder: string,
+): Pick<RearrangeQuestionDraft, "words" | "answerOrder"> {
+  const shuffledWords = shuffleWords(words);
+  const shuffledOrders = shuffleWords(words.map((word) => word.order));
+  const orderByOriginalValue = new Map<string | number, string | number>();
+
+  const nextWords = shuffledWords.map((word, index) => {
+    const nextOrder = shuffledOrders[index] ?? word.order;
+    orderByOriginalValue.set(word.order, nextOrder);
+    return {
+      ...word,
+      order: nextOrder,
+    };
+  });
+
+  const nextAnswerOrder = usesOrderAsAnswer
+    ? answerOrder
+        .split("")
+        .map((label) => orderByOriginalValue.get(label) ?? label)
+        .join("")
+    : answerOrder;
+
+  return {
+    words: nextWords,
+    answerOrder: nextAnswerOrder,
+  };
+}
+
 type RearrangeSectionProps = {
   type: ExerciseType;
   rearrangeQuestions: RearrangeQuestionDraft[];
@@ -156,13 +187,21 @@ export function RearrangeSection({
             className="admin-button h-8 w-full px-2 sm:w-auto"
             disabled={entry.words.length < 2}
             onClick={() =>
-              setEntryAt(index, (prev) => ({
-                ...prev,
-                words: shuffleWords(prev.words),
-              }))
+              setEntryAt(index, (prev) => {
+                const shuffled = shuffleRearrangeWords(
+                  prev.words,
+                  usesOrderAsAnswer,
+                  prev.answerOrder,
+                );
+
+                return {
+                  ...prev,
+                  ...shuffled,
+                };
+              })
             }
           >
-            Shuffle display order
+            Shuffle order
           </button>
         </div>
 
