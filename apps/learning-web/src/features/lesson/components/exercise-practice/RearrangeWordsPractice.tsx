@@ -162,6 +162,25 @@ function resolveTokenSecondaryLines(
   });
 }
 
+function renderSentenceEnglish(
+  question: Pick<RearrangeWordsQuestion, "sentenceEnglish">,
+  visibility: RearrangeWordsVisibility,
+) {
+  const sentenceEnglish = visibility.showEnglish
+    ? question.sentenceEnglish?.trim()
+    : undefined;
+
+  if (!sentenceEnglish) {
+    return null;
+  }
+
+  return (
+    <p className="text-xs leading-snug text-stone-700 dark:text-stone-300">
+      {sentenceEnglish}
+    </p>
+  );
+}
+
 function resolveSentenceTokenTheme(token: RearrangeWordsToken): string {
   const normalizedOrder =
     Number.isFinite(token.order) && token.order > 0
@@ -476,9 +495,12 @@ export function RearrangeWordsPractice({
               Follow the fragment labels to arrange the correct sequence.
             </p>
           ) : (
-            <p className="text-[11px] font-semibold text-primary">
-              Arrange the words in the correct sequence.
-            </p>
+            <>
+              <p className="text-[11px] font-semibold text-primary">
+                Arrange the words in the correct sequence.
+              </p>
+              {renderSentenceEnglish(exampleQuestion, visibility)}
+            </>
           )}
 
           <div className="flex flex-wrap gap-1">
@@ -611,9 +633,12 @@ export function RearrangeWordsPractice({
               </InlineQuestionLabel>
             ) : (
               <InlineQuestionLabel questionNumber={displayQuestionNumber}>
-                <p className="text-[11px] font-semibold text-stone-600">
-                  Arrange the words in the correct sequence.
-                </p>
+                <div>
+                  <p className="text-[11px] font-semibold text-stone-600">
+                    Arrange the words in the correct sequence.
+                  </p>
+                  {renderSentenceEnglish(question, visibility)}
+                </div>
               </InlineQuestionLabel>
             )}
 
