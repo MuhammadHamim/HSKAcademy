@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { IProgressCourseSummary } from "@repo/types";
 import { ProfileProgressPanel } from "@/features/profile/components/ProfileProgressPanel";
+import { ProfileNotesPanel } from "@/features/profile/components/ProfileNotesPanel";
 import { usePublishedCoursesQuery } from "@/features/course/queries/firestore-course.queries";
 import { fetchFirestoreCourseProgressSummary } from "@/features/progress/services/firestore-progress.service";
 import {
@@ -101,29 +102,30 @@ export default function ProfilePage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="grid gap-5">
+      <div className="mx-auto grid w-full min-w-0 max-w-6xl gap-5 sm:gap-6">
         <article
-          className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
+          className="relative min-w-0 overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm sm:p-8"
           data-motion-item
         >
-          <h1 className="text-3xl font-black tracking-tight text-stone-900">
+          <div className="absolute -right-8 -top-16 size-56 rounded-full bg-primary/10 blur-3xl" />
+          <h1 className="relative text-2xl font-black tracking-tight sm:text-3xl">
             Guest Profile
           </h1>
-          <p className="mt-2 text-sm text-stone-600">
+          <p className="relative mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
             You can keep learning without login. Sign in when you want progress
             sync across devices and full profile analytics.
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="relative mt-5 flex flex-wrap gap-2">
             <Link
               to="/login"
-              className="inline-flex h-9 items-center rounded-md border border-red-700 bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
+              className="inline-flex h-10 items-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm hover:opacity-90"
             >
               Login To Sync Progress
             </Link>
             <Link
               to="/courses"
-              className="inline-flex h-9 items-center rounded-md border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 transition hover:border-red-200 hover:text-red-700"
+              className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:bg-accent"
             >
               Continue Learning
             </Link>
@@ -137,15 +139,28 @@ export default function ProfilePage() {
   const userEmail = storedUser?.email || "";
 
   return (
-    <div className="grid gap-5">
+    <div className="mx-auto grid w-full min-w-0 max-w-6xl gap-5 sm:gap-6">
       <article
-        className="rounded-md border border-stone-200/80 bg-white/90 p-5 shadow-sm sm:p-6"
+        className="relative min-w-0 overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm sm:p-8"
         data-motion-item
       >
-        <h1 className="text-3xl font-black tracking-tight text-stone-900">
-          {userName}
-        </h1>
-        <p className="mt-1 text-sm text-stone-600">{userEmail}</p>
+        <div className="absolute -right-8 -top-16 size-56 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex min-w-0 items-start gap-3 sm:gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+            {userName.slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
+              Learner profile
+            </p>
+            <h1 className="mt-1 break-words text-2xl font-black tracking-tight sm:text-3xl">
+              {userName}
+            </h1>
+            <p className="mt-1 break-words text-sm text-muted-foreground">
+              {userEmail}
+            </p>
+          </div>
+        </div>
       </article>
 
       {authUserId ? (
@@ -154,12 +169,13 @@ export default function ProfilePage() {
         </div>
       ) : (
         <div
-          className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          className="rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-100"
           data-motion-item
         >
           Preparing your synced profile...
         </div>
       )}
+      <ProfileNotesPanel />
     </div>
   );
 }
