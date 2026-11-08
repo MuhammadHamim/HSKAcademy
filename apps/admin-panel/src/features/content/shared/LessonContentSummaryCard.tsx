@@ -21,13 +21,13 @@ export function LessonContentSummaryCard({
   promptMessage,
 }: LessonContentSummaryCardProps) {
   return (
-    <div className="rounded-md border border-blue-200 bg-blue-50/60 p-4 shadow-sm">
+    <div className="rounded-md border border-border/60 bg-card/70 p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
+        <p className="text-xs font-semibold uppercase tracking-wider text-foreground">
           {title}
         </p>
         {lessonSelected ? (
-          <span className="admin-pill border-blue-600 bg-blue-600 text-white">
+          <span className="admin-pill">
             {items.length} total
           </span>
         ) : null}
@@ -38,11 +38,11 @@ export function LessonContentSummaryCard({
       ) : isLoading ? (
         <div className="mt-2 animate-pulse">
           <div className="flex flex-col gap-2">
-            <div className="h-3 w-40 rounded-md bg-blue-100" />
+            <div className="h-3 w-40 rounded-md bg-muted" />
             <div className="flex flex-wrap gap-2">
-              <div className="h-6 w-24 rounded-md bg-blue-100" />
-              <div className="h-6 w-32 rounded-md bg-blue-100" />
-              <div className="h-6 w-20 rounded-md bg-blue-100" />
+              <div className="h-6 w-24 rounded-md bg-muted" />
+              <div className="h-6 w-32 rounded-md bg-muted" />
+              <div className="h-6 w-20 rounded-md bg-muted" />
             </div>
           </div>
         </div>
