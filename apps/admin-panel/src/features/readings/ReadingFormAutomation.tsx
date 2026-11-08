@@ -115,7 +115,7 @@ export function ReadingAutoFillPanel({
         {preview.errorMessage ? (
           <p className="mt-1 text-destructive">{preview.errorMessage}</p>
         ) : preview.sectionCount > 0 ? (
-          <p className="mt-1 text-emerald-700">JSON looks valid.</p>
+          <p className="mt-1 text-primary">JSON looks valid.</p>
         ) : null}
       </div>
 

@@ -61,14 +61,24 @@ function resolveVocabularyPinyin(titleZh: string, pinyinValue?: string) {
   return normalized || toPinyin(titleZh);
 }
 
+function resolveVocabularyReading(
+  readingValue: string | undefined,
+  defaultReading?: string,
+) {
+  const normalized = typeof readingValue === "string" ? readingValue.trim() : "";
+  return normalized || defaultReading?.trim() || "";
+}
+
 export const VOCABULARY_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
   items: [
     {
+      reading: "",
       titleZh: "锻炼",
       titleEn: "exercise, to work out",
       partsOfSpeech: "verb",
     },
     {
+      reading: "",
       titleZh: "眼镜",
       titleEn: "glasses, eyeglasses",
       partsOfSpeech: "noun",
@@ -82,6 +92,7 @@ export const VOCABULARY_COURSE_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
       lessonOrder: 1,
       items: [
         {
+          reading: "",
           titleZh: "锻炼",
           titleEn: "exercise, to work out",
           partsOfSpeech: "verb",
@@ -92,6 +103,7 @@ export const VOCABULARY_COURSE_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
       lessonOrder: 2,
       items: [
         {
+          reading: "",
           titleZh: "眼镜",
           titleEn: "glasses, eyeglasses",
           partsOfSpeech: "noun",
@@ -225,7 +237,7 @@ export function buildVocabularyItemsFromPaste(
   const drafts = parseVocabularyPasteText(input);
 
   return drafts.map((draft, index) => ({
-    reading: draft.reading ?? options?.defaultReading ?? "",
+    reading: resolveVocabularyReading(draft.reading, options?.defaultReading),
     titleZh: draft.titleZh,
     pinyin: resolveVocabularyPinyin(draft.titleZh, draft.pinyin),
     titleEn: draft.titleEn,
@@ -246,7 +258,7 @@ export function buildVocabularyCourseItemsFromPaste(
     .map((lesson) => ({
       lessonOrder: lesson.lessonOrder,
       items: lesson.items.map((draft, index) => ({
-        reading: draft.reading ?? "",
+        reading: resolveVocabularyReading(draft.reading),
         titleZh: draft.titleZh,
         pinyin: resolveVocabularyPinyin(draft.titleZh, draft.pinyin),
         titleEn: draft.titleEn,

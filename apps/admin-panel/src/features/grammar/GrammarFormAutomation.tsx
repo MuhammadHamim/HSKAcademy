@@ -94,7 +94,7 @@ export function GrammarAutoFillPanel({
         {preview.errorMessage ? (
           <p className="mt-2 text-destructive">{preview.errorMessage}</p>
         ) : preview.items.length > 0 ? (
-          <p className="mt-2 text-emerald-700">JSON looks valid.</p>
+          <p className="mt-2 text-primary">JSON looks valid.</p>
         ) : (
           <p className="mt-2">Paste JSON to preview parsed items.</p>
         )}
