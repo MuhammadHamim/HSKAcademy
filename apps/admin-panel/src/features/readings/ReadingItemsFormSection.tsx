@@ -35,7 +35,7 @@ export function ReadingItemsFormSection({
               style={{ animationDelay: `${readingIndex * 55}ms` }}
             >
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-primary">
+                <h4 className="text-sm font-semibold text-foreground">
                   Reading #{readingIndex + 1}
                 </h4>
                 <button

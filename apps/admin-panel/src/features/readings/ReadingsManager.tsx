@@ -1024,7 +1024,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-primary">
+                      <p className="text-sm font-semibold text-foreground">
                         #{item.order} {item.titleEn}
                       </p>
                       <p className="text-xs text-muted-foreground">
@@ -1109,7 +1109,7 @@ export function ReadingsManager({ accessToken }: ReadingsManagerProps) {
                   style={{ animationDelay: `${index * 36}ms` }}
                 >
                   <div>
-                    <p className="text-sm font-semibold text-primary">
+                    <p className="text-sm font-semibold text-foreground">
                       #{reading.order} {reading.titleEn}
                     </p>
                     <p className="text-xs text-muted-foreground">

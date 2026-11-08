@@ -12,12 +12,14 @@ import {
 type VocabularyAutoFillPanelProps = {
   disabled?: boolean;
   defaultReading?: string;
+  readingIdsByOrder?: Record<number, string>;
   onStatus: (message: string) => void;
 };
 
 export function VocabularyAutoFillPanel({
   disabled = false,
   defaultReading,
+  readingIdsByOrder,
   onStatus,
 }: VocabularyAutoFillPanelProps) {
   const { getValues, setValue } = useFormContext<CreateVocabularyValues>();
@@ -29,23 +31,12 @@ export function VocabularyAutoFillPanel({
     [pasteText],
   );
 
-  const previewItems = useMemo(() => {
-    if (preview.errorMessage) {
-      return [];
-    }
-
-    try {
-      return buildVocabularyItemsFromPaste(pasteText, {
-        defaultReading,
-      });
-    } catch {
-      return [];
-    }
-  }, [defaultReading, pasteText, preview.errorMessage]);
-
   const handleAutoFill = () => {
     try {
-      const items = previewItems;
+      const items = buildVocabularyItemsFromPaste(pasteText, {
+        defaultReading,
+        readingIdsByOrder,
+      });
 
       if (items.length === 0) {
         throw new Error("No vocabulary items found. Paste valid JSON first.");

@@ -1168,8 +1168,8 @@ export function ReadingsAudioManager({
                         className={[
                           "mt-1 text-xs",
                           draft.autoAssigned
-                            ? "text-emerald-600"
-                            : "text-amber-600",
+                            ? "text-primary"
+                            : "text-muted-foreground",
                         ].join(" ")}
                       >
                         {draft.autoAssignNote}
@@ -1304,4 +1304,3 @@ export function ReadingsAudioManager({
     </PageScaffold>
   );
 }
-

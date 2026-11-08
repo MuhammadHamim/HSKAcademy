@@ -210,6 +210,31 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       ]),
     ) as Record<number, ReturnType<typeof toReadingOptions>>;
   }, [courseReadings, lessons]);
+  const readingIdsByOrder = useMemo(
+    () =>
+      Object.fromEntries(
+        readings.map((reading) => [reading.order, reading._id]),
+      ) as Record<number, string>,
+    [readings],
+  );
+  const readingIdsByLessonOrder = useMemo(() => {
+    const lessonOrderById = new Map(
+      lessons.map((lesson) => [lesson._id, lesson.order]),
+    );
+    const grouped: Record<number, Record<number, string>> = {};
+
+    for (const reading of courseReadings) {
+      const lessonOrder = lessonOrderById.get(resolveLinkedId(reading.lesson));
+      if (!lessonOrder) {
+        continue;
+      }
+
+      grouped[lessonOrder] ??= {};
+      grouped[lessonOrder][reading.order] = reading._id;
+    }
+
+    return grouped;
+  }, [courseReadings, lessons]);
 
   const selectedCourse = findCourseById(courses, scopeCourseId);
   const selectedLesson = findLessonById(lessons, scopeLessonId);
@@ -447,8 +472,10 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
       );
     }
 
-    const lessonItems =
-      buildVocabularyCourseItemsFromPaste(courseBulkPasteText);
+    const lessonItems = buildVocabularyCourseItemsFromPaste(
+      courseBulkPasteText,
+      { readingIdsByLessonOrder },
+    );
     if (lessonItems.length === 0) {
       throw new Error("No lesson items found in pasted course JSON.");
     }
@@ -990,6 +1017,7 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
                     isUploadingCourseBulk
                   }
                   defaultReading={scopeReadingId}
+                  readingIdsByOrder={readingIdsByOrder}
                   onStatus={handleStatusUpdate}
                 />
               )}
@@ -1247,4 +1275,3 @@ export function VocabularyManager({ accessToken }: VocabularyManagerProps) {
     </PageScaffold>
   );
 }
-

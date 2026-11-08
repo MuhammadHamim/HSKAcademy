@@ -60,7 +60,7 @@ export function GrammarItemsFormSection({
               style={{ animationDelay: `${grammarIndex * 55}ms` }}
             >
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-primary">
+                <h4 className="text-sm font-semibold text-foreground">
                   Grammar #{grammarIndex + 1}
                 </h4>
                 <button
@@ -105,7 +105,7 @@ export function GrammarItemsFormSection({
                 />
 
                 <div className="xl:col-span-12 rounded-md border border-border/60 bg-muted/20 p-3">
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                     Grammar Structure
                   </p>
                   <TextField<CreateGrammarValues>

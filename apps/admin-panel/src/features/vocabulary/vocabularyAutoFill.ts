@@ -54,6 +54,7 @@ export type VocabularyCourseParseResult = {
 
 type BuildVocabularyOptions = {
   defaultReading?: string;
+  readingIdsByOrder?: Record<number, string>;
 };
 
 function resolveVocabularyPinyin(titleZh: string, pinyinValue?: string) {
@@ -63,22 +64,38 @@ function resolveVocabularyPinyin(titleZh: string, pinyinValue?: string) {
 
 function resolveVocabularyReading(
   readingValue: string | undefined,
-  defaultReading?: string,
+  options?: BuildVocabularyOptions,
 ) {
   const normalized = typeof readingValue === "string" ? readingValue.trim() : "";
-  return normalized || defaultReading?.trim() || "";
+  if (!normalized) {
+    return options?.defaultReading?.trim() || "";
+  }
+
+  if (/^\d+$/.test(normalized)) {
+    const readingOrder = Number(normalized);
+    const readingId = options?.readingIdsByOrder?.[readingOrder];
+    if (!readingId) {
+      throw new Error(
+        `Reading number ${readingOrder} was not found in the selected lesson.`,
+      );
+    }
+
+    return readingId;
+  }
+
+  return normalized;
 }
 
 export const VOCABULARY_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
   items: [
     {
-      reading: "",
+      reading: "1",
       titleZh: "锻炼",
       titleEn: "exercise, to work out",
       partsOfSpeech: "verb",
     },
     {
-      reading: "",
+      reading: "1",
       titleZh: "眼镜",
       titleEn: "glasses, eyeglasses",
       partsOfSpeech: "noun",
@@ -92,7 +109,7 @@ export const VOCABULARY_COURSE_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
       lessonOrder: 1,
       items: [
         {
-          reading: "",
+          reading: "1",
           titleZh: "锻炼",
           titleEn: "exercise, to work out",
           partsOfSpeech: "verb",
@@ -103,7 +120,7 @@ export const VOCABULARY_COURSE_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
       lessonOrder: 2,
       items: [
         {
-          reading: "",
+          reading: "1",
           titleZh: "眼镜",
           titleEn: "glasses, eyeglasses",
           partsOfSpeech: "noun",
@@ -237,7 +254,7 @@ export function buildVocabularyItemsFromPaste(
   const drafts = parseVocabularyPasteText(input);
 
   return drafts.map((draft, index) => ({
-    reading: resolveVocabularyReading(draft.reading, options?.defaultReading),
+    reading: resolveVocabularyReading(draft.reading, options),
     titleZh: draft.titleZh,
     pinyin: resolveVocabularyPinyin(draft.titleZh, draft.pinyin),
     titleEn: draft.titleEn,
@@ -249,6 +266,9 @@ export function buildVocabularyItemsFromPaste(
 
 export function buildVocabularyCourseItemsFromPaste(
   input: string,
+  options?: {
+    readingIdsByLessonOrder?: Record<number, Record<number, string>>;
+  },
 ): Array<CourseBulkLessonItems<CreateVocabularyValues["items"][number]>> {
   const lessons = parseVocabularyCoursePasteText(input);
 
@@ -258,7 +278,10 @@ export function buildVocabularyCourseItemsFromPaste(
     .map((lesson) => ({
       lessonOrder: lesson.lessonOrder,
       items: lesson.items.map((draft, index) => ({
-        reading: resolveVocabularyReading(draft.reading),
+        reading: resolveVocabularyReading(draft.reading, {
+          readingIdsByOrder:
+            options?.readingIdsByLessonOrder?.[lesson.lessonOrder],
+        }),
         titleZh: draft.titleZh,
         pinyin: resolveVocabularyPinyin(draft.titleZh, draft.pinyin),
         titleEn: draft.titleEn,

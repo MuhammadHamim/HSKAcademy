@@ -1099,7 +1099,7 @@ export function GrammarManager({ accessToken }: GrammarManagerProps) {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-primary">
+                      <p className="text-sm font-semibold text-foreground">
                         #{item.order} {item.title}
                       </p>
                       <p className="text-xs text-muted-foreground">
