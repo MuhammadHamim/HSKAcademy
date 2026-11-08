@@ -77,7 +77,7 @@ export function GrammarItemsFormSection({
                 {readingFieldMode === "select" ? (
                   <SelectField<CreateGrammarValues>
                     name={`items.${grammarIndex}.reading` as never}
-                    label="Reading (Optional)"
+                    label="Text No (Optional)"
                     options={scopedReadingOptions}
                     placeholder={resolvedReadingPlaceholder}
                     disabled={
@@ -88,7 +88,7 @@ export function GrammarItemsFormSection({
                 ) : (
                   <TextField<CreateGrammarValues>
                     name={`items.${grammarIndex}.reading` as never}
-                    label="Reading Id (Optional)"
+                    label="Text No (Optional)"
                     className="xl:col-span-6"
                   />
                 )}

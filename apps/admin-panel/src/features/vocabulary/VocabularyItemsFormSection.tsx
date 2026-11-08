@@ -79,7 +79,7 @@ export function VocabularyItemsFormSection({
                 {readingFieldMode === "select" ? (
                   <SelectField<CreateVocabularyValues>
                     name={`items.${index}.reading` as never}
-                    label="Reading (Optional)"
+                    label="Text No (Optional)"
                     options={scopedReadingOptions}
                     placeholder={resolvedReadingPlaceholder}
                     disabled={
@@ -90,7 +90,7 @@ export function VocabularyItemsFormSection({
                 ) : (
                   <TextField<CreateVocabularyValues>
                     name={`items.${index}.reading` as never}
-                    label="Reading Id (Optional)"
+                    label="Text No (Optional)"
                     className="xl:col-span-4"
                   />
                 )}
