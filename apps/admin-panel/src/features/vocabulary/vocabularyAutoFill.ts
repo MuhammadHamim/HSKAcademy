@@ -12,7 +12,7 @@ const vocabularyAutoFillItemSchema = z
     titleZh: z.string().trim().min(1),
     titleEn: z.string().trim().min(1),
     partsOfSpeech: z.string().trim().min(1),
-    reading: z.string().trim().optional(),
+    textNo: z.string().trim().optional(),
     pinyin: z.string().trim().optional(),
     audioUrl: z.string().trim().optional(),
     order: z.coerce.number().int().min(1).optional(),
@@ -89,13 +89,13 @@ function resolveVocabularyReading(
 export const VOCABULARY_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
   items: [
     {
-      reading: "1",
+      textNo: "1",
       titleZh: "锻炼",
       titleEn: "exercise, to work out",
       partsOfSpeech: "verb",
     },
     {
-      reading: "1",
+      textNo: "1",
       titleZh: "眼镜",
       titleEn: "glasses, eyeglasses",
       partsOfSpeech: "noun",
@@ -109,7 +109,7 @@ export const VOCABULARY_COURSE_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
       lessonOrder: 1,
       items: [
         {
-          reading: "1",
+          textNo: "1",
           titleZh: "锻炼",
           titleEn: "exercise, to work out",
           partsOfSpeech: "verb",
@@ -120,7 +120,7 @@ export const VOCABULARY_COURSE_JSON_FORMAT_EXAMPLE = stringifyPrettyJson({
       lessonOrder: 2,
       items: [
         {
-          reading: "1",
+          textNo: "1",
           titleZh: "眼镜",
           titleEn: "glasses, eyeglasses",
           partsOfSpeech: "noun",
@@ -254,7 +254,7 @@ export function buildVocabularyItemsFromPaste(
   const drafts = parseVocabularyPasteText(input);
 
   return drafts.map((draft, index) => ({
-    reading: resolveVocabularyReading(draft.reading, options),
+    reading: resolveVocabularyReading(draft.textNo, options),
     titleZh: draft.titleZh,
     pinyin: resolveVocabularyPinyin(draft.titleZh, draft.pinyin),
     titleEn: draft.titleEn,
@@ -278,7 +278,7 @@ export function buildVocabularyCourseItemsFromPaste(
     .map((lesson) => ({
       lessonOrder: lesson.lessonOrder,
       items: lesson.items.map((draft, index) => ({
-        reading: resolveVocabularyReading(draft.reading, {
+        reading: resolveVocabularyReading(draft.textNo, {
           readingIdsByOrder:
             options?.readingIdsByLessonOrder?.[lesson.lessonOrder],
         }),
