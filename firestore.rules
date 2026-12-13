@@ -122,9 +122,9 @@ service cloud.firestore {
         && data.titleZh is string && data.titleZh.size() > 0 && data.titleZh.size() <= 120
         && data.titleEn is string && data.titleEn.size() > 0 && data.titleEn.size() <= 160
         && data.slug is string && data.slug.size() <= 120
-        && data.rawText is string && data.rawText.size() <= 12000
-        && data.tokens is list && data.tokens.size() <= 2500
-        && data.sentences is list && data.sentences.size() <= 250
+        && data.rawText is string && data.rawText.size() <= 24000
+        && data.tokens is list && data.tokens.size() <= 5000
+        && data.sentences is list && data.sentences.size() <= 500
         && data.publishStatus in ['draft', 'published']
         && data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 12000
         && (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 2000))
@@ -133,7 +133,7 @@ service cloud.firestore {
         && (!('audioDurationMs' in data) || (data.audioDurationMs is number && data.audioDurationMs >= 0))
         && (!('readingTimeMinutes' in data) || (data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 600))
         && (!('tokensProcessedAt' in data) || data.tokensProcessedAt is string)
-        && (!('wordTimings' in data) || (data.wordTimings is list && data.wordTimings.size() <= 2500))
+        && (!('wordTimings' in data) || (data.wordTimings is list && data.wordTimings.size() <= 5000))
         && data.createdAt is string && data.updatedAt is string
         && data.keys().hasOnly(['story', 'chapterNumber', 'titleZh', 'titleEn', 'titlePinyin', 'slug', 'rawText', 'sentences', 'tokens', 'tokensProcessedAt', 'audioUrl', 'audioSegments', 'audioSegmentsStatus', 'audioDurationMs', 'wordTimings', 'timingSource', 'publishStatus', 'readingTimeMinutes', 'wordCount', 'createdAt', 'updatedAt']);
     }

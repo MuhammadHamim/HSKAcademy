@@ -70,6 +70,11 @@ const slugify = (value: string) =>
     .replace(/^-|-$/g, "");
 const makeChapterSlug = (chapterNumber: number, title: string) =>
   `chapter-${chapterNumber}-${slugify(title)}`;
+const MAX_CHAPTER_PARAGRAPHS = 500;
+const MAX_CHAPTER_CHARACTERS = 24_000;
+const MAX_CHAPTER_TOKENS = 5_000;
+const MAX_CHAPTER_DOCUMENT_BYTES = 800 * 1024;
+
 export function isChapterDraft(value: unknown): value is ChapterDraft {
   if (!value || typeof value !== "object") return false;
   const data = value as Partial<ChapterDraft>;
@@ -99,7 +104,7 @@ export function isChapterDraft(value: unknown): value is ChapterDraft {
         ))) &&
     Array.isArray(data.paragraphs) &&
     data.paragraphs.length > 0 &&
-    data.paragraphs.length <= 250 &&
+    data.paragraphs.length <= MAX_CHAPTER_PARAGRAPHS &&
     data.paragraphs.every(
       (paragraph) =>
         !!paragraph &&
@@ -211,9 +216,12 @@ export async function persistSingleChapter(
   }));
   const rawText = sentences.map((line) => line.hanzi).join("\n\n");
   const tokens = makeTokens(sentences);
-  if (rawText.length > 12000 || tokens.length > 2500) {
+  if (
+    rawText.length > MAX_CHAPTER_CHARACTERS ||
+    tokens.length > MAX_CHAPTER_TOKENS
+  ) {
     throw new Error(
-      "Keep a chapter under 12,000 characters and 2,500 word tokens.",
+      "Keep a chapter under 24,000 characters and 5,000 word tokens.",
     );
   }
   const chapterRef = doc(
@@ -247,11 +255,13 @@ export async function persistSingleChapter(
       : canKeepAudioSegments && existingData?.audioUrl
         ? { audioUrl: existingData.audioUrl }
         : {}),
-    ...(draft.audioUrl?.trim() && draft.audioUrl.trim() !== existingData?.audioUrl
+    ...(draft.audioUrl?.trim() &&
+    draft.audioUrl.trim() !== existingData?.audioUrl
       ? { audioSegments: [], audioSegmentsStatus: "incomplete" }
       : {}),
     ...(canKeepAudioSegments &&
-    (!draft.audioUrl?.trim() || draft.audioUrl.trim() === existingData?.audioUrl) &&
+    (!draft.audioUrl?.trim() ||
+      draft.audioUrl.trim() === existingData?.audioUrl) &&
     Array.isArray(existingData?.audioSegments)
       ? {
           audioSegments: existingData.audioSegments,
@@ -262,6 +272,12 @@ export async function persistSingleChapter(
         }
       : {}),
   };
+  const documentBytes = new TextEncoder().encode(JSON.stringify(chapter)).byteLength;
+  if (documentBytes > MAX_CHAPTER_DOCUMENT_BYTES) {
+    throw new Error(
+      "This chapter is too large to store as one Firestore document. Split it into shorter chapters.",
+    );
+  }
   await setDoc(chapterRef, chapter);
   await setDoc(doc(chapterRef, "focusedWords", "content"), {
     words: [
