@@ -124,7 +124,7 @@ service cloud.firestore {
         && data.slug is string && data.slug.size() <= 120
         && data.rawText is string && data.rawText.size() <= 12000
         && data.tokens is list && data.tokens.size() <= 2500
-        && data.sentences is list && data.sentences.size() <= 100
+        && data.sentences is list && data.sentences.size() <= 250
         && data.publishStatus in ['draft', 'published']
         && data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 12000
         && (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 2000))
