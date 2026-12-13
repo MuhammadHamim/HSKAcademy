@@ -99,7 +99,7 @@ export function isChapterDraft(value: unknown): value is ChapterDraft {
         ))) &&
     Array.isArray(data.paragraphs) &&
     data.paragraphs.length > 0 &&
-    data.paragraphs.length <= 100 &&
+    data.paragraphs.length <= 250 &&
     data.paragraphs.every(
       (paragraph) =>
         !!paragraph &&
